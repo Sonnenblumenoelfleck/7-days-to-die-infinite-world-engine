@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../InfiniteWorld.Core/InfiniteWorld.Core.csproj" />
+    <ProjectReference Include="../InfiniteWorld.Server/InfiniteWorld.Server.csproj" />
+    <ProjectReference Include="../InfiniteWorld.Persistence/InfiniteWorld.Persistence.csproj" />
+    <Reference Include="System.Data" />
+    <Reference Include="Mono.Data.Sqlite">
+      <HintPath Condition="'$(SqliteProviderPath)' != ''">$(SqliteProviderPath)</HintPath>
+      <HintPath Condition="'$(SqliteProviderPath)' == '' and Exists('/usr/lib/mono/4.5/Mono.Data.Sqlite.dll')">/usr/lib/mono/4.5/Mono.Data.Sqlite.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+</Project>

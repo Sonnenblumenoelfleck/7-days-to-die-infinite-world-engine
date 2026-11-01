@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../InfiniteWorld.Core/InfiniteWorld.Core.csproj" />
+    <ProjectReference Include="../InfiniteWorld.Server/InfiniteWorld.Server.csproj" />
+  </ItemGroup>
+</Project>

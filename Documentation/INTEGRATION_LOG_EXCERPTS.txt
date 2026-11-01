@@ -1,0 +1,120 @@
+=== normal baseline without IWE ===
+local log: artifacts/integration/baseline/logs/baseline.log
+SHA256: 640e5b0ba8666c42781df22329fd4a9705db3a690278a1116295c13f884dbeeb
+Initialize engine version: 2022.3.62f2 (7670c08855a9)
+2026-11-01T23:10:05 0.001 INF Version: V 3.4.0 (b9) Compatibility Version: V 3.4.0, Build: LinuxServer 64 Bit
+2026-11-01T23:10:08 3.006 INF Error in Telnet.ctor: System.Net.Sockets.SocketException (0x80004005): Access denied
+2026-11-01T23:10:09 3.168 ERR Error starting dedicated server: Failed initializing cross platform user:
+2026-11-01T23:10:09 3.168 ERR Other: No connection to EOS backend
+=== offline baseline startup; interrupted ===
+local log: artifacts/integration/baseline/logs/baseline-offline.log
+SHA256: 0a53b3d30529b1129df3142a120cbcc730d0cce6a389eed2c4f7e872fb5977c0
+Initialize engine version: 2022.3.62f2 (7670c08855a9)
+2026-11-01T23:11:33 0.001 INF Version: V 3.4.0 (b9) Compatibility Version: V 3.4.0, Build: LinuxServer 64 Bit
+2026-11-01T23:12:11 38.343 EXC Access denied
+2026-11-01T23:12:13 39.476 INF StartGame done
+=== initial offline IWE boot ===
+local log: artifacts/integration/modded/logs/modded-first.log
+SHA256: 8ff95514c0155a5b12302f1bc3a26b45a6740164cc36cb3db4c2a70866139851
+Initialize engine version: 2022.3.62f2 (7670c08855a9)
+2026-11-01T23:15:53 0.001 INF Version: V 3.4.0 (b9) Compatibility Version: V 3.4.0, Build: LinuxServer 64 Bit
+2026-11-01T23:15:54 1.718 INF [IWE] PROFILE_ACCEPTED role=server game=V3.4.0-b9 mod=0.1.0 gameAssembly=0.0.0.0 sha256=36d6f6e85b9a53bb0f84951106beed9201bee26e10fff6cb37da4707e32cfb43 coreAssembly=0.0.0.0
+2026-11-01T23:15:54 1.718 INF [IWE] runtime=4.0.30319.42000 core=mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089 Unity=2022.3.62f2 HarmonyPatches=0
+2026-11-01T23:15:54 1.730 INF [IWE] MOD_INITIALIZED server lifecycleHandlers=5 coreLoaded=true
+2026-11-01T23:16:30 37.625 EXC Access denied
+2026-11-01T23:16:31 38.658 INF [IWE] WORLD_START name=Navezgane/IWE_Phase2 seed=-1801655855 bounded=True min=-3072, 0, -3072 max=3072, 255, 3072 database=/home/caitlin/Projects/7-days-to-die-infinite-world-engine/artifacts/integration/modded/userdata/IWE/3edc0cae379a87e548fbab1187ea5908ceeef268a0bc57f7c1f75c5a5f8ac647/world.sqlite
+2026-11-01T23:16:31 38.661 INF [IWE] TEST_AUTOSHUTDOWN_ARMED seconds=10
+2026-11-01T23:16:31 38.664 INF StartGame done
+2026-11-01T23:16:31 38.669 INF [IWE] NATIVE_SNAPSHOT chunks=0 observedAdded=0 observedRemoved=0 players=0
+2026-11-01T23:16:31 38.713 INF [IWE] WORLD_MANAGER_INITIALIZED world=Navezgane/IWE_Phase2 seed=-1801655855
+2026-11-01T23:16:31 38.731 INF [IWE] SESSION_READY restoredRun=0 currentRun=1 regions=2 nativeChunksUntouched=true
+2026-11-01T23:16:41 48.666 INF [IWE] TEST_REQUEST_NATIVE_SHUTDOWN
+2026-11-01T23:16:41 48.677 INF [IWE] WORLD_END
+2026-11-01T23:16:41 48.691 INF [IWE] SESSION_SAVED committedRun=1 residentRegions=0
+2026-11-01T23:16:41 48.698 INF [IWE] WORLD_MANAGER_STOPPED
+2026-11-01T23:16:42 49.162 INF [IWE] SHUTDOWN_BEGIN
+2026-11-01T23:16:42 49.162 INF [IWE] SHUTDOWN_COMPLETE sessionClosed=True
+=== offline native restart ===
+local log: artifacts/integration/modded/logs/final-restart.log
+SHA256: fcf018aaa03bd8d91f60e90b0b781e2a149eece627ceceeae14c2caee0072c9e
+Initialize engine version: 2022.3.62f2 (7670c08855a9)
+2026-11-01T23:18:44 0.001 INF Version: V 3.4.0 (b9) Compatibility Version: V 3.4.0, Build: LinuxServer 64 Bit
+2026-11-01T23:18:46 1.723 INF [IWE] PROFILE_ACCEPTED role=server game=V3.4.0-b9 mod=0.1.0 gameAssembly=0.0.0.0 sha256=36d6f6e85b9a53bb0f84951106beed9201bee26e10fff6cb37da4707e32cfb43 coreAssembly=0.0.0.0
+2026-11-01T23:18:46 1.723 INF [IWE] runtime=4.0.30319.42000 core=mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089 Unity=2022.3.62f2 HarmonyPatches=0
+2026-11-01T23:18:46 1.734 INF [IWE] MOD_INITIALIZED server lifecycleHandlers=5 coreLoaded=true
+2026-11-01T23:19:20 36.581 EXC Access denied
+2026-11-01T23:19:21 37.567 INF [IWE] WORLD_START name=Navezgane/IWE_Phase2 seed=-1801655855 bounded=True min=-3072, 0, -3072 max=3072, 255, 3072 database=/home/caitlin/Projects/7-days-to-die-infinite-world-engine/artifacts/integration/modded/userdata/IWE/3edc0cae379a87e548fbab1187ea5908ceeef268a0bc57f7c1f75c5a5f8ac647/world.sqlite
+2026-11-01T23:19:21 37.568 INF [IWE] TEST_AUTOSHUTDOWN_ARMED seconds=10
+2026-11-01T23:19:21 37.572 INF StartGame done
+2026-11-01T23:19:21 37.577 INF [IWE] NATIVE_SNAPSHOT chunks=0 observedAdded=0 observedRemoved=0 players=0
+2026-11-01T23:19:21 37.620 INF [IWE] WORLD_MANAGER_INITIALIZED world=Navezgane/IWE_Phase2 seed=-1801655855
+2026-11-01T23:19:22 37.633 INF [IWE] SESSION_READY restoredRun=1 currentRun=2 regions=2 nativeChunksUntouched=true
+2026-11-01T23:19:31 47.574 INF [IWE] TEST_REQUEST_NATIVE_SHUTDOWN
+2026-11-01T23:19:31 47.585 INF [IWE] WORLD_END
+2026-11-01T23:19:31 47.605 INF [IWE] SESSION_SAVED committedRun=2 residentRegions=0
+2026-11-01T23:19:31 47.612 INF [IWE] WORLD_MANAGER_STOPPED
+2026-11-01T23:19:32 48.091 INF [IWE] SHUTDOWN_BEGIN
+2026-11-01T23:19:32 48.091 INF [IWE] SHUTDOWN_COMPLETE sessionClosed=True
+=== second offline native restart ===
+local log: artifacts/integration/modded/logs/final-third.log
+SHA256: a76cbeb8686be5dd1d55158cdfa4e600039f32dcf17fa1fa20ce72c3427868ee
+Initialize engine version: 2022.3.62f2 (7670c08855a9)
+2026-11-01T23:20:33 0.001 INF Version: V 3.4.0 (b9) Compatibility Version: V 3.4.0, Build: LinuxServer 64 Bit
+2026-11-01T23:20:34 1.758 INF [IWE] PROFILE_ACCEPTED role=server game=V3.4.0-b9 mod=0.1.0 gameAssembly=0.0.0.0 sha256=36d6f6e85b9a53bb0f84951106beed9201bee26e10fff6cb37da4707e32cfb43 coreAssembly=0.0.0.0
+2026-11-01T23:20:34 1.758 INF [IWE] runtime=4.0.30319.42000 core=mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089 Unity=2022.3.62f2 HarmonyPatches=0
+2026-11-01T23:20:34 1.770 INF [IWE] MOD_INITIALIZED server lifecycleHandlers=5 coreLoaded=true
+2026-11-01T23:21:10 37.706 EXC Access denied
+2026-11-01T23:21:11 38.734 INF [IWE] WORLD_START name=Navezgane/IWE_Phase2 seed=-1801655855 bounded=True min=-3072, 0, -3072 max=3072, 255, 3072 database=/home/caitlin/Projects/7-days-to-die-infinite-world-engine/artifacts/integration/modded/userdata/IWE/3edc0cae379a87e548fbab1187ea5908ceeef268a0bc57f7c1f75c5a5f8ac647/world.sqlite
+2026-11-01T23:21:11 38.735 INF [IWE] TEST_AUTOSHUTDOWN_ARMED seconds=10
+2026-11-01T23:21:11 38.737 INF StartGame done
+2026-11-01T23:21:11 38.742 INF [IWE] NATIVE_SNAPSHOT chunks=0 observedAdded=0 observedRemoved=0 players=0
+2026-11-01T23:21:11 38.803 INF [IWE] WORLD_MANAGER_INITIALIZED world=Navezgane/IWE_Phase2 seed=-1801655855
+2026-11-01T23:21:11 38.817 INF [IWE] SESSION_READY restoredRun=2 currentRun=3 regions=2 nativeChunksUntouched=true
+2026-11-01T23:21:21 48.740 INF [IWE] TEST_REQUEST_NATIVE_SHUTDOWN
+2026-11-01T23:21:21 48.750 INF [IWE] WORLD_END
+2026-11-01T23:21:21 48.770 INF [IWE] SESSION_SAVED committedRun=3 residentRegions=0
+2026-11-01T23:21:21 48.777 INF [IWE] WORLD_MANAGER_STOPPED
+2026-11-01T23:21:22 49.279 INF [IWE] SHUTDOWN_BEGIN
+2026-11-01T23:21:22 49.279 INF [IWE] SHUTDOWN_COMPLETE sessionClosed=True
+=== initial client staging failure ===
+local log: artifacts/integration/client-probe/logs/client-headless.log
+SHA256: fca937c2c34b5f18de5933d0de39c752724d170e6265eec835f1afd7aa9bb807
+Initialize engine version: 2022.3.62f2 (7670c08855a9)
+2026-11-01T23:19:40 0.015 INF Version: V 3.4.0 (b9) Compatibility Version: V 3.4.0, Build: LinuxPlayer 64 Bit
+2026-11-01T23:19:42 1.646 ERR [MODS]     Failed loading DLL /home/caitlin/Projects/7-days-to-die-infinite-world-engine/artifacts/integration/client-probe/runtime/7DaysToDie_Data/../Mods/InfiniteWorldEngine/InfiniteWorld.Bridge.Client.dll
+=== corrected headless client load ===
+local log: artifacts/integration/client-load/logs/client-headless.log
+SHA256: 490debb77bf598e2b9f88c304381d45e6a52213fa855bb25ea5fca6a72ffd396
+Initialize engine version: 2022.3.62f2 (7670c08855a9)
+2026-11-01T23:21:14 0.015 INF Version: V 3.4.0 (b9) Compatibility Version: V 3.4.0, Build: LinuxPlayer 64 Bit
+2026-11-01T23:21:16 2.152 INF [IWE] PROFILE_ACCEPTED role=client game=V3.4.0-b9 mod=0.1.0 gameAssembly=0.0.0.0 sha256=9e0a2c60586852e44d37a12629122341cd65ee8971f30a5c6d3bcafeb41b5efb coreAssembly=0.0.0.0
+2026-11-01T23:21:16 2.152 INF [IWE] runtime=4.0.30319.42000 core=mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089 Unity=2022.3.62f2 HarmonyPatches=0
+2026-11-01T23:21:16 2.162 INF [IWE] MOD_INITIALIZED client renderingUnchanged=true handshake=unconfirmed
+2026-11-01T23:21:26 12.162 INF [IWE] CLIENT_TEST_REQUEST_NATIVE_SHUTDOWN
+2026-11-01T23:21:26 12.174 INF [IWE] CLIENT_SHUTDOWN_COMPLETE
+=== final package modded/logs/final-fourth.log ===
+SHA256: 54dc99487ab4e36fe2c1c2f2b4718439e78a7c29eb2d5420f1053b168477dc45
+2026-11-01T23:31:33 0.001 INF Version: V 3.4.0 (b9) Compatibility Version: V 3.4.0, Build: LinuxServer 64 Bit
+2026-11-01T23:31:35 1.739 INF [IWE] PROFILE_ACCEPTED role=server game=V3.4.0-b9 mod=0.1.0 gameAssembly=0.0.0.0 sha256=36d6f6e85b9a53bb0f84951106beed9201bee26e10fff6cb37da4707e32cfb43 coreAssembly=0.0.0.0
+2026-11-01T23:31:35 1.739 INF [IWE] runtime=4.0.30319.42000 core=mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089 Unity=2022.3.62f2 HarmonyPatches=0
+2026-11-01T23:31:35 1.750 INF [IWE] MOD_INITIALIZED server lifecycleHandlers=5 coreLoaded=true
+2026-11-01T23:32:11 38.054 INF [IWE] WORLD_START name=Navezgane/IWE_Phase2 seed=-1801655855 bounded=True min=-3072, 0, -3072 max=3072, 255, 3072 database=/home/caitlin/Projects/7-days-to-die-infinite-world-engine/artifacts/integration/modded/userdata/IWE/3edc0cae379a87e548fbab1187ea5908ceeef268a0bc57f7c1f75c5a5f8ac647/world.sqlite
+2026-11-01T23:32:11 38.055 INF [IWE] TEST_AUTOSHUTDOWN_ARMED seconds=10
+2026-11-01T23:32:11 38.057 INF StartGame done
+2026-11-01T23:32:11 38.061 INF [IWE] NATIVE_SNAPSHOT chunks=0 observedAdded=0 observedRemoved=0 players=0
+2026-11-01T23:32:11 38.118 INF [IWE] WORLD_MANAGER_INITIALIZED world=Navezgane/IWE_Phase2 seed=-1801655855
+2026-11-01T23:32:11 38.129 INF [IWE] SESSION_READY restoredRun=3 currentRun=4 regions=2 nativeChunksUntouched=true
+2026-11-01T23:32:21 48.059 INF [IWE] TEST_REQUEST_NATIVE_SHUTDOWN
+2026-11-01T23:32:21 48.069 INF [IWE] WORLD_END
+2026-11-01T23:32:21 48.090 INF [IWE] SESSION_SAVED committedRun=4 residentRegions=0
+2026-11-01T23:32:21 48.096 INF [IWE] WORLD_MANAGER_STOPPED
+2026-11-01T23:32:22 48.577 INF [IWE] SHUTDOWN_BEGIN
+2026-11-01T23:32:22 48.577 INF [IWE] SHUTDOWN_COMPLETE sessionClosed=True
+=== final package client-final/logs/client-headless.log ===
+SHA256: 0842c10de0c6628341b4e60afa37801ca4c7dcd8c0df5650e79568b8ef3a6086
+2026-11-01T23:31:35 0.015 INF Version: V 3.4.0 (b9) Compatibility Version: V 3.4.0, Build: LinuxPlayer 64 Bit
+2026-11-01T23:31:37 2.117 INF [IWE] PROFILE_ACCEPTED role=client game=V3.4.0-b9 mod=0.1.0 gameAssembly=0.0.0.0 sha256=9e0a2c60586852e44d37a12629122341cd65ee8971f30a5c6d3bcafeb41b5efb coreAssembly=0.0.0.0
+2026-11-01T23:31:37 2.117 INF [IWE] runtime=4.0.30319.42000 core=mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089 Unity=2022.3.62f2 HarmonyPatches=0
+2026-11-01T23:31:37 2.128 INF [IWE] MOD_INITIALIZED client renderingUnchanged=true handshake=unconfirmed
+2026-11-01T23:31:47 12.128 INF [IWE] CLIENT_TEST_REQUEST_NATIVE_SHUTDOWN
+2026-11-01T23:31:47 12.139 INF [IWE] CLIENT_SHUTDOWN_COMPLETE

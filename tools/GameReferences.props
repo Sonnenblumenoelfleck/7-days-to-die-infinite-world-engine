@@ -1,0 +1,20 @@
+<Project>
+  <!-- Unity player references are intentional. Framework reference facades cannot substitute netstandard 2.1 here. -->
+  <PropertyGroup>
+    <NoStdLib>true</NoStdLib>
+    <DisableImplicitFrameworkReferences>true</DisableImplicitFrameworkReferences>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="mscorlib"><HintPath>$(GameManagedDirectory)/mscorlib.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="System"><HintPath>$(GameManagedDirectory)/System.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="System.Core"><HintPath>$(GameManagedDirectory)/System.Core.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="System.Data"><HintPath>$(GameManagedDirectory)/System.Data.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="netstandard"><HintPath>$(GameManagedDirectory)/netstandard.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Assembly-CSharp"><HintPath>$(GameManagedDirectory)/Assembly-CSharp.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.CoreModule"><HintPath>$(GameManagedDirectory)/UnityEngine.CoreModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="LogLibrary"><HintPath>$(GameManagedDirectory)/LogLibrary.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+  <Target Name="RequireGameReferences" BeforeTargets="ResolveReferences">
+    <Error Condition="!Exists('$(GameManagedDirectory)/Assembly-CSharp.dll')" Text="Set GameManagedDirectory to the verified V3.4.0 b9 Managed directory. Use tools/build-mods.sh for the validated build." />
+  </Target>
+</Project>

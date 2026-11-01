@@ -1,0 +1,10 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <LangVersion>7.2</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Version>0.1.0</Version>
+    <IweTargetGameVersion>3.4.0</IweTargetGameVersion>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+</Project>

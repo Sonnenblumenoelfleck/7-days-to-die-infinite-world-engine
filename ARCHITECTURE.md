@@ -1,0 +1,45 @@
+# Architektur – Ziel 7 Days to Die V3.4.0
+
+IWE bindet den originalen Client und Dedicated Server V3.4.0 b9 erstmals über verifizierte Mod-Events an. Der erste Meilenstein ist eine eigenständig testbare C#-Bibliothek. Er ist keine spielbare Welt und ersetzt keine Simulation.
+
+## Implementierungszuschnitt
+
+- `InfiniteWorld.Core`: unveränderliche 64-Bit-X/Z-Koordinaten, geprüfte lokale Abbildung, Grenzen, Konfiguration, Weltmodell, Events und kleine ModAPI-Verträge.
+- `InfiniteWorld.Server`: logischer World Manager, begrenzte Regionsslots, gemeinsame Ladeoperation, referenzgezählte Leases, deterministische Testdaten.
+- `InfiniteWorld.Persistence`: transaktionale Metadaten-/Testdatenablage über injizierte `DbConnection`; SQLite wird im Prototyp mit Mono.Data.Sqlite getestet.
+- `InfiniteWorld.Tests`: ausführbares, dependencyarmes C#-Testprogramm mit eigenständigem Neustartprozess und temporärer Datenbank.
+
+Zusätzlich implementiert: `InfiniteWorld.Hosting` besitzt den privaten Zwei-Fixture-Lifecycle und wartet vor dem Datenbankschluss auf seine Operationen; `InfiniteWorld.Protocol` enthält den begrenzten Versionspayload-Codec; `InfiniteWorld.Bridge` kapselt Profilprüfung, native Koordinatenbeobachtung und NetPackage-Anbindung. `InfiniteWorld.Bridge.Server` und `.Client` stellen getrennte native Mod-Einstiege bereit. `InfiniteWorld.IntegrationTests` prüft Hosting und Codec unabhängig vom Spiel.
+
+Core-/Server-/Persistenzquellen des ersten Meilensteins wurden nicht neu geschrieben. Generation und eigenständige ModAPI-Projekte bleiben vorerst geplant. Die Fixturegenerierung ist kein Terrain-/RWG-Generator. Es gibt installierbare getrennte Server-/Clientpakete, aber keinen IWE-Harmony-Patch.
+
+## Koordinaten und Grenzen
+
+`WorldPosition(long X,long Z)` beschreibt horizontale ganze Blöcke. Höhe bleibt künftig eine getrennte lokale Komponente. Floor-Division liefert auch bei negativen Werten korrekte Chunk-/Regionsadressen; Reste sind nichtnegativ. Regiongröße ist konfigurierbar, positives Vielfaches der Chunkgröße. Regionen sind halboffene Rechtecke. Die endliche Int64-Domäne wird niemals als mathematisch unendlich ausgegeben; Überläufe werden abgewiesen.
+
+Lokale Position = globale Ganzzahldifferenz zum expliziten Origin plus Bruchteil. Subtraktion erfolgt vor jeder Float-Konvertierung mit Overflowprüfung. Lokale Reichweite ist begrenzt. Rückabbildung verwendet Floor und garantiert dadurch auch für negative Bruchteile denselben Block. Originwechsel sind nur rechnerisch getestet; eine Unity-Repositionierung ist nicht implementiert. Jede Verbindung braucht später einen expliziten Origin und eine Epochennummer, damit alte Pakete nach einem Wechsel verworfen werden können.
+
+## Lebenszyklus, Besitz und Ressourcen
+
+Der Manager hält maximal konfigurierte Regionsslots. Jede Region hat einen gemeinsamen Prepare-/Restore-Vorgang; gleichzeitige Anfragen teilen ihn. Erfolgreiche Acquire-Aufrufe liefern je ein Lease. Freigabe ist idempotent. Unload verweigert aktive Leases und entfernt den Slot erst nach erfolgreichem Save. Fehlgeschlagene Vorbereitung gibt Slots frei und kann erneut versucht werden. Ein Semaphore begrenzt Generatorarbeit; für den Prototyp werden DB-Zugriffe serialisiert.
+
+Status Preparing, Generated, Prepared, Loaded, Active, Inactive, Saved und Unloaded bezeichnet verschiedene Aspekte: Generation, Vorbereitung, Laden, Nutzung und aktueller Persistenzstand sind zusätzlich getrennte Statusflags; bei nicht residenten Regionen sind diese Flags unbekannt und zunächst false. Historische Generation/Persistenz sind Metadaten, keine Garantie aktiver Simulation. Active bedeutet im Core ausschließlich logische Nutzung durch Leases. Native KI-/Unity-Aktivierung bleibt der Bridge vorbehalten. Fehlende Kapazität führt zu einem ausdrücklichen Fehler; automatische Spielerpriorität, Preemption, Bytebudgets und Hintergrundcache folgen erst nach Messungen. Ein Slotlimit ist noch kein RAM-Bytebudget.
+
+Events sind typisiert und abonnierbar. Beobachter dürfen Zustandsübergänge nicht durch Exceptions rückgängig machen; Fehler werden an einen injizierten Logger gemeldet. Handler laufen synchron außerhalb von Managerlocks und dürfen nicht synchron auf noch laufende Acquire-Vorgänge warten. Geladen-Events werden vor Abschluss der gemeinsamen Acquire-Task veröffentlicht. Module erhalten kontrollierte Dienste über Verträge. Registry/Lifecycle-Automatisierung und Chunk-/Player-Events folgen mit echten Produzenten; keine künstlichen Spielereignisse.
+
+## Persistenz und Autorität
+
+SQLite besitzt nur IWE-Metadaten und ausdrücklich markierte Testpayloads. Native Chunkdaten, Inventare, Blockänderungen und Entities gehören weiterhin dem Spiel. Eine spätere Bridge benötigt ein dokumentiertes Commit-/Recovery-Protokoll zwischen beiden Speicherwelten; eine gemeinsame atomare Transaktion wird nicht behauptet.
+
+Datensätze tragen Schema-, Generator-, Seed- und Payloadinformationen. SQLite-Transaktionen und Integritätsprüfung schützen die Testablage. WAL, FULL synchronous und busy_timeout sind für die SQLite-Verbindung gesetzt. Welt-ID und Konfiguration verhindern versehentliche Wiederverwendung fremder Daten. `UpdatePayload` ist bis zum erfolgreichen Unload-Save nur im RAM; Autosave/Flush ist noch offen. Neue Schema-/Generatorversionen werden abgelehnt; Migrationen sind noch nicht implementiert. Backups nur bei geschlossenem Provider bzw. über SQLite-Backupverfahren; laufende WAL-Datenbanken nicht durch Kopieren der Hauptdatei sichern. Stromausfall-/Dateisystemgarantien müssen auf dem Zielserver getestet werden.
+
+Der einzige schreibende Welteigentümer ist ein Dedicated Server. In Meilenstein 1 ist dies ein eigenständiger Testprozess. Der Versionspayload ist nun als native NetPackage-Unterklasse mit begrenzter Empfangsqueue und Übergabe an Game-/UnityUpdate angebunden, aber sein Transport und Join-Verhalten sind noch nicht getestet. Es gibt kein nachgewiesenes Gate vor nativer Weltaktivierung. Perspektivisch erlaubt die Dienstgrenze Sharding; ein Cluster gehört nicht in den Prototyp.
+
+
+## Phase-2-Brücke und Datenfluss
+
+Native Mod-Events lesen auf dem Spielthread Weltidentität, Seed und Koordinaten. Nur kopierte Werte gelangen zur Hintergrund-Session; Unity-Objekte bleiben auf dem Spielthread. Die Session hält genau zwei eigene Fixture-Leases. Ihr Manager steuert weiterhin keine nativen Chunks. Native Beobachtung erfolgt unter dem Chunkcache-Read-Lock als abgetastete Koordinatendifferenz, nicht als vollständige Chunk-Eventquelle.
+
+Der Server speichert IWE-Daten unter dem eigenen UserData/IWE-Verzeichnis. Originale Save-/Chunkpfade werden nicht ersetzt. Weltende wartet synchron auf ausschließlich hintergrundfähige Hosting-/DB-Arbeit, danach schließt der Provider. Ein allgemeiner Shutdown für beliebige zukünftige Modul-Leases fehlt weiterhin; aktuelle Integrationstests decken die explizit besessenen Fixture-Operationen ab.
+
+RuntimeGuard und Build-/Installerprüfungen binden die Rolle an die konkreten V3.4.0-b9-Assemblyhashes. Das native Paketmapping entdeckt den gemeinsamen Hello-Pakettyp. Dieser Versionsaustausch startet nach dem ursprünglichen Login und besitzt noch keine Transportabnahme. Weitere Weltzustände, Chunkdaten oder Transformkorrekturen werden nicht über IWE synchronisiert.

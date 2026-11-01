@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../tools/GameReferences.props" />
+  <ItemGroup>
+    <ProjectReference Include="../InfiniteWorld.Core/InfiniteWorld.Core.csproj" />
+    <ProjectReference Include="../InfiniteWorld.Hosting/InfiniteWorld.Hosting.csproj" />
+    <ProjectReference Include="../InfiniteWorld.Persistence/InfiniteWorld.Persistence.csproj" />
+    <ProjectReference Include="../InfiniteWorld.Bridge/InfiniteWorld.Bridge.csproj" />
+    <Reference Include="Mono.Data.Sqlite"><HintPath>$(SqliteProviderPath)</HintPath><Private>true</Private></Reference>
+  </ItemGroup>
+</Project>

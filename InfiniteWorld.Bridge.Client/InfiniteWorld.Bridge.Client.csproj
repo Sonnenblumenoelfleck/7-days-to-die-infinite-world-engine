@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../tools/GameReferences.props" />
+  <ItemGroup>
+    <ProjectReference Include="../InfiniteWorld.Core/InfiniteWorld.Core.csproj" />
+    <ProjectReference Include="../InfiniteWorld.Bridge/InfiniteWorld.Bridge.csproj" />
+  </ItemGroup>
+</Project>

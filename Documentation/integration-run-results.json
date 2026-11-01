@@ -1,0 +1,159 @@
+[
+  {
+    "case": "normal baseline without IWE",
+    "log": "artifacts/integration/baseline/logs/baseline.log",
+    "sha256": "640e5b0ba8666c42781df22329fd4a9705db3a690278a1116295c13f884dbeeb",
+    "native_start_done": false,
+    "session_markers": [],
+    "shutdown_complete": false
+  },
+  {
+    "case": "offline baseline startup; interrupted",
+    "log": "artifacts/integration/baseline/logs/baseline-offline.log",
+    "sha256": "0a53b3d30529b1129df3142a120cbcc730d0cce6a389eed2c4f7e872fb5977c0",
+    "native_start_done": true,
+    "session_markers": [],
+    "shutdown_complete": false
+  },
+  {
+    "case": "initial offline IWE boot",
+    "log": "artifacts/integration/modded/logs/modded-first.log",
+    "sha256": "8ff95514c0155a5b12302f1bc3a26b45a6740164cc36cb3db4c2a70866139851",
+    "native_start_done": true,
+    "session_markers": [
+      [
+        "0",
+        "1"
+      ]
+    ],
+    "shutdown_complete": true
+  },
+  {
+    "case": "offline native restart",
+    "log": "artifacts/integration/modded/logs/final-restart.log",
+    "sha256": "fcf018aaa03bd8d91f60e90b0b781e2a149eece627ceceeae14c2caee0072c9e",
+    "native_start_done": true,
+    "session_markers": [
+      [
+        "1",
+        "2"
+      ]
+    ],
+    "shutdown_complete": true
+  },
+  {
+    "case": "second offline native restart",
+    "log": "artifacts/integration/modded/logs/final-third.log",
+    "sha256": "a76cbeb8686be5dd1d55158cdfa4e600039f32dcf17fa1fa20ce72c3427868ee",
+    "native_start_done": true,
+    "session_markers": [
+      [
+        "2",
+        "3"
+      ]
+    ],
+    "shutdown_complete": true
+  },
+  {
+    "case": "initial client staging failure",
+    "log": "artifacts/integration/client-probe/logs/client-headless.log",
+    "sha256": "fca937c2c34b5f18de5933d0de39c752724d170e6265eec835f1afd7aa9bb807",
+    "native_start_done": false,
+    "session_markers": [],
+    "shutdown_complete": false
+  },
+  {
+    "case": "corrected headless client load",
+    "log": "artifacts/integration/client-load/logs/client-headless.log",
+    "sha256": "490debb77bf598e2b9f88c304381d45e6a52213fa855bb25ea5fca6a72ffd396",
+    "native_start_done": false,
+    "session_markers": [],
+    "shutdown_complete": true
+  },
+  {
+    "test_result": "artifacts/integration/modded/logs/final-restart-result.json",
+    "result": {
+      "mode": "offline",
+      "modded": true,
+      "exit_code": 0,
+      "interrupted": false,
+      "startup_observed": true,
+      "missing_markers": [],
+      "iwe_errors": [],
+      "network_tested": false,
+      "duration_seconds": 49.54,
+      "log": "/home/caitlin/Projects/7-days-to-die-infinite-world-engine/artifacts/integration/modded/logs/final-restart.log"
+    }
+  },
+  {
+    "test_result": "artifacts/integration/modded/logs/final-third-result.json",
+    "result": {
+      "mode": "offline",
+      "modded": true,
+      "exit_code": 0,
+      "interrupted": false,
+      "startup_observed": true,
+      "missing_markers": [],
+      "iwe_errors": [],
+      "network_tested": false,
+      "duration_seconds": 50.54,
+      "log": "/home/caitlin/Projects/7-days-to-die-infinite-world-engine/artifacts/integration/modded/logs/final-third.log"
+    }
+  },
+  {
+    "test_result": "artifacts/integration/client-load/logs/client-result.json",
+    "result": {
+      "scope": "headless load only",
+      "exit_code": 0,
+      "interrupted": false,
+      "missing_markers": [],
+      "rendering_tested": false,
+      "vulkan_tested": false,
+      "network_tested": false
+    }
+  },
+  {
+    "case": "final package validation",
+    "log": "artifacts/integration/modded/logs/final-fourth.log",
+    "sha256": "54dc99487ab4e36fe2c1c2f2b4718439e78a7c29eb2d5420f1053b168477dc45",
+    "session_markers": [
+      [
+        "3",
+        "4"
+      ]
+    ]
+  },
+  {
+    "case": "final package validation",
+    "log": "artifacts/integration/client-final/logs/client-headless.log",
+    "sha256": "0842c10de0c6628341b4e60afa37801ca4c7dcd8c0df5650e79568b8ef3a6086",
+    "session_markers": []
+  },
+  {
+    "test_result": "artifacts/integration/modded/logs/final-fourth-result.json",
+    "result": {
+      "mode": "offline",
+      "modded": true,
+      "exit_code": 0,
+      "interrupted": false,
+      "startup_observed": true,
+      "missing_markers": [],
+      "iwe_errors": [],
+      "network_tested": false,
+      "duration_seconds": 50.04,
+      "log": "/home/caitlin/Projects/7-days-to-die-infinite-world-engine/artifacts/integration/modded/logs/final-fourth.log"
+    }
+  },
+  {
+    "test_result": "artifacts/integration/client-final/logs/client-result.json",
+    "result": {
+      "scope": "headless load only",
+      "exit_code": 0,
+      "interrupted": false,
+      "missing_markers": [],
+      "rendering_tested": false,
+      "vulkan_tested": false,
+      "network_tested": false
+    }
+  }
+]

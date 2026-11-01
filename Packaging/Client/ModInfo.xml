@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xml>
+  <Name value="InfiniteWorldEngine_Client" />
+  <DisplayName value="Infinite World Engine Client" />
+  <Description value="V3.4.0 b9 minimal client and IWE version exchange" />
+  <Author value="IWE Project" />
+  <Version value="0.1.0" />
+  <SkipWithAntiCheat value="true" />
+</xml>

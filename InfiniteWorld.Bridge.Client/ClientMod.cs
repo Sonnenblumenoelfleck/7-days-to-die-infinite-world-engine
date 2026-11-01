@@ -1,0 +1,63 @@
+using System;
+using System.IO;
+using InfiniteWorld.Core;
+using InfiniteWorld.Bridge;
+
+namespace InfiniteWorld.Bridge.Client
+{
+    public sealed class ClientMod : IModApi
+    {
+        private readonly GameLog log=new GameLog();
+        private NativeWorldObserver observer;
+        private DateTime nextSample;
+        private bool enabled;
+        private DateTime testStopAt=DateTime.MaxValue;
+        public void InitMod(Mod mod)
+        {
+            try
+            {
+                RuntimeGuard.Verify(mod,false);IweHelloPackage.RequireDiscovery();IweHelloPackage.Received=Receive;
+                ModEvents.GameStartDone.RegisterHandler(WorldStarted);
+                ModEvents.WorldShuttingDown.RegisterHandler(WorldEnding);
+                ModEvents.GameShutdown.RegisterHandler(Shutdown);
+                ModEvents.GameUpdate.RegisterHandler(Update);
+                ModEvents.UnityUpdate.RegisterHandler(NetworkUpdate);
+                int seconds;string root=Environment.GetEnvironmentVariable("IWE_TEST_ROOT");
+                if(int.TryParse(Environment.GetEnvironmentVariable("IWE_TEST_SHUTDOWN_SECONDS"),out seconds) && seconds>=10 && seconds<=300 &&
+                   !string.IsNullOrEmpty(root) && File.Exists(Path.Combine(root,".iwe-test-environment")) &&
+                   Path.GetFullPath(GameIO.GetUserGameDataDir()).StartsWith(Path.GetFullPath(root)+Path.DirectorySeparatorChar,StringComparison.Ordinal))
+                {testStopAt=DateTime.UtcNow.AddSeconds(seconds);ModEvents.UnityUpdate.RegisterHandler(TestUpdate);}
+                enabled=true;GameLog.Info("MOD_INITIALIZED client renderingUnchanged=true handshake=unconfirmed");
+            }
+            catch(Exception ex){log.Error("CLIENT_INIT_FAILED; IWE disabled.",ex);}
+        }
+        private void NetworkUpdate(ref ModEvents.SUnityUpdateData data)
+        {if(enabled)try{IweHelloPackage.Pump();}catch(Exception ex){log.Error("HANDSHAKE_DISPATCH_FAILED",ex);}}
+        private void TestUpdate(ref ModEvents.SUnityUpdateData data)
+        {if(enabled && DateTime.UtcNow>=testStopAt){testStopAt=DateTime.MaxValue;GameLog.Info("CLIENT_TEST_REQUEST_NATIVE_SHUTDOWN");UnityEngine.Application.Quit();}}
+        private void Receive(CompatibilityIdentity peer,bool response,ClientInfo sender)
+        {
+            if(!enabled)return;
+            try
+            {
+                if(response || sender!=null)throw new InvalidOperationException("Unexpected IWE server announcement.");
+                // Server chooses the world identity. The client checks software versions before echoing that identity.
+                var local=IweHelloPackage.Identity(peer.WorldId);local.RequireCompatible(peer);
+                ConnectionManager.Instance.SendToServer(NetPackageManager.GetPackage<IweHelloPackage>().Setup(local,true),false);
+                GameLog.Info("HANDSHAKE_SERVER_VALIDATED mod="+peer.ModVersion+" world="+peer.WorldId+" replySent=true");
+            }
+            catch(Exception ex){log.Error("HANDSHAKE_REJECTED",ex);ConnectionManager.Instance.Disconnect();}
+        }
+        private void WorldStarted(ref ModEvents.SGameStartDoneData data)
+        {if(!enabled)return;observer=new NativeWorldObserver();nextSample=DateTime.MinValue;GameLog.Info("CLIENT_WORLD_START");}
+        private void Update(ref ModEvents.SGameUpdateData data)
+        {
+            if(!enabled || observer==null || DateTime.UtcNow<nextSample)return;nextSample=DateTime.UtcNow.AddSeconds(10);
+            try{observer.Sample(GameManager.Instance.World);}catch(Exception ex){log.Error("CLIENT_OBSERVATION_FAILED",ex);}
+        }
+        private void WorldEnding(ref ModEvents.SWorldShuttingDownData data)
+        {observer=null;IweHelloPackage.ClearReceipts();GameLog.Info("CLIENT_WORLD_END");}
+        private void Shutdown(ref ModEvents.SGameShutdownData data)
+        {observer=null;enabled=false;IweHelloPackage.ClearReceipts();IweHelloPackage.Received=null;GameLog.Info("CLIENT_SHUTDOWN_COMPLETE");}
+    }
+}

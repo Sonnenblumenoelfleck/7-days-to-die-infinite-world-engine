@@ -1,0 +1,29 @@
+# Kompatibilität – ausschließlich V3.4.0 b9
+
+| Gegenstand | Verifizierter Stand |
+|---|---|
+| Client | Steam 251570, Branch v3.4.0, Build 26237568, Konstanten 3/40/9 |
+| Dedicated Server | Steam 294420, Branch v3.4.0, Build 26237934, Konstanten 3/40/9 |
+| Unity | Beide 2022.3.62f2, Header und echte Prozesslogs |
+| Managed-Profil im Spiel | Environment.Version 4.0.30319.42000, mscorlib 4.0.0.0; genaue Mono-JIT-Buildnummer nicht bestimmt |
+| Core | 11 Testgruppen / 3291 Assertions; zusätzlich Hosting-/Codec-Tests mit 33 Assertions |
+| Server-Mod | Nativer Loader, Offline-Weltstart, SQLite, Shutdown und echte Prozessneustarts erfolgreich |
+| Client-Mod | Nativer Loader und Shutdown im Headless-Lauf erfolgreich |
+| IWE-Netzwerk/Handshake | Kompiliert; Codec getestet, Transport/Join noch nicht getestet |
+| Native Chunks/Spieler | Lesende Snapshot-Anbindung gebaut; beobachtet wurden 0 Chunks / 0 Spieler |
+| Vulkan/Rendering, EAC, Windows | Nicht getestet; EAC für aktuelle Tests abgeschaltet |
+| 16K/32K, globale native Int64-Simulation | Nicht implementiert/abgenommen |
+| Andere Spielversionen/Builds | Nicht freigegeben |
+
+Exakte Assembly-CSharp-Hashes:
+
+- Server: `36d6f6e85b9a53bb0f84951106beed9201bee26e10fff6cb37da4707e32cfb43`
+- Client: `9e0a2c60586852e44d37a12629122341cd65ee8971f30a5c6d3bcafeb41b5efb`
+
+Die Assemblyversion 0.0.0.0 ist kein ausreichender Versionsschutz. RuntimeGuard und Installationsprüfung berücksichtigen Rolle, reflektierte Spielkonstanten, Modversion und SHA-256. Ein unbekanntes Profil aktiviert keine IWE-Lifecycle-Handler und keine Patches. Die Modklasse ist dann allerdings bereits vom Original-Loader geladen: Typentdeckung/Paketmapping können weiterhin von installierten NetPackage-Unterklassen beeinflusst sein. Bei Profilabweichung Paket entfernen, bevor Vanilla-Clients verwendet werden; dies ist kein versprochener transparenter Fallback zum Vanilla-Netzwerk.
+
+Client-/Server-DLLs werden getrennt gegen ihre jeweilige Installation kompiliert. Die ausgewählten Methodensignaturen stimmen überein, zahlreiche Assemblyhashes jedoch nicht. Roh-IL-Hashabweichungen sind nicht automatisch Verhaltensunterschiede. Belege in `Documentation/*integration-metadata.json` und `integration-comparison.json`.
+
+Der vorbereitete Versionsaustausch prüft Spiel 3.4.0, IWE 0.1.0, Protokoll 1, Generator fixture-v1 und Weltidentität. Die exakte b9-Bindung erfolgt lokal zusätzlich über den Assemblyguard. Es handelt sich um einen Austausch **nach** dem ursprünglichen Login, noch nicht um ein getestetes Gate vor nativer Weltaktivierung. Netzwerk-/Timeout-/Fehlversiontests bleiben offen.
+
+Für die restliche Abnahme fehlen keine Assemblies mehr. Benötigt wird eine Testumgebung mit erlaubten lokalen Sockets, funktionierenden Plattform-Backends beziehungsweise einem geprüften LAN-Betrieb sowie GPU-/Displayzugriff für den Client. Der Default-Serverlauf scheitert hier schon ohne IWE; Offline-Lifecycle-Erfolge dürfen nicht als fehlerfreier Netzwerkbetrieb gewertet werden.

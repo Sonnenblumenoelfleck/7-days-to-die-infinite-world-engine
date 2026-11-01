@@ -1,0 +1,204 @@
+{
+  "target": "7 Days to Die V3.4.0",
+  "game_sha256": "9e0a2c60586852e44d37a12629122341cd65ee8971f30a5c6d3bcafeb41b5efb",
+  "version_constants": {
+    "cVersionMajor": 3,
+    "cVersionMinor": 40,
+    "cVersionBuild": 9
+  },
+  "constants_initializer_il": "1680d069000428451a000a1afe0180d169000417191f281f09738f9a000680da69000472af960a70800a6a000472d3960a70800b6a000472f5960a7080146a000472fd960a7080186a00047213970a7080196a00041f1e80466a0004226666863f80476a0004220000404080486a0004220000803f80496a00041f41804a6a00041f32804b6a00041f55804c6a0004220000000022cdcccc3f2200000000732e00000a804d6a000422cdcc0c3f804f6a0004220000403f80506a0004220000803f80556a00041e80566a00042200007a4380586a0004201469000080596a000420851a0000805a6a00041a805b6a000416805c6a00041f0a805d6a0004220000a040805e6a0004220000a040805f6a0004220000804080606a0004220000004080616a0004220000a04080626a0004220000404080636a0004220000000080646a0004220000404080656a0004229a99193e80666a0004220000964380676a0004220000f04180696a00042200007042806a6a000422ffff7f7f806b6a000422ffff7f7f806c6a000422ffff7f7f806d6a00041f14806e6a000422cdcccc3d80716a000422cdcccc3d80726a0004220000204180736a00041f1e80746a00041f6480756a00041f6480766a00041f6480776a00041f6480786a00041980796a0004220000003f807a6a0004220000c03f807b6a0004220000003f807c6a00042200000040807d6a000418807e6a0004198d2d000001251628fb00000aa42d0000012517220000000022cdcc4c3f220000803f73d200000aa42d0000012518282602000aa42d000001807f6a0004198d0600000125167272eb0870a22517722b970a70a225187235970a70a280806a0004198d060000012516723d970a70a22517723d970a70a225187257970a70a280816a0004220000404180826a0004220000404280836a000422cdcccc3f80846a000422cdcc4c3f80856a000422cdcccc3e80866a00041f4680876a00041f0a80886a00041f1480896a000422cdcc4c3f2200000000220ad7a33d73d200000a808a6a000422cdcc4c3f22000000002200000000220000003f736700000a808b6a0004220000000022000048432200000000732e00000a808c6a0004220000000022000000002200000000732e00000a808d6a000417739f090006808e6a000472a43a0770808f6a0004726f970a7080906a0004729b970a7080916a000472b9970a7080926a000472d7970a7080936a00041e8d2d0000012516286402000aa42d0000012517281f04000aa42d0000012518286302000aa42d0000012519220000803f2200000000220000803f73d200000aa42d000001251a220000003f220000803e220000000073d200000aa42d000001251b220000803f220000003f220000000073d200000aa42d000001251c1f381f231f1020ff000000736c05000a286d05000aa42d000001251d1f2a1f3b1620ff000000736c05000a286d05000aa42d00000180946a00041f3c80996a0004200010000080be6a00041f3280bf6a00042a",
+  "version_constructor_il": "02280300000a02037d7a74000402047d7b74000402057d7c740004020e047d7d74000402027b7b740004173229027b7a7400041f645a027b7b740004581f645a027b7c7400045820e80300005a027b7d740004582b01157d7f740004032c0e031740e800000004193ce100000002027b7b7400041732337212820b70027b7a740004280b05002b166f2904000a8c38010001027b7b7400048c34000001058c3400000128e102000a2b057228820b707d8074000402027b7b7400041732287230820b70027b7a740004280b05002b027b7b7400048c34000001058c3400000128e102000a2b0572b6c105707d8174000402027b7b7400041732457248820b701a8d010000012516027b7a740004280b05002ba22517027b7b7400048c34000001a22518058c34000001a22519027b7d7400048c34000001a2280303000a2b0572b6c105707d82740004381f010000051f0a5b0a051f0a5d0b02027b7b74000417324b726e820b701a8d010000012516027b7a740004280b05002b166f2904000a8c38010001a22517027b7b7400048c34000001a22518068c34000001a22519078c34000001a2280303000a2b057228820b707d8074000402027b7b740004173240728c820b701a8d010000012516027b7a740004280b05002ba22517027b7b7400048c34000001a22518068c34000001a22519078c34000001a2280303000a2b0572b6c105707d8174000402027b7b74000417324e72ac820b701b8d010000012516027b7a740004280b05002ba22517027b7b7400048c34000001a22518068c34000001a22519078c34000001a2251a027b7d7400048c34000001a2280303000a2b0572b6c105707d827400040272da820b701a8d010000012516027b7a740004280b05002ba22517027b7b7400048c34000001a22518027b7c7400048c34000001a22519027b7d7400048c34000001a2280303000a7d8374000402027b7a740004162f03162b06027b7a740004027b7b740004162f03162b06027b7b740004027b7c740004162f03162b06027b7c740004027b7d740004162f03162b06027b7d740004733036000a7d8474000402027b7b74000416fe027d7e7400042a",
+  "unity_bundle_header": [
+    "UnityFS",
+    "",
+    ""
+  ],
+  "runtime_file_present": true,
+  "additional_assemblies": {
+    "harmony": {
+      "path": "/home/caitlin/.steam/steam/steamapps/common/7 Days To Die/Mods/0_TFP_Harmony/0Harmony.dll",
+      "sha256": "c349e1a3fd13fa5a9facc9805a5e160161b14489f46f6bdd38202b8e124f78df",
+      "assembly": [
+        {
+          "name": "0Harmony",
+          "version": "2.13.0.0"
+        }
+      ],
+      "references": [
+        {
+          "name": "mscorlib",
+          "version": "4.0.0.0"
+        },
+        {
+          "name": "Mono.Cecil",
+          "version": "0.11.5.0"
+        },
+        {
+          "name": "MonoMod.Backports",
+          "version": "1.1.2.0"
+        },
+        {
+          "name": "MonoMod.Utils",
+          "version": "25.0.6.0"
+        },
+        {
+          "name": "MonoMod.RuntimeDetour",
+          "version": "25.1.2.0"
+        },
+        {
+          "name": "System.Core",
+          "version": "4.0.0.0"
+        },
+        {
+          "name": "System",
+          "version": "4.0.0.0"
+        },
+        {
+          "name": "System.ValueTuple",
+          "version": "4.0.3.0"
+        },
+        {
+          "name": "MonoMod.Core",
+          "version": "1.1.2.0"
+        },
+        {
+          "name": "Mono.Cecil.Mdb",
+          "version": "0.11.5.0"
+        },
+        {
+          "name": "Mono.Cecil.Pdb",
+          "version": "0.11.5.0"
+        },
+        {
+          "name": "Mono.Cecil.Rocks",
+          "version": "0.11.5.0"
+        }
+      ],
+      "types": {}
+    },
+    "tfp_harmony": {
+      "path": "/home/caitlin/.steam/steam/steamapps/common/7 Days To Die/Mods/0_TFP_Harmony/TfpHarmony.dll",
+      "sha256": "71d78b990a29ecc0e0c575227e7933e2bfedca802108d8a30e8d9eb91cec1ac8",
+      "assembly": [
+        {
+          "name": "TfpHarmony",
+          "version": "0.0.0.0"
+        }
+      ],
+      "references": [
+        {
+          "name": "mscorlib",
+          "version": "4.0.0.0"
+        },
+        {
+          "name": "UnityEngine.CoreModule",
+          "version": "0.0.0.0"
+        },
+        {
+          "name": "Assembly-CSharp",
+          "version": "0.0.0.0"
+        },
+        {
+          "name": "0Harmony",
+          "version": "2.13.0.0"
+        },
+        {
+          "name": "LogLibrary",
+          "version": "0.0.0.0"
+        }
+      ],
+      "types": {}
+    },
+    "mscorlib": {
+      "path": "/home/caitlin/.steam/steam/steamapps/common/7 Days To Die/7DaysToDie_Data/Managed/mscorlib.dll",
+      "sha256": "44670e7fd323ad5e4ec0fd0614e73e685e0a546aa59b9b9112f09e381689df79",
+      "assembly": [
+        {
+          "name": "mscorlib",
+          "version": "4.0.0.0"
+        }
+      ],
+      "references": [],
+      "types": {}
+    },
+    "netstandard": {
+      "path": "/home/caitlin/.steam/steam/steamapps/common/7 Days To Die/7DaysToDie_Data/Managed/netstandard.dll",
+      "sha256": "bf0b7eac9010b75413e4ec1a07a3453bc6a68eeb8e916fbed7c1f2777841f7c7",
+      "assembly": [
+        {
+          "name": "netstandard",
+          "version": "2.1.0.0"
+        }
+      ],
+      "references": [
+        {
+          "name": "mscorlib",
+          "version": "4.0.0.0"
+        },
+        {
+          "name": "System.Core",
+          "version": "4.0.0.0"
+        },
+        {
+          "name": "System",
+          "version": "4.0.0.0"
+        },
+        {
+          "name": "System.Data",
+          "version": "4.0.0.0"
+        },
+        {
+          "name": "System.Data.DataSetExtensions",
+          "version": "4.0.0.0"
+        },
+        {
+          "name": "System.Drawing",
+          "version": "4.0.0.0"
+        },
+        {
+          "name": "System.IO.Compression",
+          "version": "4.0.0.0"
+        },
+        {
+          "name": "System.IO.Compression.FileSystem",
+          "version": "4.0.0.0"
+        },
+        {
+          "name": "System.ComponentModel.Composition",
+          "version": "4.0.0.0"
+        },
+        {
+          "name": "System.Net.Http",
+          "version": "4.0.0.0"
+        },
+        {
+          "name": "System.Numerics",
+          "version": "4.0.0.0"
+        },
+        {
+          "name": "System.Runtime.Serialization",
+          "version": "4.0.0.0"
+        },
+        {
+          "name": "System.Transactions",
+          "version": "4.0.0.0"
+        },
+        {
+          "name": "System.Xml",
+          "version": "4.0.0.0"
+        },
+        {
+          "name": "System.Xml.Linq",
+          "version": "4.0.0.0"
+        }
+      ],
+      "types": {}
+    }
+  },
+  "managed_assembly_count": 149,
+  "runtime_tested": false,
+  "dedicated_server_verified": false,
+  "patches_authorized": false,
+  "steam_manifest": "\"AppState\"\n{\n\t\"appid\"\t\t\"251570\"\n\t\"universe\"\t\t\"1\"\n\t\"name\"\t\t\"7 Days to Die\"\n\t\"StateFlags\"\t\t\"4\"\n\t\"installdir\"\t\t\"7 Days To Die\"\n\t\"LastUpdated\"\t\t\"1793568054\"\n\t\"LastPlayed\"\t\t\"0\"\n\t\"SizeOnDisk\"\t\t\"21080226787\"\n\t\"StagingSize\"\t\t\"0\"\n\t\"buildid\"\t\t\"26237568\"\n\t\"LastOwner\"\t\t\"76561198098930709\"\n\t\"DownloadType\"\t\t\"1\"\n\t\"UpdateResult\"\t\t\"0\"\n\t\"BytesToDownload\"\t\t\"16542882080\"\n\t\"BytesDownloaded\"\t\t\"16542882080\"\n\t\"BytesToStage\"\t\t\"21115032858\"\n\t\"BytesStaged\"\t\t\"21115032858\"\n\t\"TargetBuildID\"\t\t\"26237568\"\n\t\"AutoUpdateBehavior\"\t\t\"2\"\n\t\"AllowOtherDownloadsWhileRunning\"\t\t\"0\"\n\t\"ScheduledAutoUpdate\"\t\t\"0\"\n\t\"InstalledDepots\"\n\t{\n\t\t\"251578\"\n\t\t{\n\t\t\t\"manifest\"\t\t\"7251146818912652423\"\n\t\t\t\"size\"\t\t\"21080226787\"\n\t\t}\n\t}\n\t\"UserConfig\"\n\t{\n\t\t\"language\"\t\t\"english\"\n\t\t\"BetaKey\"\t\t\"v3.4.0\"\n\t}\n\t\"MountedConfig\"\n\t{\n\t\t\"language\"\t\t\"english\"\n\t\t\"BetaKey\"\t\t\"v3.4.0\"\n\t}\n}\n",
+  "known_client_profile_matches": true
+}

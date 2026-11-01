@@ -1,0 +1,86 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
+using System.Threading.Tasks;
+using InfiniteWorld.Core;
+using InfiniteWorld.Server;
+
+namespace InfiniteWorld.Hosting
+{
+    /// <summary>Owns only the two private lifecycle fixtures. Never reads or writes native chunk data.</summary>
+    public sealed class ServerWorldSession
+    {
+        private readonly object gate = new object();
+        private readonly WorldConfiguration configuration;
+        private readonly Func<IWorldPersistenceProvider> openStore;
+        private readonly IWorldLog log;
+        private readonly Action<string> info;
+        private readonly List<WorldManager.RegionLease> leases = new List<WorldManager.RegionLease>();
+        private IWorldPersistenceProvider store;
+        private Task startup, shutdown;
+        public WorldManager Manager { get; private set; }
+        public long CommittedRunAtStart { get; private set; }
+        public long CurrentRun { get; private set; }
+        public ServerWorldSession(WorldConfiguration configuration, Func<IWorldPersistenceProvider> openStore, IWorldLog log, Action<string> info)
+        {
+            this.configuration = configuration ?? throw new ArgumentNullException("configuration");
+            this.openStore = openStore ?? throw new ArgumentNullException("openStore");
+            this.log = log ?? throw new ArgumentNullException("log");
+            this.info = info ?? throw new ArgumentNullException("info");
+        }
+        public Task StartAsync()
+        {
+            lock (gate)
+            {
+                if (shutdown != null) throw new InvalidOperationException("Session is stopping; create a new session for a new world.");
+                return startup ?? (startup = Task.Run((Func<Task>)Start));
+            }
+        }
+        private async Task Start()
+        {
+            store = openStore();
+            Manager = new WorldManager(configuration, new TestRegionGenerator(), store, new WorldEvents(log), log);
+            info("WORLD_MANAGER_INITIALIZED world=" + configuration.WorldId + " seed=" + configuration.Seed);
+            foreach (var coordinate in new[] { new RegionCoordinate(0, 0), new RegionCoordinate(1, 0) })
+                leases.Add(await Manager.AcquireAsync(coordinate).ConfigureAwait(false));
+            var payload = leases[0].Region.GetPayload();
+            const string prefix = "IWE_SESSION_V1:";
+            string previous = Encoding.UTF8.GetString(payload);
+            if (previous.StartsWith(prefix, StringComparison.Ordinal))
+            {
+                long count;
+                if (!long.TryParse(previous.Substring(prefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out count) || count < 1)
+                    throw new InvalidOperationException("Invalid persisted IWE lifecycle marker.");
+                CommittedRunAtStart = count;
+            }
+            else if (payload.Length != 32) throw new InvalidOperationException("Unrecognized IWE lifecycle fixture payload.");
+            CurrentRun = checked(CommittedRunAtStart + 1);
+            Manager.UpdatePayload(leases[0], Encoding.UTF8.GetBytes(prefix + CurrentRun.ToString(CultureInfo.InvariantCulture)));
+            info("SESSION_READY restoredRun=" + CommittedRunAtStart + " currentRun=" + CurrentRun + " regions=2 nativeChunksUntouched=true");
+        }
+        public Task StopAsync()
+        {
+            lock (gate) return shutdown ?? (shutdown = Task.Run((Func<Task>)Stop));
+        }
+        private async Task Stop()
+        {
+            Task pending; lock (gate) pending = startup;
+            if (pending != null)
+            {
+                try { await pending.ConfigureAwait(false); }
+                catch (Exception ex) { log.Error("IWE session initialization failed; draining owned resources.", ex); }
+            }
+            foreach (var lease in leases) lease.Dispose();
+            // Dispose provider only after all saves have settled. A failed save remains an explicit failure.
+            try
+            {
+                if (Manager != null)
+                    foreach (var coordinate in new[] { new RegionCoordinate(0, 0), new RegionCoordinate(1, 0) })
+                        if (!await Manager.TryUnloadAsync(coordinate).ConfigureAwait(false)) throw new InvalidOperationException("IWE shutdown found an unexpected active region owner.");
+                info("SESSION_SAVED committedRun=" + CurrentRun + " residentRegions=" + (Manager == null ? 0 : Manager.ResidentCount));
+            }
+            finally { var disposable = store as IDisposable; if (disposable != null) disposable.Dispose(); }
+        }
+    }
+}

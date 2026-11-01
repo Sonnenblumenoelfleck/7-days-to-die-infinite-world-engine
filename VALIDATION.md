@@ -1,0 +1,79 @@
+# Abnahmeprotokoll – erster Core-Meilenstein
+
+Datum: 2026-11-01. Zielspiel: **7 Days to Die V3.4.0**. Tests laufen eigenständig auf Linux, ohne Spielprozess.
+
+## Ausgeführter Build
+
+`bash tools/build.sh`
+
+- Regulärer Mono-C#-Compiler 6.13.0.0 aus lokalem Proton; unverändert.
+- Explizite .NET-Framework-4.7.2-Referenzassemblies aus derselben Installation.
+- System-Mono 6.14.1 als Testlaufzeit.
+- Core, Server, Persistence und Tests getrennt kompiliert, C# 7.2, Warnungen als Fehler.
+- SQLite über installiertes Mono.Data.Sqlite und native libsqlite3, ohne NuGet oder externe Dienste.
+
+Ergebnis: **11 Testgruppen, 3291 Assertions erfolgreich**. Der ausführbare Testprozess liefert bei Fehlern Exitcode 1. Temporäre Datenbanken werden getrennt pro Test angelegt und entfernt.
+
+## Nachgewiesene Eigenschaften
+
+1. Positive/negative Koordinaten, Übergänge bei 16/512, halboffene Nachbargrenzen und tausende deterministische Rekonstruktionen inklusive Int64-Extrema und Regiongröße 48.
+2. Lokale Origin-Abbildung oberhalb 2^53, nahe Int64-Grenzen, negative Bruchteile, Subnormalwerte, NaN/Infinity, Reichweiten- und Overflowablehnung.
+3. Exakte Spiel-/Mod-/Protokoll-/Generator-/Weltidentität im gemeinsamen Vertrag; unbekannte Identitäten werden abgewiesen. Kein angeschlossener Netzwerk-Handshake.
+4. Deterministische Testpayloads mit unabhängig berechnetem Golden-Wert; verschiedene Seeds/Regionen ergeben verschiedene Fixtures. Defensive Kopien verhindern unbeabsichtigte Mutation.
+5. Event-Fehlerisolierung, Logging und Abmeldung.
+6. 64 gleichzeitige Acquires teilen einen Vorgang. Leases verhindern Entladen, idempotente Freigabe, Dirty-/Aktivstatus und Wiederladen ohne Neugenerierung.
+7. Begrenzte parallele Vorbereitung und Regionskapazität; Wiederverwendung freier Kapazität.
+8. Generatorfehler erlauben Retry; fehlgeschlagener Save erhält Daten und Regionsslot.
+9. Zwei benachbarte Regionen werden in einem eigenen Schreibprozess geladen, geändert und entladen. Ein separater Leseprozess stellt sie mit einem Generator wieder her, der bei jeder Neugenerierung fehlschlagen würde.
+10. SQLite-Int64-Schlüssel, Transaktionsrollback, falsche Welt-/Seed-/Schema-/Generator-/Dimensionsdaten, Prüfsummenfehler und fehlende Regionstabelle.
+11. Ein Kindprozess wird nach einem bestätigten offenen SQLite-UPDATE ohne Commit getötet. Wiederöffnung prüft die Datenbank und liest die vorherigen committed Bytes.
+
+Der Prozessabbruchtest ist kein Stromausfalltest und kein Absturztest des Spiels. `UpdatePayload` ändert zunächst RAM; erst der erfolgreiche Unload-Save bestätigt Dauerhaftigkeit. Autosave/Flush und Backup-/Restore-Workflows sind noch offen. Beim Absturz vor diesem Save kann die letzte RAM-Änderung verloren gehen.
+
+## Assemblyanalyse
+
+`python3 tools/inspect_game.py '/home/caitlin/.steam/steam/steamapps/common/7 Days To Die'` bestätigt das bekannte V3.4.0-b9-Clientprofil anhand Hash und Konstanten. Ergebnisse liegen in Documentation/.
+
+Zusätzlich wurde `tools/VerifyGameMetadata.cs` mit dem regulären Compiler und installiertem Mono.Cecil 0.11.1 gebaut und gegen dieselbe Assembly ausgeführt. Erfolgreich unabhängig gegengeprüft: Versionkonstanten, Initialisierungs-IL, 13 konkrete Methodensignaturen und Chunkdimensionen. Dabei wurde die verschachtelte Klasse `ChunkManager.ChunkObserver` bestätigt; der eigene Parser bildet verschachtelte Typen mit `/` ab.
+
+## Stand nach Meilenstein 1 (historisch)
+
+SDK/MSBuild-Projektbuild, Unity-/Mono-Spielruntime, Dedicated Server, Modladevorgang, Harmony-Patches, Netzwerktranport, Clientdarstellung, native Chunkpersistenz, Terrain-/Biome-/Straßen-/Flussgenerierung, 16K-/32K-Spielwelt und Leistung unter realer Mehrspielerlast. Der Core-Meilenstein erfüllt die spielfreien Abnahmekriterien; die technische Spielanalyse bleibt vor der Integration zu vervollständigen.
+
+
+# Phase 2: echte V3.4.0-b9-Integration
+
+Stand 2026-11-01. Die bestehenden Core-/Server-/Persistenzquellen blieben erhalten. Abschließend erneut erfolgreich: **11 Core-Testgruppen / 3291 Assertions** sowie **33 zusätzliche Hosting-/Codec-Assertions**. Getrennte Server-/Client-Bridges kompilieren gegen die tatsächlichen jeweiligen Spielreferenzen; keine Assemblymanipulation, kein IWE-Harmony-Patch. Das SDK/MSBuild fehlt weiterhin.
+
+## Tatsächlich ausgeführte Prozessprüfungen
+
+| Prüfung | Ergebnis und Grenze |
+|---|---|
+| Linuxserver ohne IWE, Originalplattform | Echter Startversuch; Versionslog und Vendor-Mods geladen. Weltstart scheitert an Telnet-Socket Access denied und EOS NameResolutionFailure |
+| Linuxserver ohne IWE, explizit offline | Native Navezgane-Welt erreicht StartGame done, ursprüngliche Generierungs-/Save-Threads gestartet. Informationssocket Access denied; anschließend per SIGINT beendet, kein sauberer Shutdown behauptet |
+| Linuxserver mit IWE, offline, erster Lauf | Nativer Modloader lädt ModInfo 0.1.0, Rolle/Hash/Version geprüft, Core und World Manager initialisiert, GameStartDone erkannt, zwei private Fixtures geladen, reguläres WorldShuttingDown/GameShutdown und Commit 1 beobachtet |
+| Echter Neustart derselben Offline-Testwelt | SESSION_READY restoredRun=1 currentRun=2; regulärer Shutdown speichert Commit 2; Prozess Exitcode 0 |
+| Weiterer echter Neustart | SESSION_READY restoredRun=2 currentRun=3; Commit 3, keine residenten Fixture-Regionen, Prozess Exitcode 0 |
+| Erneuter Test des finalen Serverpakets | restoredRun=3 currentRun=4, Commit 4, regulärer Shutdown und Exitcode 0 |
+| Linuxclient, erste Headless-Probe | Fehlgeschlagen durch Data-Wurzelsymlink im Staging; Mod-DLL-Pfad löste zur ursprünglichen Installation auf. Staging korrigiert, Fehler nicht als Integrationserfolg gewertet |
+| Linuxclient, korrigierte Headless-Probe | Echter Modloader lädt Clientpaket, RuntimeGuard und native Pakettypenentdeckung erfolgreich, Core geladen, GameShutdown erkannt, Exitcode 0 ohne erzwungenen Abbruch |
+| Native Chunk-/Spielerbeobachtung | Lesende Snapshot-Funktion im Server ausgeführt; 0 Chunks und 0 Spieler beobachtet. Kein positiver Streaming-/Mehrspielerbeleg |
+| Client-Verbindung/Versionspaket über Netz | Nicht durchgeführt: Sockets in Sandbox gesperrt |
+| Vulkan/Rendering | Nicht durchgeführt: kein /dev/dri; Probe ausschließlich -nographics |
+| EAC/Windows/16K/32K | Nicht abgenommen |
+
+Alle Saves, SQLite-Dateien, HOME-/XDG-Verzeichnisse, Mods und Logs gehören separaten Stagingumgebungen unter artifacts/integration. Navezgane-Weltvorlagen wurden dafür kopiert. Produktive Spielstände und installierte Game-Assemblies wurden nicht verändert.
+
+## Zusätzliche automatisierte Tests
+
+`bash tools/test-integration-unit.sh` prüft die identische Hosting-/Codec-Implementierung außerhalb des Spiels: begrenzte Versionspayloads und beide Nachrichtenrichtungen, konkurrierende Inbox-Aufnahme mit Kapazitätsgrenze und Framebudget, ungültige Länge/UTF-8/Trunkierung, idempotente Start-/Stop-Tasks, zwei eigene Manager-Leases, SQLite-Wiederherstellung des Laufzählers, Shutdown während laufender Initialisierung, Shutdown vor Weltstart, Openfehler und Savefehler samt Providerfreigabe. Das sind keine simulierten Nachweise eines echten Netzwerktransports.
+
+`tools/run-server-test.sh` verlangt konkrete Logmarker, Exitcode 0 und nicht erzwungenen Shutdown für modifizierte Läufe. Die Maschine-Resultate markieren network_tested=false. `tools/run-client-probe.sh` kennzeichnet Rendering/Vulkan/Netzwerk ausdrücklich als nicht getestet. Paketmanifest, Metadaten-/Hashprüfungen und Bash-/Projekt-XML-Syntaxprüfungen wurden ebenfalls ausgeführt.
+
+## Nachweise und verbleibende Abnahme
+
+Kuratiert und im Projekt gespeichert: Documentation/INTEGRATION_LOG_EXCERPTS.txt und integration-run-results.json. Vollständige lokale Logs: artifacts/integration/baseline/logs, modded/logs und client-load/logs. Server-/Client-Metadaten und Dateivergleich liegen ebenfalls unter Documentation/. Die Roh-IL-Hashvergleiche ersetzen keine semantische Decompilation; tatsächliche genutzte Methoden wurden zusätzlich gegen Mono.Cecil und/oder durch Kompilierung und reale Lifecycle-Aufrufe geprüft.
+
+Meilenstein-2-Kriterien 1–6, 8 und 9 sind für den beschriebenen Offline-/Headless-Umfang belegt. Kriterium 7 ist wegen der nativen Socketfehler nur eingeschränkt belegt. Normaler Serverbetrieb, Clientbeitritt, Versionspaket-Transport, nichtleere Chunkbeobachtung und Rendering bleiben offen. **Meilenstein 2 wird deshalb insgesamt noch nicht als vollständig abgeschlossen bezeichnet.**
+
+Auch die finalen Pakete mit begrenzter Handshake-Inbox wurden erneut in beiden realen Prozessen geladen und regulär beendet. Ihre Paketmanifeste stimmen mit den tatsächlich getesteten Installationen überein. Die abschließende unabhängige SQLite-Leseprüfung bestätigt zwei Regionen, Marker IWE_SESSION_V1:4, gültige SHA256-Payloadprüfsummen und PRAGMA integrity_check=ok (Documentation/persisted-game-session-check.json).

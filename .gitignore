@@ -1,0 +1,7 @@
+artifacts/
+**/bin/
+**/obj/
+*.sqlite*
+*.db*
+*.user
+__pycache__/

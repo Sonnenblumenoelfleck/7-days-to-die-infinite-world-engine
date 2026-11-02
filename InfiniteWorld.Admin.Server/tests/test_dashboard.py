@@ -1,0 +1,82 @@
+import concurrent.futures,copy,io,json,os,pathlib,secrets,sys,tempfile,time,unittest
+sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]))
+from core import *
+from server import Handler
+class Socket:
+ def __init__(self,raw):self.input=io.BytesIO(raw);self.output=io.BytesIO()
+ def makefile(self,*a,**kw):return self.input
+ def sendall(self,data):self.output.write(data)
+class TestDashboard(unittest.TestCase):
+ def setUp(self):
+  self.tmp=tempfile.TemporaryDirectory();self.root=private_dir(pathlib.Path(self.tmp.name)/'bridge');self.state=private_dir(pathlib.Path(self.tmp.name)/'state');self.key=secrets.token_bytes(32);atomic_write(self.root/'shared.key',self.key.hex().encode());self.cfg=DEFAULTS|{'BridgeDirectory':str(self.root),'StateDirectory':str(self.state)};self.audit=Audit(self.state);self.bridge=Bridge(self.cfg,self.audit);self.s=demo_snapshot();self.s.pop('simulation');self.write();self.auth=Auth(self.state)
+ def tearDown(self):self.bridge.close();self.tmp.cleanup()
+ def write(self):atomic_write(self.root/'snapshot.json',sign(self.s,self.key));self.bridge.refresh()
+ def request(self,path,body=None,token=None,csrf=None,origin=True,host='127.0.0.1:8080'):
+  headers=['Host: '+host]
+  if token:headers.append('Cookie: iwe_session='+token)
+  if csrf:headers.append('X-CSRF-Token: '+csrf)
+  raw=b'' if body is None else json.dumps(body).encode()
+  if body is not None:
+   headers+=['Content-Type: application/json','Content-Length: '+str(len(raw))]
+   if origin:headers.append('Origin: http://127.0.0.1:8080')
+  sock=Socket((('GET' if body is None else 'POST')+' '+path+' HTTP/1.0\r\n'+'\r\n'.join(headers)+'\r\n\r\n').encode()+raw)
+  class FakeServer:pass
+  server=FakeServer();server.app={'cfg':self.cfg,'auth':self.auth,'audit':self.audit,'bridge':self.bridge};Handler(sock,('127.0.0.1',1),server);head,data=sock.output.getvalue().split(b'\r\n\r\n',1);return int(head.split()[1]),head,data
+ def test_data_and_int64(self):
+  self.assertTrue(self.bridge.status()['online']);p=self.bridge.players()['players'][2];self.assertEqual(p['globalX'],'9007199254741999');self.assertEqual(self.bridge.world()['regions'][2]['x'],str(9007199254741999//512));self.assertEqual(self.bridge.status()['data']['nativeChunks'],289)
+  for v in (9007199254741999,'9223372036854775808','-9223372036854775809','01'):self.assertRaises(ValueError,exact_coordinate,v)
+ def test_position_disconnect_shutdown_restart(self):
+  self.s['players'][0]['globalX']='1025';self.s['players'][0]['regionX']='2';self.write();self.assertEqual(self.bridge.players()['players'][0]['regionX'],'2');self.s['players']=[];self.write();self.assertEqual(self.bridge.players()['players'],[]);self.s['online']=False;self.write();self.assertFalse(self.bridge.online());self.s['instance']='e'*32;self.s['online']=True;self.write();self.assertTrue(self.bridge.online())
+ def test_bad_signature_and_reconnect(self):
+  atomic_write(self.root/'snapshot.json',sign(self.s,b'x'*32));self.bridge.refresh();self.assertFalse(self.bridge.online());self.write();self.assertTrue(self.bridge.online());self.s['utcMs']=now_ms()-6000;self.write();self.assertFalse(self.bridge.online())
+ def test_permissions_are_queued_not_claimed(self):
+  p=self.s['players'][0];r=self.bridge.submit({'action':'set_permission','target':p['platformId'],'entityId':p['entityId'],'permissionLevel':0,'confirmed':True});command=verify(private_read(self.root/('request-'+r['id']+'.json')),self.key);self.assertEqual(command['permissionLevel'],0);self.assertEqual(self.bridge.result(r['id'])['status'],'pending')
+  atomic_write(self.root/('result-'+r['id']+'.json'),sign({'id':r['id'],'instance':self.s['instance'],'status':'simulated_verified','success':True},self.key));self.assertTrue(self.bridge.result(r['id'])['success'])
+  for level in (0,1000):
+   result=self.bridge.submit({'action':'set_permission','target':p['platformId'],'permissionLevel':level,'confirmed':True});self.assertEqual(result['status'],'queued')
+ def test_invalid_actions(self):
+  base={'action':'set_permission','target':'Steam_123','permissionLevel':0,'confirmed':True}
+  for change in ({'target':'Steam_1;quit'},{'permissionLevel':-1},{'permissionLevel':True},{'permissionLevel':1001},{'confirmed':False},{'action':'shell'},{'entityId':-1},{'entityId':888}):
+   with self.assertRaises(Problem):self.bridge.submit(base|change)
+  self.s['online']=False;self.write()
+  with self.assertRaises(Problem):self.bridge.submit(base)
+ def test_concurrent_snapshots(self):
+  with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+   rows=list(pool.map(lambda _: (self.bridge.refresh(),self.bridge.status(),self.bridge.players()),range(100)))
+  self.assertEqual(len(rows),100);self.assertLessEqual(len(self.bridge.logs),1000)
+ def test_auth_http_csrf_and_host(self):
+  self.auth.set_password('correct horse battery staple')
+  self.assertEqual(self.request('/api/status')[0],401)
+  self.assertEqual(self.request('/api/login',{'password':'wrong'})[0],401)
+  code,head,raw=self.request('/api/login',{'password':'correct horse battery staple'});self.assertEqual(code,200);self.assertIn(b'HttpOnly; SameSite=Strict',head);token=head.split(b'iwe_session=')[1].split(b';')[0].decode();csrf=json.loads(raw)['csrf']
+  self.assertEqual(self.request('/api/status',token=token)[0],200)
+  self.assertEqual(self.request('/api/logout',{},token=token)[0],403)
+  self.assertEqual(self.request('/api/logout',{},token=token,csrf=csrf,origin=False)[0],403)
+  self.assertEqual(self.request('/api/status',token=token,host='evil.example')[0],403)
+  self.assertEqual(self.request('/api/logout',{},token=token,csrf=csrf)[0],200)
+  self.assertEqual(self.request('/api/status',token=token)[0],401)
+  self.assertNotIn('correct horse', (self.state/'audit.jsonl').read_text())
+ def test_rate_limit(self):
+  self.auth.set_password('correct horse battery staple')
+  for _ in range(5):
+   with self.assertRaises(Problem):self.auth.login('incorrect')
+  with self.assertRaises(Problem) as c:self.auth.login('correct horse battery staple')
+  self.assertEqual(c.exception.status,429)
+ def test_private_files(self):
+  os.chmod(self.root/'snapshot.json',0o644);self.bridge.refresh();self.assertFalse(self.bridge.online());os.chmod(self.root/'snapshot.json',0o600)
+  path=self.root/'link';path.symlink_to(self.root/'snapshot.json');self.assertRaises(OSError,private_read,path)
+ def test_export_redaction(self):
+  self.s['logs'][0]['message']='password=hidden token="secret" Authorization: Bearer abc Steam_123';self.write();raw=json.dumps(diagnostic_export(self.bridge));self.assertNotIn('hidden',raw);self.assertNotIn('Bearer abc',raw);self.assertNotIn('Steam_123',raw)
+  for text in ('password="words with spaces"', '"Authorization": "Bearer xyz"'):
+   clean=redact_text(text);self.assertNotIn('words',clean);self.assertNotIn('xyz',clean)
+ def test_demo_explicit_readonly(self):
+  b=Bridge(self.cfg|{'DemoMode':True},self.audit);b.refresh();self.assertTrue(b.status()['simulation']);self.assertTrue(b.online())
+  with self.assertRaises(Problem):b.submit({'action':'set_permission','target':'Steam_123','permissionLevel':0,'confirmed':True})
+ def test_history_bounds_and_log_dedup(self):
+  self.bridge.refresh();self.bridge.refresh();self.assertEqual(len(self.bridge.logs),1)
+  for i in range(2200):
+   self.s['logs']=[{'id':str(i),'utcMs':now_ms(),'message':'captureMs=2','level':'INFO','component':'TEST'}];self.bridge._accept(self.s)
+  self.assertLessEqual(len(self.bridge.metrics['captureMs']),2048);self.assertLessEqual(len(self.bridge.logs),1000)
+ def test_static_and_no_arbitrary_path(self):
+  self.assertEqual(self.request('/')[0],200);self.assertEqual(self.request('/../core.py')[0],401)
+if __name__=='__main__':unittest.main()

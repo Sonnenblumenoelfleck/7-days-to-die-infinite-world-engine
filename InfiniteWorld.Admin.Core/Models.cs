@@ -1,0 +1,138 @@
+using System.Runtime.Serialization;
+namespace InfiniteWorld.Admin.Core
+{
+    [DataContract] public sealed class Snapshot
+    {
+        [DataMember(Name="regionSize")] public int RegionSize;
+        [DataMember(Name="chunkSize")] public int ChunkSize;
+        [DataMember(Name="schema")] public int Schema;
+        [DataMember(Name="instance")] public string Instance;
+        [DataMember(Name="utcMs")] public long UtcMs;
+        [DataMember(Name="online")] public bool Online;
+        [DataMember(Name="phase")] public string Phase;
+        [DataMember(Name="pid")] public int Pid;
+        [DataMember(Name="serverName")] public string ServerName;
+        [DataMember(Name="world")] public string World;
+        [DataMember(Name="seed")] public string Seed;
+        [DataMember(Name="gameVersion")] public string GameVersion;
+        [DataMember(Name="iweVersion")] public string IweVersion;
+        [DataMember(Name="uptimeSeconds")] public double? UptimeSeconds;
+        [DataMember(Name="cpuPercent")] public double? CpuPercent;
+        [DataMember(Name="ramBytes")] public long? RamBytes;
+        [DataMember(Name="managedBytes")] public long? ManagedBytes;
+        [DataMember(Name="gcCollections")] public int[] GcCollections;
+        [DataMember(Name="tickRate")] public double? TickRate;
+        [DataMember(Name="maxPlayers")] public int MaxPlayers;
+        [DataMember(Name="players")] public Player[] Players;
+        [DataMember(Name="admins")] public Administrator[] Admins;
+        [DataMember(Name="regions")] public Region[] Regions;
+        [DataMember(Name="chunks")] public ChunkPoint[] Chunks;
+        [DataMember(Name="nativeChunks")] public int? NativeChunks;
+        [DataMember(Name="observedAdded")] public int? ObservedAdded;
+        [DataMember(Name="observedRemoved")] public int? ObservedRemoved;
+        [DataMember(Name="chunksUtcMs")] public long? ChunksUtcMs;
+        [DataMember(Name="chunkMapTruncated")] public bool ChunkMapTruncated;
+        [DataMember(Name="pendingLoads")] public int? PendingLoads;
+        [DataMember(Name="pendingUnloads")] public int? PendingUnloads;
+        [DataMember(Name="references")] public int? References;
+        [DataMember(Name="backgroundState")] public string BackgroundState;
+        [DataMember(Name="persistenceState")] public string PersistenceState;
+        [DataMember(Name="lastSaveUtcMs")] public long? LastSaveUtcMs;
+        [DataMember(Name="failedOperations")] public long FailedOperations;
+        [DataMember(Name="logs")] public LogEntry[] Logs;
+    }
+    [DataContract] public sealed class Player
+    {
+        [DataMember(Name="name")] public string Name;
+        [DataMember(Name="platformId")] public string PlatformId;
+        [DataMember(Name="crossplatformId")] public string CrossplatformId;
+        [DataMember(Name="entityId")] public int EntityId;
+        [DataMember(Name="clientNumber")] public int ClientNumber;
+        [DataMember(Name="connected")] public bool Connected;
+        [DataMember(Name="connectionState")] public string ConnectionState;
+        [DataMember(Name="joinedUtcMs")] public long? JoinedUtcMs;
+        [DataMember(Name="ping")] public int? Ping;
+        [DataMember(Name="x")] public string X;
+        [DataMember(Name="y")] public string Y;
+        [DataMember(Name="z")] public string Z;
+        [DataMember(Name="globalX")] public string GlobalX;
+        [DataMember(Name="globalZ")] public string GlobalZ;
+        [DataMember(Name="regionX")] public string RegionX;
+        [DataMember(Name="regionZ")] public string RegionZ;
+        [DataMember(Name="chunkX")] public string ChunkX;
+        [DataMember(Name="chunkZ")] public string ChunkZ;
+        [DataMember(Name="localUnityPosition")] public string LocalUnityPosition;
+        [DataMember(Name="permissionLevel")] public int? PermissionLevel;
+        [DataMember(Name="isAdmin")] public bool? IsAdmin;
+    }
+    [DataContract] public sealed class Administrator
+    {
+        [DataMember(Name="name")] public string Name;
+        [DataMember(Name="platformId")] public string PlatformId;
+        [DataMember(Name="directLevel")] public int DirectLevel;
+    }
+    [DataContract] public sealed class Region
+    {
+        [DataMember(Name="x")] public string X;
+        [DataMember(Name="z")] public string Z;
+        [DataMember(Name="state")] public string State;
+        [DataMember(Name="references")] public int References;
+        [DataMember(Name="nativeChunks")] public int? NativeChunks;
+        [DataMember(Name="players")] public int? Players;
+        [DataMember(Name="generated")] public bool Generated;
+        [DataMember(Name="prepared")] public bool Prepared;
+        [DataMember(Name="saved")] public bool Saved;
+        [DataMember(Name="unloading")] public bool Unloading;
+        [DataMember(Name="dataKind")] public string DataKind;
+    }
+    [DataContract] public sealed class ChunkPoint
+    {
+        [DataMember(Name="x")] public string X;
+        [DataMember(Name="z")] public string Z;
+    }
+    [DataContract] public sealed class LogEntry
+    {
+        [DataMember(Name="id")] public string Id;
+        [DataMember(Name="utcMs")] public long UtcMs;
+        [DataMember(Name="level")] public string Level;
+        [DataMember(Name="component")] public string Component;
+        [DataMember(Name="message")] public string Message;
+    }
+    [DataContract] public sealed class Command
+    {
+        [DataMember(Name="id")] public string Id;
+        [DataMember(Name="instance")] public string Instance;
+        [DataMember(Name="issuedUtcMs")] public long IssuedUtcMs;
+        [DataMember(Name="expiresUtcMs")] public long ExpiresUtcMs;
+        [DataMember(Name="actor")] public string Actor;
+        [DataMember(Name="action")] public string Action;
+        [DataMember(Name="target")] public string Target;
+        [DataMember(Name="entityId")] public int? EntityId;
+        [DataMember(Name="permissionLevel")] public int? PermissionLevel;
+        [DataMember(Name="confirmed")] public bool Confirmed;
+        [DataMember(Name="acknowledgeLastAdmin")] public bool AcknowledgeLastAdmin;
+    }
+    [DataContract] public sealed class CommandResult
+    {
+        [DataMember(Name="id")] public string Id;
+        [DataMember(Name="instance")] public string Instance;
+        [DataMember(Name="utcMs")] public long UtcMs;
+        [DataMember(Name="success")] public bool Success;
+        [DataMember(Name="status")] public string Status;
+        [DataMember(Name="message")] public string Message;
+        [DataMember(Name="effectiveLevel")] public int? EffectiveLevel;
+        [DataMember(Name="directLevel")] public int? DirectLevel;
+        [DataMember(Name="persisted")] public bool? Persisted;
+    }
+    [DataContract] public sealed class Envelope
+    {
+        [DataMember(Name="body")] public string Body;
+        [DataMember(Name="mac")] public string Mac;
+    }
+    [DataContract] public sealed class BridgeConfiguration
+    {
+        [DataMember(Name="enabled")] public bool Enabled;
+        [DataMember(Name="playerUpdateIntervalMs")] public int PlayerUpdateIntervalMs;
+        [DataMember(Name="worldUpdateIntervalMs")] public int WorldUpdateIntervalMs;
+    }
+}

@@ -1,0 +1,164 @@
+# Infinite World Engine Server Dashboard
+
+Zielversion: **7 Days to Die V3.4.0 b9**, Linux Dedicated Server, Unity 2022.3.62f2. Das Dashboard ist ein separater Python-3-Prozess mit Vanilla-JavaScript-Oberfläche. Keine Unity-Fenster, HTTP-Listener im Spiel, Cloud-Dienste, npm-Pakete oder zusätzlichen Harmony-Patches. Python 3.9 oder neuer erforderlich; geprüft mit Python 3.14.4 und Mono.
+
+## Installation und Start unter Ubuntu
+
+Im Repository:
+
+```bash
+bash tools/build.sh
+bash tools/build-mods.sh
+bash tools/test-dashboard.sh
+bash tools/start-dashboard.sh --set-password
+```
+
+Das Passwort wird verdeckt abgefragt (mindestens 14 Zeichen). Keine Zugangsdaten als Kommandozeilenargumente. Das fertig gebaute Serverpaket liegt in `artifacts/mods/server/InfiniteWorldEngine/`. Den Server regulär stoppen, die bisherige Mod separat sichern/verschieben und das neue Paket über den bestehenden Installer installieren:
+
+```bash
+bash tools/install-mod.sh server /home/caitlin/7dtd-development/server
+```
+
+Der Installer verweigert das Überschreiben einer bestehenden Mod. Keine produktiven Spielstände für die Abnahme verwenden. Nach dem Serverstart nennt `ADMIN_BRIDGE_READY directory=...` den tatsächlich verwendeten IPC-Pfad unter dem **UserDataFolder** des Servers. Diesen Pfad in `config/dashboard.json` als `BridgeDirectory` eintragen oder beim Start übergeben:
+
+```bash
+bash tools/start-dashboard.sh --bridge-directory /ABSOLUTER/UserDataFolder/IWE/Admin
+```
+
+Im Browser **http://127.0.0.1:8080** öffnen und mit dem Dashboard-Passwort anmelden. Server und Dashboard müssen zunächst unter demselben Ubuntu-Benutzer laufen. Der Spielclient benötigt kein zusätzliches Dashboard-Paket. Der vorhandene Client-Mod und der IWE-Spielhandshake bleiben bestehen. EAC-Kompatibilität wird nicht vorausgesetzt.
+
+Eine ausdrücklich simulierte, schreibgeschützte Vorschau ist möglich:
+
+```bash
+bash tools/start-dashboard.sh --demo
+```
+
+Die Vorschau ist dauerhaft als DEMO gekennzeichnet. Sie beweist keine Serverintegration.
+
+## Konfiguration
+
+`config/dashboard.json`, Abschnitt `Dashboard`:
+
+| Feld | Bedeutung |
+| --- | --- |
+| Enabled | Managementprozess aktivieren |
+| BindAddress | Ausschließlich `127.0.0.1` zulässig |
+| Port | Standard 8080; 1024–65535 |
+| BridgeDirectory | Exakter Pfad aus `ADMIN_BRIDGE_READY`; Beispielpfad anpassen |
+| StateDirectory | Privater Passwort-/Audit-Speicher; relativ zum Repository bei Startskript |
+| PlayerUpdateIntervalMs | GUI-Spielerabfrage; 250–5000 ms |
+| WorldUpdateIntervalMs | GUI-Weltabfrage; 1000–10000 ms |
+| MetricsHistorySeconds | Zeitfenster 30–3600 s, standardmäßig 600; zusätzlich 2048 Samples pro Serie |
+| DemoMode | Explizite Simulation ohne Schreibaktionen |
+
+Die native Erfassung wird separat in der installierten `Mods/InfiniteWorldEngine/IWE.Admin.json` eingestellt: `enabled`, `playerUpdateIntervalMs` (Standard 500), `worldUpdateIntervalMs` (Standard 2000). Mod-Einstellungen beim gestoppten Server ändern. Die GUI kann nicht schneller frische Werte erhalten als der Mod sie veröffentlicht. Systemmetriken werden alle drei Sekunden gemessen. Native Chunkbeobachtung behält ihren bestehenden eigenen Takt. Keine zusätzlichen Chunk-Scans je Browser.
+
+## Architektur und Threads
+
+- `InfiniteWorld.Admin.Core`: C#-DTOs, signiertes Protokoll, Validierung, begrenzte Queue, XML-Nachprüfung; keine Spieleabhängigkeit.
+- `InfiniteWorld.Bridge.Server/GameAdmin.cs`: einmalige Snapshots und native Aktionen ausschließlich auf `ModEvents.UnityUpdate`; öffentliche Admin- und Player-Lifecycle-Schnittstellen der geprüften Installation.
+- `InfiniteWorld.Admin.Server/core.py`: unabhängiger Snapshot-Reader alle 250 ms, Authentifizierung, begrenzte Historie, Audit.
+- `InfiniteWorld.Admin.Server/server.py`: lokale HTTP-API und statische Dateien aus `web/`; maximal 16 parallele Requests, kein Shell-Zugang.
+
+Der Mod serialisiert und veröffentlicht Snapshots auf einem Hintergrundworker; dieser greift auf keine Unity-Objekte zu. HTTP-Threads lesen den gemeinsamen Snapshot-Cache. Eingehende Aktionen werden signiert in private Dateien geschrieben, auf dem Worker validiert und auf dem Hauptthread in einer Queue mit maximal 32 Einträgen abgearbeitet (maximal zwei pro Update). Neustart-Instanzkennung, kurze Gültigkeit, eindeutige IDs und Replay-Schutz verhindern alte Befehle nach Neustarts. Unbestätigte Aktionen werden nicht automatisch wiederholt. Dateien werden atomar per POSIX rename veröffentlicht; dieses IPC ist ein flüchtiger Transport, keine zusätzliche Weltpersistenz und kein garantiert absturzfestes Command-Journal.
+
+Das Beenden des Dashboards beendet weder den Mod noch den Server. Der Mod öffnet keine zusätzlichen Sockets. Fehlende/ungültige oder mehr als fünf Sekunden alte Heartbeats führen zu **Offline**; die letzten Werte bleiben als veraltet erkennbar. Nach Serverneustart setzt eine neue Instanz die Historie zurück.
+
+## Daten und Grenzen
+
+Die sieben Ansichten enthalten Übersicht, Spieler, Welt/Regionen, Chunks, Performance, Logs und Einstellungen. Admin- und Spielerdaten stammen aus der nativen Verwaltung, logische Regionen aus `WorldManager.Inspect()` und dem vorhandenen `NativeRegionTracker`. Regionen sind derzeit **logische Testdaten**, keine neu bereitgestellten Terrainchunks. Native Chunkdeltas sind beobachtete Snapshot-Differenzen, keine lückenlosen Ladeereignisse oder Ladezeitmessungen.
+
+Globale X/Z-, Regions- und Chunkkoordinaten sind exakte Int64-Dezimalstrings. Native Spielerpositionen X/Y/Z werden als Float-Roundtrip-Strings angezeigt; globale X/Z sind aktuell die native Blockposition ohne IWE-Origin-Versatz. Lokale Unity-Positionen bleiben nicht verfügbar. Die Karte bildet BigInt-Differenzen relativ zum Fokus ab; weit entfernte Regionen werden außerhalb des Sichtfensters übersprungen. Spieler können einzeln fokussiert werden. Kartendaten sind auf 4096 native Chunks begrenzt; Kürzung wird angezeigt. Die direkte Admin-Tabelle zeigt maximal 2048 Einträge; die native Rechteprüfung berücksichtigt weiterhin die vollständige Verwaltung. Eine Region umfasst aktuell 512 Blöcke, ein Chunk 16; Größen werden im Snapshot mitgeliefert.
+
+CPU (auf Prozessorkerne normiert), Working Set, Managed Memory und GC-Zähler werden gemessen, nicht geschätzt. Tickrate und echte native Lade-/Entladezeiten sind nicht verfügbar. `captureMs`, `nativeScanMs`, `reconcileMs`, `logicalPrepareMs` und `logicalReleaseMs` stammen aus vorhandenen IWE-Diagnosen. Aktuell, Mittelwert, P95 und Maximum beziehen sich auf das begrenzte Beobachtungsfenster seit Dashboardstart. Logring: 1000 Einträge; IWE-Logquelle im Mod: 256 Einträge. Kein unbegrenztes History-Wachstum.
+
+Der Logviewer zeigt **IWE-Diagnosen**, keine vollständigen Steam-/EOS-Authentifizierungslogs oder beliebige Serverdateien. Diagnoseexport filtert bekannte Geheimnisfelder, Bearer/JWT und Plattform-IDs; keine rohen Auth-Logs, Cookies oder Bridge-Schlüssel. Die Filter ersetzen keine Prüfung vor Veröffentlichung eigener zusätzlicher Logtexte.
+
+## Native Administratorrechte
+
+Verifiziert gegen die tatsächliche `Assembly-CSharp.dll` des Servers V3.4.0 b9, SHA256 `36d6f6e85b9a53bb0f84951106beed9201bee26e10fff6cb37da4707e32cfb43` (Cecil-Metadaten und IL):
+
+| Schnittstelle | Verwendung |
+| --- | --- |
+| `GameManager.Instance.adminTools` | Originale `AdminTools`-Instanz |
+| `AdminTools.Users` | Originale `AdminUsers`-Verwaltung |
+| `AdminUsers.AddUser(string, PlatformUserIdentifierAbs, int)` | Direkten Eintrag setzen; ruft natives Save auf |
+| `AdminUsers.RemoveUser(PlatformUserIdentifierAbs, bool)` | Direkte Einträge entfernen |
+| `AdminTools.Save()` / `GetFullPath()` | Native Speicherung / anschließende schreibgeschützte XML-Prüfung |
+| `AdminUsers.GetUsers()` / `GetGroups()` | Live-Dictionaries; Zugriff unter `lock(adminTools)` |
+| `AdminUsers.GetUserPermissionLevel(ClientInfo)` | Effektive Rechte inklusive Plattform-, Crossplattform- und Gruppenrechten |
+| `PlatformUserIdentifierAbs.TryFromCombinedString(...)` | Kanonische Plattform-ID validieren |
+| `GameUtils.KickPlayerForClientInfo(ClientInfo, KickPlayerData)` | Native Kick-Anforderung mit `ManualKick` |
+
+Level 0 ist Volladministrator; Level 1000 entfernt direkte Einträge. Die GUI erlaubt Zwischenlevel 0–1000. Für verbundene Spieler werden beide nativen Plattformidentitäten berücksichtigt; stärker berechtigende Gruppen verhindern eine scheinbare Herabstufung. Nach der Mutation wird die effektive Berechtigung erneut abgefragt. Zusätzlich wird die vom nativen Save geschriebene XML schreibgeschützt mit deaktivierter DTD geprüft, da `AdminTools.Save()` Fehler intern abfangen kann. IWE schreibt die XML **nicht selbst**. Ein Fehler nach Mutation kann bereits veränderte Rechte bedeuten; keine automatische Wiederholung oder vermeintlich garantierte Rücknahme.
+
+Offline-Einträge melden ausschließlich `direct_entry_verified`: direkter Eintrag und Datei geprüft, effektive Gruppen-/Crossplattformrechte nicht nachgewiesen. Für verbundene Spieler ist `effective_verified` erst nach zusätzlicher nativer Prüfung vorgesehen. Das Entfernen des letzten bekannten direkten Level-0-Eintrags erfordert eine zusätzliche ausdrückliche Wiederherstellungsbestätigung. Dashboard-Authentifizierung ist ein eigener lokaler Operatorzugang, keine parallele Spiel-Adminliste.
+
+Kick meldet `requested`; erst der beobachtete Disconnect belegt die Wirkung. Ban, Unban und Teleport sind noch nicht integriert und sichtbar gesperrt. Keine frei eingegebenen Konsolen-/Shell-Befehle.
+
+### Wiederherstellung
+
+Bei Spielrechteverlust die **lokale originale Serverkonsole** verwenden: zunächst `help admin`, dann den nativen `admin add`-Befehl für die gewünschte kanonische Plattform-ID mit Level 0. Alternativ Server regulär stoppen, native `serveradmin.xml` sichern und erst dann korrigieren. Niemals während des Betriebs XML extern überschreiben. Dashboard-Passwort separat über `bash tools/start-dashboard.sh --set-password` zurücksetzen und Dashboard neu starten.
+
+## Sicherheitskonzept
+
+Loopback-Bindung und Host-Allowlist schützen gegen unbeabsichtigte Veröffentlichung/DNS-Rebinding. Same-Origin-POST, JSON-Content-Type, CSRF-Token und serverseitige Sessionprüfung schützen Schreibzugriffe. Sitzungscookie: HttpOnly, SameSite=Strict, feste Lebensdauer eine Stunde, maximal 16 Sessions. Passwort: PBKDF2-HMAC-SHA256, 600000 Iterationen, individueller Salt; kein Klartext in Dateien/Logs. Maximal fünf fehlgeschlagene Anmeldungen pro Minute. Keine CORS-Freigabe. CSP ohne externe/Inline-Skripte, Frame-Verbot, no-store und nosniff. HTTP ist lokal unverschlüsselt, das Cookie deshalb ohne Secure-Flag; kein öffentliches Deployment.
+
+IPC-Verzeichnis 0700, Schlüssel/Snapshots/Befehle/Ergebnisse 0600, HMAC-SHA256, Größenlimit 2 MiB, symlinkgeschützte Lesezugriffe im Python-Prozess. Lokale Prozesse mit demselben Unix-Benutzer gelten als vertrauenswürdig: sie können wie der Serverbetreiber Schlüssel und Spielstände lesen. Dashboard-Passwortschutz isoliert diese Prozesse nicht. Auditdateien rotieren bei etwa 1 MiB (aktuelle Datei plus zwei Archive); sie sind Diagnoseprotokolle und nicht manipulationssichere externe Auditarchive.
+
+VPN oder Reverse Proxy sind später möglich, derzeit wird ausschließlich die exakte lokale Host-/Origin-Kombination akzeptiert. Am einfachsten lokal oder über einen SSH/VPN-Tunnel mit identischer Loopback-URL arbeiten. Direkte fremde Proxy-Hostnamen benötigen eine bewusste Erweiterung der Allowlist und TLS-/Cookie-Konfiguration; das ist noch nicht implementiert.
+
+## API
+
+Alle Datenrouten erfordern Anmeldung. Keine Query-Tokens.
+
+| Methode / Pfad | Inhalt |
+| --- | --- |
+| POST `/api/login` | `{ "password": "..." }`; setzt Sessioncookie, liefert CSRF |
+| GET `/api/session` | CSRF und nicht geheime Anzeigeeinstellungen |
+| POST `/api/logout` | Session invalidieren |
+| GET `/api/status` | Status, Metrikaggregate und begrenzte Zeitreihen, verfügbare Aktionen |
+| GET `/api/players` | Native Spieler und direkte Admin-Einträge |
+| GET `/api/world` | Logische Regionen, native Chunkkarte, Kürzungsflag |
+| GET `/api/logs` | Begrenzter bereinigter IWE-Logring |
+| GET `/api/diagnostics` | Bereinigter Diagnoseexport |
+| POST `/api/actions` | Validierte, bestätigte Aktion; HTTP 202 und Command-ID |
+| GET `/api/actions/{id}` | Native Bestätigung, Ablehnung oder unbestätigter Ablauf |
+
+POST erfordert `Origin: http://127.0.0.1:PORT`, JSON und nach Login `X-CSRF-Token`. Aktion: `action` = `set_permission` oder `kick`, `target` = kanonische Plattform-ID, `entityId` = erwartete aktuelle Entity-ID für Online-Spieler, `permissionLevel` = 0–1000 bei Rechteänderung, `confirmed: true`, optional `acknowledgeLastAdmin: true`. Keine Shell- oder Konsolenstrings. Fehlende/alte Verbindung: 409, Auth: 401, CSRF/Origin/Host: 403, Eingaben: 400, Queue/Rate: 429. Netzwerkfehler nach Versand bedeutet unbekanntes Ergebnis, nicht sicher fehlgeschlagene Mutation.
+
+## Automatisierte und echte Tests
+
+```bash
+bash tools/build.sh
+bash tools/test-integration-unit.sh
+bash tools/test-milestone3.sh
+bash tools/test-dashboard.sh
+```
+
+Dashboardtests: C#-Protokoll/Queue/HMAC/Int64/XML/Dispatchthread sowie Python-API mit In-Memory-HTTP-Transport, Auth, CSRF, Sessionende, ungültigen Aktionen, Disconnect/Restart/Reconnect, Dateirechten, Parallelität, Historylimits und expliziter Simulation. Diese Tests simulieren keine nachgewiesenen echten Multiplayerrechte. JavaScript-Syntaxcheck ersetzt keinen Browsertest.
+
+Reproduzierbarer **echter Offline-Servertest**, nur neue markierte Testverzeichnisse:
+
+```bash
+bash tools/build-mods.sh
+bash tools/stage-test-runtime.sh /home/caitlin/7dtd-development/server artifacts/integration/dashboard-live-check
+bash tools/install-mod.sh server artifacts/integration/dashboard-live-check/runtime
+python3 tools/test-dashboard-native.py artifacts/integration/dashboard-live-check first
+python3 tools/test-dashboard-native.py artifacts/integration/dashboard-live-check restart
+```
+
+Das Skript startet den originalen Unity-Server ohne Netzwerk, prüft signierte echte Snapshots, vergibt/entfernt native direkte Rechte der ausschließlich für den Test verwendeten Offline-ID `Steam_76561198000000000`, verifiziert die native Datei und den regulären Shutdown. Ergebnisse unter `logs/*-bridge.json` und `*-result.json`. Dies beweist keine Authentifizierung oder effektiven Rechte eines verbundenen Spielers.
+
+### Noch erforderliche Live-Abnahme außerhalb der Sandbox
+
+1. Separate Testwelt normal mit aktualisiertem Server-Mod starten; Dashboard am tatsächlich geloggten Bridge-Pfad starten. Im Browser anmelden, zwei Fenster und schmale Ansicht prüfen.
+2. Originalclient verbinden. Namen/Entity/Plattform-ID, Ping und Positionen mit Serverdiagnose abgleichen. Regionswechsel und native Chunkdeltas beobachten; Karte verschieben/zoomen und Spielerfokus prüfen.
+3. Über Dashboard Level 0 vergeben, `effective_verified` und native Konsole/Rechtewirkung prüfen. Level ändern, dann 1000: native effektive Rechte und tatsächlichen Entzug erneut prüfen. Zweite Crossplattform-ID und Gruppenmitgliedschaft gezielt testen; falscher Entity-ID-/Disconnect-Fall muss abgewiesen werden.
+4. Letzten direkten Volladmin ohne Wiederherstellungsbestätigung entfernen: muss abgelehnt werden. Mit gesichertem lokalen Konsolenzugang Wiederherstellung prüfen.
+5. Kick bestätigen und echten Disconnect nachweisen. Nicht unterstützte Aktionen bleiben gesperrt.
+6. Dashboardprozess beenden: Spiel muss weiterlaufen. Dashboard neu starten/anmelden; aktuelle Daten müssen wieder erscheinen. Server stoppen/neustarten: Offline/Online, neue Instanz und persistierte native Rechte/IWE-SQLite prüfen.
+7. Nicht angemeldet Daten/Aktionen ablehnen; falscher CSRF/Origin ablehnen. Diagnoseexport auf Geheimnisse prüfen. Ein Beispiel für Auth-/CSRF-Tests ist in `tests/test_dashboard.py` enthalten.
+8. Vanilla-/IWE-Lauf unter identischen Spielern/Bewegungen messen, bevor eine Performanceverbesserung behauptet wird.
+
+**Abnahmestatus:** Implementiert und offline/protokollseitig geprüft. Browser-/HTTP-Socketbetrieb und effektive Online-Rechteänderungen sind in dieser Sandbox nicht nachgewiesen; der Dashboard-Meilenstein ist daher noch nicht vollständig abgeschlossen.

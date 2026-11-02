@@ -20,3 +20,7 @@ Vor jeder zukünftigen Patchimplementierung sind Zielhash auf Server und Client,
 ## Meilenstein 3
 
 Weiterhin **0 IWE-Patches**. Neue Snapshot-/Lease-/Regions-/Testkomponenten arbeiten ohne native Methodenänderung. GetWorldExtent und IsPositionInBounds wurden im konkreten IL untersucht, aber wegen endlicher Terrain-/Biome-/Clientdaten nicht pauschal erweitert. Keine Transformverschiebung. Für Navezgane ist die Sonderprüfung ±2900 zusätzlich zum RAW-Extent ±3072 dokumentiert. Der isolierte Höhenfeldtest ist keine Patch-Freigabe.
+
+## Dashboard
+
+Auch das Server Dashboard benötigt **keinen IWE-Harmony-Patch**. Erfassung und Command-Dispatch verwenden das verifizierte `ModEvents.UnityUpdate`; Rechteverwaltung und Kick benutzen native öffentliche APIs der V3.4.0-b9-Serverassembly. Es gibt keine zusätzlichen Patchziele oder Assemblymanipulationen. Methoden und Prüfrisiken: [DASHBOARD.md](DASHBOARD.md).

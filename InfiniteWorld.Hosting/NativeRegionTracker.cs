@@ -34,6 +34,9 @@ namespace InfiniteWorld.Hosting
         private long lastSequence=long.MinValue;
         private bool stopping;
         private volatile NativeLinkStatistics statistics=new NativeLinkStatistics(0,0,0,0,0,0);
+        private volatile RegionInterest[] interests=new RegionInterest[0];
+        public RegionInterest[] InspectInterests(){return (RegionInterest[])interests.Clone();}
+        public string BackgroundState{get{lock(gate)return stopping?"stopping":worker!=null && !worker.IsCompleted?"working":"idle";}}
         public NativeLinkStatistics Statistics{get{return statistics;}}
         public NativeRegionTracker(WorldManager manager,WorldConfiguration configuration,IWorldEvents events,IWorldLog log,Action<string> info)
         {
@@ -95,6 +98,7 @@ namespace InfiniteWorld.Hosting
             {RegionCoordinate now;if(!players.TryGetValue(player.Key,out now) || !now.Equals(player.Value))Publish(WorldEventKind.PlayerLeftRegion,player.Value,null,player.Key);}
             foreach(var player in players)
             {RegionCoordinate before;if(!previousPlayers.TryGetValue(player.Key,out before) || !before.Equals(player.Value))Publish(WorldEventKind.PlayerEnteredRegion,player.Value,null,player.Key);}
+            var rows=new List<RegionInterest>();foreach(var pair in wanted)rows.Add(new RegionInterest(pair.Key,pair.Value.Chunks,pair.Value.Players));interests=rows.ToArray();
             previousChunks=chunks;previousPlayers=players;watch.Stop();
             statistics=new NativeLinkStatistics(chunks.Count,players.Count,links.Count,added,removed,watch.Elapsed.TotalMilliseconds);
             info("NATIVE_REGION_LINK chunks="+chunks.Count+" players="+players.Count+" regions="+links.Count+" added="+added+" removed="+removed+" reconcileMs="+watch.Elapsed.TotalMilliseconds.ToString("F3",System.Globalization.CultureInfo.InvariantCulture));
@@ -122,7 +126,7 @@ namespace InfiniteWorld.Hosting
                     var errors=new List<Exception>();
                     foreach(var region in new List<RegionCoordinate>(links.Keys))try{await Release(region).ConfigureAwait(false);}catch(Exception ex){errors.Add(ex);}
                     if(errors.Count!=0)throw new AggregateException("Native region link save failed.",errors);
-                    statistics=new NativeLinkStatistics(0,0,0,0,0,0);info("NATIVE_REGION_LINK_STOPPED");
+                    interests=new RegionInterest[0];statistics=new NativeLinkStatistics(0,0,0,0,0,0);info("NATIVE_REGION_LINK_STOPPED");
                 });
             }
         }

@@ -1,10 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <Import Project="../tools/GameReferences.props" />
   <ItemGroup>
+    <ProjectReference Include="../InfiniteWorld.Admin.Core/InfiniteWorld.Admin.Core.csproj" />
+    <ProjectReference Include="../InfiniteWorld.Server/InfiniteWorld.Server.csproj" />
     <ProjectReference Include="../InfiniteWorld.Core/InfiniteWorld.Core.csproj" />
     <ProjectReference Include="../InfiniteWorld.Hosting/InfiniteWorld.Hosting.csproj" />
     <ProjectReference Include="../InfiniteWorld.Persistence/InfiniteWorld.Persistence.csproj" />
     <ProjectReference Include="../InfiniteWorld.Bridge/InfiniteWorld.Bridge.csproj" />
+    <Reference Include="System.Xml"><HintPath>$(GameManagedDirectory)/System.Xml.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="System.Runtime.Serialization"><HintPath>$(GameManagedDirectory)/System.Runtime.Serialization.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Mono.Data.Sqlite"><HintPath>$(SqliteProviderPath)</HintPath><Private>true</Private></Reference>
   </ItemGroup>
 </Project>

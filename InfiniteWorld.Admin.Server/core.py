@@ -1,0 +1,252 @@
+"""Independent local dashboard state, authentication and signed filesystem IPC. Standard library only."""
+from __future__ import annotations
+import base64,collections,hashlib,hmac,json,math,os,pathlib,re,secrets,stat,threading,time,uuid
+
+MAX_FILE=2*1024*1024
+ID=re.compile(r'^[0-9a-f]{32}$')
+PLATFORM=re.compile(r'^[A-Za-z][A-Za-z0-9]{0,15}_[A-Za-z0-9:.-]{1,96}$')
+METRIC=re.compile(r'\b(captureMs|nativeScanMs|reconcileMs|logicalPrepareMs|logicalReleaseMs)=([0-9]+(?:\.[0-9]+)?)')
+DEFAULTS={'Enabled':True,'BindAddress':'127.0.0.1','Port':8080,'PlayerUpdateIntervalMs':500,'WorldUpdateIntervalMs':2000,'MetricsHistorySeconds':600,'BridgeDirectory':'','StateDirectory':'artifacts/dashboard/state','DemoMode':False}
+class Problem(Exception):
+ def __init__(self,status,message):self.status=status;self.message=message;super().__init__(message)
+def now_ms():return int(time.time()*1000)
+def private_dir(path):
+ path=pathlib.Path(path);path.mkdir(parents=True,exist_ok=True)
+ if path.is_symlink() or path.stat().st_uid!=os.getuid():raise ValueError('Private state directory must be owned by the current user, without symlinks.')
+ os.chmod(path,0o700);return path
+
+def private_read(path,limit=MAX_FILE):
+ fd=os.open(path,os.O_RDONLY|os.O_NOFOLLOW)
+ try:
+  info=os.fstat(fd)
+  if not stat.S_ISREG(info.st_mode) or info.st_uid!=os.getuid() or info.st_mode&0o077 or info.st_size>limit:raise ValueError('Unsafe private bridge file permissions or size.')
+  with os.fdopen(fd,'rb',closefd=False) as f:return f.read(limit+1)
+ finally:os.close(fd)
+def atomic_write(path,data):
+ path=pathlib.Path(path);temp=path.with_name(path.name+'.'+uuid.uuid4().hex+'.tmp')
+ fd=os.open(temp,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)
+ try:
+  with os.fdopen(fd,'wb') as f:f.write(data);f.flush()
+  os.replace(temp,path)
+ finally:
+  if temp.exists():temp.unlink()
+def sign(value,key):
+ body=json.dumps(value,separators=(',',':'),ensure_ascii=True,allow_nan=False).encode()
+ return json.dumps({'body':base64.b64encode(body).decode(),'mac':hmac.new(key,body,hashlib.sha256).hexdigest()},separators=(',',':')).encode()
+def verify(raw,key):
+ if len(raw)>MAX_FILE:raise ValueError('Bridge file exceeds limit.')
+ envelope=json.loads(raw);body=base64.b64decode(envelope['body'],validate=True)
+ if not hmac.compare_digest(hmac.new(key,body,hashlib.sha256).hexdigest(),envelope.get('mac','')):raise ValueError('Bridge signature mismatch.')
+ return json.loads(body,parse_constant=lambda _: (_ for _ in ()).throw(ValueError('Non-finite JSON')))
+def config_load(path):
+ raw=json.loads(pathlib.Path(path).read_text());cfg=DEFAULTS|raw.get('Dashboard',{})
+ if cfg['BindAddress']!='127.0.0.1':raise ValueError('Only 127.0.0.1 is supported. Use an authenticated TLS proxy/VPN for remote access.')
+ if type(cfg['Port']) is not int or not 1024<=cfg['Port']<=65535:raise ValueError('Port must be 1024..65535.')
+ for key,low,high in [('PlayerUpdateIntervalMs',250,5000),('WorldUpdateIntervalMs',1000,10000),('MetricsHistorySeconds',30,3600)]:
+  if type(cfg[key]) is not int or not low<=cfg[key]<=high:raise ValueError('Invalid '+key)
+ for field in ('Enabled','DemoMode'):
+  if type(cfg[field]) is not bool:raise ValueError('Invalid '+field)
+ return cfg
+
+def exact_coordinate(value):
+ if not isinstance(value,str) or not re.fullmatch(r'0|-?[1-9][0-9]*',value) or not -(1<<63)<=int(value)<(1<<63):raise ValueError('Coordinates must be exact Int64 decimal strings.')
+ return value
+
+def validate_snapshot(s):
+ if type(s) is not dict or s.get('schema')!=1 or not ID.fullmatch(s.get('instance','')) or type(s.get('online')) is not bool or type(s.get('utcMs')) is not int:raise ValueError('Unsupported snapshot schema.')
+ for field,limit in [('players',4096),('regions',256),('chunks',4096),('admins',2048),('logs',256)]:
+  if type(s.get(field)) is not list or len(s[field])>limit:raise ValueError('Invalid '+field)
+ for player in s['players']:
+  if type(player.get('entityId')) is not int:raise ValueError('Invalid entity ID.')
+  for field in ('globalX','globalZ','regionX','regionZ','chunkX','chunkZ'):
+   if player.get(field) is not None:exact_coordinate(player[field])
+ for field in ('regions','chunks'):
+  for row in s[field]:exact_coordinate(row['x']);exact_coordinate(row['z'])
+ for row in s['logs']:
+  if not isinstance(row.get('id'),str) or type(row.get('utcMs')) is not int or not isinstance(row.get('message'),str):raise ValueError('Invalid log record.')
+ return s
+
+class Auth:
+ def __init__(self,state):
+  self.path=state/'credentials.json';self.sessions={};self.failures=collections.deque(maxlen=64);self.lock=threading.RLock()
+  self.credentials=json.loads(private_read(self.path)) if self.path.exists() else None
+ def set_password(self,password):
+  if len(password)<14 or len(password)>256:raise ValueError('Use a password with 14..256 characters.')
+  salt=secrets.token_bytes(16);iterations=600000
+  value={'salt':salt.hex(),'iterations':iterations,'hash':hashlib.pbkdf2_hmac('sha256',password.encode(),salt,iterations).hex()}
+  atomic_write(self.path,json.dumps(value).encode());self.credentials=value
+  with self.lock:self.sessions.clear()
+ def login(self,password):
+  if not isinstance(password,str) or len(password)>256:raise Problem(401,'Anmeldung fehlgeschlagen.')
+  with self.lock:
+   now=time.monotonic()
+   while self.failures and self.failures[0]<now-60:self.failures.popleft()
+   if len(self.failures)>=5:raise Problem(429,'Zu viele Anmeldeversuche. Bitte eine Minute warten.')
+   c=self.credentials
+   valid=c is not None and hmac.compare_digest(hashlib.pbkdf2_hmac('sha256',password.encode(),bytes.fromhex(c['salt']),c['iterations']).hex(),c['hash'])
+   if not valid:self.failures.append(now);raise Problem(401,'Anmeldung fehlgeschlagen.')
+   self._expire(now)
+   if len(self.sessions)>=16:raise Problem(429,'Zu viele aktive Sitzungen.')
+   token=secrets.token_urlsafe(32);csrf=secrets.token_urlsafe(32)
+   self.sessions[hashlib.sha256(token.encode()).hexdigest()]={'csrf':csrf,'expires':now+3600}
+   return token,csrf
+ def _expire(self,now):
+  for key in list(self.sessions):
+   if self.sessions[key]['expires']<now:del self.sessions[key]
+ def require(self,token,csrf=None,write=False):
+  with self.lock:
+   self._expire(time.monotonic());session=self.sessions.get(hashlib.sha256((token or '').encode()).hexdigest())
+   if session is None:raise Problem(401,'Bitte anmelden.')
+   if write and (not isinstance(csrf,str) or not hmac.compare_digest(csrf,session['csrf'])):raise Problem(403,'CSRF-Prüfung fehlgeschlagen.')
+   return session.copy()
+ def logout(self,token):
+  with self.lock:self.sessions.pop(hashlib.sha256((token or '').encode()).hexdigest(),None)
+
+class Audit:
+ def __init__(self,state):self.state=state;self.lock=threading.Lock()
+ def add(self,action,outcome,target=None,command=None):
+  event={'utcMs':now_ms(),'actor':'admin','action':action,'outcome':outcome,'target':target,'commandId':command}
+  with self.lock:
+   p=self.state/'audit.jsonl'
+   if p.exists() and p.stat().st_size>1024*1024:
+    old=self.state/'audit.2.jsonl';previous=self.state/'audit.1.jsonl'
+    if previous.exists():os.replace(previous,old)
+    os.replace(p,previous)
+   fd=os.open(p,os.O_WRONLY|os.O_CREAT|os.O_APPEND|os.O_NOFOLLOW,0o600)
+   with os.fdopen(fd,'a') as f:f.write(json.dumps(event,ensure_ascii=True)+'\n')
+
+class Bridge:
+ def __init__(self,cfg,audit):
+  self.cfg=cfg;self.audit=audit;self.root=pathlib.Path(cfg['BridgeDirectory']).expanduser().absolute() if cfg['BridgeDirectory'] else None
+  self.lock=threading.RLock();self.data=None;self.error='Noch keine verifizierten Serverdaten.';self.key=None;self.signature=None
+  self.logs=collections.deque(maxlen=1000);self.seen_logs=set();self.seen_order=collections.deque();self.metrics={k:collections.deque(maxlen=2048) for k in ('captureMs','nativeScanMs','reconcileMs','logicalPrepareMs','logicalReleaseMs','nativeChunks','cpuPercent','ramBytes')};self.commands=collections.OrderedDict();self.stop_event=threading.Event();self.thread=None;self.last_system_sample=0
+ def start(self):
+  self.thread=threading.Thread(target=self._loop,name='iwe-admin-snapshot-reader',daemon=True);self.thread.start()
+ def close(self):
+  self.stop_event.set()
+  if self.thread:self.thread.join(timeout=2)
+ def _loop(self):
+  while not self.stop_event.wait(.25):self.refresh()
+ def refresh(self):
+  if self.cfg.get('DemoMode'):
+   with self.lock:self._accept(demo_snapshot());self.error=None
+   return
+  try:
+   if self.root is None:raise ValueError('BridgeDirectory ist noch nicht konfiguriert.')
+   info=self.root.lstat()
+   if not stat.S_ISDIR(info.st_mode) or info.st_uid!=os.getuid() or info.st_mode&0o077:raise ValueError('Bridge-Verzeichnis muss privat (0700) und im Besitz dieses Benutzers sein.')
+   key=bytes.fromhex(private_read(self.root/'shared.key',128).decode().strip())
+   if len(key)!=32:raise ValueError('Ungültiger Bridge-Schlüssel.')
+   raw=private_read(self.root/'snapshot.json');digest=hashlib.sha256(raw).digest()
+   with self.lock:
+    self.key=key
+    if digest!=self.signature:
+     snapshot=validate_snapshot(verify(raw,key));self._accept(snapshot);self.signature=digest
+    self.error=None
+  except Exception:
+   with self.lock:self.error='Keine gültige Verbindung zur privaten IWE-Bridge. Pfad, Rechte und Serverstatus prüfen.'
+ def _accept(self,s):
+  previous=self.data
+  if previous and previous['instance']!=s['instance']:
+   self.logs.clear();self.seen_logs.clear();self.seen_order.clear()
+   for series in self.metrics.values():series.clear()
+  self.data=s
+  for row in s['logs']:
+   ident=(s['instance'],row['id'])
+   if ident in self.seen_logs:continue
+   self.seen_logs.add(ident);self.seen_order.append(ident)
+   while len(self.seen_order)>4096:self.seen_logs.discard(self.seen_order.popleft())
+   safe=row.copy();safe['message']=redact_text(safe['message']);self.logs.append(safe)
+   for name,value in METRIC.findall(row['message']):self.metrics[name].append((row['utcMs'],float(value)))
+  if s['utcMs']-self.last_system_sample>=2000:
+   for name in ('nativeChunks','cpuPercent','ramBytes'):
+    value=s.get(name)
+    if isinstance(value,(int,float)) and not isinstance(value,bool) and math.isfinite(value):self.metrics[name].append((s['utcMs'],value))
+   self.last_system_sample=s['utcMs']
+  cutoff=now_ms()-self.cfg['MetricsHistorySeconds']*1000
+  for series in self.metrics.values():
+   while series and series[0][0]<cutoff:series.popleft()
+ def online(self):
+  return bool(self.data and not self.error and self.data['online'] and -2000<=now_ms()-self.data['utcMs']<=5000)
+ def status(self):
+  with self.lock:
+   s=self.data;online=self.online()
+   if not s:return {'online':False,'stale':True,'reason':self.error,'simulation':self.cfg.get('DemoMode',False),'data':None,'metrics':{},'capabilities':{'set_permission':True,'kick':True,'ban':False,'unban':False,'teleport':False}}
+   data={k:v for k,v in s.items() if k not in ('players','admins','regions','chunks','logs')}
+   data.update(playerCount=sum(bool(p.get('connected')) for p in s['players']),logicalRegionCount=len(s['regions']),activeRegions=sum(r['state']=='Active' for r in s['regions']),preparedRegions=sum(r['prepared'] for r in s['regions']),inactiveRegions=sum(r['state']=='Inactive' for r in s['regions']))
+   metrics={}
+   for name,series in self.metrics.items():
+    values=[p[1] for p in series];ordered=sorted(values)
+    metrics[name]={'current':values[-1] if values else None,'average':sum(values)/len(values) if values else None,'p95':ordered[math.ceil(.95*len(ordered))-1] if ordered else None,'maximum':ordered[-1] if ordered else None,'samples':len(values),'history':list(series)}
+   return {'online':online,'stale':not online,'reason':self.error if self.error else None if online else 'Heartbeat abgelaufen oder Server beendet.','simulation':bool(s.get('simulation')),'data':data,'metrics':metrics,'capabilities':{'set_permission':True,'kick':True,'ban':False,'unban':False,'teleport':False}}
+ def players(self):
+  with self.lock:return {'online':self.online(),'players':self.data['players'] if self.data else [],'admins':self.data['admins'] if self.data else []}
+ def world(self):
+  with self.lock:return {'online':self.online(),'regions':self.data['regions'] if self.data else [],'chunks':self.data['chunks'] if self.data else [],'chunkMapTruncated':bool(self.data and self.data.get('chunkMapTruncated'))}
+ def log_rows(self):
+  with self.lock:return list(self.logs)
+ def submit(self,request):
+  allowed={'action','target','entityId','permissionLevel','confirmed','acknowledgeLastAdmin'}
+  if type(request) is not dict or set(request)-allowed:raise Problem(400,'Unbekannte Aktionsfelder.')
+  action=request.get('action');target=request.get('target')
+  if action not in ('set_permission','kick'):raise Problem(400,'Diese Aktion wird noch nicht unterstützt.')
+  if not isinstance(target,str) or not PLATFORM.fullmatch(target):raise Problem(400,'Ungültige kanonische Plattform-ID.')
+  entity=request.get('entityId')
+  if entity is not None and (type(entity) is not int or not 0<=entity<=2147483647):raise Problem(400,'Ungültige Entity-ID.')
+  if request.get('confirmed') is not True:raise Problem(400,'Die Aktion muss ausdrücklich bestätigt werden.')
+  if type(request.get('acknowledgeLastAdmin',False)) is not bool:raise Problem(400,'Ungültige Bestätigung.')
+  level=request.get('permissionLevel')
+  if action=='set_permission' and (type(level) is not int or not 0<=level<=1000):raise Problem(400,'Berechtigungslevel muss zwischen 0 und 1000 liegen.')
+  if action=='kick' and entity is None:raise Problem(400,'Kick erfordert eine verbundene Entity-ID.')
+  with self.lock:
+   if self.cfg.get('DemoMode') or (self.data and self.data.get('simulation')):raise Problem(409,'Demo-Modus führt keine Serveraktionen aus.')
+   if not self.online() or self.data.get('phase')!='world_ready':raise Problem(409,'Server ist offline oder die Welt ist noch nicht bereit.')
+   if entity is not None and not any(p['entityId']==entity and target in (p.get('platformId'),p.get('crossplatformId')) and p.get('connected') for p in self.data['players']):raise Problem(409,'Spieler ist nicht mehr verbunden. Liste aktualisieren.')
+   self._prune_commands()
+   if sum(c['result'] is None for c in self.commands.values())>=32:raise Problem(429,'Befehlswarteschlange ist voll.')
+   ident=uuid.uuid4().hex;stamp=now_ms();command={'id':ident,'instance':self.data['instance'],'issuedUtcMs':stamp,'expiresUtcMs':stamp+15000,'actor':'admin','action':action,'target':target,'entityId':entity,'permissionLevel':level,'confirmed':True,'acknowledgeLastAdmin':request.get('acknowledgeLastAdmin',False)}
+   self.audit.add(action,'queued',target,ident)
+   atomic_write(self.root/('request-'+ident+'.json'),sign(command,self.key));self.commands[ident]={'command':command,'result':None}
+   return {'id':ident,'status':'queued'}
+ def _prune_commands(self):
+  for ident,item in list(self.commands.items()):
+   if item['result'] is None and item['command']['expiresUtcMs']<now_ms()-5000:
+    item['result']={'id':ident,'status':'unconfirmed','success':False,'message':'Keine bestätigte Ausführung. Serverstatus und effektive Rechte prüfen; nicht automatisch wiederholen.'}
+    self.audit.add(item['command']['action'],'unconfirmed',item['command']['target'],ident)
+  while len(self.commands)>128:self.commands.popitem(last=False)
+ def result(self,ident):
+  if not ID.fullmatch(ident):raise Problem(400,'Ungültige Befehls-ID.')
+  with self.lock:
+   self._prune_commands();item=self.commands.get(ident)
+   if item is None:raise Problem(404,'Befehl ist unbekannt oder abgelaufen.')
+   path=self.root/('result-'+ident+'.json')
+   if item['result'] is None and path.exists():
+    try:
+     result=verify(private_read(path),self.key)
+     if result.get('id')!=ident or result.get('instance')!=item['command']['instance']:raise ValueError('Stale result')
+     item['result']=result;self.audit.add(item['command']['action'],result.get('status','unknown'),item['command']['target'],ident);path.unlink()
+    except (ValueError,OSError):raise Problem(502,'Ungültige Serverantwort; aktuellen Status prüfen.')
+   return item['result'] or {'id':ident,'status':'pending'}
+
+def redact_text(text):
+ text=str(text)
+ pattern=r"(?i)((?:password|passwd|token|secret|api[_-]?key|ticket)\s*[\"']?\s*[:=]\s*)(?:\"[^\"\r\n]*\"|'[^'\r\n]*'|[^\s,;}]+)"
+ text=re.sub(pattern,lambda m:m.group(1)+'[redacted]',text)
+ text=re.sub(r'(?i)(authorization\s*["\']?\s*[:=]\s*)(?:"[^"\r\n]*"|\'[^\'\r\n]*\'|(?:bearer\s+)?[^\s,]+)',lambda m:m.group(1)+'[redacted]',text)
+ return re.sub(r'eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+','[redacted-jwt]',text)
+def diagnostic_export(bridge):
+ value={'status':bridge.status(),'logs':bridge.log_rows(),'notes':['IWE diagnostics only; no raw authentication logs.','Positions/metrics are sampled. Native streaming remains owned by 7DTD.']}
+ # No player names, platform IDs, passwords, cookies, transport keys or raw command bodies are included.
+ def clean(item):
+  if isinstance(item,str):return re.sub(r'(?:Steam|EOS)_[A-Za-z0-9:.-]+','[platform-id]',redact_text(item))
+  if isinstance(item,list):return [clean(v) for v in item]
+  if isinstance(item,dict):return {k:('[redacted]' if re.search(r'(?i)password|secret|token|cookie|authorization|shared.key',k) else clean(v)) for k,v in item.items()}
+  return item
+ return clean(value)
+
+def demo_snapshot():
+ players=[];regions=[]
+ for i,(x,z) in enumerate([(829,1403),(1601,1500),(9007199254741999,-9007199254741999)]):
+  players.append({'name':['Mara','Jonas','Int64-Test'][i],'platformId':'Steam_7656119800000000'+str(i),'crossplatformId':None,'entityId':171+i,'clientNumber':i+1,'connected':True,'connectionState':'simulated','joinedUtcMs':now_ms()-120000,'ping':24+i*11,'x':str(x),'y':'89','z':str(z),'globalX':str(x),'globalZ':str(z),'regionX':str(x//512),'regionZ':str(z//512),'chunkX':str(x//16),'chunkZ':str(z//16),'localUnityPosition':None,'permissionLevel':0 if i==0 else 1000,'isAdmin':i==0})
+  regions.append({'x':str(x//512),'z':str(z//512),'state':'Active','references':1,'nativeChunks':100 if i<2 else 0,'players':1,'generated':True,'prepared':True,'saved':True,'unloading':False,'dataKind':'logical-fixture'})
+ return {'regionSize':512,'chunkSize':16,'schema':1,'instance':'d'*32,'utcMs':now_ms(),'online':True,'phase':'world_ready','simulation':True,'pid':0,'serverName':'IWE Demo · keine Serververbindung','world':'Simulierte Testregionen','seed':'42','gameVersion':'3.4.0 b9 (simuliert)','iweVersion':'0.1.0','uptimeSeconds':5421,'cpuPercent':7.2,'ramBytes':2_420_000_000,'managedBytes':180_000_000,'gcCollections':[20,3,1],'tickRate':None,'maxPlayers':8,'players':players,'admins':[{'name':'Mara','platformId':players[0]['platformId'],'directLevel':0}],'regions':regions,'chunks':[{'x':str(x),'z':str(z)} for x in range(48,65) for z in range(80,97)],'nativeChunks':289,'observedAdded':17,'observedRemoved':17,'chunksUtcMs':now_ms(),'chunkMapTruncated':False,'pendingLoads':0,'pendingUnloads':0,'references':3,'backgroundState':'idle','persistenceState':'ready','lastSaveUtcMs':now_ms()-10000,'failedOperations':0,'logs':[{'id':str(int(time.time()/2)),'utcMs':now_ms(),'level':'INFO','component':'DEMO','message':'SIMULATION captureMs=0.42 nativeScanMs=0.19 reconcileMs=1.2'}]}

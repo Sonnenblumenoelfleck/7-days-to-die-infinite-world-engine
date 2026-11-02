@@ -30,7 +30,10 @@ namespace InfiniteWorld.Bridge
     }
     public sealed class GameLog : IWorldLog
     {
-        public void Error(string message, Exception error) { Log.Error("[IWE] " + message + " " + error); }
-        public static void Info(string message) { Log.Out("[IWE] " + message); }
+        public static event Action<string,string> Diagnostic;
+        private static void Notify(string level,string message)
+        {var handler=Diagnostic;if(handler!=null)foreach(Action<string,string> callback in handler.GetInvocationList())try{callback(level,message);}catch{}}
+        public void Error(string message, Exception error) { Log.Error("[IWE] " + message + " " + error);Notify("ERROR",message+" "+(error==null?"":error.GetType().Name)); }
+        public static void Info(string message) { Log.Out("[IWE] " + message);Notify("INFO",message); }
     }
 }

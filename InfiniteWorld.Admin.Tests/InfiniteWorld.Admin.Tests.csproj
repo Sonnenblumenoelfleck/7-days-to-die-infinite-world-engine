@@ -1,0 +1,1 @@
+<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType></PropertyGroup><ItemGroup><ProjectReference Include="../InfiniteWorld.Admin.Core/InfiniteWorld.Admin.Core.csproj"/></ItemGroup></Project>

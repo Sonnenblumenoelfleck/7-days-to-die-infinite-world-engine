@@ -33,3 +33,18 @@ Der neue NativeRegionTracker hält IWE-Leases anhand von Chunk-/Spielerinteresse
 Die Sandbox verweigert weiterhin Sockets/GPU-Zugriff. Die neue Verknüpfung ist automatisiert und im leeren Offline-Server getestet; eine reale Mehrspielerregression des neuen Builds steht aus. **Meilenstein 3 bleibt unvollständig**, bis ein echter Übergang mit neuem nativen Terrain, Physik, Darstellung und Persistenz nachgewiesen ist.
 
 Weitere Befunde und ausführbare Testschritte: [MILESTONE_3_VALIDATION.md](MILESTONE_3_VALIDATION.md), [WORLD_LIMITS_ANALYSIS.md](WORLD_LIMITS_ANALYSIS.md), [CHUNK_INTEGRATION.md](CHUNK_INTEGRATION.md), [FLOATING_ORIGIN_DESIGN.md](FLOATING_ORIGIN_DESIGN.md).
+
+## Dedicated Server Dashboard
+
+Neue separate, lokale Webverwaltung für **V3.4.0 b9**: Übersicht, Live-Spielerliste, native Administratorrechte, Regionskarte mit exakten Int64-Koordinaten, Chunk-/Performanceverläufe und IWE-Logs. Die Server-Mod stellt signierte Snapshots bereit; der Python-Prozess greift nicht auf Unity-Objekte zu. Kein zusätzlicher HTTP-Listener im Spiel und keine neuen Harmony-Patches.
+
+```bash
+bash tools/build-mods.sh
+bash tools/test-dashboard.sh
+bash tools/start-dashboard.sh --set-password
+bash tools/start-dashboard.sh --bridge-directory /ABSOLUTER/UserDataFolder/IWE/Admin
+```
+
+Zuvor das aktualisierte Serverpaket in einer separaten Testinstallation installieren; der exakte Bridge-Pfad steht im Serverlog `ADMIN_BRIDGE_READY`. Browseradresse: **http://127.0.0.1:8080**. Installation, Konfiguration, Sicherheit, API und Live-Abnahme: **[DASHBOARD.md](DASHBOARD.md)**.
+
+Native Snapshots und direkte Offline-Adminänderungen wurden im originalen Server getestet. HTTP-/Browserbetrieb sowie effektive Rechteänderungen eines verbundenen Spielers sind hier wegen der Socket-Sperre noch nicht nachgewiesen. Der Dashboard-Meilenstein bleibt deshalb offen. Vorhandene Core-/Integrations-/Regionsverknüpfung bleibt erhalten; die vom Betreiber gemeldeten Live-Regionswechsel (1,1) → (2,1) → (3,1) sind der Ausgangsstand, kein neuer Dashboardnachweis. Neue native Terrainchunks außerhalb der Weltgrenzen stehen weiterhin aus.

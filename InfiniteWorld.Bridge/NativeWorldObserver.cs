@@ -9,6 +9,10 @@ namespace InfiniteWorld.Bridge
     /// <summary>Read-only, sampled observations on the GameUpdate thread. No chunk callbacks are mutated.</summary>
     public sealed class NativeWorldObserver
     {
+        public NativeWorldSnapshot LastSnapshot{get;private set;}
+        public System.DateTime LastCaptureUtc{get;private set;}
+        public int LastAdded{get;private set;}
+        public int LastRemoved{get;private set;}
         private HashSet<ChunkCoordinate> previous = new HashSet<ChunkCoordinate>();
         public NativeWorldSnapshot Sample(World world)
         {
@@ -45,6 +49,7 @@ namespace InfiniteWorld.Bridge
             var snapshot=new NativeWorldSnapshot(Stopwatch.GetTimestamp(),current,people);
             watch.Stop();
             GameLog.Info("NATIVE_SAMPLE_METRIC captureMs="+watch.Elapsed.TotalMilliseconds.ToString("F3",System.Globalization.CultureInfo.InvariantCulture)+" nativeScanMs="+scan.Elapsed.TotalMilliseconds.ToString("F3",System.Globalization.CultureInfo.InvariantCulture)+" chunkCount="+current.Count+" sampled=true");
+            LastSnapshot=snapshot;LastCaptureUtc=System.DateTime.UtcNow;LastAdded=added;LastRemoved=removed;
             previous = current;
             return snapshot;
         }

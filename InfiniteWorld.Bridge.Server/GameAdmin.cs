@@ -1,0 +1,172 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Xml;
+using InfiniteWorld.Core;
+using InfiniteWorld.Hosting;
+using InfiniteWorld.Bridge;
+using InfiniteWorld.Admin.Core;
+using AdminRegion=InfiniteWorld.Admin.Core.Region;
+
+namespace InfiniteWorld.Bridge.Server
+{
+    /// <summary>Capture and native actions on UnityUpdate only; file serialization on AdminMailbox's worker.</summary>
+    public sealed class GameAdmin : IDisposable
+    {
+        private readonly AdminMailbox mailbox;
+        private readonly string instance=Guid.NewGuid().ToString("N");
+        private readonly BridgeConfiguration configuration;
+        private readonly Process process=Process.GetCurrentProcess();
+        private readonly Dictionary<int,long> joins=new Dictionary<int,long>();
+        private readonly object logGate=new object();
+        private readonly Queue<LogEntry> logs=new Queue<LogEntry>();
+        private int regionSize=512,chunkSize=16;
+        private long logId,failures,lastSave;
+        private DateTime nextFast=DateTime.MinValue,nextWorld=DateTime.MinValue,nextSystem=DateTime.MinValue;
+        private DateTime cpuAt=DateTime.UtcNow;
+        private TimeSpan previousCpu;
+        private double? cpu,uptime;
+        private long? ram,managed;
+        private int[] collections;
+        private AdminRegion[] regions=new AdminRegion[0];private ChunkPoint[] chunks=new ChunkPoint[0];
+        private int? nativeCount,added,removed,pendingLoads,pendingUnloads,references;private long? chunksUtc;
+        private bool truncated,disposed,nativeReady;private string background="unavailable",persistence="not_started";
+        public GameAdmin(string modPath)
+        {
+            var path=Path.Combine(modPath,"IWE.Admin.json");
+            configuration=File.Exists(path)?AdminJson.Decode<BridgeConfiguration>(AdminSecurity.ReadBounded(path)):new BridgeConfiguration{Enabled=true,PlayerUpdateIntervalMs=500,WorldUpdateIntervalMs=2000};
+            if(!configuration.Enabled)return;
+            if(configuration.PlayerUpdateIntervalMs<250 || configuration.PlayerUpdateIntervalMs>5000 || configuration.WorldUpdateIntervalMs<1000 || configuration.WorldUpdateIntervalMs>10000)throw new ArgumentException("Invalid IWE.Admin.json update intervals.");
+            string root=Path.Combine(GameIO.GetUserGameDataDir(),"IWE","Admin");mailbox=new AdminMailbox(root,instance);
+            GameLog.Diagnostic+=Record;
+            try{previousCpu=process.TotalProcessorTime;}catch{}
+            GameLog.Info("ADMIN_BRIDGE_READY directory="+root+" transport=private-files instance="+instance);
+        }
+        public void Joined(ClientInfo client){if(client!=null){joins[client.ClientNumber]=AdminSecurity.NowMs;Record("INFO","PLAYER_JOIN entity="+client.entityId);}}
+        public void Left(ClientInfo client){if(client!=null){joins.Remove(client.ClientNumber);Record("INFO","PLAYER_DISCONNECT entity="+client.entityId);}}
+        private void Record(string level,string message)
+        {
+            lock(logGate)
+            {
+                // Only IWE-produced diagnostics, never raw authentication/platform logs.
+                string text=message.Length>1200?message.Substring(0,1200):message;
+                logs.Enqueue(new LogEntry{Id=(++logId).ToString(CultureInfo.InvariantCulture),UtcMs=AdminSecurity.NowMs,Level=level,Component=text.Split(' ')[0],Message=text});
+                while(logs.Count>256)logs.Dequeue();
+                if(level=="ERROR")Interlocked.Increment(ref failures);
+                if(message.StartsWith("SESSION_READY",StringComparison.Ordinal))persistence="ready";
+                if(message.StartsWith("SESSION_SAVED",StringComparison.Ordinal)){lastSave=AdminSecurity.NowMs;persistence="saved";}
+                if(message.Contains("SAVE_FAILED") || message.Contains("PERSISTENCE_FAILED"))persistence="error";
+            }
+        }
+        public void Pulse(ServerWorldSession session,NativeWorldObserver observer,bool offline=false)
+        {
+            if(mailbox==null || disposed)return;
+            if(session!=null){regionSize=session.RegionSize;chunkSize=session.ChunkSize;}
+            nativeReady=!offline && session!=null && session.NativeRegions!=null;
+            if(nativeReady)mailbox.Pump(command=>
+            {try{return Execute(command);}catch(Exception ex){Interlocked.Increment(ref failures);GameLog.Info("ADMIN_ACTION_DENIED action="+command.Action+" target="+command.Target+" reason="+ex.Message);throw;}});
+            DateTime now=DateTime.UtcNow;if(!offline && now<nextFast)return;nextFast=now.AddMilliseconds(configuration.PlayerUpdateIntervalMs);
+            var world=GameManager.Instance.World;
+            if(now>=nextWorld || offline){CaptureWorld(session,observer);nextWorld=now.AddMilliseconds(configuration.WorldUpdateIntervalMs);}
+            if(now>=nextSystem)
+            {
+                try{process.Refresh();var current=process.TotalProcessorTime;cpu=Math.Max(0,(current-previousCpu).TotalSeconds/(now-cpuAt).TotalSeconds*100/Environment.ProcessorCount);previousCpu=current;cpuAt=now;ram=process.WorkingSet64;managed=GC.GetTotalMemory(false);collections=new[]{GC.CollectionCount(0),GC.CollectionCount(1),GC.CollectionCount(2)};uptime=Math.Max(0,(now-process.StartTime.ToUniversalTime()).TotalSeconds);}catch{cpu=null;ram=null;uptime=null;}
+                nextSystem=now.AddSeconds(3);
+            }
+            LogEntry[] lines;string persist;long saved;lock(logGate){lines=logs.ToArray();persist=persistence;saved=lastSave;}
+            var snapshot=new Snapshot{RegionSize=regionSize,ChunkSize=chunkSize,Schema=1,Instance=instance,UtcMs=AdminSecurity.NowMs,Online=!offline,Phase=offline?"offline":!nativeReady?"starting":"world_ready",Pid=process.Id,ServerName=GamePrefs.GetString(EnumGamePrefs.ServerName),World=GamePrefs.GetString(EnumGamePrefs.GameWorld)+"/"+GamePrefs.GetString(EnumGamePrefs.GameName),Seed=world==null?null:world.Seed.ToString(CultureInfo.InvariantCulture),GameVersion="3.4.0 b9",IweVersion=CompatibilityIdentity.CurrentModVersion,UptimeSeconds=uptime,CpuPercent=cpu,RamBytes=ram,ManagedBytes=managed,GcCollections=collections,TickRate=null,MaxPlayers=GamePrefs.GetInt(EnumGamePrefs.ServerMaxPlayerCount),Players=offline?new Player[0]:CapturePlayers(world),Admins=CaptureAdmins(),Regions=regions,Chunks=chunks,NativeChunks=nativeCount,ObservedAdded=added,ObservedRemoved=removed,ChunksUtcMs=chunksUtc,ChunkMapTruncated=truncated,PendingLoads=pendingLoads,PendingUnloads=pendingUnloads,References=references,BackgroundState=background,PersistenceState=persist,LastSaveUtcMs=saved==0?(long?)null:saved,FailedOperations=Interlocked.Read(ref failures)+Interlocked.Read(ref mailbox.IoFailures)+Interlocked.Read(ref mailbox.InvalidCommands),Logs=lines};
+            mailbox.Publish(snapshot);
+        }
+        private Player[] CapturePlayers(World world)
+        {
+            var rows=new List<Player>();var tools=GameManager.Instance.adminTools;
+            if(ConnectionManager.Instance==null)return rows.ToArray();
+            foreach(var client in ConnectionManager.Instance.Clients.list)
+            {
+                var row=new Player{Name=client.playerName,PlatformId=client.PlatformId==null?null:client.PlatformId.CombinedString,CrossplatformId=client.CrossplatformId==null?null:client.CrossplatformId.CombinedString,EntityId=client.entityId,ClientNumber=client.ClientNumber,Connected=client.loginDone && !client.disconnecting,ConnectionState=client.disconnecting?"disconnecting":client.loginDone?"authenticated":"connecting",Ping=client.loginDone?(int?)client.ping:null};
+                long joined;if(joins.TryGetValue(client.ClientNumber,out joined))row.JoinedUtcMs=joined;
+                if(tools!=null){row.PermissionLevel=tools.Users.GetUserPermissionLevel(client);row.IsAdmin=row.PermissionLevel<1000;}
+                var entity=world==null?null:world.GetEntity(client.entityId) as EntityPlayer;
+                if(entity!=null)
+                {
+                    var pos=entity.GetBlockPosition();var precise=entity.GetPosition();row.X=precise.x.ToString("R",CultureInfo.InvariantCulture);row.Y=precise.y.ToString("R",CultureInfo.InvariantCulture);row.Z=precise.z.ToString("R",CultureInfo.InvariantCulture);row.GlobalX=pos.x.ToString(CultureInfo.InvariantCulture);row.GlobalZ=pos.z.ToString(CultureInfo.InvariantCulture);
+                    row.RegionX=CoordinateConverter.FloorDivide(pos.x,regionSize).ToString(CultureInfo.InvariantCulture);row.RegionZ=CoordinateConverter.FloorDivide(pos.z,regionSize).ToString(CultureInfo.InvariantCulture);row.ChunkX=CoordinateConverter.FloorDivide(pos.x,chunkSize).ToString(CultureInfo.InvariantCulture);row.ChunkZ=CoordinateConverter.FloorDivide(pos.z,chunkSize).ToString(CultureInfo.InvariantCulture);
+                }
+                rows.Add(row);
+            }
+            return rows.ToArray();
+        }
+        private Administrator[] CaptureAdmins()
+        {
+            var tools=GameManager.Instance.adminTools;if(tools==null)return new Administrator[0];
+            lock(tools)return tools.Users.GetUsers().Values.Select(p=>new Administrator{Name=p.Name,PlatformId=p.UserIdentifier.CombinedString,DirectLevel=p.PermissionLevel}).Take(2048).ToArray();
+        }
+        private void CaptureWorld(ServerWorldSession session,NativeWorldObserver observer)
+        {
+            var rows=new List<AdminRegion>();pendingLoads=null;pendingUnloads=null;references=null;
+            if(session!=null && session.Manager!=null)
+            {
+                var interests=session.NativeRegions==null?new RegionInterest[0]:session.NativeRegions.InspectInterests();
+                int loads=0,unloads=0,refs=0;
+                foreach(var p in session.Manager.Inspect())
+                {
+                    var interest=Array.Find(interests,i=>i.Coordinate.Equals(p.Coordinate));
+                    rows.Add(new AdminRegion{X=p.Coordinate.X.ToString(CultureInfo.InvariantCulture),Z=p.Coordinate.Z.ToString(CultureInfo.InvariantCulture),State=p.State.ToString(),References=p.References,Generated=p.Generated,Prepared=p.Prepared,Saved=p.Saved,Unloading=p.Unloading,NativeChunks=interest==null?0:interest.Chunks,Players=interest==null?0:interest.Players,DataKind="logical-fixture"});
+                    if(!p.Prepared)loads++;if(p.Unloading)unloads++;refs+=p.References;
+                }
+                pendingLoads=loads;pendingUnloads=unloads;references=refs;background=session.NativeRegions==null?"starting":session.NativeRegions.BackgroundState;
+            }
+            if(session==null)background="stopped";
+            regions=rows.ToArray();
+            var snapshot=observer==null?null:observer.LastSnapshot;
+            if(snapshot!=null)
+            {
+                nativeCount=snapshot.Chunks.Count;added=observer.LastAdded;removed=observer.LastRemoved;chunksUtc=(long)(observer.LastCaptureUtc-new DateTime(1970,1,1,0,0,0,DateTimeKind.Utc)).TotalMilliseconds;
+                chunks=snapshot.Chunks.Take(4096).Select(c=>new ChunkPoint{X=c.X.ToString(CultureInfo.InvariantCulture),Z=c.Z.ToString(CultureInfo.InvariantCulture)}).ToArray();truncated=nativeCount>chunks.Length;
+            }
+        }
+        private CommandResult Execute(Command command)
+        {
+            if(!nativeReady || GameManager.Instance.World==null)throw new InvalidOperationException("Native world is not ready.");
+            var tools=GameManager.Instance.adminTools;if(tools==null)throw new InvalidOperationException("Native administration is not ready.");
+            PlatformUserIdentifierAbs id;if(!PlatformUserIdentifierAbs.TryFromCombinedString(command.Target,out id) || id==null || id.CombinedString!=command.Target)throw new ArgumentException("Unsupported canonical platform ID.");
+            var client=ConnectionManager.Instance.Clients.ForUserId(id);
+            if(command.EntityId.HasValue && (client==null || client.entityId!=command.EntityId))throw new InvalidOperationException("Player disconnected or entity identity changed; refresh before retrying.");
+            if(command.Action=="kick")
+            {
+                if(client==null || client.disconnecting)throw new InvalidOperationException("Player is offline.");
+                GameUtils.KickPlayerForClientInfo(client,new GameUtils.KickPlayerData(GameUtils.EKickReason.ManualKick,0,default(DateTime),"IWE Dashboard administration"));
+                GameLog.Info("ADMIN_ACTION actor=admin action=kick target="+command.Target+" outcome=requested");
+                return new CommandResult{Success=true,Status="requested",Message="Native kick requested; verify disconnect in the player list."};
+            }
+            int desired=command.PermissionLevel.Value;
+            lock(tools)
+            {
+                var ids=new List<PlatformUserIdentifierAbs>{id};
+                if(client!=null && client.CrossplatformId!=null && !client.CrossplatformId.Equals(id))ids.Add(client.CrossplatformId);
+                if(client!=null && client.PlatformId!=null && !ids.Any(i=>i.Equals(client.PlatformId)))ids.Add(client.PlatformId);
+                bool removesLast=desired>0 && tools.Users.GetUsers().Values.Any(p=>ids.Any(i=>i.Equals(p.UserIdentifier)) && p.PermissionLevel==0) && !tools.Users.GetUsers().Values.Any(p=>p.PermissionLevel==0 && !ids.Any(i=>i.Equals(p.UserIdentifier)));
+                if(removesLast && !command.AcknowledgeLastAdmin)throw new InvalidOperationException("This removes the last known direct level-0 administrator. Confirm the recovery warning explicitly.");
+                if(client!=null)
+                    foreach(var group in client.groupMemberships)
+                    {AdminUsers.GroupPermission permission;if(tools.Users.GetGroups().TryGetValue(group.Key,out permission) && (group.Value==2?permission.PermissionLevelMods:permission.PermissionLevelNormal)<desired)throw new InvalidOperationException("Inherited group permission is stronger than requested. Change the original group policy first.");}
+                foreach(var user in ids)tools.Users.RemoveUser(user,false);
+                if(desired<1000)tools.Users.AddUser(client==null?null:client.playerName,id,desired);else tools.Save();
+                int? effective=client==null?(int?)null:tools.Users.GetUserPermissionLevel(client);
+                var expectations=new List<PermissionExpectation>();
+                foreach(var user in ids)
+                {var doc=new XmlDocument();var element=doc.CreateElement("user");user.ToXml(element,"");expectations.Add(new PermissionExpectation{Platform=element.GetAttribute("platform"),UserId=element.GetAttribute("userid"),Level=user.Equals(id) && desired<1000?(int?)desired:null});}
+                bool persisted=SavedPermissionVerifier.Check(tools.GetFullPath(),expectations);
+                bool verified=persisted && (!effective.HasValue || effective.Value==desired);
+                if(!verified)Interlocked.Increment(ref failures);
+                GameLog.Info("ADMIN_ACTION actor=admin action=set_permission target="+command.Target+" desired="+desired+" persisted="+persisted+" effective="+(effective.HasValue?effective.ToString():"offline-unknown"));
+                return new CommandResult{Success=verified,Status=verified?(client==null?"direct_entry_verified":"effective_verified"):"verification_failed",Message=!verified?"Native memory or saved XML did not confirm the requested permission; inspect native administration.":client==null?"Direct native entry and saved XML verified. Effective crossplatform/group rights require an online check.":"Native effective permission and saved XML verified.",EffectiveLevel=effective,DirectLevel=desired<1000?(int?)desired:null,Persisted=persisted};
+            }
+        }
+        public void Dispose(){if(disposed)return;disposed=true;GameLog.Diagnostic-=Record;if(mailbox!=null)mailbox.Dispose();process.Dispose();}
+    }
+}

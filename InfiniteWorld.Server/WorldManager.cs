@@ -39,6 +39,16 @@ namespace InfiniteWorld.Server
         public RegionCoordinate Identify(WorldPosition position) { return coordinates.ToRegion(position); }
         public ChunkCoordinate IdentifyChunk(WorldPosition position) { return coordinates.ToChunk(position); }
         public int ResidentCount { get { lock (gate) return entries.Count; } }
+        public RegionInspection[] Inspect()
+        {
+            lock(gate)
+            {
+                var result=new List<RegionInspection>();
+                foreach(var pair in entries)
+                {var e=pair.Value;result.Add(new RegionInspection(pair.Key,e.State,e.References,e.Generated,e.Prepared,e.Data!=null && !e.Dirty,e.Unloading));}
+                return result.ToArray();
+            }
+        }
         public async Task<RegionLease> AcquireAsync(RegionCoordinate coordinate)
         {
             Entry entry; bool start = false;

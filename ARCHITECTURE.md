@@ -54,3 +54,11 @@ Hosting.NativeRegionTracker ordnet native Chunk- und Spielerwerte den vorhandene
 Die Serverabtastung erfolgt alle zwei Sekunden. IWE-Ereignisse aus der Reconciliation laufen auf dem Worker und enthalten ausschließlich Werte. Erweiterungsmodule dürfen aus solchen Handlern keine Unity-Objekte anfassen oder synchron auf denselben Worker warten; erforderliche Unity-Arbeit muss zum Spielthread übergeben werden. Natives Snapshotlesen selbst bleibt auf GameUpdate unter dem nativen Read-Lock.
 
 Generation.BoundaryHeightFixture ist ein isoliertes, deterministisches Höhenfeld mit gemeinsamer Geisterkante und eigener Generatorversion. Es wird nur in Tests eingesetzt, nicht in die native RAW-/Terrainpipeline injiziert und nicht mit Session-fixture-v1-Datensätzen vermischt. Ein realer Außenweltprovider und eine gemeinsame Frame-/Epochensynchronisation fehlen weiterhin.
+
+## Eigenständiges Server Dashboard (V3.4.0 b9)
+
+`InfiniteWorld.Admin.Core` definiert signierte DTOs, Eingabeprüfung und eine begrenzte Main-Thread-Queue. `GameAdmin` im bestehenden Server-Bridge-Projekt erfasst native Spieler-/Adminzustände auf `UnityUpdate`, liest die vorhandenen Chunk-Snapshots und die neue schreibgeschützte `WorldManager.Inspect()`-/Region-Interest-Sicht. Der bisherige Core-Lifecycle und die Speicherhoheit bleiben erhalten.
+
+Der separate Python-Standardbibliothek-Prozess `InfiniteWorld.Admin.Server` liefert API und Weboberfläche. Keine HTTP-Threads in Unity. Private, HMAC-signierte und atomar ersetzte Dateien transportieren Snapshots und kurzlebige, bestätigte Aktionen. Gemeinsamer Cache statt Chunkscan je Browser, begrenzte Queues/Ringbuffer/Auditrotation. Authentifizierung, CSRF, Host-/Origin-Allowlist und Loopback-Bindung gehören zum Webprozess; die native Seite prüft zusätzlich Instanz, Ablauf, Plattform-ID, Entity-Zuordnung und zulässige Aktion. Ausfall des Webprozesses löst keinen Spielshutdown aus.
+
+Rechteänderungen benutzen die originale Adminverwaltung, inklusive Crossplattform-/Gruppenprüfung und schreibgeschützter Kontrolle der nativen Speicherdatei. Offline-Direkteinträge und effektive Online-Rechte werden ausdrücklich getrennt. Details, Protokoll und verbleibende Abnahme: [DASHBOARD.md](DASHBOARD.md).

@@ -1,0 +1,1 @@
+{"Dashboard":{"Enabled":true,"BindAddress":"127.0.0.1","Port":8080,"PlayerUpdateIntervalMs":500,"WorldUpdateIntervalMs":2000,"MetricsHistorySeconds":600,"BridgeDirectory":"/home/caitlin/7dtd-development/test-environment/userdata/IWE/Admin","StateDirectory":"artifacts/dashboard/state","DemoMode":false}}

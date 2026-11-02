@@ -31,3 +31,11 @@ Nach wesentlichen Änderungen kompilieren, relevante Tests ausführen und Ergebn
 Als Nächstes außerhalb der Sandbox: neue Pakete im Multiplayer regressionsprüfen, positive Regionswechsel innerhalb der bestehenden Karte, negative Versionsantwort, Wiederverbindung und konkrete native Blockpersistenz. Vulkan separat von OpenGL abnehmen. Danach eine vollständige, endliche Testwelt-Dateipipeline und Terrain-/Biome-/POI-/Map-/Physik-/Netzpfade für echte Außenchunks nachweisen. Keine pauschale Grenzaufhebung vor Bereitstellung gültiger Daten.
 
 Der reale Übergang über eine ursprüngliche native Weltgrenze bleibt offen. Details und Tests in MILESTONE_3_VALIDATION.md; kein Abschluss allein wegen des isolierten Höhenfeldtests.
+
+## Dedicated Server Management Dashboard – V3.4.0 b9
+
+- Implementiert: separater lokaler Webprozess, authentifizierte API, native Snapshot-/Command-Bridge, Spieler-/Regions-/Chunkansichten, relative Int64-Karte, begrenzte Metrikhistorie, IWE-Logviewer, Diagnoseexport, native Rechteänderung und Kick-Anforderung.
+- Automatisch geprüft: HMAC/Queue/Thread-Dispatch, API/Auth/CSRF/Host, Int64, Parallelität, Offline/Reconnect, Simulationstrennung. Native Offline-Rechtevergabe und -entfernung inklusive XML-Speicherung über echten Server nachgewiesen.
+- Noch offen: Browserabnahme über echte HTTP-Sockets, verbundene Spieler im neuen Dashboard, effektiver Online-Rechteentzug/Crossplattform-/Gruppenfälle, echter Kick und fortlaufender Spielbetrieb während Dashboardausfall. Abnahmeplan in DASHBOARD.md.
+- Ban/Unban/Teleport bleiben sichtbar deaktiviert. Keine zusätzlichen Weltgrenzen oder nativen Terrainchunks durch das Dashboard. Keine gemessene Performanceverbesserung behauptet.
+- Der Dashboard-Meilenstein ist **teilweise umgesetzt, nicht vollständig abgenommen**.

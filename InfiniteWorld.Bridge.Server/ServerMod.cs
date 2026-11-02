@@ -15,6 +15,8 @@ namespace InfiniteWorld.Bridge.Server
     public sealed class ServerMod : IModApi
     {
         private readonly GameLog log = new GameLog();
+        private GameAdmin admin;
+        private bool worldEnding;
         private ServerWorldSession session;
         private NativeWorldObserver observer;
         private CompatibilityIdentity identity;
@@ -35,6 +37,7 @@ namespace InfiniteWorld.Bridge.Server
                 ModEvents.PlayerJoinedGame.RegisterHandler(PlayerJoined);
                 ModEvents.PlayerDisconnected.RegisterHandler(PlayerLeft);
                 enabled = true;
+                try{admin=new GameAdmin(mod.Path);ModEvents.UnityUpdate.RegisterHandler(AdminUpdate);}catch(Exception ex){log.Error("ADMIN_BRIDGE_DISABLED; original server continues.",ex);}
                 GameLog.Info("MOD_INITIALIZED server lifecycleHandlers=6 coreLoaded=true");
             }
             catch(Exception ex) { log.Error("SERVER_INIT_FAILED; IWE disabled, no native world changes.",ex); }
@@ -45,6 +48,7 @@ namespace InfiniteWorld.Bridge.Server
             try
             {
                 if(session!=null)throw new InvalidOperationException("Previous world session has not shut down.");
+                worldEnding=false;
                 World world=GameManager.Instance.World;
                 if(world==null)throw new InvalidOperationException("GameStartDone has no native World.");
                 string name=GamePrefs.GetString(EnumGamePrefs.GameWorld)+"/"+GamePrefs.GetString(EnumGamePrefs.GameName);
@@ -90,14 +94,17 @@ namespace InfiniteWorld.Bridge.Server
             }
             catch(Exception ex){log.Error("READ_ONLY_OBSERVATION_FAILED",ex);}
         }
+        private void AdminUpdate(ref ModEvents.SUnityUpdateData data)
+        {if(admin!=null && !worldEnding)try{admin.Pulse(session,observer);}catch(Exception ex){log.Error("ADMIN_CAPTURE_FAILED",ex);}}
         private void PlayerJoined(ref ModEvents.SPlayerJoinedGameData data)
         {
+            if(admin!=null)admin.Joined(data.ClientInfo);
             if(!enabled || identity==null)return;
             try{awaiting[data.ClientInfo]=DateTime.UtcNow.AddSeconds(30);data.ClientInfo.SendPackage(NetPackageManager.GetPackage<IweHelloPackage>().Setup(identity,false));}
             catch(Exception ex){log.Error("HANDSHAKE_SEND_FAILED",ex);}
         }
         private void PlayerLeft(ref ModEvents.SPlayerDisconnectedData data)
-        {if(data.ClientInfo!=null)awaiting.Remove(data.ClientInfo);nextSample=DateTime.MinValue;}
+        {if(admin!=null)admin.Left(data.ClientInfo);if(data.ClientInfo!=null)awaiting.Remove(data.ClientInfo);nextSample=DateTime.MinValue;}
         private void Receive(CompatibilityIdentity peer,bool response,ClientInfo sender)
         {
             if(!enabled || sender==null || identity==null)return;
@@ -109,7 +116,7 @@ namespace InfiniteWorld.Bridge.Server
             catch(Exception ex){awaiting.Remove(sender);log.Error("HANDSHAKE_REJECTED",ex);ConnectionManager.Instance.DisconnectClient(sender,false,false);}
         }
         private void WorldEnding(ref ModEvents.SWorldShuttingDownData data)
-        {GameLog.Info("WORLD_END");StopSession();}
+        {worldEnding=true;GameLog.Info("WORLD_END");StopSession();if(admin!=null)try{admin.Pulse(null,null,true);}catch(Exception ex){log.Error("ADMIN_FINAL_CAPTURE_FAILED",ex);}}
         private void StopSession()
         {
             observer=null;identity=null;awaiting.Clear();IweHelloPackage.ClearReceipts();
@@ -122,6 +129,7 @@ namespace InfiniteWorld.Bridge.Server
             GameLog.Info("SHUTDOWN_BEGIN");StopSession();enabled=false;IweHelloPackage.Received=null;
             // Unregistering from the event currently being enumerated is unsafe; these delegates live until process exit.
             GameLog.Info("SHUTDOWN_COMPLETE sessionClosed="+(session==null));
+            if(admin!=null)try{admin.Pulse(null,null,true);admin.Dispose();}catch(Exception ex){log.Error("ADMIN_SHUTDOWN_FAILED",ex);}
         }
     }
 }

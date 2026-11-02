@@ -36,3 +36,9 @@ Der bisherige Paketstand wurde inzwischen außerhalb der Sandbox tatsächlich im
 Der neue Build ergänzt native Snapshot-/Regionsverknüpfung, 2547 Tests, Telemetrie und Disconnect-Aufräumen der Handshakewarteliste. Das Paket-/Wireformat bleibt 0.1.0 / Protokoll 1, die frühere positive Netzabnahme ist jedoch noch keine Regression dieses neuen Codes. Die ursprünglichen 3291 + 33 Assertions bleiben erhalten. Core-Verträge wurden additiv ergänzt, einschließlich Erhalt des bisherigen WorldEvent-Konstruktors.
 
 Neue Weltgrenzen, natives Außenweltterrain, Origin-/Physikverschiebungen und ein früher Authentifizierungs-/Weltaktivierungs-Gate sind nicht freigegeben. RuntimeGuard akzeptiert weiterhin nur die beiden genannten V3.4.0-b9-Hashes. Die kanonischen Pakete enthalten keine negative Versionswerbung; dafür gibt es ein separat kompiliertes, auf markierte Testdaten beschränktes Fixture. Anleitung und aktueller Nachweisumfang stehen in MILESTONE_3_VALIDATION.md.
+
+## Dashboard-Erweiterung
+
+Ziel bleibt ausschließlich **V3.4.0 b9**. Der vorhandene Profil-/Hash-Guard gilt vor Initialisierung der neuen Serverkomponente. Native Admin-/ClientInfo-/Kick-Schnittstellen wurden gegen die tatsächliche Serverassembly geprüft (Methodentabelle in DASHBOARD.md). Keine neuen Netzwerkpakete oder Harmony-Patches, keine Dashboard-Abhängigkeit im Client. Server und Dashboard verwenden ein zusätzliches signiertes Dateiprotokoll Schema 1 mit kurzlebigen Instanzkennungen.
+
+Separater Dashboardprozess: Python ≥3.9, unter Ubuntu/Python 3.14.4 geprüft; C# Admin.Core auf Mono/Framework 4.7.2, native Bridge gegen Unity-Spielreferenzen. POSIX-Dateirechte und rename sind absichtlich Linux-spezifisch. Windows-Serverdashboard ist nicht geprüft. Moderne Browser mit BigInt/Canvas/fetch erforderlich; tatsächliche Browserabnahme noch offen. Effektive Online-Berechtigungsänderungen und Kick-Wirkung sind nicht durch Offline-Tests bewiesen.

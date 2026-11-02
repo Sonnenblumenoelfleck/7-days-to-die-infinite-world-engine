@@ -20,6 +20,9 @@ namespace InfiniteWorld.Hosting
         private IWorldPersistenceProvider store;
         private Task startup, shutdown;
         private volatile NativeRegionTracker nativeRegions;
+        public int RegionSize{get{return configuration.RegionSize;}}
+        public int ChunkSize{get{return configuration.ChunkSize;}}
+        public NativeRegionTracker NativeRegions{get{return nativeRegions;}}
         public IWorldEvents Events { get; private set; }
         public WorldManager Manager { get; private set; }
         public long CommittedRunAtStart { get; private set; }

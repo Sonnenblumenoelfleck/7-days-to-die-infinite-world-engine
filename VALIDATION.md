@@ -86,3 +86,19 @@ Die inzwischen vorhandenen vollständigen externen Multiplayerlogs wurden ausgew
 Aktuell erfolgreich: 3291 bestehende Core-Assertions, 33 bestehende Hosting-/Codec-Assertions und 2547 zusätzliche Assertions für native Schlüssel-/Snapshot-/Regionsinteressen, Fehler-/Kapazitätsfälle und den isolierten Height-Fixture-Übergang samt SQLite-Reopen. Beide Modpakete kompilieren unverändert gegen die bekannten Spielprofile. Der neue Tracker wurde zusätzlich im echten leeren Offline-Server ausgeführt und sauber gestoppt; nichtleere Live-Verknüpfung ist noch offen.
 
 Detaillierte Abnahme, Provenienz, Grenzen und manuelle Testskripte: MILESTONE_3_VALIDATION.md. Diese Ergebnisse sind kein Nachweis neu generierter nativer Chunks außerhalb Navezganes; Meilenstein 3 bleibt unvollständig. Keine Performanceverbesserung behauptet.
+
+## Server Dashboard – 2026-11-02, V3.4.0 b9
+
+**Status: implementiert, automatisiert/offline geprüft; vollständige Live-Abnahme offen.**
+
+Erhaltene Tests: Core **3291**, Integrationsunit **33**, native Regionsverknüpfung/Meilenstein 3 **2547 Assertions**. Neue Tests: **24 C#-Assertions** für DTO/HMAC, exakte Int64-Strings, Ablauf/Replay/Bestätigung, XML/DTD, Queuebegrenzung und Dispatchthread; **13 Python-Testfälle** für Cache/API, Spieler-/Positionswechsel, Disconnect/Shutdown/Reconnect, native Befehlsübergabe mit simulierten Antworten, Auth/Cookie/CSRF/Origin/Host, parallele Leser, private Dateien, Diagnosefilter, Historylimits und ausdrücklich schreibgeschützte Demo. JavaScriptCore bestätigt Syntax; kein Browser-Renderingtest.
+
+Reale native Serverläufe in isolierten Verzeichnissen `artifacts/integration/dashboard-02/` und `dashboard-03/` zeigen geladene Mod, signierte echte Statusdaten, SQLite-Sitzungswiederherstellung bei Prozessneustart und regulären Shutdown (Exit 0, keine IWE-Laufzeitfehler). Die native `AdminUsers`-Verwaltung vergibt und entfernt direkte Rechte einer **Offline-Test-ID**; Speicherung wird an der originalen XML kontrolliert. Ein neuer unabhängiger Snapshot-Reader liest denselben laufenden Server wieder ein. Der letzte direkte Level-0-Eintrag kann ohne Zusatzbestätigung nicht entfernt werden (dashboard-03). Ergebnisse: `logs/dashboard-native-bridge.json`, `logs/dashboard-restart-bridge.json` und zugehörige Serverlogs/`*-result.json`.
+
+Diese Tests beweisen **keine effektive Online-Rechtevergabe oder -entziehung**, keinen echten Kick und keine Browserbedienbarkeit. `effectiveLevel` ist für die Offline-ID ausdrücklich null; Ergebnisstatus `direct_entry_verified`. Die vorhandenen extern gemeldeten Multiplayer-/Regionswechseltests bleiben Vorgeschichte und werden nicht als Dashboard-Live-Test umgedeutet.
+
+Ein direkter Versuch, einen lokalen HTTP-Socket zu öffnen, endet mit `PermissionError: [Errno 1] Operation not permitted`. Daher HTTP-Routing/Auth/CSRF mit In-Memory-Request-Transport statt echten Sockets geprüft. Browser, effektive Online-Rechte inklusive Gruppen/Crossplattform und weiterlaufende Multiplayer-Simulation bei Dashboardprozessabbruch sind außerhalb der Sandbox nachzuholen. Keine Performanceverbesserung behauptet. Vollständige reproduzierbare Kommandos und Abnahmeschritte: [DASHBOARD.md](DASHBOARD.md).
+
+Der abschließende Paketstand wurde zusätzlich in `artifacts/integration/dashboard-final/` geprüft: `dashboard-native` sowie Neustart `dashboard-restart`, einschließlich nativer ADMIN_ACTION-/ADMIN_ACTION_DENIED-Logmarker, schreibgeschützter XML-Verifikation und zwei sichtbarer logischer Regionen. Beide Paketmanifeste (Server/Client) und Bash-Syntaxprüfungen sind erfolgreich.
+
+Auch das neu gebaute Clientpaket wurde erneut im **originalen Linux-Client headless** geladen und regulär beendet: `artifacts/integration/dashboard-client/logs/client-result.json`, Exit 0, alle Loader-/Shutdownmarker vorhanden. Dies ist ausdrücklich kein Rendering-, Vulkan- oder Verbindungstest des Dashboards.

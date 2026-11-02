@@ -15,6 +15,7 @@ namespace InfiniteWorld.Hosting
         private readonly WorldConfiguration configuration;
         private readonly Func<IWorldPersistenceProvider> openStore;
         private readonly IWorldLog log;
+        private readonly IWorldGenerator generator;private readonly IweWorldDefinition definition;
         private readonly Action<string> info;
         private readonly List<WorldManager.RegionLease> leases = new List<WorldManager.RegionLease>();
         private IWorldPersistenceProvider store;
@@ -27,8 +28,9 @@ namespace InfiniteWorld.Hosting
         public WorldManager Manager { get; private set; }
         public long CommittedRunAtStart { get; private set; }
         public long CurrentRun { get; private set; }
-        public ServerWorldSession(WorldConfiguration configuration, Func<IWorldPersistenceProvider> openStore, IWorldLog log, Action<string> info)
+        public ServerWorldSession(WorldConfiguration configuration, Func<IWorldPersistenceProvider> openStore, IWorldLog log, Action<string> info, IWorldGenerator generator=null, IweWorldDefinition definition=null)
         {
+            this.generator=generator;this.definition=definition;
             this.configuration = configuration ?? throw new ArgumentNullException("configuration");
             this.openStore = openStore ?? throw new ArgumentNullException("openStore");
             this.log = log ?? throw new ArgumentNullException("log");
@@ -46,8 +48,10 @@ namespace InfiniteWorld.Hosting
         {
             store = openStore();
             Events = new WorldEvents(log);
-            Manager = new WorldManager(configuration, new TestRegionGenerator(), store, Events, log);
+            Manager = new WorldManager(configuration, generator??new TestRegionGenerator(), store, Events, log);
             info("WORLD_MANAGER_INITIALIZED world=" + configuration.WorldId + " seed=" + configuration.Seed);
+            if(definition!=null){var metadata=store as IWorldMetadataPersistence;if(metadata==null)throw new InvalidOperationException("Standalone metadata persistence missing.");CommittedRunAtStart=metadata.ReadCommittedRun(definition);CurrentRun=checked(CommittedRunAtStart+1);}
+            else {
             foreach (var coordinate in new[] { new RegionCoordinate(0, 0), new RegionCoordinate(1, 0) })
                 leases.Add(await Manager.AcquireAsync(coordinate).ConfigureAwait(false));
             var payload = leases[0].Region.GetPayload();
@@ -63,8 +67,9 @@ namespace InfiniteWorld.Hosting
             else if (payload.Length != 32) throw new InvalidOperationException("Unrecognized IWE lifecycle fixture payload.");
             CurrentRun = checked(CommittedRunAtStart + 1);
             Manager.UpdatePayload(leases[0], Encoding.UTF8.GetBytes(prefix + CurrentRun.ToString(CultureInfo.InvariantCulture)));
+            }
             nativeRegions = new NativeRegionTracker(Manager,configuration,Events,log,info);
-            info("SESSION_READY restoredRun=" + CommittedRunAtStart + " currentRun=" + CurrentRun + " regions=2 nativeChunksUntouched=true");
+            info("SESSION_READY restoredRun=" + CommittedRunAtStart + " currentRun=" + CurrentRun + " regions="+Manager.ResidentCount+" nativeChunksUntouched=true");
         }
         public Task SubmitNativeSnapshot(NativeWorldSnapshot snapshot)
         {
@@ -92,10 +97,11 @@ namespace InfiniteWorld.Hosting
             // Dispose provider only after all saves have settled. A failed save remains an explicit failure.
             try
             {
-                if (Manager != null)
+                if (Manager != null && definition==null)
                     foreach (var coordinate in new[] { new RegionCoordinate(0, 0), new RegionCoordinate(1, 0) })
                         if (!await Manager.TryUnloadAsync(coordinate).ConfigureAwait(false)) throw new InvalidOperationException("IWE shutdown found an unexpected active region owner.");
                 if(nativeError!=null)throw new InvalidOperationException("Native region links could not all be persisted.",nativeError);
+                if(definition!=null)((IWorldMetadataPersistence)store).CommitRun(CommittedRunAtStart,CurrentRun);
                 info("SESSION_SAVED committedRun=" + CurrentRun + " residentRegions=" + (Manager == null ? 0 : Manager.ResidentCount));
             }
             finally { var disposable = store as IDisposable; if (disposable != null) disposable.Dispose(); }

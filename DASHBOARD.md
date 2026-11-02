@@ -1,5 +1,8 @@
 # Infinite World Engine Server Dashboard
 
+> Meilenstein 4B: Eigenständige, selbst erzeugte `IWE_World_001` unter b10; nativer Offline-Weltstart, Coherent-Chunks/Rebuild/Persistenz und Dashboardmetadaten geprüft. Grafischer Multiplayer/Spawn/Kollision/LOD noch offen. Siehe [Bootstrap](IWE_WORLD_BOOTSTRAP.md), [Weltformat](IWE_WORLD_FORMAT.md) und [Abnahme](IWE_WORLD_GENERATION_VALIDATION.md).
+
+
 > Stand der b10-Portierung (2026-11-02): [Versionsmatrix](VERSION_COMPATIBILITY.md) und [Migration](B10_MIGRATION.md). b10-Server und b10-Client sind gemeinsam kompiliert und offline geprüft, einschließlich nativer Terrain-/Neustart-/Admin-Bridge-Tests. Echter Multiplayer und grafisches Vulkan/LOD bleiben offen; historische b9-Nachweise werden nicht auf b10 übertragen.
 
 
@@ -185,3 +188,9 @@ LOD-Daten werden aktuell nur im **Clientlog** gemessen. Es gibt keinen Rückkana
 ## Instanzerkennung bei b10-Testumgebungen
 
 Standard: leeres `BridgeDirectory` und `AutoDiscover: true`. Discovery untersucht ausschließlich laufende Dedicated-Prozesse desselben Linux-Benutzers und deren expliziten `-UserDataFolder=`. Private Dateirechte, HMAC, Schema, PID und Heartbeat werden geprüft; mehrere gültige Instanzen erfordern einen expliziten Pfad. Ein konfigurierter Pfad wird nicht automatisch ersetzt. Bestehende Passwort-/Sessiondateien bleiben erhalten. Fehlender Pfad, ungültige Bridge, regulär gestoppter Server und veralteter Heartbeat werden getrennt gemeldet. Siehe B10_MIGRATION.md.
+
+## Eigenständige Welten (4B)
+
+Zusätzliche authentifizierte Snapshotfelder: `worldType`, `worldId`, `terrainSeed`, `generatorAlgorithm`, `generatorProfile`, `worldFormatVersion`, `bootstrapSize`, `bootstrapCreationPercent`, `bootstrapStatus`, `bootstrapCreationMs`. Native `seed` bleibt separat. Die Rasterzeit stammt aus dem tatsächlichen CLI-Aufwand, Abschluss 100 aus der fertigen Bootstrapdefinition; während der eigenständigen CLI-Erstellung ohne native Bridge ist kein Live-Erstellungsfortschritt im Dashboard verfügbar. Konsole und Vorbereitung zeigen Fortschritt. Native Job-/Chunk-/Regionsmetriken bleiben gemessen und werden nicht durch die Zahl der Rasterregionen ersetzt.
+
+Regionen der neuen Welt werden als `coherent-terrain-plan (not native blocks)` gekennzeichnet. Der UI-Ausbau fügt keine Lösch-, Überschreib- oder freien Shellaktionen hinzu. `tools/run-iwe-world.sh dashboard` bindet explizit an die zugehörige Weltbridge; Authentifizierung und Dateisignaturen bleiben unverändert.

@@ -1,5 +1,8 @@
 # Roadmap – Ziel V3.4.0 b9
 
+> Meilenstein 4B: Eigenständige, selbst erzeugte `IWE_World_001` unter b10; nativer Offline-Weltstart, Coherent-Chunks/Rebuild/Persistenz und Dashboardmetadaten geprüft. Grafischer Multiplayer/Spawn/Kollision/LOD noch offen. Siehe [Bootstrap](IWE_WORLD_BOOTSTRAP.md), [Weltformat](IWE_WORLD_FORMAT.md) und [Abnahme](IWE_WORLD_GENERATION_VALIDATION.md).
+
+
 > Stand der b10-Portierung (2026-11-02): [Versionsmatrix](VERSION_COMPATIBILITY.md) und [Migration](B10_MIGRATION.md). b10-Server und b10-Client sind gemeinsam kompiliert und offline geprüft, einschließlich nativer Terrain-/Neustart-/Admin-Bridge-Tests. Echter Multiplayer und grafisches Vulkan/LOD bleiben offen; historische b9-Nachweise werden nicht auf b10 übertragen.
 
 
@@ -64,3 +67,9 @@ Der reale Übergang über eine ursprüngliche native Weltgrenze bleibt offen. De
 - NativeRegionLink, Coherent-Generierung, Teil-Rebuild, Blockmutation/SQLite über Neustart sowie signierte Dashboard-/Admin-Bridge am echten b10-Server geprüft. height-v1-Neustart und Standardwelt mit deaktiviertem Experiment ebenfalls erfolgreich.
 - Client und Server mit identischem Profil und IWE-Build vorbereitet; Client headless einschließlich LOD-Datenquelle erfolgreich.
 - Offen: echter Netzwerk-Handshake, beitretende Spieler mit Online-Rechten und Vulkan/LOD-Rendering. Befehle in B10_MIGRATION.md. Keine automatische Save-Migration und kein gemischter b9/b10-Betrieb.
+
+## Meilenstein 4B – eigenständiger endlicher Bootstrap
+
+Implementiert und offline geprüft: selbst geschriebene Raster/Metadaten/Spawnpunkte, native `main.ttw`-Serialisierung ohne Weltkopie, 4096er-Weltstart unter b10, native Coherent-Chunks und Teil-Rebuild, `.7rg`-Mutation über Neustart, UUID-/Profil-/Sampler-Lock, Coherent-Regionplanung in SQLite, Metadaten im Dashboard und Headless-LOD-Datenquelle. Bestehende Module und Tests bleiben erhalten.
+
+Offen: neuer grafischer Multiplayerbeitritt, echter Spawn, Kollision, Karte und sichtbarer LOD-Übergang. Kein Abschluss von 4B vor dieser Abnahme. Danach: eigenes Wasser-/Feature-/Vegetationsplanning und Ersatz der endlichen Raster-/Bounds-/Koordinatenverbraucher. Keine unbegrenzte Welt aus einem selbst erzeugten 4096er-Raster ableiten.

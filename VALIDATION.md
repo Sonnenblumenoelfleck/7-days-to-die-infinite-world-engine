@@ -1,5 +1,8 @@
 # Abnahmeprotokoll – IWE / b10-Portierung
 
+> Meilenstein 4B: Eigenständige, selbst erzeugte `IWE_World_001` unter b10; nativer Offline-Weltstart, Coherent-Chunks/Rebuild/Persistenz und Dashboardmetadaten geprüft. Grafischer Multiplayer/Spawn/Kollision/LOD noch offen. Siehe [Bootstrap](IWE_WORLD_BOOTSTRAP.md), [Weltformat](IWE_WORLD_FORMAT.md) und [Abnahme](IWE_WORLD_GENERATION_VALIDATION.md).
+
+
 > Stand der b10-Portierung (2026-11-02): [Versionsmatrix](VERSION_COMPATIBILITY.md) und [Migration](B10_MIGRATION.md). b10-Server und b10-Client sind gemeinsam kompiliert und offline geprüft, einschließlich nativer Terrain-/Neustart-/Admin-Bridge-Tests. Echter Multiplayer und grafisches Vulkan/LOD bleiben offen; historische b9-Nachweise werden nicht auf b10 übertragen.
 
 
@@ -205,3 +208,7 @@ Die bisherige height-v1-Variante wurde mit den aktuellen Standard-/Experimentpak
 Der finale geprüfte native Quellbuild ist `a8f27e78aacab11ba3ffb783`; die b9-Dashboard-Regressionsprobe entstand zuvor mit `dade53ee7af8ce3a3b61deed` (vor präziseren Handshakefehlermeldungen). Kein b9-Ergebnis wird als b10-Servernachweis verwendet. Das Coherent-Profil der nativen Proben: Seed 414141, Fingerprint `9c52725c73c1a7782f993a6f7d64f55350975739fb27ee593da1847678575672`.
 
 Reproduktion: `tools/build-mods.sh`, `tools/build-terrain-experiment.sh`, `tools/build.sh`, `tools/test-integration-unit.sh`, `tools/test-milestone3.sh`, `tools/test-generation.sh`, `tools/test-coherent.sh`, `tools/test-version-compatibility.sh`, `tools/test-dashboard.sh`. Native Testvorbereitung und ausstehende Liveabnahme stehen in B10_MIGRATION.md. Testlogs sind lokale ignorierte Artefakte; keine synthetischen Logs werden als Spielnachweis ausgegeben.
+
+## Meilenstein 4B – aktuelle eigenständige Welt
+
+Die getrennten Ergebnisse und Nachweisgrenzen stehen vollständig in IWE_WORLD_GENERATION_VALIDATION.md. `IWE_World_001` wurde ohne Vanilla-Weltkopie erzeugt, vom echten b10-Server geladen und mit nativen Coherent-Chunks, Teil-Rebuild, Block-/SQLite-Neustart, echten Planpayloads und signierten Dashboardmetadaten geprüft. Headless-Client und Daten-LOD erfolgreich. Neu: 1538 C#-Assertions und sechs Python-Daten-/Provenienztests. Vorherige automatisierte Suiten bleiben erfolgreich. Grafik, echter Spawn/Beitritt und Kollision dieser neuen Welt bleiben offen.

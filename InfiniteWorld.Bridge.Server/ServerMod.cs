@@ -55,9 +55,13 @@ namespace InfiniteWorld.Bridge.Server
                 string key;using(var sha=SHA256.Create())key=BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(name))).Replace("-","").ToLowerInvariant();
                 string folder=Path.Combine(GameIO.GetUserGameDataDir(),"IWE",key);Directory.CreateDirectory(folder);
                 string database=Path.Combine(folder,"world.sqlite");
-                var config=new WorldConfiguration(name,world.Seed,maxResidentRegions:64);
-                identity=IweHelloPackage.Identity(key);
-                session=new ServerWorldSession(config,()=>new SqliteWorldPersistence(()=>new SqliteConnection(new SqliteConnectionStringBuilder{DataSource=database,Pooling=false}.ToString()),config,"fixture-v1"),log,GameLog.Info);
+                var definition=IweWorldDefinition.FromRoot(Environment.GetEnvironmentVariable("IWE_TEST_ROOT"));
+                var config=new WorldConfiguration(definition==null?name:definition.Id,definition==null?world.Seed:definition.Seed,maxResidentRegions:64);
+                if(definition!=null)GameLog.Info("IWE_STANDALONE_WORLD id="+definition.Id+" format=1 terrainSeed="+definition.Seed+" nativeSeed="+world.Seed+" size="+definition.Size+" profile="+definition.ProfileFingerprint);
+                IWorldGenerator generator=null;if(definition!=null){if(StandaloneWorldIntegration.GeneratorFactory==null)throw new InvalidOperationException("Standalone terrain integration not registered.");generator=StandaloneWorldIntegration.GeneratorFactory(config);}
+
+                identity=IweHelloPackage.Identity(definition==null?key:definition.Id);
+                session=new ServerWorldSession(config,()=>new SqliteWorldPersistence(()=>new SqliteConnection(new SqliteConnectionStringBuilder{DataSource=database,Pooling=false}.ToString()),config,generator==null?"fixture-v1":generator.Version),log,GameLog.Info,generator,definition);
                 observer=new NativeWorldObserver();nextSample=DateTime.MinValue;
                 Vector3i min=default(Vector3i),max=default(Vector3i);bool bounds=world.GetWorldExtent(out min,out max);
                 GameLog.Info("WORLD_START name="+name+" seed="+world.Seed+" bounded="+bounds+" min="+min+" max="+max+" database="+database);

@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 source_dir="${1:?Usage: stage-test-runtime.sh SERVER_DIR TEST_DIRECTORY}"
 test_dir="${2:?Test directory required}"
 python3 - "$source_dir" "$test_dir" <<'PY'
-import pathlib,shutil,sys,xml.etree.ElementTree as ET
+import pathlib,shutil,sys,os,xml.etree.ElementTree as ET
 source=pathlib.Path(sys.argv[1]).resolve();dest=pathlib.Path(sys.argv[2]).resolve()
 allowed=pathlib.Path('artifacts/integration').resolve()
 if allowed not in dest.parents:sys.exit('Test directory must be inside artifacts/integration/.')
@@ -20,7 +20,8 @@ assets=runtime/'Data';assets.mkdir()
 for p in (source/'Data').iterdir():
  if p.name!='Worlds':(assets/p.name).symlink_to(p,target_is_directory=p.is_dir())
 worlds=assets/'Worlds';worlds.mkdir()
-for name in ('Navezgane','Empty','Playtesting'):shutil.copytree(source/'Data/Worlds'/name,worlds/name)
+if os.environ.get('IWE_STAGE_NO_WORLDS')!='1':
+ for name in ('Navezgane','Empty','Playtesting'):shutil.copytree(source/'Data/Worlds'/name,worlds/name)
 mods=runtime/'Mods';mods.mkdir()
 for name in ('0_TFP_Harmony','TFP_CommandExtensions'):
  if (source/'Mods'/name).is_dir():shutil.copytree(source/'Mods'/name,mods/name)

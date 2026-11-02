@@ -13,6 +13,17 @@ namespace InfiniteWorld.Admin.Core
         [DataMember(Name="pid")] public int Pid;
         [DataMember(Name="serverName")] public string ServerName;
         [DataMember(Name="world")] public string World;
+        [DataMember(Name="worldType")] public string WorldType;
+        [DataMember(Name="worldId")] public string WorldId;
+        [DataMember(Name="terrainSeed")] public string TerrainSeed;
+        [DataMember(Name="generatorAlgorithm")] public string GeneratorAlgorithm;
+        [DataMember(Name="generatorProfile")] public string GeneratorProfile;
+        [DataMember(Name="worldFormatVersion")] public int? WorldFormatVersion;
+        [DataMember(Name="bootstrapSize")] public int? BootstrapSize;
+        [DataMember(Name="bootstrapCreationPercent")] public int? BootstrapCreationPercent;
+        [DataMember(Name="bootstrapStatus")] public string BootstrapStatus;
+        [DataMember(Name="bootstrapCreationMs")] public double? BootstrapCreationMs;
+
         [DataMember(Name="seed")] public string Seed;
         [DataMember(Name="gameVersion")] public string GameVersion;
         [DataMember(Name="iweVersion")] public string IweVersion;

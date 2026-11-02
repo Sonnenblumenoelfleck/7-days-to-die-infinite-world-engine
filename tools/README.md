@@ -49,3 +49,7 @@ Für die aktuelle b10-Portierung die Schritte in `../B10_MIGRATION.md` verwenden
 ## b10-Paar und Abnahme
 
 `b10-live-test.sh check|server|client|dashboard|validate` verwendet das vorbereitete zusammenpassende b10-Paar. `prepare` ist ausschließlich für neue Testroots und erzeugt die nativen Weltcaches vor der Clientkopie. `test-b10-offline.sh NEUER_PREFIX` reproduziert den vollständigen Build-/Test-/Neustart-/IPC-Lauf; `validate-b10-offline.py SERVER_ROOT CLIENT_ROOT` prüft die vorhandenen echten Offlinebelege. Die aktuelle vollständige Reproduktion unter `b10-repro-final-{server,client}` ist erfolgreich. Vulkan und Netzwerk-Handshake bleiben echte externe Liveprüfungen; vollständige Befehle stehen in B10_MIGRATION.md.
+
+## Eigenständige IWE-Welt (4B)
+
+`build-world-bootstrap.sh` baut den unabhängigen Rasterbootstrapper und den Sampler-Oracle. `prepare-iwe-world.sh NEUER_PREFIX 4096 414141` erzeugt neue markierte Server-/Clientroots ohne Vanilla-Weltkopien. `run-iwe-world.sh check|server|client|dashboard` startet das vorbereitete IWE_World_001-Paar. `validate-iwe-world.py` prüft Dateien/Profil/Provenienz, `validate-iwe-evidence.py` die tatsächlichen Offlineprozessbelege. `test-iwe-world.sh NEUER_PREFIX` reproduziert den vollständigen Build-/Test-/Welt-/Neustart-/IPC-Lauf; unter `iwe-world-repro` vollständig erfolgreich. Grafik und Multiplayer werden dadurch nicht automatisch abgenommen. Details: IWE_WORLD_BOOTSTRAP.md und IWE_WORLD_GENERATION_VALIDATION.md.

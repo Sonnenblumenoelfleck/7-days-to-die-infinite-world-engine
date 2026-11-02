@@ -1,5 +1,8 @@
 # Architektur – Ziel 7 Days to Die V3.4.0
 
+> Meilenstein 4B: Eigenständige, selbst erzeugte `IWE_World_001` unter b10; nativer Offline-Weltstart, Coherent-Chunks/Rebuild/Persistenz und Dashboardmetadaten geprüft. Grafischer Multiplayer/Spawn/Kollision/LOD noch offen. Siehe [Bootstrap](IWE_WORLD_BOOTSTRAP.md), [Weltformat](IWE_WORLD_FORMAT.md) und [Abnahme](IWE_WORLD_GENERATION_VALIDATION.md).
+
+
 > Stand der b10-Portierung (2026-11-02): [Versionsmatrix](VERSION_COMPATIBILITY.md) und [Migration](B10_MIGRATION.md). b10-Server und b10-Client sind gemeinsam kompiliert und offline geprüft, einschließlich nativer Terrain-/Neustart-/Admin-Bridge-Tests. Echter Multiplayer und grafisches Vulkan/LOD bleiben offen; historische b9-Nachweise werden nicht auf b10 übertragen.
 
 
@@ -83,3 +86,24 @@ Eine begrenzte GeneratorIdentityRegistry im vorhandenen Handshake registriert nu
 ## Buildprofile und Installationsgrenzen
 
 Die geprüfte Positivliste liegt unter `Compatibility/`; daraus wird die Core-Runtime-Tabelle erzeugt. Modpakete tragen Rolle, Assemblyprofil und gemeinsame Quellcodekennung. RuntimeGuard prüft Assemblyidentität und Unityversion, Harmony-Ziele zusätzlich ihren Token und IL-Hash. Native Handshakes prüfen den konkreten Spielbuild und das Generatorprofil einschließlich Quellcodekennung. Die Generatorregistrierung bildet nun sowohl den Weltnamen als auch seinen SHA256-Schlüssel ab; damit greift das Profil auch im Server-Handshake. Die Coherent-Vorbereitung führt sämtliche Paket-/Versionsprüfungen vor der Runtime-Erstellung aus. Dashboard-Discovery bleibt außerhalb Unity und liest nur verifizierte private IPC-Snapshots laufender gleicher Benutzerprozesse.
+
+## Eigenständiger Weltbootstrap / 4B
+
+```mermaid
+flowchart LR
+  CLI[IweWorldBootstrapper / eigener Prozess] --> Inputs[Eigene Raster + Identität + Profil]
+  Inputs --> Native[Originaler b10-Weltloader / Native-Genesisserializer]
+  Source[CoherentTerrainProvider] --> CLI
+  Source --> Chunks[Originale Chunkpipeline]
+  Source --> LOD[Client-LOD-Tiles / begrenzter Cache]
+  Source --> Plans[Asynchrone logische Regionpläne]
+  Native --> Chunks
+  Chunks --> RegionFiles[Native .7rg / Blockänderungen]
+  Plans --> SQLite[SQLite: UUID / Profil / Pläne / Laufstatus]
+  Native --> Snapshot[Main-Thread-Snapshot / private signierte IPC]
+  Snapshot --> Dashboard[Unabhängiges Dashboard]
+```
+
+Die neue `StandaloneWorldIntegration` ist eine IWE-Registrierung, keine erfundene Spiel-API. Die aktivierte Terrainkomponente registriert den Coherent-Planer vor Weltstart. `ServerWorldSession` behält den bisherigen Fixturepfad als Default, verwendet für eigenständige Welten jedoch echte logische Coherent-Pläne und einen separaten SQLite-Laufzähler. Native Voxeldeltas werden niemals in Planpayloads gespiegelt. Die gemeinsame Definition wird vor Start validiert und im DB-Identitätsdatensatz gesperrt.
+
+Neue Welten benötigen weiterhin endliche native Metadaten-/Rasterdateien. Bootstrap und native Chunks sind getrennt: die Raster sind endlich vorgeneriert, die Voxelchunks werden bedarfsgesteuert bereitgestellt. Die spätere Erweiterung muss unter anderem DTM-Arrays, Bounds/Rand, Karte, Netzwerkpositionen und Physikkoordinaten ersetzen oder übersetzen.

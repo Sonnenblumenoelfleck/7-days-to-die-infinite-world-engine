@@ -13,13 +13,14 @@ namespace InfiniteWorld.Terrain.Experiment
 {
  public sealed class CoherentTerrainMod : IModApi
  {
-  public const string WorldName="IWE_CoherentLab",WorldIdentity="IWE_CoherentLab/IWE_CoherentLab";
+  public static string WorldName{get;private set;}="IWE_CoherentLab";
+  private static string saveName="IWE_CoherentLab";public static string WorldIdentity{get{return WorldName+"/"+saveName;}}
   public static CoherentTerrainProvider Source{get;private set;}
   private static readonly ConditionalWeakTable<WorldBiomeProviderFromImage,NativeScope> biomes=new ConditionalWeakTable<WorldBiomeProviderFromImage,NativeScope>();
   private static readonly ConditionalWeakTable<TerrainFromRaw,NativeScope> terrains=new ConditionalWeakTable<TerrainFromRaw,NativeScope>();
   [ThreadStatic] private static CoherentTerrainProvider cachedSource;[ThreadStatic] private static int cachedX,cachedZ;[ThreadStatic] private static TerrainSample cachedSample;
   private static readonly object regionGate=new object();private static readonly HashSet<RegionCoordinate> touchedRegions=new HashSet<RegionCoordinate>();private static long generatedChunks;
-  private static volatile bool targetBound;private static int terrainProviders,biomeProviders;
+  private static bool standalone;private static volatile bool targetBound;private static int terrainProviders,biomeProviders;
   private static long activeGenerations;private static long sampleHits,sampleMisses;
   private static TerrainSample Sample(int x,int z){var source=Source;if(object.ReferenceEquals(cachedSource,source)&&cachedX==x&&cachedZ==z){Interlocked.Increment(ref sampleHits);return cachedSample;}var value=source.Sample(x,z);cachedSource=source;cachedX=x;cachedZ=z;cachedSample=value;Interlocked.Increment(ref sampleMisses);return value;}
   private static long heightReads,biomeReads,densityWrites,failures;private DateTime nextMetric;private bool requested,verified,worldReady;
@@ -33,11 +34,24 @@ namespace InfiniteWorld.Terrain.Experiment
 #endif
    RuntimeGuard.Verify(mod,dedicated);string root=Environment.GetEnvironmentVariable("IWE_TEST_ROOT");
    if(string.IsNullOrEmpty(root)||!File.Exists(Path.Combine(root,".iwe-test-environment"))||!File.Exists(Path.Combine(root,".iwe-coherent-profile"))||Path.GetFullPath(GameIO.GetUserGameDataDir())!=Path.GetFullPath(Path.Combine(root,"userdata")))throw new InvalidOperationException("Marked isolated coherent test data required.");
-   if(dedicated&&(GamePrefs.GetString(EnumGamePrefs.GameWorld)!=WorldName||GamePrefs.GetString(EnumGamePrefs.GameName)!=WorldName))throw new InvalidOperationException("Coherent experiment refuses another world/save.");
+   var definition=IweWorldDefinition.FromRoot(root);
+   if(definition!=null&&RuntimeGuard.Current.Build!=10)throw new InvalidOperationException("Standalone world format requires verified V3.4.0 b10.");standalone=definition!=null;if(definition!=null){WorldName=definition.Name;saveName=definition.NativeSaveName;}
+   if(dedicated&&(GamePrefs.GetString(EnumGamePrefs.GameWorld)!=WorldName||GamePrefs.GetString(EnumGamePrefs.GameName)!=saveName))throw new InvalidOperationException("Coherent experiment refuses another world/save.");
    var spec=CoherentProfile.Parse(File.ReadAllText(Path.Combine(root,".iwe-coherent-profile")));Source=new CoherentTerrainProvider(spec);
+   if(definition!=null){if(definition.Seed!=spec.Seed||definition.ProfileFingerprint!=spec.Fingerprint||spec.MinX!= -definition.Size/2||spec.MinZ!= -definition.Size/2||spec.MaxX!=definition.Size/2||spec.MaxZ!=definition.Size/2)throw new InvalidOperationException("Standalone world profile differs from immutable identity.");
+#if IWE_TERRAIN_SERVER
+    string worldDirectory=Path.Combine(root,"runtime","Data","Worlds",WorldName);string genesis=Path.Combine(worldDirectory,"main.ttw");
+    if(!File.Exists(genesis)){
+     var native=new WorldState();native.SetFrom(new World{Seed=checked((int)definition.Seed)},EnumChunkProviderId.ChunkDataDriven);native.ResetDynamicData();native.seed=checked((int)definition.Seed);native.Guid=definition.Id;
+     using(var file=File.Create(genesis+".tmp")){if(!native.Save(file))throw new InvalidOperationException("Native genesis serializer failed.");file.Flush(true);}File.Move(genesis+".tmp",genesis);
+     GameLog.Info("IWE_NATIVE_GENESIS_WRITTEN world="+WorldName+" seed="+definition.Seed+" id="+definition.Id);
+    }
+#endif
+   }
    string lockDir=Path.Combine(GameIO.GetUserGameDataDir(),"IWE");Directory.CreateDirectory(lockDir);string lockFile=Path.Combine(lockDir,"coherent-profile.lock");
    if(File.Exists(lockFile)){if(File.ReadAllText(lockFile)!=spec.Canonical)throw new InvalidOperationException("Saved coherent profile differs; use a fresh test world.");}
    else{string temporary=lockFile+"."+Guid.NewGuid().ToString("N")+".tmp";File.WriteAllText(temporary,spec.Canonical);File.Move(temporary,lockFile);}
+   if(definition!=null){StandaloneWorldIntegration.GeneratorFactory=config=>Source.CreatePlanGenerator(config);IweHelloPackage.RegisterGeneratorIdentity(definition.Id,"coherent-v2:"+spec.Fingerprint);}
    IweHelloPackage.RegisterGeneratorIdentity(WorldIdentity,"coherent-v2:"+spec.Fingerprint);
    var harmony=new Harmony("iwe.coherent.v2");
    var biomeCtor=typeof(WorldBiomeProviderFromImage).GetConstructor(new[]{typeof(string),typeof(string),typeof(WorldBiomes),typeof(int)});RuntimeGuard.RequirePatchTarget(biomeCtor);harmony.Patch(biomeCtor,postfix:new HarmonyMethod(typeof(CoherentTerrainMod).GetMethod("BindBiome")));
@@ -88,7 +102,8 @@ namespace InfiniteWorld.Terrain.Experiment
   public static bool HasTargetBindings{get{return targetBound;}}
   private static bool Active(TerrainFromRaw provider,int x,int z){NativeScope scope;return Source!=null&&Source.Profile.Contains(x,z)&&terrains.TryGetValue(provider,out scope);}
   public static bool RawHeight(ChunkProviderGenerateWorldFromRaw __instance,int __0,int __1,ref float __result)
-  {var native=__instance.m_BiomeProvider as WorldBiomeProviderFromImage;NativeScope scope;if(Source==null||native==null||!biomes.TryGetValue(native,out scope)||!Source.Profile.Contains(__0,__1))return true;__result=Sample(__0,__1).Height;return false;}
+  {var native=__instance.m_BiomeProvider as WorldBiomeProviderFromImage;NativeScope scope;int x=__0,z=__1;if(standalone){x-=__instance.heightMapWidth/2;z-=__instance.heightMapHeight/2;}if(Source==null||native==null||!biomes.TryGetValue(native,out scope)||!Source.Profile.Contains(x,z))return true;__result=Sample(x,z).Height;return false;}
+
   public static bool Height(TerrainFromRaw __instance,int __0,int __1,ref float __result)
   {if(!Active(__instance,__0,__1))return true;__result=Sample(__0,__1).Height;Interlocked.Increment(ref heightReads);return false;}
   public static bool HeightByte(TerrainFromRaw __instance,int __0,int __1,ref byte __result)
@@ -140,6 +155,7 @@ nextMetric=DateTime.UtcNow.AddSeconds(2);
    if(!requested){for(int z=-1;z<=1;z++)for(int x=30;x<=33;x++)provider.RequestChunk(x,z);requested=true;return;}
    var a=world.ChunkCache.GetChunkSync(WorldChunkCache.MakeChunkKey(31,0));var b=world.ChunkCache.GetChunkSync(WorldChunkCache.MakeChunkKey(32,0));if(a==null||b==null||a.NeedsDecoration||b.NeedsDecoration)return;
    var s=Source.Sample(497,1);if(a.GetTerrainHeight(1,1)!=s.HeightByte||b.GetTerrainHeight(1,1)!=Source.Sample(513,1).HeightByte||a.GetBiomeId(1,1)!=provider.m_BiomeProvider.GetBiomeAt(497,1).m_Id)throw new InvalidOperationException("Native coherent height/biome mismatch.");
+   if(standalone){int half=(int)Source.Profile.MaxX;float disk=provider.heightMap.GetAt(497+half,1+half);if(Math.Abs(disk-s.Height)>1f/257+.0001f||provider.GetHeight(497+half,1+half)!=s.Height)throw new InvalidOperationException("Standalone DTM/index mapping differs from coherent source.");GameLog.Info("IWE_BOOTSTRAP_HEIGHTS_VERIFIED rawQuantizationMax=0.0039 nativeRawIndices=true");}
    var random=Utils.RandomFromSeedOnPos(a.X,a.Z,world.Seed);
    try{provider.generateTerrain(world,a,random,new Vector3i(511,0,8),new Vector3i(1,256,1),false,true);}finally{GameRandomManager.Instance.FreeGameRandom(random);}
    if(a.GetTerrainHeight(15,8)!=Source.Sample(511,8).HeightByte)throw new InvalidOperationException("Seven-argument rebuild reverted to vanilla height.");

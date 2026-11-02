@@ -34,6 +34,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "InfiniteWorld.Terrain.Exper
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "InfiniteWorld.CoherentTests", "InfiniteWorld.CoherentTests\InfiniteWorld.CoherentTests.csproj", "{3B102B5B-FFFE-58C4-BD2B-7D2993767AE2}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "InfiniteWorld.Bootstrap", "InfiniteWorld.Bootstrap/InfiniteWorld.Bootstrap.csproj", "{75E7B617-4C69-566E-8BEB-63201C991AF2}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "InfiniteWorld.BootstrapTests", "InfiniteWorld.BootstrapTests/InfiniteWorld.BootstrapTests.csproj", "{18D1C776-64A6-52F8-B22C-FEA5B21DBBB0}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -108,5 +112,13 @@ Global
 		{9119D7ED-71BC-59E7-B22C-E2176E8DC5BC}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{9119D7ED-71BC-59E7-B22C-E2176E8DC5BC}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{9119D7ED-71BC-59E7-B22C-E2176E8DC5BC}.Release|Any CPU.Build.0 = Release|Any CPU
+		{75E7B617-4C69-566E-8BEB-63201C991AF2}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{75E7B617-4C69-566E-8BEB-63201C991AF2}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{75E7B617-4C69-566E-8BEB-63201C991AF2}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{75E7B617-4C69-566E-8BEB-63201C991AF2}.Release|Any CPU.Build.0 = Release|Any CPU
+		{18D1C776-64A6-52F8-B22C-FEA5B21DBBB0}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{18D1C776-64A6-52F8-B22C-FEA5B21DBBB0}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{18D1C776-64A6-52F8-B22C-FEA5B21DBBB0}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{18D1C776-64A6-52F8-B22C-FEA5B21DBBB0}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

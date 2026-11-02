@@ -18,6 +18,8 @@ namespace InfiniteWorld.Bridge.Server
     public sealed class GameAdmin : IDisposable
     {
         private readonly AdminMailbox mailbox;
+        private readonly IweWorldDefinition definition=IweWorldDefinition.FromRoot(Environment.GetEnvironmentVariable("IWE_TEST_ROOT"));
+        private double? bootstrapMs;
         private readonly string instance=Guid.NewGuid().ToString("N");
         private readonly BridgeConfiguration configuration;
         private readonly Process process=Process.GetCurrentProcess();
@@ -37,6 +39,7 @@ namespace InfiniteWorld.Bridge.Server
         private bool truncated,disposed,nativeReady;private string background="unavailable",persistence="not_started";
         public GameAdmin(string modPath)
         {
+            if(definition!=null){string bootstrapRoot=Environment.GetEnvironmentVariable("IWE_TEST_ROOT");string stats=Path.Combine(bootstrapRoot,"runtime","Data","Worlds",definition.Name,"bootstrap-stats.txt");if(File.Exists(stats))foreach(string line in File.ReadAllLines(stats))if(line.StartsWith("generationMs=",StringComparison.Ordinal)){double value;if(double.TryParse(line.Substring(13),NumberStyles.Float,CultureInfo.InvariantCulture,out value)&&value>=0&&!double.IsInfinity(value)&&!double.IsNaN(value))bootstrapMs=value;}}
             var path=Path.Combine(modPath,"IWE.Admin.json");
             configuration=File.Exists(path)?AdminJson.Decode<BridgeConfiguration>(AdminSecurity.ReadBounded(path)):new BridgeConfiguration{Enabled=true,PlayerUpdateIntervalMs=500,WorldUpdateIntervalMs=2000};
             if(!configuration.Enabled)return;
@@ -78,7 +81,7 @@ namespace InfiniteWorld.Bridge.Server
                 nextSystem=now.AddSeconds(3);
             }
             LogEntry[] lines;string persist;long saved;lock(logGate){lines=logs.ToArray();persist=persistence;saved=lastSave;}
-            var snapshot=new Snapshot{RegionSize=regionSize,ChunkSize=chunkSize,Schema=1,Instance=instance,UtcMs=AdminSecurity.NowMs,Online=!offline,Phase=offline?"offline":!nativeReady?"starting":"world_ready",Pid=process.Id,ServerName=GamePrefs.GetString(EnumGamePrefs.ServerName),World=GamePrefs.GetString(EnumGamePrefs.GameWorld)+"/"+GamePrefs.GetString(EnumGamePrefs.GameName),Seed=world==null?null:world.Seed.ToString(CultureInfo.InvariantCulture),GameVersion=RuntimeGuard.GameVersion,IweVersion=CompatibilityIdentity.CurrentModVersion,UptimeSeconds=uptime,CpuPercent=cpu,RamBytes=ram,ManagedBytes=managed,GcCollections=collections,TickRate=null,MaxPlayers=GamePrefs.GetInt(EnumGamePrefs.ServerMaxPlayerCount),Players=offline?new Player[0]:CapturePlayers(world),Admins=CaptureAdmins(),Regions=regions,Chunks=chunks,NativeChunks=nativeCount,ObservedAdded=added,ObservedRemoved=removed,ChunksUtcMs=chunksUtc,ChunkMapTruncated=truncated,PendingLoads=pendingLoads,PendingUnloads=pendingUnloads,References=references,BackgroundState=background,PersistenceState=persist,LastSaveUtcMs=saved==0?(long?)null:saved,FailedOperations=Interlocked.Read(ref failures)+Interlocked.Read(ref mailbox.IoFailures)+Interlocked.Read(ref mailbox.InvalidCommands),Logs=lines};
+            var snapshot=new Snapshot{RegionSize=regionSize,ChunkSize=chunkSize,Schema=1,Instance=instance,UtcMs=AdminSecurity.NowMs,Online=!offline,Phase=offline?"offline":!nativeReady?"starting":"world_ready",Pid=process.Id,ServerName=GamePrefs.GetString(EnumGamePrefs.ServerName),World=GamePrefs.GetString(EnumGamePrefs.GameWorld)+"/"+GamePrefs.GetString(EnumGamePrefs.GameName),Seed=world==null?null:world.Seed.ToString(CultureInfo.InvariantCulture),WorldType=definition==null?"native/lab":"IWE standalone finite",WorldId=definition==null?null:definition.Id,TerrainSeed=definition==null?null:definition.Seed.ToString(CultureInfo.InvariantCulture),GeneratorAlgorithm=definition==null?null:"coherent-v2",GeneratorProfile=definition==null?null:definition.ProfileFingerprint,WorldFormatVersion=definition==null?(int?)null:1,BootstrapSize=definition==null?(int?)null:definition.Size,BootstrapCreationMs=bootstrapMs,BootstrapCreationPercent=definition==null?(int?)null:100,BootstrapStatus=definition==null?null:offline?"offline":nativeReady?"loaded":"loading",GameVersion=RuntimeGuard.GameVersion,IweVersion=CompatibilityIdentity.CurrentModVersion,UptimeSeconds=uptime,CpuPercent=cpu,RamBytes=ram,ManagedBytes=managed,GcCollections=collections,TickRate=null,MaxPlayers=GamePrefs.GetInt(EnumGamePrefs.ServerMaxPlayerCount),Players=offline?new Player[0]:CapturePlayers(world),Admins=CaptureAdmins(),Regions=regions,Chunks=chunks,NativeChunks=nativeCount,ObservedAdded=added,ObservedRemoved=removed,ChunksUtcMs=chunksUtc,ChunkMapTruncated=truncated,PendingLoads=pendingLoads,PendingUnloads=pendingUnloads,References=references,BackgroundState=background,PersistenceState=persist,LastSaveUtcMs=saved==0?(long?)null:saved,FailedOperations=Interlocked.Read(ref failures)+Interlocked.Read(ref mailbox.IoFailures)+Interlocked.Read(ref mailbox.InvalidCommands),Logs=lines};
             mailbox.Publish(snapshot);
         }
         private Player[] CapturePlayers(World world)
@@ -115,7 +118,7 @@ namespace InfiniteWorld.Bridge.Server
                 foreach(var p in session.Manager.Inspect())
                 {
                     var interest=Array.Find(interests,i=>i.Coordinate.Equals(p.Coordinate));
-                    rows.Add(new AdminRegion{X=p.Coordinate.X.ToString(CultureInfo.InvariantCulture),Z=p.Coordinate.Z.ToString(CultureInfo.InvariantCulture),State=p.State.ToString(),References=p.References,Generated=p.Generated,Prepared=p.Prepared,Saved=p.Saved,Unloading=p.Unloading,NativeChunks=interest==null?0:interest.Chunks,Players=interest==null?0:interest.Players,DataKind="logical-fixture"});
+                    rows.Add(new AdminRegion{X=p.Coordinate.X.ToString(CultureInfo.InvariantCulture),Z=p.Coordinate.Z.ToString(CultureInfo.InvariantCulture),State=p.State.ToString(),References=p.References,Generated=p.Generated,Prepared=p.Prepared,Saved=p.Saved,Unloading=p.Unloading,NativeChunks=interest==null?0:interest.Chunks,Players=interest==null?0:interest.Players,DataKind=definition==null?"logical-fixture":"coherent-terrain-plan (not native blocks)"});
                     if(!p.Prepared)loads++;if(p.Unloading)unloads++;refs+=p.References;
                 }
                 pendingLoads=loads;pendingUnloads=unloads;references=refs;background=session.NativeRegions==null?"starting":session.NativeRegions.BackgroundState;

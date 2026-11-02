@@ -6,5 +6,6 @@ files=sorted(p for pattern in ('InfiniteWorld.*/*.cs','Compatibility/game-profil
 h=hashlib.sha256()
 for p in files:h.update(p.relative_to(root).as_posix().encode()+b'\0'+p.read_bytes()+b'\0')
 identity=h.hexdigest()[:24]
-(root/'InfiniteWorld.Core/BuildIdentity.Generated.cs').write_text('namespace InfiniteWorld.Core { public static class BuildIdentity { public const string Id="'+identity+'"; } }\n')
+terrain_id=hashlib.sha256((root/'InfiniteWorld.Generation/CoherentTerrain.cs').read_bytes()).hexdigest()
+(root/'InfiniteWorld.Core/BuildIdentity.Generated.cs').write_text('namespace InfiniteWorld.Core { public static class BuildIdentity { public const string Id="'+identity+'"; public const string TerrainAlgorithmId="'+terrain_id+'"; } }\n')
 print('IWE source build '+identity)

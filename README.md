@@ -1,5 +1,8 @@
 # Infinite World Engine (IWE)
 
+> Meilenstein 4B: Eigenständige, selbst erzeugte `IWE_World_001` unter b10; nativer Offline-Weltstart, Coherent-Chunks/Rebuild/Persistenz und Dashboardmetadaten geprüft. Grafischer Multiplayer/Spawn/Kollision/LOD noch offen. Siehe [Bootstrap](IWE_WORLD_BOOTSTRAP.md), [Weltformat](IWE_WORLD_FORMAT.md) und [Abnahme](IWE_WORLD_GENERATION_VALIDATION.md).
+
+
 Modulares C#-Fundament, Engine-Anbindung und erste native Regionsverknüpfung mit b9-Referenzstand und laufender Portierung auf **7 Days to Die V3.4.0 b10**. Die originale Simulation, Physik, KI, Chunkverwaltung und Darstellung bleiben beim Spiel. Keine spielbare 32K-Welt.
 
 **Aktueller Portierungsstand:** Dedicated Server und Steam-Client sind auf **V3.4.0 b10** verifiziert. Beide Standard-/Terrainmodpakete sind mit gleicher IWE-Quellcodekennung und identischem Coherent-Profil installiert. Echte Offlineproben bestätigen native Generierung, Teil-Rebuild, Blockpersistenz und SQLite über Neustart, signierte Dashboarddaten und originale direkte Adminrechte. Der Client besteht den headless Mod-/LOD-Datenlauf. Echter b10-Multiplayer, Online-Spielerrechte und grafischer Vulkan/LOD-Übergang bleiben offen. Siehe [Versionsmatrix](VERSION_COMPATIBILITY.md), [Startbefehle](B10_MIGRATION.md) und [Abnahme](VALIDATION.md). Historische Nachweise unten beziehen sich auf b9, sofern nicht ausdrücklich anders angegeben.

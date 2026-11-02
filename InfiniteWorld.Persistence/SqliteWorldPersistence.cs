@@ -9,7 +9,7 @@ using InfiniteWorld.Core;
 namespace InfiniteWorld.Persistence
 {
     /// <summary>SQLite dialect, injected ADO.NET provider. Owns only IWE metadata/fixture data.</summary>
-    public sealed class SqliteWorldPersistence : IWorldPersistenceProvider, IDisposable
+    public sealed class SqliteWorldPersistence : IWorldPersistenceProvider, IWorldMetadataPersistence, IDisposable
     {
         public const int SchemaVersion = 1;
         private readonly object gate = new object();
@@ -119,6 +119,18 @@ namespace InfiniteWorld.Persistence
                     }
                 }
             });
+        }
+        public long ReadCommittedRun(IweWorldDefinition definition)
+        {
+            lock(gate){RequireOpen();using(var tx=connection.BeginTransaction()){
+                using(var c=Command("CREATE TABLE IF NOT EXISTS iwe_bootstrap (id INTEGER PRIMARY KEY CHECK(id=1), definition TEXT NOT NULL, committed_run INTEGER NOT NULL)",tx))c.ExecuteNonQuery();
+                long run=0;bool found=false;using(var c=Command("SELECT definition,committed_run FROM iwe_bootstrap WHERE id=1",tx))using(var r=c.ExecuteReader()){if(r.Read()){found=true;if(r.GetString(0)!=definition.Canonical)throw new InvalidOperationException("Immutable standalone world identity/profile changed.");run=r.GetInt64(1);}}
+                if(!found)using(var c=Command("INSERT INTO iwe_bootstrap VALUES (1,@definition,0)",tx)){Add(c,"@definition",DbType.String,definition.Canonical);c.ExecuteNonQuery();}tx.Commit();return run;}}
+        }
+        public void CommitRun(long previous,long current)
+        {
+            if(current!=checked(previous+1))throw new ArgumentException("Invalid committed run.");
+            lock(gate){RequireOpen();using(var tx=connection.BeginTransaction())using(var c=Command("UPDATE iwe_bootstrap SET committed_run=@current WHERE id=1 AND committed_run=@previous",tx)){Add(c,"@current",DbType.Int64,current);Add(c,"@previous",DbType.Int64,previous);if(c.ExecuteNonQuery()!=1)throw new InvalidOperationException("Concurrent standalone session commit.");tx.Commit();}}
         }
         private static byte[] Hash(byte[] bytes) { using (var sha = SHA256.Create()) return sha.ComputeHash(bytes); }
         private void RequireOpen() { if (disposed) throw new ObjectDisposedException("SqliteWorldPersistence"); }

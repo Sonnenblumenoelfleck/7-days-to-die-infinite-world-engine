@@ -95,6 +95,10 @@ class TestDashboard(unittest.TestCase):
  def test_coherent_biome_and_generation_telemetry(self):
   self.s['logs']=[{'id':'coherent','utcMs':now_ms(),'message':'COHERENT_PLAYER_BIOME entity=171 biome=Snow surface=terrSnow landscape=Mountains','level':'INFO','component':'COHERENT_PLAYER_BIOME'},{'id':'metrics','utcMs':now_ms(),'message':'terrainActiveJobs=1 terrainGeneratedChunks=8 terrainTouchedRegions=2 terrainCacheHits=100 terrainCacheMisses=10 terrainErrors=0','level':'INFO','component':'COHERENT_METRIC'}];self.write();p=self.bridge.players()['players'][0];self.assertEqual(p['terrain']['biome'],'Snow');self.assertEqual(self.bridge.status()['generation']['terrainGeneratedChunks'],8);self.assertIsNone(self.bridge.status()['generation']['lodCacheTiles'])
   self.s['logs']=[{'id':'outside','utcMs':now_ms(),'message':'COHERENT_PLAYER_OUTSIDE entity=171','level':'INFO','component':'COHERENT_PLAYER_OUTSIDE'}];self.write();self.assertIsNone(self.bridge.players()['players'][0]['terrain'])
+ def test_outside_bootstrap_counts_use_native_snapshot(self):
+  self.s['bootstrapSize']=4096;self.s['chunks']=[{'x':str(x),'z':str(z)} for x,z in [(127,0),(128,0),(-128,0),(-129,0),(0,128),(0,-129)]];self.s['chunkMapTruncated']=True;self.write();d=self.bridge.status()['data']
+  self.assertEqual(d['observedOutsideBootstrapChunks'],4);self.assertTrue(d['outsideChunkCountIsLowerBound']);self.assertFalse(d['playableExpansionVerified'])
+  self.s['bootstrapSize']=None;self.write();self.assertIsNone(self.bridge.status()['data']['observedOutsideBootstrapChunks'])
  def test_static_and_no_arbitrary_path(self):
   self.assertEqual(self.request('/')[0],200);self.assertEqual(self.request('/../core.py')[0],401)
 if __name__=='__main__':unittest.main()

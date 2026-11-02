@@ -205,6 +205,14 @@ class Bridge:
    if not s:return {'online':False,'stale':True,'reason':self.error,'simulation':self.cfg.get('DemoMode',False),'data':None,'metrics':{},'capabilities':{'set_permission':True,'kick':True,'ban':False,'unban':False,'teleport':False}}
    data={k:v for k,v in s.items() if k not in ('players','admins','regions','chunks','logs')}
    data.update(playerCount=sum(bool(p.get('connected')) for p in s['players']),logicalRegionCount=len(s['regions']),activeRegions=sum(r['state']=='Active' for r in s['regions']),preparedRegions=sum(r['prepared'] for r in s['regions']),inactiveRegions=sum(r['state']=='Inactive' for r in s['regions']))
+   # Derived only from the signed native snapshot; absence is not evidence of zero persisted chunks.
+   size=s.get('bootstrapSize');outer=None
+   if isinstance(size,int) and size>0 and size%32==0:
+    half=size//32
+    outer=[p for p in s['chunks'] if not (-half<=int(p['x'])<half and -half<=int(p['z'])<half)]
+   data['observedOutsideBootstrapChunks']=len(outer) if outer is not None else None
+   data['outsideChunkCountIsLowerBound']=bool(s.get('chunkMapTruncated'))
+   data['playableExpansionVerified']=False
    metrics={}
    for name,series in self.metrics.items():
     values=[p[1] for p in series];ordered=sorted(values)

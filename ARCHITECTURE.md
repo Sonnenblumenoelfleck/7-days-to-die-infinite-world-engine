@@ -107,3 +107,8 @@ flowchart LR
 Die neue `StandaloneWorldIntegration` ist eine IWE-Registrierung, keine erfundene Spiel-API. Die aktivierte Terrainkomponente registriert den Coherent-Planer vor Weltstart. `ServerWorldSession` behält den bisherigen Fixturepfad als Default, verwendet für eigenständige Welten jedoch echte logische Coherent-Pläne und einen separaten SQLite-Laufzähler. Native Voxeldeltas werden niemals in Planpayloads gespiegelt. Die gemeinsame Definition wird vor Start validiert und im DB-Identitätsdatensatz gesperrt.
 
 Neue Welten benötigen weiterhin endliche native Metadaten-/Rasterdateien. Bootstrap und native Chunks sind getrennt: die Raster sind endlich vorgeneriert, die Voxelchunks werden bedarfsgesteuert bereitgestellt. Die spätere Erweiterung muss unter anderem DTM-Arrays, Bounds/Rand, Karte, Netzwerkpositionen und Physikkoordinaten ersetzen oder übersetzen.
+
+
+## M5: kontrollierter Außenbereich (V3.4.0 b10)
+
+Siehe [MILESTONE_5.md](MILESTONE_5.md), [b10-Grenzpfade](WORLD_BOUNDARY_ANALYSIS_B10.md), [Erweiterungsarchitektur](WORLD_EXPANSION_ARCHITECTURE.md) und [Nachweise/Startbefehle](WORLD_EXPANSION_VALIDATION.md). Die Samplinghülle und Außenchunkprobe sind experimentell; spielbarer Grenzübergang und automatisches natives Streaming sind nicht abgenommen. Kein neuer WorldBounds-/Strahlungs-Patch. Dashboard: `observedOutsideBootstrapChunks` zählt nur die im signierten Snapshot enthaltenen nativen Chunks; bei gekürzter Chunkkarte ist dies eine Untergrenze. Nicht mit erzeugten vollständigen Regionen oder begehbarem Terrain gleichsetzen.

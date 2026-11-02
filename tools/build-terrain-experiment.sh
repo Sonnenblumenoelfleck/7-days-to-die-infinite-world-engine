@@ -9,14 +9,14 @@ esac
 "${compiler[@]}" "${common[@]}" -target:library -r:artifacts/InfiniteWorld.Core.dll -r:artifacts/InfiniteWorld.Server.dll -out:artifacts/InfiniteWorld.Generation.dll InfiniteWorld.Generation/*.cs
 for role in "${roles[@]}"; do
  if [[ "$role" == server ]]; then
-  game="$server"; managed="$game/7DaysToDieServer_Data/Managed"; out=artifacts/mods/experiment/ZZ_InfiniteWorldTerrain; define=IWE_TERRAIN_SERVER; sources=(InfiniteWorld.Terrain.Experiment/TerrainMod.cs InfiniteWorld.Terrain.Experiment/CoherentTerrainMod.cs)
+  game="$server"; managed="$game/7DaysToDieServer_Data/Managed"; out=artifacts/mods/experiment/ZZ_InfiniteWorldTerrain; define=IWE_TERRAIN_SERVER; sources=(InfiniteWorld.Terrain.Experiment/TerrainMod.cs InfiniteWorld.Terrain.Experiment/CoherentTerrainMod.cs InfiniteWorld.Terrain.Experiment/ExpansionNativeProbe.cs)
  else
-  game="${CLIENT_DIR:-$HOME/.steam/debian-installation/steamapps/common/7 Days To Die}"; managed="$game/7DaysToDie_Data/Managed"; out=artifacts/mods/experiment-client/ZZ_InfiniteWorldTerrain; define=IWE_TERRAIN_CLIENT; sources=(InfiniteWorld.Terrain.Experiment/CoherentTerrainMod.cs InfiniteWorld.Terrain.Experiment/CoherentDistantAdapter.cs)
+  game="${CLIENT_DIR:-$HOME/.steam/debian-installation/steamapps/common/7 Days To Die}"; managed="$game/7DaysToDie_Data/Managed"; out=artifacts/mods/experiment-client/ZZ_InfiniteWorldTerrain; define=IWE_TERRAIN_CLIENT; sources=(InfiniteWorld.Terrain.Experiment/CoherentTerrainMod.cs InfiniteWorld.Terrain.Experiment/CoherentDistantAdapter.cs InfiniteWorld.Terrain.Experiment/ExpansionNativeProbe.cs)
  fi
  python3 tools/inspect_integration.py "$role" "$game"
  mkdir -p "$out"
  if [[ "$role" == client ]]; then
-  "${compiler[@]}" "${common[@]}" -target:library -r:artifacts/InfiniteWorld.Core.dll -out:"$out/InfiniteWorld.Generation.dll" InfiniteWorld.Generation/BoundaryHeightFixture.cs InfiniteWorld.Generation/TerrainPlanning.cs InfiniteWorld.Generation/CoherentTerrain.cs InfiniteWorld.Generation/LodTileCache.cs
+  "${compiler[@]}" "${common[@]}" -target:library -r:artifacts/InfiniteWorld.Core.dll -out:"$out/InfiniteWorld.Generation.dll" InfiniteWorld.Generation/BoundaryHeightFixture.cs InfiniteWorld.Generation/TerrainPlanning.cs InfiniteWorld.Generation/CoherentTerrain.cs InfiniteWorld.Generation/LodTileCache.cs InfiniteWorld.Generation/WorldExpansionWindow.cs
  else cp artifacts/InfiniteWorld.Generation.dll "$out/"; fi
  "${compiler[@]}" -langversion:7.2 -warnaserror+ -target:library -nostdlib "-define:$define" \
   "-r:$managed/mscorlib.dll" "-r:$managed/System.dll" "-r:$managed/System.Core.dll" "-r:$managed/netstandard.dll" "-r:$managed/UnityEngine.CoreModule.dll" "-r:$managed/UnityEngine.TerrainModule.dll" "-r:$managed/Assembly-CSharp.dll" \

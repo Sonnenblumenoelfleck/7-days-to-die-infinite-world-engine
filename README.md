@@ -75,3 +75,7 @@ Keine Weltgrenzen erweitert. Normale Server-/Clientpakete enthalten den Harmony-
 Die optionale neue **coherent-v2**-Variante verbindet native Float-Höhen, Dichten, Biome/Oberflächen und den tatsächlich verwendeten Client-Distant-Tile-Eingang. Originale Befüllung, Dekoration, Licht, Teil-/Resetlogik und native Speicherung bleiben erhalten. Vier Klimabiome, sechs Landschaftsformen, begrenzter LOD-Cache und Profilabgleich über den bestehenden Handshake sind implementiert. height-v1 bleibt erhalten; dessen Rendering/Erkundung wurde inzwischen vom Betreiber bestätigt.
 
 Für **v2** ist die grafische Multiplayer-/LOD-Abnahme weiterhin offen. Originale Außenbounds/Strahlung werden nicht freigegeben. Neue Welt und passende optionale Server-/Clientpakete sind erforderlich. Tests, Grenzen und vollständige Startanleitung: **[MILESTONE_4A.md](MILESTONE_4A.md)**; tatsächlicher Clientdatenpfad: [DISTANT_TERRAIN_ANALYSIS.md](DISTANT_TERRAIN_ANALYSIS.md).
+
+## M5 – experimentelle Außenchunks
+
+Der neue isolierte Versuch prüft native coherent-v2-Chunks jenseits der tatsächlichen Bootstrap-Grenze **X=2048**, einschließlich nativer Neustartpersistenz. Samplinghülle und LOD-Datencache sind erweitert; die native Spielergrenze bleibt geschlossen. M5 ist noch nicht abgeschlossen. Start und genaue Abdeckung: [WORLD_EXPANSION_VALIDATION.md](WORLD_EXPANSION_VALIDATION.md).

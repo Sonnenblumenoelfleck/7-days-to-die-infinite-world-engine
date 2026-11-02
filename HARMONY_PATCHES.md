@@ -71,3 +71,7 @@ Die aktuelle Positivliste und alle konkreten Signaturen/Tokens/IL-Hashes stehen 
 - `UnityDistantTerrain.Init` mit den elf verifizierten Parametern: Austausch der experimentellen LOD-Höhendatenquelle. Der echte b10-headless Client prüft Patchinstallation und Tile-Interface; grafische Bindung, Meshübergänge und Ressourcenfreigabe benötigen Liveabnahme.
 
 RuntimeGuard prüft vor jeder Installation Assemblyprofil und Ziel-IL. Experimente bleiben ohne explizite Aktivierung aus. Core-/Admin-/Handshakefunktionen benötigen weiterhin keine eigenen Harmony-Patches. Normale Welten und die ursprünglichen Assemblies werden nicht modifiziert.
+
+## M5 Außen-Sampling (b10)
+
+Keine neuen Harmony-Zielmethoden. Die vorhandenen, rollenweise gegen Hash/Token/Signatur/IL geprüften coherent-v2-Hooks erhalten bei ausdrücklicher M5-Aktivierung einen größeren **Sampling**bereich. `WorldExpansionWindow` ist IWE-Code, keine native API. Native Welt-/Spielergrenzen und Strahlung werden nicht gepatcht. Verifizierte Methodentokens bleiben in den bestehenden Compatibility-Manifests; Analyse zusätzlicher Methoden ist keine Patchfreigabe. Das veränderte Hookverhalten ist durch eine eigene Moduskennung im bestehenden Generatorhandshake getrennt.

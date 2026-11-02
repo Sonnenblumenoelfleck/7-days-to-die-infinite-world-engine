@@ -73,3 +73,8 @@ Der reale Übergang über eine ursprüngliche native Weltgrenze bleibt offen. De
 Implementiert und offline geprüft: selbst geschriebene Raster/Metadaten/Spawnpunkte, native `main.ttw`-Serialisierung ohne Weltkopie, 4096er-Weltstart unter b10, native Coherent-Chunks und Teil-Rebuild, `.7rg`-Mutation über Neustart, UUID-/Profil-/Sampler-Lock, Coherent-Regionplanung in SQLite, Metadaten im Dashboard und Headless-LOD-Datenquelle. Bestehende Module und Tests bleiben erhalten.
 
 Offen: neuer grafischer Multiplayerbeitritt, echter Spawn, Kollision, Karte und sichtbarer LOD-Übergang. Kein Abschluss von 4B vor dieser Abnahme. Danach: eigenes Wasser-/Feature-/Vegetationsplanning und Ersatz der endlichen Raster-/Bounds-/Koordinatenverbraucher. Keine unbegrenzte Welt aus einem selbst erzeugten 4096er-Raster ableiten.
+
+
+## M5: kontrollierter Außenbereich (V3.4.0 b10)
+
+Siehe [MILESTONE_5.md](MILESTONE_5.md), [b10-Grenzpfade](WORLD_BOUNDARY_ANALYSIS_B10.md), [Erweiterungsarchitektur](WORLD_EXPANSION_ARCHITECTURE.md) und [Nachweise/Startbefehle](WORLD_EXPANSION_VALIDATION.md). Die Samplinghülle und Außenchunkprobe sind experimentell; spielbarer Grenzübergang und automatisches natives Streaming sind nicht abgenommen. Kein neuer WorldBounds-/Strahlungs-Patch. Dashboard: `observedOutsideBootstrapChunks` zählt nur die im signierten Snapshot enthaltenen nativen Chunks; bei gekürzter Chunkkarte ist dies eine Untergrenze. Nicht mit erzeugten vollständigen Regionen oder begehbarem Terrain gleichsetzen.

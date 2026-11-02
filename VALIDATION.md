@@ -212,3 +212,10 @@ Reproduktion: `tools/build-mods.sh`, `tools/build-terrain-experiment.sh`, `tools
 ## Meilenstein 4B – aktuelle eigenständige Welt
 
 Die getrennten Ergebnisse und Nachweisgrenzen stehen vollständig in IWE_WORLD_GENERATION_VALIDATION.md. `IWE_World_001` wurde ohne Vanilla-Weltkopie erzeugt, vom echten b10-Server geladen und mit nativen Coherent-Chunks, Teil-Rebuild, Block-/SQLite-Neustart, echten Planpayloads und signierten Dashboardmetadaten geprüft. Headless-Client und Daten-LOD erfolgreich. Neu: 1538 C#-Assertions und sechs Python-Daten-/Provenienztests. Vorherige automatisierte Suiten bleiben erfolgreich. Grafik, echter Spawn/Beitritt und Kollision dieser neuen Welt bleiben offen.
+
+
+## M5: kontrollierter Außenbereich (V3.4.0 b10)
+
+Siehe [MILESTONE_5.md](MILESTONE_5.md), [b10-Grenzpfade](WORLD_BOUNDARY_ANALYSIS_B10.md), [Erweiterungsarchitektur](WORLD_EXPANSION_ARCHITECTURE.md) und [Nachweise/Startbefehle](WORLD_EXPANSION_VALIDATION.md). Die Samplinghülle und Außenchunkprobe sind experimentell; spielbarer Grenzübergang und automatisches natives Streaming sind nicht abgenommen. Kein neuer WorldBounds-/Strahlungs-Patch. Dashboard: `observedOutsideBootstrapChunks` zählt nur die im signierten Snapshot enthaltenen nativen Chunks; bei gekürzter Chunkkarte ist dies eine Untergrenze. Nicht mit erzeugten vollständigen Regionen oder begehbarem Terrain gleichsetzen.
+
+Endgültiger M5-Build `beaa361a823e7ae9f1ce9fdf`: vier reale Offline-Serverprozesse und ein headless Client mit Exitcode 0. Außenmarkierung bei X=2049 nach Neustart wiederhergestellt; SQLite Integrität ok/Lauf 4. Signierter Dashboard-Snapshot: 42 native Chunks, davon 20 außerhalb des initialen Rasters. Grafischer Übergang/Strahlungsfreigabe/M5C bleiben offen. Vollständige Evidenzpfade und Testzahlen in WORLD_EXPANSION_VALIDATION.md.

@@ -194,3 +194,8 @@ Standard: leeres `BridgeDirectory` und `AutoDiscover: true`. Discovery untersuch
 Zusätzliche authentifizierte Snapshotfelder: `worldType`, `worldId`, `terrainSeed`, `generatorAlgorithm`, `generatorProfile`, `worldFormatVersion`, `bootstrapSize`, `bootstrapCreationPercent`, `bootstrapStatus`, `bootstrapCreationMs`. Native `seed` bleibt separat. Die Rasterzeit stammt aus dem tatsächlichen CLI-Aufwand, Abschluss 100 aus der fertigen Bootstrapdefinition; während der eigenständigen CLI-Erstellung ohne native Bridge ist kein Live-Erstellungsfortschritt im Dashboard verfügbar. Konsole und Vorbereitung zeigen Fortschritt. Native Job-/Chunk-/Regionsmetriken bleiben gemessen und werden nicht durch die Zahl der Rasterregionen ersetzt.
 
 Regionen der neuen Welt werden als `coherent-terrain-plan (not native blocks)` gekennzeichnet. Der UI-Ausbau fügt keine Lösch-, Überschreib- oder freien Shellaktionen hinzu. `tools/run-iwe-world.sh dashboard` bindet explizit an die zugehörige Weltbridge; Authentifizierung und Dateisignaturen bleiben unverändert.
+
+
+## M5: kontrollierter Außenbereich (V3.4.0 b10)
+
+Siehe [MILESTONE_5.md](MILESTONE_5.md), [b10-Grenzpfade](WORLD_BOUNDARY_ANALYSIS_B10.md), [Erweiterungsarchitektur](WORLD_EXPANSION_ARCHITECTURE.md) und [Nachweise/Startbefehle](WORLD_EXPANSION_VALIDATION.md). Die Samplinghülle und Außenchunkprobe sind experimentell; spielbarer Grenzübergang und automatisches natives Streaming sind nicht abgenommen. Kein neuer WorldBounds-/Strahlungs-Patch. Dashboard: `observedOutsideBootstrapChunks` zählt nur die im signierten Snapshot enthaltenen nativen Chunks; bei gekürzter Chunkkarte ist dies eine Untergrenze. Nicht mit erzeugten vollständigen Regionen oder begehbarem Terrain gleichsetzen.

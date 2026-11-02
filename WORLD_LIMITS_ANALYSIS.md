@@ -56,3 +56,8 @@ Navezgane-Randbedingungen bei X=3072 bleiben ungelöst. Der Prototyp ändert kei
 GetRadiationAt und WorldBoundsUpdate sind getrennte Mechanismen: die Image-Strahlung wird u.a. in EntityPlayerLocal.OnUpdateLive, World.IsPositionRadiated und der Kartenüberlagerung gelesen. WorldBoundsUpdate ruft dagegen InBoundsForPlayersPercent auf und erzeugt Rückstellkraft/ttWorldEnd. Zusätzlich konsumieren Platzierung, Schutz, Angriffe und Quests Bounds. Eine Strahlungsnull allein wäre kein sicherer Erweiterungspunkt.
 
 coherent-v2 verändert diese Methoden **nicht**. Nur komplette 512er-Regionen innerhalb ±2560 der vorhandenen Testkarte werden zur nativen v2-Anbindung zugelassen. Der pure Sampler arbeitet auch mit Int64-Fernkoordinaten; deren native Darstellung, Netzadressierung und Außenwelt-Zulassung sind damit ausdrücklich nicht nachgewiesen. Details: DISTANT_TERRAIN_ANALYSIS.md.
+
+
+## M5: kontrollierter Außenbereich (V3.4.0 b10)
+
+Siehe [MILESTONE_5.md](MILESTONE_5.md), [b10-Grenzpfade](WORLD_BOUNDARY_ANALYSIS_B10.md), [Erweiterungsarchitektur](WORLD_EXPANSION_ARCHITECTURE.md) und [Nachweise/Startbefehle](WORLD_EXPANSION_VALIDATION.md). Die Samplinghülle und Außenchunkprobe sind experimentell; spielbarer Grenzübergang und automatisches natives Streaming sind nicht abgenommen. Kein neuer WorldBounds-/Strahlungs-Patch. Dashboard: `observedOutsideBootstrapChunks` zählt nur die im signierten Snapshot enthaltenen nativen Chunks; bei gekürzter Chunkkarte ist dies eine Untergrenze. Nicht mit erzeugten vollständigen Regionen oder begehbarem Terrain gleichsetzen.

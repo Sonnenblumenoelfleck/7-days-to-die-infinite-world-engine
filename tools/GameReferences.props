@@ -15,6 +15,6 @@
     <Reference Include="LogLibrary"><HintPath>$(GameManagedDirectory)/LogLibrary.dll</HintPath><Private>false</Private></Reference>
   </ItemGroup>
   <Target Name="RequireGameReferences" BeforeTargets="ResolveReferences">
-    <Error Condition="!Exists('$(GameManagedDirectory)/Assembly-CSharp.dll')" Text="Set GameManagedDirectory to the verified V3.4.0 b9 Managed directory. Use tools/build-mods.sh for the validated build." />
+    <Error Condition="!Exists('$(GameManagedDirectory)/Assembly-CSharp.dll')" Text="Set GameManagedDirectory to the verified role-specific V3.4.0 b10 Managed directory (or an explicitly reviewed reference profile). Use tools/build-mods.sh for the validated build." />
   </Target>
 </Project>

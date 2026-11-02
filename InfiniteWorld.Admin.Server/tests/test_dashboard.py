@@ -22,6 +22,18 @@ class TestDashboard(unittest.TestCase):
   sock=Socket((('GET' if body is None else 'POST')+' '+path+' HTTP/1.0\r\n'+'\r\n'.join(headers)+'\r\n\r\n').encode()+raw)
   class FakeServer:pass
   server=FakeServer();server.app={'cfg':self.cfg,'auth':self.auth,'audit':self.audit,'bridge':self.bridge};Handler(sock,('127.0.0.1',1),server);head,data=sock.output.getvalue().split(b'\r\n\r\n',1);return int(head.split()[1]),head,data
+ def test_discovery_reverifies_and_explicit_path_is_authoritative(self):
+  from unittest.mock import patch
+  auto=Bridge(self.cfg|{'BridgeDirectory':'','AutoDiscover':True},self.audit)
+  with patch.object(auto,'discover',return_value=self.root):
+   auto.refresh();self.assertTrue(auto.online());self.assertEqual(auto.root,self.root)
+   atomic_write(self.root/'snapshot.json',sign(self.s,secrets.token_bytes(32)));auto.refresh();self.assertFalse(auto.online())
+  with patch.object(self.bridge,'discover',side_effect=AssertionError('Explicit paths must not switch')):
+   self.write();self.assertTrue(self.bridge.online())
+ def test_stale_vs_stopped_vs_missing(self):
+  self.s['utcMs']=now_ms()-20000;self.write();self.assertIn('Heartbeat',self.bridge.status()['reason'])
+  self.s['online']=False;self.write();self.assertIn('regulär',self.bridge.status()['reason'])
+  (self.root/'snapshot.json').unlink();self.bridge.refresh();self.assertIn('fehlt',self.bridge.status()['reason'])
  def test_data_and_int64(self):
   self.assertTrue(self.bridge.status()['online']);p=self.bridge.players()['players'][2];self.assertEqual(p['globalX'],'9007199254741999');self.assertEqual(self.bridge.world()['regions'][2]['x'],str(9007199254741999//512));self.assertEqual(self.bridge.status()['data']['nativeChunks'],289)
   for v in (9007199254741999,'9223372036854775808','-9223372036854775809','01'):self.assertRaises(ValueError,exact_coordinate,v)
@@ -80,6 +92,9 @@ class TestDashboard(unittest.TestCase):
  def test_generation_metrics_use_measured_logs(self):
   self.s['logs']=[{'id':'generation','utcMs':now_ms(),'message':'nativeTerrainMs=12.5 nativeChunksProduced=1 generationQueueMs=4 logicalTerrainMs=8 generationPersistMs=2 nativeSaveRequestMs=3','level':'INFO','component':'TERRAIN_NATIVE_METRIC'}];self.write();m=self.bridge.status()['metrics'];self.assertEqual(m['nativeTerrainMs']['current'],12.5);self.assertEqual(m['generationQueueMs']['current'],4);self.assertEqual(m['nativeChunksProduced']['samples'],1)
   self.assertIsNone(m['nativeChunksProduced']['observedRatePerSecond']);stamp=now_ms();self.bridge.metrics['nativeChunksProduced'].clear();self.bridge.metrics['nativeChunksProduced'].extend([(stamp-2000,1),(stamp,1)]);self.assertEqual(self.bridge.status()['metrics']['nativeChunksProduced']['observedRatePerSecond'],.5)
+ def test_coherent_biome_and_generation_telemetry(self):
+  self.s['logs']=[{'id':'coherent','utcMs':now_ms(),'message':'COHERENT_PLAYER_BIOME entity=171 biome=Snow surface=terrSnow landscape=Mountains','level':'INFO','component':'COHERENT_PLAYER_BIOME'},{'id':'metrics','utcMs':now_ms(),'message':'terrainActiveJobs=1 terrainGeneratedChunks=8 terrainTouchedRegions=2 terrainCacheHits=100 terrainCacheMisses=10 terrainErrors=0','level':'INFO','component':'COHERENT_METRIC'}];self.write();p=self.bridge.players()['players'][0];self.assertEqual(p['terrain']['biome'],'Snow');self.assertEqual(self.bridge.status()['generation']['terrainGeneratedChunks'],8);self.assertIsNone(self.bridge.status()['generation']['lodCacheTiles'])
+  self.s['logs']=[{'id':'outside','utcMs':now_ms(),'message':'COHERENT_PLAYER_OUTSIDE entity=171','level':'INFO','component':'COHERENT_PLAYER_OUTSIDE'}];self.write();self.assertIsNone(self.bridge.players()['players'][0]['terrain'])
  def test_static_and_no_arbitrary_path(self):
   self.assertEqual(self.request('/')[0],200);self.assertEqual(self.request('/../core.py')[0],401)
 if __name__=='__main__':unittest.main()

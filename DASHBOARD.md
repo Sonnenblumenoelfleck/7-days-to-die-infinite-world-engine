@@ -1,5 +1,8 @@
 # Infinite World Engine Server Dashboard
 
+> Stand der b10-Portierung (2026-11-02): [Versionsmatrix](VERSION_COMPATIBILITY.md) und [Migration](B10_MIGRATION.md). b10-Server und b10-Client sind gemeinsam kompiliert und offline geprüft, einschließlich nativer Terrain-/Neustart-/Admin-Bridge-Tests. Echter Multiplayer und grafisches Vulkan/LOD bleiben offen; historische b9-Nachweise werden nicht auf b10 übertragen.
+
+
 Zielversion: **7 Days to Die V3.4.0 b9**, Linux Dedicated Server, Unity 2022.3.62f2. Das Dashboard ist ein separater Python-3-Prozess mit Vanilla-JavaScript-Oberfläche. Keine Unity-Fenster, HTTP-Listener im Spiel, Cloud-Dienste, npm-Pakete oder zusätzlichen Harmony-Patches. Python 3.9 oder neuer erforderlich; geprüft mit Python 3.14.4 und Mono.
 
 ## Installation und Start unter Ubuntu
@@ -170,3 +173,15 @@ Das Dashboard liest zusätzlich `logicalTerrainMs`, `generationQueueMs`, `genera
 Bei mindestens zwei zeitlich getrennten `nativeChunksProduced`-Ereignissen zeigt die Tabelle die beobachtete Rate zwischen erstem und letztem Ereignis des Fensters. Das ist eine gemessene Füllereignisrate, **keine nachhaltige end-to-end Chunkbereitstellungsrate**. Tickzeiten, native Queue-/Mesh-/Netzwerklatenzen und Thread-Allokationen bleiben ohne Quelle nicht verfügbar; vorhandene Prozess-RAM-/GC-Zähler bleiben bestehen. Ein echter Vergleich mit Vanilla steht aus.
 
 Das optionale Experiment erzeugt native Chunks, während die weiterhin im Dashboard verwalteten logischen Regionen ihre bisherigen Fixture-Daten behalten. Die Anzeige `logical-fixture` wird deshalb nicht in vermeintlich spielbares IWE-Terrain umbenannt. Live-Abnahme für neue RWG-/Terrainwelten: WORLD_GENERATION_VALIDATION.md und NATIVE_TERRAIN_INTEGRATION.md.
+
+## 4A-Telemetrie
+
+Zusätzliche gemessene Reihen: terrainHeightReads, terrainBiomeReads, terrainDensityWrites, terrainErrors, terrainCacheHits/Misses, terrainActiveJobs, terrainGeneratedChunks, terrainTouchedRegions und clientseitige lodTileRequests/lodCacheTiles/Hits/Misses/Evictions/lodLastBuildMs. Der Server zeigt aktive **Terrainmethodenaufrufe**, neue erfolgreiche native Terrainaufrufe seit Prozessstart und nur teilweise berührte Regionen. Keine Gleichsetzung mit vollständig erzeugten Regionen oder logischen Plänen.
+
+Biome/Material/Landschaft pro Spieler werden auf dem Hauptthread alle zwei Sekunden protokolliert und im gemeinsamen Snapshotreader gecacht; nach Bereichswechsel/Disconnect entfernt oder nach fünf Sekunden verworfen. Keine zusätzlichen Chunk-Scans je Browser.
+
+LOD-Daten werden aktuell nur im **Clientlog** gemessen. Es gibt keinen Rückkanal zum Serverdashboard; die Übersicht nennt dies ausdrücklich, und fehlende LOD-Werte bleiben nicht verfügbar. Dasselbe gilt für vollständige native Queuewartezeiten und Tick-/GPUzeiten. Tests unterscheiden synthetische Tile-Interface-Proben, reale Serverdaten und noch offene grafische Abnahme. Siehe MILESTONE_4A.md.
+
+## Instanzerkennung bei b10-Testumgebungen
+
+Standard: leeres `BridgeDirectory` und `AutoDiscover: true`. Discovery untersucht ausschließlich laufende Dedicated-Prozesse desselben Linux-Benutzers und deren expliziten `-UserDataFolder=`. Private Dateirechte, HMAC, Schema, PID und Heartbeat werden geprüft; mehrere gültige Instanzen erfordern einen expliziten Pfad. Ein konfigurierter Pfad wird nicht automatisch ersetzt. Bestehende Passwort-/Sessiondateien bleiben erhalten. Fehlender Pfad, ungültige Bridge, regulär gestoppter Server und veralteter Heartbeat werden getrennt gemeldet. Siehe B10_MIGRATION.md.

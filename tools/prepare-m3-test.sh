@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 role="${1:?Usage: prepare-m3-test.sh server|client NEW_TEST_DIRECTORY}"
 dest="${2:?Choose a fresh artifacts/integration directory}"
 if [[ "$role" == server ]]; then
-    bash tools/stage-test-runtime.sh "${SERVER_DIR:-$HOME/7dtd-development/server}" "$dest"
+    bash tools/stage-test-runtime.sh "${SERVER_DIR:-$HOME/7dtd-development/server-b10}" "$dest"
 elif [[ "$role" == client ]]; then
     bash tools/stage-client-test.sh "${CLIENT_DIR:-$HOME/.steam/debian-installation/steamapps/common/7 Days To Die}" "$dest"
     # Real multiplayer uses the original platform configuration, not the headless probe's Local mode.

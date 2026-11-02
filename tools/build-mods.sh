@@ -1,14 +1,22 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-server_dir="${SERVER_DIR:-$HOME/7dtd-development/server}"
+mkdir -p artifacts
+server_dir="${SERVER_DIR:-$HOME/7dtd-development/server-b10}"
 client_dir="${CLIENT_DIR:-$HOME/.steam/debian-installation/steamapps/common/7 Days To Die}"
-python3 tools/inspect_integration.py server "$server_dir" Documentation/server-integration-metadata.json
-python3 tools/inspect_integration.py client "$client_dir" Documentation/client-integration-metadata.json
+case "${IWE_BUILD_ROLE:-both}" in
+ server) roles=(server);; client) roles=(client);; both) roles=(server client);; *) echo 'IWE_BUILD_ROLE must be server, client or both' >&2; exit 1;;
+esac
+for role in "${roles[@]}"; do
+ if [[ "$role" == server ]]; then install_root="$server_dir"; else install_root="$client_dir"; fi
+ python3 tools/inspect_integration.py "$role" "$install_root" "artifacts/$role-integration-metadata.json"
+done
+python3 tools/generate-game-profiles.py
+python3 tools/generate-build-identity.py
 source tools/compiler-env.sh
-python3 - <<'CLEAN'
-import pathlib,shutil
-for role in ('server','client'):
+python3 - "${roles[@]}" <<'CLEAN'
+import pathlib,shutil,sys
+for role in sys.argv[1:]:
  path=pathlib.Path('artifacts/mods')/role/'InfiniteWorldEngine'
  if path.exists():shutil.rmtree(path)
  path.mkdir(parents=True)
@@ -22,7 +30,7 @@ CLEAN
 serialization=System.Runtime.Serialization; xml=System.Xml
 if [[ -d "$framework_reference_dir" ]]; then serialization="$framework_reference_dir/System.Runtime.Serialization.dll"; xml="$framework_reference_dir/System.Xml.dll"; fi
 "${compiler[@]}" "${common[@]}" -target:library "-r:$serialization" "-r:$xml" -out:artifacts/InfiniteWorld.Admin.Core.dll InfiniteWorld.Admin.Core/*.cs
-for role in server client; do
+for role in "${roles[@]}"; do
     if [[ "$role" == server ]]; then game_dir="$server_dir/7DaysToDieServer_Data/Managed"; else game_dir="$client_dir/7DaysToDie_Data/Managed"; fi
     package="artifacts/mods/$role/InfiniteWorldEngine"
     game_common=(-langversion:7.2 -warnaserror+ -debug -nostdlib "-r:$game_dir/mscorlib.dll" "-r:$game_dir/System.dll" "-r:$game_dir/System.Core.dll" "-r:$game_dir/System.Data.dll")
@@ -43,6 +51,7 @@ XML
         "${compiler[@]}" "${game_common[@]}" -target:library "${refs[@]}" -r:artifacts/InfiniteWorld.Core.dll -r:"$package/InfiniteWorld.Bridge.dll" -out:"$package/InfiniteWorld.Bridge.Client.dll" InfiniteWorld.Bridge.Client/*.cs
         cp Packaging/Client/ModInfo.xml "$package/"
     fi
+    python3 tools/package-profile.py write "$role" "$(if [[ "$role" == server ]]; then echo "$server_dir"; else echo "$client_dir"; fi)" "$package"
     python3 tools/package_manifest.py write "$package"
 done
-printf '%s\n' 'Built exact-profile Server and Client packages in artifacts/mods/'
+printf '%s\n' 'Built reviewed role-specific packages in artifacts/mods/. Use check-b10-pair.py to verify the installed multiplayer pair; mismatched builds are refused.'

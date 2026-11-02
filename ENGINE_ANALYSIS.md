@@ -1,5 +1,8 @@
 # Technische Bestandsaufnahme – Ziel 7 Days to Die V3.4.0
 
+> Stand der b10-Portierung (2026-11-02): [Versionsmatrix](VERSION_COMPATIBILITY.md) und [Migration](B10_MIGRATION.md). b10-Server und b10-Client sind gemeinsam kompiliert und offline geprüft, einschließlich nativer Terrain-/Neustart-/Admin-Bridge-Tests. Echter Multiplayer und grafisches Vulkan/LOD bleiben offen; historische b9-Nachweise werden nicht auf b10 übertragen.
+
+
 Stand der ersten Bestandsaufnahme: 2026-11-01. Damals erfolgten keine Spiel-/Serverstarts; das Repository war leer. Der folgende Abschnitt ergänzt die inzwischen tatsächlich ausgeführte Phase-2-Integration. Die Analyse belegt Metadaten und ausgewählte IL-Stellen; sie ist keine vollständige Decompilation sämtlicher Aufrufpfade. Noch offene Fragen sind ausdrücklich Integrationssperren.
 
 ## Identität und Laufzeit
@@ -83,3 +86,11 @@ Die Dashboard-Bridge nutzt UnityUpdate als Hauptthread-Pumpe und vorhandene Beob
 ## RWG-/Terrain-Ergänzung – Meilenstein 3B/4
 
 Die tatsächliche WorldBuilder-/RAW-/TerrainFromRaw-Pipeline wurde untersucht und mit einer neu erzeugten originalen 6144er-RWG-Welt überprüft. Ein separat aktivierter, versions-/hash-/tokengeprüfter Terrain-Prefix erzeugt native Chunkdaten innerhalb einer markierten Testwelt; eine Mutation übersteht den originalen `.7rg`-Speicherpfad und echten Prozessneustart. Native Dekoration ist dabei eine notwendige Speicherbedingung. Keine Grenzen geändert und keine abschnittsweise RWG-Unterstützung erfunden. Präzise Methoden/Formate, Grenzen und noch offene Nav-/Client-/Physikpfade in RWG_ANALYSIS.md; Abnahme in WORLD_GENERATION_VALIDATION.md.
+
+## 4A: tatsächlicher Client-Distant-Pfad
+
+World.LoadWorld ruft UnityDistantTerrainTest.LoadTerrain auf; diese Klasse initialisiert UnityDistantTerrain mit ITileArea<float[,]>. WorldEnvironment.Update/OnChunkDisplayed verbinden sie mit Clientbewegung und Voxelclipping. Der ältere DistantTerrain-Delegatpfad allein wäre kein hinreichender Integrationsnachweis. Der neue Tileadapter und gemeinsame TerrainFromRaw-/Biomeabfragen verwenden diese verifizierten Schnittstellen; native Teilresetlogik bleibt original. Konkrete Methoden, Datenlayouts und getrennte Strahlungs-/Boundsverbraucher: DISTANT_TERRAIN_ANALYSIS.md. Noch kein vollständiger Ersatz aller RAW-/Wasser-/POI-/Nav-Verbraucher und keine Außenweltfreigabe.
+
+## b10-Untersuchung
+
+Siehe `VERSION_COMPATIBILITY.md` und `Compatibility/API_COMPARISON.json`: tatsächlicher b10-Client, tatsächlicher b9-Server, 899 Methoden verglichen. Die gemeinsamen Signaturen/Tokens sind kein Beleg unveränderter Methodenimplementierungen: 330 IL-Hashes unterscheiden sich. Die konkreten Patchziele besitzen rollenbezogene Freigaben. Der Client lädt die Standardmod und den Coherent-Terrain-/LOD-Adapter im echten headless Unityprozess. Der nachfolgende tatsächliche Serververgleich liegt in `Compatibility/SERVER_B9_B10_COMPARISON.json`: 1786 Methoden, keine untersuchten Signatur-/Tokenänderungen, 256 rohe IL-Abweichungen, aber identische IL sämtlicher 15 erfasster Serverpatchziele. Echte b10-Tests bestätigen NativeRegionLink, Generierung, Teil-Rebuild, native Block-/SQLite-Persistenz und originale direkte Adminrechte. Netzwerk und grafischer Clientbeitritt bleiben offen. Der b9-Server wird ausschließlich als getrennte Regression verwendet.

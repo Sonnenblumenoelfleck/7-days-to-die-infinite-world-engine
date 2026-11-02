@@ -41,7 +41,9 @@ with (root/'logs'/(label+'-stdout.log')).open('w') as output:
  finally:
   if process.poll() is None:process.kill();process.wait()
 text=log.read_text(errors='replace') if log.exists() else ''
-required=['Version: V 3.4.0 (b9)','StartGame done']
+sys.path.insert(0,'tools');from inspect_integration import inspect
+build=inspect('server',runtime)['profile']['build']
+required=['Version: V 3.4.0 (b'+str(build)+')','StartGame done']
 if modded:required+=['[IWE] PROFILE_ACCEPTED role=server','[IWE] MOD_INITIALIZED server','[IWE] WORLD_START','[IWE] WORLD_MANAGER_INITIALIZED','[IWE] SESSION_READY','[IWE] WORLD_END','[IWE] SESSION_SAVED','residentRegions=0','[IWE] SHUTDOWN_COMPLETE sessionClosed=True']
 missing=[s for s in required if s not in text]
 errors=[line for line in text.splitlines() if '[IWE]' in line and (' ERR ' in line or 'FAILED' in line or 'REJECTED' in line)]

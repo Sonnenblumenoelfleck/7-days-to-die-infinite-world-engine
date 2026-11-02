@@ -1,0 +1,32 @@
+{
+  "server_sha256": "00a962dbbb5ef1bb454368322221f9eb4148dc2d548ed2b77244f9bda5ecc167",
+  "engine_methods": [
+    {
+      "type": "ChunkProviderGenerateWorldFromRaw",
+      "name": "filesNeedProcessing",
+      "token": "0x60056ef",
+      "il_sha256": "5a31e8fe2c8061d202cee12c159c4302287310637ae40a0e7193f500388b0d1a"
+    },
+    {
+      "type": "ChunkProviderGenerateWorldFromRaw",
+      "name": "saveFileHashes",
+      "token": "0x60056f3",
+      "il_sha256": "64b12ca298334c677035b519bf9623cd4405b6f42a21fb7dd0e90d2be018f028"
+    },
+    {
+      "type": "ChunkProviderGenerateWorldFromRaw/<processFiles>d__34",
+      "name": "MoveNext",
+      "token": "0x600572d",
+      "il_sha256": "74f59a42a1b46da8f50eca8390ab33ed16ce7d0a08f07a1fa6b3a8f26aa56d47"
+    }
+  ],
+  "native_generated_files": [
+    "dtm_processed.raw",
+    "splat3_processed.png",
+    "splat4_processed.png",
+    "splat3_half.png",
+    "splat4_half.png",
+    "checksums.txt"
+  ],
+  "policy": "Native offline world start and regular shutdown before copying world assets to client. All source AND generated world files remain compared by full SHA256; none are ignored. No additional Harmony patch."
+}

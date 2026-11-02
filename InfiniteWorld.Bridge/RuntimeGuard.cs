@@ -8,22 +8,26 @@ namespace InfiniteWorld.Bridge
 {
     public static class RuntimeGuard
     {
-        public const string ServerHash = "36d6f6e85b9a53bb0f84951106beed9201bee26e10fff6cb37da4707e32cfb43";
-        public const string ClientHash = "9e0a2c60586852e44d37a12629122341cd65ee8971f30a5c6d3bcafeb41b5efb";
+        public static GameBuildProfile Current { get; private set; }
+        public static string GameVersion{get{if(Current==null)throw new InvalidOperationException("Runtime profile not verified.");return Current.GameVersion;}}
+        private static string Hash(byte[] bytes){using(var sha=SHA256.Create())return BitConverter.ToString(sha.ComputeHash(bytes)).Replace("-","").ToLowerInvariant();}
         public static void Verify(Mod mod, bool dedicated)
         {
-            if (mod == null || mod.VersionString != CompatibilityIdentity.CurrentModVersion)
-                throw new InvalidOperationException("IWE ModInfo.xml version must match " + CompatibilityIdentity.CurrentModVersion);
-            if (GameManager.IsDedicatedServer != dedicated) throw new InvalidOperationException("Wrong IWE package: install the Server package only on a dedicated server, Client only on a client.");
-            var assembly = typeof(GameManager).Assembly;
-            var constants = assembly.GetType("Constants", true);
-            if (Literal(constants,"cVersionMajor") != 3 || Literal(constants,"cVersionMinor") != 40 || Literal(constants,"cVersionBuild") != 9)
-                throw new InvalidOperationException("Unsupported game: IWE requires exactly 7 Days to Die V3.4.0 b9.");
-            string hash;
-            using(var input = File.OpenRead(assembly.Location)) using(var sha = SHA256.Create()) hash = BitConverter.ToString(sha.ComputeHash(input)).Replace("-", "").ToLowerInvariant();
-            if (hash != (dedicated ? ServerHash : ClientHash)) throw new InvalidOperationException("Unknown V3.4.0 b9 game assembly SHA256=" + hash + ". IWE remains disabled.");
-            Log.Out("[IWE] PROFILE_ACCEPTED role=" + (dedicated ? "server" : "client") + " game=V3.4.0-b9 mod=" + mod.VersionString + " gameAssembly=" + assembly.GetName().Version + " sha256=" + hash + " coreAssembly=" + typeof(WorldPosition).Assembly.GetName().Version);
-            Log.Out("[IWE] runtime=" + Environment.Version + " core=" + typeof(object).Assembly.FullName + " Unity=" + UnityEngine.Application.unityVersion + " HarmonyPatches=0");
+            if(mod==null||mod.VersionString!=CompatibilityIdentity.CurrentModVersion)throw new InvalidOperationException("IWE ModInfo.xml version mismatch.");
+            if(GameManager.IsDedicatedServer!=dedicated)throw new InvalidOperationException("Wrong IWE package role.");
+            var assembly=typeof(GameManager).Assembly;var constants=assembly.GetType("Constants",true);
+            var profile=VerifiedGameProfiles.Require(dedicated?"server":"client",Literal(constants,"cVersionMajor"),Literal(constants,"cVersionMinor"),Literal(constants,"cVersionBuild"),Hash(File.ReadAllBytes(assembly.Location)));
+            if(UnityEngine.Application.unityVersion!=profile.UnityVersion)throw new InvalidOperationException("Unity runtime differs from the reviewed game profile.");
+            Current=profile;
+            Log.Out("[IWE] PROFILE_ACCEPTED role="+profile.Role+" game=V"+profile.GameVersion.Replace(" ","-")+" mod="+mod.VersionString+" modBuild="+BuildIdentity.Id+" sha256="+profile.AssemblyHash);
+        }
+        public static void RequirePatchTarget(MethodBase method)
+        {
+            if(Current==null||method==null||method.DeclaringType.Assembly!=typeof(GameManager).Assembly)throw new InvalidOperationException("Patch has no verified game profile/target.");
+            foreach(var expected in Current.Methods)
+                if(expected.Token==method.MetadataToken&&expected.Type==method.DeclaringType.FullName.Replace('+','/')&&expected.Name==method.Name&&expected.Parameters==method.GetParameters().Length)
+                {var body=method.GetMethodBody();if(body==null||Hash(body.GetILAsByteArray())!=expected.IlHash)throw new InvalidOperationException("Patch IL differs: "+expected.Signature);return;}
+            throw new InvalidOperationException("Patch token/signature not reviewed for "+Current.GameVersion+" "+Current.Role+": "+method);
         }
         private static int Literal(Type type, string name)
         { return (int)type.GetField(name, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static).GetRawConstantValue(); }

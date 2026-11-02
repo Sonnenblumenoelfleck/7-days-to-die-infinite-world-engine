@@ -5,6 +5,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <Version>0.1.0</Version>
     <IweTargetGameVersion>3.4.0</IweTargetGameVersion>
+    <IweTargetGameBuild>10</IweTargetGameBuild>
     <Deterministic>true</Deterministic>
   </PropertyGroup>
 </Project>

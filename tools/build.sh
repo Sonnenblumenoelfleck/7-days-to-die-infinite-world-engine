@@ -2,6 +2,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p artifacts
+python3 tools/generate-game-profiles.py
+python3 tools/generate-build-identity.py
 source tools/compiler-env.sh
 "${compiler[@]}" "${common[@]}" -target:library -out:artifacts/InfiniteWorld.Core.dll InfiniteWorld.Core/*.cs
 "${compiler[@]}" "${common[@]}" -target:library -r:artifacts/InfiniteWorld.Core.dll -out:artifacts/InfiniteWorld.Server.dll InfiniteWorld.Server/*.cs

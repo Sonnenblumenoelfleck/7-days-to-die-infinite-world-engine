@@ -1,5 +1,8 @@
 # Architektur – Ziel 7 Days to Die V3.4.0
 
+> Stand der b10-Portierung (2026-11-02): [Versionsmatrix](VERSION_COMPATIBILITY.md) und [Migration](B10_MIGRATION.md). b10-Server und b10-Client sind gemeinsam kompiliert und offline geprüft, einschließlich nativer Terrain-/Neustart-/Admin-Bridge-Tests. Echter Multiplayer und grafisches Vulkan/LOD bleiben offen; historische b9-Nachweise werden nicht auf b10 übertragen.
+
+
 IWE bindet den originalen Client und Dedicated Server V3.4.0 b9 erstmals über verifizierte Mod-Events an. Der erste Meilenstein ist eine eigenständig testbare C#-Bibliothek. Er ist keine spielbare Welt und ersetzt keine Simulation.
 
 ## Implementierungszuschnitt
@@ -68,3 +71,15 @@ Rechteänderungen benutzen die originale Adminverwaltung, inklusive Crossplattfo
 `InfiniteWorld.Generation` enthält nun koordinatenbasierte Terrain-/Biom-/Featureplanung und einen begrenzten Prioritätsscheduler als Fassade um den bestehenden `WorldManager` (Referenz auf `InfiniteWorld.Server`). Die native Speicherhoheit bleibt unverändert. Logische Pläne benutzen die vorhandenen `IWorldGenerator`-/SQLite-Verträge mit separater Welt-/Generatoridentität; native Blöcke bleiben in `.7rg`.
 
 Der optionale `InfiniteWorld.Terrain.Experiment`-Mod wird separat gebaut und nur in mehrfach markierten Testwelten aktiviert. Sein verifizierter Prefix ersetzt einen Terrain-Befüllungsschritt innerhalb eines festen Rechtecks, keine Grenzen oder Netzwerke. Plan-Scheduler und endloser nativer Streamer sind noch nicht gekoppelt. Details: TERRAIN_GENERATION_ARCHITECTURE.md / NATIVE_TERRAIN_INTEGRATION.md.
+
+## 4A: CoherentTerrainProvider / Client-LOD
+
+Eine unveränderliche CoherentProfile-Instanz beschreibt Seed, Algorithmusprofil, kontrolliertes Fenster und Cachebudget; CoherentTerrainProvider berechnet Höhe, Dichtekonvention, Klima, Biom und Oberfläche. Int64 wird erst nach lokaler Gitterzerlegung in Float/Double überführt. `CreatePlanGenerator` bindet die bestehende Scheduler-/WorldManager-Planpipeline daran, ohne native Mutationen in SQLite zu duplizieren.
+
+coherent-v2 bindet native TerrainFromRaw-/Image-Biomeprovider ausschließlich der frischen benannten Testwelt. Die originale siebenparametrige Terrainbefüllung bleibt bestehen. Ein eigener Client-ITileArea-Adapter ersetzt den realen UnityDistantTerrain-Höheneingang mit begrenztem LRU. Unity-Objekte und deren Freigabe bleiben bei der Originalengine. Providerbindungen sind schwach; auslaufende Worker bekommen weiterhin dieselbe Quelle, während die aktuelle LOD-Freigabe beim Weltende zurückgesetzt wird.
+
+Eine begrenzte GeneratorIdentityRegistry im vorhandenen Handshake registriert nur die exakte Testwelt; alle anderen Welten behalten fixture-v1. Kein weiterer Pakettyp. Clientpakete enthalten nur Sampling-/LOD-Generationstypen ohne Server-/SQLite-Code. Grenzen dieser noch endlichen Anbindung und Live-Abnahme: MILESTONE_4A.md.
+
+## Buildprofile und Installationsgrenzen
+
+Die geprüfte Positivliste liegt unter `Compatibility/`; daraus wird die Core-Runtime-Tabelle erzeugt. Modpakete tragen Rolle, Assemblyprofil und gemeinsame Quellcodekennung. RuntimeGuard prüft Assemblyidentität und Unityversion, Harmony-Ziele zusätzlich ihren Token und IL-Hash. Native Handshakes prüfen den konkreten Spielbuild und das Generatorprofil einschließlich Quellcodekennung. Die Generatorregistrierung bildet nun sowohl den Weltnamen als auch seinen SHA256-Schlüssel ab; damit greift das Profil auch im Server-Handshake. Die Coherent-Vorbereitung führt sämtliche Paket-/Versionsprüfungen vor der Runtime-Erstellung aus. Dashboard-Discovery bleibt außerhalb Unity und liest nur verifizierte private IPC-Snapshots laufender gleicher Benutzerprozesse.

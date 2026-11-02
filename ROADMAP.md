@@ -1,5 +1,8 @@
 # Roadmap – Ziel V3.4.0 b9
 
+> Stand der b10-Portierung (2026-11-02): [Versionsmatrix](VERSION_COMPATIBILITY.md) und [Migration](B10_MIGRATION.md). b10-Server und b10-Client sind gemeinsam kompiliert und offline geprüft, einschließlich nativer Terrain-/Neustart-/Admin-Bridge-Tests. Echter Multiplayer und grafisches Vulkan/LOD bleiben offen; historische b9-Nachweise werden nicht auf b10 übertragen.
+
+
 ## Erreicht
 
 1. **Core-Meilenstein:** unveränderte Koordinaten-/Regions-/Event-/SQLite-Implementierung; 11 Testgruppen, 3291 Assertions.
@@ -47,3 +50,17 @@ Der reale Übergang über eine ursprüngliche native Weltgrenze bleibt offen. De
 - Optionaler nativer Befüllungsadapter: echte Chunks, native Dichten/Blöcke/Höhen, native Dekoration und konkrete `.7rg`-Mutation über Prozessneustart nachgewiesen. Standardmäßig nicht installiert/aktiv.
 - Offen: A = neuer RWG-Multiplayerlauf; B = Clientübertragung/Rendering/Kollision; C = echter Spielerübergang über X=512 und gemeinsame Persistenz. Kein Stufenabschluss aus Offline-Daten abgeleitet.
 - Nächster technischer Schritt: Live-Abnahme, danach konsistente native Höhen-/Normal-/Reset-/Clientmap-Abhängigkeiten und Integration der Plan-Queue. Keine bloße Vergrößerung erlaubter Spielerpositionen, kein unbelegtes abschnittsweises RWG.
+
+## Meilenstein 4A
+
+- Implementiert: gemeinsame deterministische v2-Terrain-/Dichte-/Biomedaten, native Layers/Oberflächen, sechs Formklassen, kontrolliertes Fenster aus 16 Regionen, begrenzte dynamische LOD-Tilequelle am realen Clientpfad, Wiederverwendung/Freigabe und Profilidentität im vorhandenen Handshake.
+- Daten-/Prozessnachweise: native Höhen/Biome/Oberfläche, siebenparametriger Teilreset, konkrete Mutation über Prozessneustart; Headless-Client mit 289 Tile-Interface-Stichproben ohne Vanilla-Innenzugriffe. Bestehende Tests erhalten.
+- Offen: tatsächliche v2-Darstellung/Kollision, sichtbarer Near/Far-Übergang, negativer Netzwerkprofiltest, mehrere Spieler, volle Farb-/Wasser-/POI-/Nav-Konsistenz und äußere Weltbereiche. Das ältere height-v1-Rendering wurde vom Betreiber gemeldet, ersetzt diese v2-Abnahme aber nicht.
+- Keine globale Strahlungs-/Boundsabschaltung, kein unbegrenzter Native-WorldExtent und keine Performanceverbesserung behauptet. **4A bleibt teilweise offen**, bis der Live-Abnahmeplan in MILESTONE_4A.md erfüllt ist.
+
+## Portierung auf b10 – Offlineabnahme erfolgreich, Liveabnahme offen
+
+- Tatsächlicher b10-Server mit eigenem Profil freigegeben, Originaldateien unverändert; sämtliche Standard-/Terrainpakete gegen b10 kompiliert.
+- NativeRegionLink, Coherent-Generierung, Teil-Rebuild, Blockmutation/SQLite über Neustart sowie signierte Dashboard-/Admin-Bridge am echten b10-Server geprüft. height-v1-Neustart und Standardwelt mit deaktiviertem Experiment ebenfalls erfolgreich.
+- Client und Server mit identischem Profil und IWE-Build vorbereitet; Client headless einschließlich LOD-Datenquelle erfolgreich.
+- Offen: echter Netzwerk-Handshake, beitretende Spieler mit Online-Rechten und Vulkan/LOD-Rendering. Befehle in B10_MIGRATION.md. Keine automatische Save-Migration und kein gemischter b9/b10-Betrieb.

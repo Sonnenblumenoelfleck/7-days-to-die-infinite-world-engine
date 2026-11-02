@@ -8,6 +8,8 @@ namespace InfiniteWorld.Bridge
     public sealed class IweHelloPackage : NetPackage
     {
         public static Action<CompatibilityIdentity, bool, ClientInfo> Received;
+        private static readonly GeneratorIdentityRegistry generators=new GeneratorIdentityRegistry();
+        public static void RegisterGeneratorIdentity(string world,string version){generators.RegisterWorld(world,version);}
         private static readonly HandshakeInbox inbox=new HandshakeInbox();
         private CompatibilityIdentity identity;
         private bool response;
@@ -29,7 +31,7 @@ namespace InfiniteWorld.Bridge
         {inbox.Drain((peer,reply,context)=>{var handler=Received;if(handler!=null)handler(peer,reply,(ClientInfo)context);});}
         public static void ClearReceipts(){inbox.Clear();}
         public static CompatibilityIdentity Identity(string worldId)
-        {return new CompatibilityIdentity(CompatibilityIdentity.TargetGameVersion,CompatibilityIdentity.CurrentModVersion,CompatibilityIdentity.CurrentProtocolVersion,"fixture-v1",worldId);}
+        {return new CompatibilityIdentity(RuntimeGuard.GameVersion,CompatibilityIdentity.CurrentModVersion,CompatibilityIdentity.CurrentProtocolVersion,generators.Resolve(worldId,"fixture-v1")+"~iwe:"+BuildIdentity.Id,worldId);}
         public static void RequireDiscovery()
         {
             Type discovered;

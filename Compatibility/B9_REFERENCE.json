@@ -1,0 +1,11 @@
+{
+  "git_head": "be834b48b279cfedb4d17f3abf1a648c044b218c",
+  "includes_uncommitted_4a": true,
+  "source_sha256": "4b7c30ee84aeb43ef119550b881a4fb49e06cf782df38136c3723a0a7c49dda4",
+  "files": 145,
+  "b9_server_managed": true,
+  "b9_client_managed": false,
+  "note": "Managed references are not a complete distributable game installation.",
+  "archive_location": "artifacts/reference/b9/source-before-b10.tar.gz",
+  "managed_checksums": "artifacts/reference/b9/SHA256SUMS"
+}

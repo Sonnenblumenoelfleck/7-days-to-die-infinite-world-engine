@@ -28,8 +28,8 @@ namespace InfiniteWorld.Terrain.Experiment
             if(Path.GetFullPath(GameIO.GetUserGameDataDir())!=Path.GetFullPath(Path.Combine(root,"userdata")))throw new InvalidOperationException("Experiment userdata isolation mismatch.");
             if(GamePrefs.GetString(EnumGamePrefs.GameWorld)!="IWE_TerrainLab"||GamePrefs.GetString(EnumGamePrefs.GameName)!="IWE_TerrainLab")throw new InvalidOperationException("Experiment refuses any other world/save.");
             var target=typeof(ChunkProviderGenerateWorld).GetMethod("generateTerrain",new[]{typeof(World),typeof(Chunk),typeof(GameRandom)});
-            if(target==null||target.MetadataToken!=0x060056b9)throw new InvalidOperationException("Unknown terrain target signature/token.");
-            new Harmony("iwe.v340b9.terrain.experiment").Patch(target,prefix:new HarmonyMethod(typeof(TerrainMod).GetMethod("Prefix",BindingFlags.Public|BindingFlags.Static)));
+            RuntimeGuard.RequirePatchTarget(target);
+            new Harmony("iwe.terrain.experiment").Patch(target,prefix:new HarmonyMethod(typeof(TerrainMod).GetMethod("Prefix",BindingFlags.Public|BindingFlags.Static)));
             ModEvents.GameStartDone.RegisterHandler(Start);
             ModEvents.UnityUpdate.RegisterHandler(Update);
             ModEvents.WorldShuttingDown.RegisterHandler(Stop);

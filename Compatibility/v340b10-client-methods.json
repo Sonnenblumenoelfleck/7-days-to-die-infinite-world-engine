@@ -1,0 +1,129 @@
+{
+  "id": "v340b10-client",
+  "role": "client",
+  "build": 10,
+  "sha256": "749676b925e515bf79734715ecc76e68cb9fe52092fe4e154e67612a2b7de8e2",
+  "unity": "2022.3.62f2",
+  "methods": [
+    {
+      "type": "ChunkProviderGenerateWorld",
+      "name": "generateTerrain",
+      "signature": "System.Void ChunkProviderGenerateWorld::generateTerrain(World,Chunk,GameRandom)",
+      "token": 100685497,
+      "il_sha256": "eb33a9c2a2779bb7db42a6615b7751b9977a0711328e46c84fd76324e0705693",
+      "parameter_count": 3
+    },
+    {
+      "type": "ChunkProviderGenerateWorld",
+      "name": "generateTerrain",
+      "signature": "System.Void ChunkProviderGenerateWorld::generateTerrain(World,Chunk,GameRandom,Vector3i,Vector3i,System.Boolean,System.Boolean)",
+      "token": 100685498,
+      "il_sha256": "056bb4025ed87b16295fab13cd653c005f2317abebf767ee0f3e52d6cc1d5fc4",
+      "parameter_count": 7
+    },
+    {
+      "type": "ChunkProviderGenerateWorldFromRaw",
+      "name": "GetHeight",
+      "signature": "System.Single ChunkProviderGenerateWorldFromRaw::GetHeight(System.Int32,System.Int32)",
+      "token": 100685568,
+      "il_sha256": "3b41cbb7a5476d399f2fd996006cdc4805fdc9f6e090edbca1b95a2d7f2cc5c4",
+      "parameter_count": 2
+    },
+    {
+      "type": "UnityDistantTerrain",
+      "name": "Init",
+      "signature": "System.Void UnityDistantTerrain::Init(UnityEngine.GameObject,UnityDistantTerrain/Config,System.Int32,UnityEngine.Material,UnityEngine.Material,System.Int32,System.Byte[],ITileArea`1<System.Single[0...,0...]>,TileArea`1<UnityEngine.Color32[]>,TileArea`1<UnityEngine.Color32[]>,TileArea`1<UnityEngine.Color32[]>)",
+      "token": 100686631,
+      "il_sha256": "b76f8b6747e855effa9b3dfcf13ebff9abb7b05bb387062e0230366e19bf67a4",
+      "parameter_count": 11
+    },
+    {
+      "type": "TerrainFromRaw",
+      "name": "Init",
+      "signature": "System.Void TerrainFromRaw::Init(HeightMap,IBiomeProvider,System.Int32)",
+      "token": 100687782,
+      "il_sha256": "cd43ef7a8b64ed2c7e48e91278810b189948440a497b645659bc2ca28dc000ce",
+      "parameter_count": 3
+    },
+    {
+      "type": "TerrainFromRaw",
+      "name": "fillDensityInBlock",
+      "signature": "System.Void TerrainFromRaw::fillDensityInBlock(Chunk,System.Int32,System.Int32,System.Int32,BlockValue)",
+      "token": 100687784,
+      "il_sha256": "08cade80d45e1c4a0b544c4dbd958f899cf24ff36f195e4e1053c8e2e31a1ec1",
+      "parameter_count": 5
+    },
+    {
+      "type": "TerrainFromRaw",
+      "name": "GetDensityAt",
+      "signature": "System.SByte TerrainFromRaw::GetDensityAt(System.Int32,System.Int32,System.Int32,BiomeDefinition,System.Single)",
+      "token": 100687785,
+      "il_sha256": "f4e7a32977cf61824389e73a0e434fd8db9baa87e84bdc44887ce85c430b0d95",
+      "parameter_count": 5
+    },
+    {
+      "type": "TerrainFromRaw",
+      "name": "GetTerrainHeightByteAt",
+      "signature": "System.Byte TerrainFromRaw::GetTerrainHeightByteAt(System.Int32,System.Int32)",
+      "token": 100687786,
+      "il_sha256": "03dfe143e7f24ae10a0e3065e4967ced5cced6890fd729f28264138080273c26",
+      "parameter_count": 2
+    },
+    {
+      "type": "TerrainFromRaw",
+      "name": "GetTerrainHeightAt",
+      "signature": "System.Single TerrainFromRaw::GetTerrainHeightAt(System.Int32,System.Int32)",
+      "token": 100687787,
+      "il_sha256": "503675f31fb84115fe51d6302c6dc57244b9d809324ef2d7b9a111e7b6d6a32d",
+      "parameter_count": 2
+    },
+    {
+      "type": "WorldBiomeProviderFromImage",
+      "name": ".ctor",
+      "signature": "System.Void WorldBiomeProviderFromImage::.ctor(System.String,System.String,WorldBiomes,System.Int32)",
+      "token": 100687819,
+      "il_sha256": "c68cafbb6951bfde509efc9f6d881aba77d251400278f982a306dc7771a62900",
+      "parameter_count": 4
+    },
+    {
+      "type": "WorldBiomeProviderFromImage",
+      "name": "Init",
+      "signature": "System.Void WorldBiomeProviderFromImage::Init(System.Int32,System.String,WorldBiomes,System.String,System.String)",
+      "token": 100687832,
+      "il_sha256": "684888c0ebb17f374298b65ee2807526c066094c701bcc7ebbe1c1095f494fc1",
+      "parameter_count": 5
+    },
+    {
+      "type": "WorldBiomeProviderFromImage",
+      "name": "GetBiomeAt",
+      "signature": "BiomeDefinition WorldBiomeProviderFromImage::GetBiomeAt(System.Int32,System.Int32,System.Single&)",
+      "token": 100687833,
+      "il_sha256": "d6b5b3851dfc8e79e87cc76d1b417dbc86922b6c7d0e7d059e0871cdd71ad061",
+      "parameter_count": 3
+    },
+    {
+      "type": "WorldBiomeProviderFromImage",
+      "name": "GetBiomeAt",
+      "signature": "BiomeDefinition WorldBiomeProviderFromImage::GetBiomeAt(System.Int32,System.Int32)",
+      "token": 100687834,
+      "il_sha256": "4456163d9b30472f20c977318f384168136ebba00802efc5592d29f196b2df2a",
+      "parameter_count": 2
+    },
+    {
+      "type": "WorldBiomeProviderFromImage",
+      "name": "GetBiomeOrSubAt",
+      "signature": "BiomeDefinition WorldBiomeProviderFromImage::GetBiomeOrSubAt(System.Int32,System.Int32)",
+      "token": 100687835,
+      "il_sha256": "35d99354467cb86b77d74a3d438faaa6a6a1b24b7ede87f072a6267c05949a2f",
+      "parameter_count": 2
+    },
+    {
+      "type": "WorldBiomeProviderFromImage",
+      "name": "GetTopmostBlockValue",
+      "signature": "BlockValue WorldBiomeProviderFromImage::GetTopmostBlockValue(System.Int32,System.Int32)",
+      "token": 100687841,
+      "il_sha256": "e97bae6964b3045974f6f7b7cda4b29baf14a44ed2c07477b1a524a5bf7233b1",
+      "parameter_count": 2
+    }
+  ]
+}

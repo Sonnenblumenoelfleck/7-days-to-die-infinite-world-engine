@@ -1,5 +1,8 @@
 # Ubuntu-Installation und Tests – V3.4.0 b9
 
+> Stand der b10-Portierung (2026-11-02): [Versionsmatrix](VERSION_COMPATIBILITY.md) und [Migration](B10_MIGRATION.md). b10-Server und b10-Client sind gemeinsam kompiliert und offline geprüft, einschließlich nativer Terrain-/Neustart-/Admin-Bridge-Tests. Echter Multiplayer und grafisches Vulkan/LOD bleiben offen; historische b9-Nachweise werden nicht auf b10 übertragen.
+
+
 Die Installation `~/7dtd-development/server` war bereits vorhanden und wurde nicht erneut installiert oder aktualisiert. SteamCMD liegt unter `/usr/games/steamcmd`. Das lokale Appmanifest bestätigt App **294420**, Beta `v3.4.0`, Build `26237934`; Assemblies und echtes Startlog bestätigen **V3.4.0 b9**. Die aktuelle Verfügbarkeit des Remote-Beta-Branches wurde nicht abgefragt, weil keine Installation nötig war und die Umgebung DNS-/Socketzugriffe sperrt.
 
 ## Falls die Installation auf einem anderen Ubuntu-Rechner fehlt
@@ -76,3 +79,7 @@ SQLite-Backups nur nach sauberem Stop beziehungsweise mit einem geeigneten SQLit
 ## Aktueller Meilenstein 3
 
 Zusätzlich `bash tools/test-milestone3.sh` ausführen. Die neuen Pakete enthalten eine native Snapshot-/Regionsverknüpfung, aber keine Grenzpatches. Für positive/negative Live-Sitzungen die frischen Staging- und Startskripte aus MILESTONE_3_VALIDATION.md benutzen; bestehende Multiplayer-Saves nicht überlagern. Die historischen externen Logs bestätigen einen OpenGL-Multiplayerlauf, nicht Vulkan in derselben Sitzung.
+
+## Versionsbezogene Vorbereitung
+
+Für die aktuelle b10-Portierung die Schritte in `B10_MIGRATION.md` verwenden. `prepare-b10-server.sh` beschafft ausschließlich eine neue Installation und gibt unbekannte Assemblies nicht automatisch frei. `b10-live-test.sh` bündelt Vorbereitung, Server-, Vulkan-Client- und Dashboardstart. Die neue Installation `server-b10` und die vorbereiteten `b10-coherent-{server,client}`-Testroots verwenden b10; die alte b9-Installation bleibt Referenz.

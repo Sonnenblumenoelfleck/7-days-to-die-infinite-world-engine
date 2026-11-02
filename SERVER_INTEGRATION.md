@@ -1,5 +1,8 @@
 # Dedicated-Server-Integration – V3.4.0 b9
 
+> Stand der b10-Portierung (2026-11-02): [Versionsmatrix](VERSION_COMPATIBILITY.md) und [Migration](B10_MIGRATION.md). b10-Server und b10-Client sind gemeinsam kompiliert und offline geprüft, einschließlich nativer Terrain-/Neustart-/Admin-Bridge-Tests. Echter Multiplayer und grafisches Vulkan/LOD bleiben offen; historische b9-Nachweise werden nicht auf b10 übertragen.
+
+
 Stand 2026-11-01. Der originale Linux-Dedicated-Server hat die IWE-Mod geladen, den World Manager initialisiert, eine native Navezgane-Testwelt gestartet und IWE-Daten über echte Prozessneustarts wiederhergestellt. Diese erfolgreichen Läufe erfolgten **offline mit deaktivierten Netzwerktransporten**. Inzwischen wurden außerdem vollständige externe Multiplayerlogs des bisherigen Builds überprüft: positiver Beitritt/Handshake und bis zu 289 Serverchunks sind belegt (MILESTONE_3_VALIDATION.md). Der neue Tracker braucht seinen eigenen Live-Test.
 
 ## Nachgewiesene Installation
@@ -51,3 +54,7 @@ Der Standardstart ohne IWE scheiterte an `SocketException: Access denied` (Telne
 Ein ausschließlich in markierten Testumgebungen aktivierter Timer fordert über `UnityEngine.Application.Quit()` den normalen nativen Shutdown an. Das ist derselbe Aufruf wie in der untersuchten `ConsoleCmdShutdown.Execute`-Implementierung. Standardmäßig gibt es keinen Timer. Die Testskripte setzen `IWE_TEST_ROOT` und `IWE_TEST_SHUTDOWN_SECONDS`; Root-Marker und UserData-Pfad müssen zusammenpassen.
 
 Belege: [VALIDATION.md](VALIDATION.md), `Documentation/INTEGRATION_LOG_EXCERPTS.txt`, lokale vollständige Logs unter `artifacts/integration/`. EAC wurde ausdrücklich deaktiviert, nicht auf Kompatibilität getestet.
+
+## Versionsbezogene Vorbereitung
+
+Für die aktuelle b10-Portierung die Schritte in `B10_MIGRATION.md` verwenden. `prepare-b10-server.sh` beschafft ausschließlich eine neue Installation und gibt unbekannte Assemblies nicht automatisch frei. `b10-live-test.sh` bündelt Vorbereitung, Server-, Vulkan-Client- und Dashboardstart. Die neue Installation `server-b10` und die vorbereiteten `b10-coherent-{server,client}`-Testroots verwenden b10; die alte b9-Installation bleibt Referenz.

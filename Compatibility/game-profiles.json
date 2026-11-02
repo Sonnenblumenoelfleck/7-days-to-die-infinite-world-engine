@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "profiles": [
+    {
+      "id": "v340b9-server",
+      "role": "server",
+      "build": 9,
+      "sha256": "36d6f6e85b9a53bb0f84951106beed9201bee26e10fff6cb37da4707e32cfb43",
+      "unity": "2022.3.62f2"
+    },
+    {
+      "id": "v340b10-server",
+      "role": "server",
+      "build": 10,
+      "sha256": "00a962dbbb5ef1bb454368322221f9eb4148dc2d548ed2b77244f9bda5ecc167",
+      "unity": "2022.3.62f2"
+    },
+    {
+      "id": "v340b10-client",
+      "role": "client",
+      "build": 10,
+      "sha256": "749676b925e515bf79734715ecc76e68cb9fe52092fe4e154e67612a2b7de8e2",
+      "unity": "2022.3.62f2"
+    }
+  ],
+  "unavailable": [
+    {
+      "role": "client",
+      "build": 9,
+      "reason": "Historical hash known, but no current b9 client binary reference found."
+    }
+  ]
+}

@@ -1,5 +1,8 @@
 # Lokale Werkzeuge
 
+> Stand der b10-Portierung (2026-11-02): [Versionsmatrix](../VERSION_COMPATIBILITY.md) und [Migration](../B10_MIGRATION.md). b10-Server und b10-Client sind gemeinsam kompiliert und offline geprüft, einschließlich nativer Terrain-/Neustart-/Admin-Bridge-Tests. Echter Multiplayer und grafisches Vulkan/LOD bleiben offen; historische b9-Nachweise werden nicht auf b10 übertragen.
+
+
 `build.sh` bevorzugt reguläres `mcs`. In dieser Umgebung fehlen .NET SDK und MSBuild. Verfügbar sind System-Mono 6.14.1 und der reguläre Mono-C#-Compiler 6.13.0.0 in der Proton-Installation. Das Skript findet dessen `mcs.exe`; alternativ lässt sich `MCS_PATH` explizit setzen. Das Skript verwendet explizite 4.7.2-Referenzassemblies. `FRAMEWORK_REFERENCE_DIR` und `SQLITE_PROVIDER_DLL` erlauben abweichende Installationspfade. Alle Projekte werden mit Warnungen als Fehler kompiliert. Keine Downloads und keine Änderungen an Compiler-, Spiel- oder Systemdateien. SDK-Build und Unity-Ausführung sind weiter offen.
 
 Ein anfänglich untersuchter Bootstrap der System-Compilerbibliothek wurde verworfen: Diese Bibliothek war kein zuverlässiger Ersatz für den regulären Compiler. Er ist kein Bestandteil des Builds oder der Abnahme.
@@ -34,3 +37,15 @@ Der tatsächliche Außenweltübergang ist nicht implementiert; aktuelle Grenzen 
 ## RWG-/Terrain-Werkzeuge (V3.4.0 b9)
 
 `analyze-rwg.sh` prüft beide Profile und exportiert konkrete Metadaten/ausgewählte IL unter artifacts/analysis. `test-generation.sh` prüft die reine Planungs-/Queue-/SQLite-Schicht. `build-terrain-experiment.sh` baut das separate opt-in Paket nach build.sh/build-mods.sh. `prepare-generation-test.sh rwg|terrain NEUER_TESTROOT` erstellt ausschließlich frische Testdaten. `run-generation-test.sh TESTROOT offline LABEL [created|restored]` führt den echten Offline-Prozess und die Datenprüfung aus; `live` stellt die originale Plattformkonfiguration wieder her und startet den manuellen Netzwerkserver ohne Probe/Autoquit. `prepare-live` prüft nur diese Wiederherstellung ohne Spielstart. `validate-generation.py` prüft gespeicherte Offline-Evidenz und kennzeichnet alle A/B/C-Abschlüsse weiterhin false. Keine Skripte erweitern Weltgrenzen oder verteilen Originalassemblies. Vollständige Client-/Collider-/Übergangsabnahme steht in NATIVE_TERRAIN_INTEGRATION.md.
+
+## Meilenstein 4A
+
+`analyze-coherent-terrain.sh` exportiert die tatsächlichen v3.4.0-b9-Höhen-/Biome-/Bounds- und UnityDistantTerrain-Layouts/IL. `test-coherent.sh` prüft ausschließlich Daten-/Cache-/Profilverträge. `build-terrain-experiment.sh` erzeugt nun getrennte optionale Server-/Clientpakete; Standardpakete bleiben getrennt. `prepare-coherent-test.sh` und `run-coherent-test.sh` bereiten frische gleich profilierte Testroots vor, testen offline oder starten explizite Liveprozesse. `validate-coherent-test.py` trennt native Offline-Voxel-/Reset-/Persistenzdaten und Headless-Tile-Proben von den offenen Grafik-/Netzwerknachweisen. Kein Tool setzt pauschal Strahlung/Bounds außer Kraft. Anleitung und Aktivierungsparameter in MILESTONE_4A.md.
+
+## Versionsbezogene Vorbereitung
+
+Für die aktuelle b10-Portierung die Schritte in `../B10_MIGRATION.md` verwenden. `prepare-b10-server.sh` beschafft ausschließlich eine neue Installation und gibt unbekannte Assemblies nicht automatisch frei. `b10-live-test.sh` bündelt Vorbereitung, Server-, Vulkan-Client- und Dashboardstart. Die neue Installation `server-b10` und die vorbereiteten `b10-coherent-{server,client}`-Testroots verwenden b10; die alte b9-Installation bleibt Referenz.
+
+## b10-Paar und Abnahme
+
+`b10-live-test.sh check|server|client|dashboard|validate` verwendet das vorbereitete zusammenpassende b10-Paar. `prepare` ist ausschließlich für neue Testroots und erzeugt die nativen Weltcaches vor der Clientkopie. `test-b10-offline.sh NEUER_PREFIX` reproduziert den vollständigen Build-/Test-/Neustart-/IPC-Lauf; `validate-b10-offline.py SERVER_ROOT CLIENT_ROOT` prüft die vorhandenen echten Offlinebelege. Die aktuelle vollständige Reproduktion unter `b10-repro-final-{server,client}` ist erfolgreich. Vulkan und Netzwerk-Handshake bleiben echte externe Liveprüfungen; vollständige Befehle stehen in B10_MIGRATION.md.

@@ -5,6 +5,7 @@ role="${1:?Usage: install-mod.sh server|client GAME_DIRECTORY}"
 game_dir="${2:?Game directory required}"
 [[ "$role" == server || "$role" == client ]] || { echo 'Unknown role' >&2; exit 1; }
 python3 tools/inspect_integration.py "$role" "$game_dir"
+python3 tools/package-profile.py check "$role" "$game_dir" "artifacts/mods/$role/InfiniteWorldEngine"
 python3 tools/package_manifest.py check "artifacts/mods/$role/InfiniteWorldEngine"
 python3 - "$role" "$game_dir" <<'PY'
 import pathlib,shutil,sys

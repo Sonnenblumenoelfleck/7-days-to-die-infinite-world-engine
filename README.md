@@ -1,6 +1,10 @@
 # Infinite World Engine (IWE)
 
-Modulares C#-Fundament, Engine-Anbindung und erste native Regionsverknüpfung für **7 Days to Die V3.4.0 b9**. Die originale Simulation, Physik, KI, Chunkverwaltung und Darstellung bleiben beim Spiel. Keine spielbare 32K-Welt.
+Modulares C#-Fundament, Engine-Anbindung und erste native Regionsverknüpfung mit b9-Referenzstand und laufender Portierung auf **7 Days to Die V3.4.0 b10**. Die originale Simulation, Physik, KI, Chunkverwaltung und Darstellung bleiben beim Spiel. Keine spielbare 32K-Welt.
+
+**Aktueller Portierungsstand:** Dedicated Server und Steam-Client sind auf **V3.4.0 b10** verifiziert. Beide Standard-/Terrainmodpakete sind mit gleicher IWE-Quellcodekennung und identischem Coherent-Profil installiert. Echte Offlineproben bestätigen native Generierung, Teil-Rebuild, Blockpersistenz und SQLite über Neustart, signierte Dashboarddaten und originale direkte Adminrechte. Der Client besteht den headless Mod-/LOD-Datenlauf. Echter b10-Multiplayer, Online-Spielerrechte und grafischer Vulkan/LOD-Übergang bleiben offen. Siehe [Versionsmatrix](VERSION_COMPATIBILITY.md), [Startbefehle](B10_MIGRATION.md) und [Abnahme](VALIDATION.md). Historische Nachweise unten beziehen sich auf b9, sofern nicht ausdrücklich anders angegeben.
+
+Bereits vorbereitet: `bash tools/b10-live-test.sh check`, anschließend in getrennten Terminals `server`, `client` und `dashboard` als Argument verwenden. Kein erneutes `prepare` auf vorhandenen Testroots.
 
 Der Core-Meilenstein bleibt erhalten: Int64-Koordinaten, lokale Origin-Abbildung, World Manager, Events, Regionsleases, deterministische Fixtures und transaktionale SQLite-Persistenz. **11 Testgruppen / 3291 Assertions** bestehen weiterhin.
 
@@ -62,3 +66,9 @@ bash tools/run-generation-test.sh artifacts/integration/NEUER_TERRAIN_TEST offli
 ```
 
 Keine Weltgrenzen erweitert. Normale Server-/Clientpakete enthalten den Harmony-Terrainadapter nicht. Analyse, Architektur, Experiment und Nachweisstufen: [RWG_ANALYSIS.md](RWG_ANALYSIS.md), [TERRAIN_GENERATION_ARCHITECTURE.md](TERRAIN_GENERATION_ARCHITECTURE.md), [NATIVE_TERRAIN_INTEGRATION.md](NATIVE_TERRAIN_INTEGRATION.md), [WORLD_GENERATION_VALIDATION.md](WORLD_GENERATION_VALIDATION.md).
+
+## Meilenstein 4A: gemeinsame Höhenquelle und dynamische Distant-Tiles
+
+Die optionale neue **coherent-v2**-Variante verbindet native Float-Höhen, Dichten, Biome/Oberflächen und den tatsächlich verwendeten Client-Distant-Tile-Eingang. Originale Befüllung, Dekoration, Licht, Teil-/Resetlogik und native Speicherung bleiben erhalten. Vier Klimabiome, sechs Landschaftsformen, begrenzter LOD-Cache und Profilabgleich über den bestehenden Handshake sind implementiert. height-v1 bleibt erhalten; dessen Rendering/Erkundung wurde inzwischen vom Betreiber bestätigt.
+
+Für **v2** ist die grafische Multiplayer-/LOD-Abnahme weiterhin offen. Originale Außenbounds/Strahlung werden nicht freigegeben. Neue Welt und passende optionale Server-/Clientpakete sind erforderlich. Tests, Grenzen und vollständige Startanleitung: **[MILESTONE_4A.md](MILESTONE_4A.md)**; tatsächlicher Clientdatenpfad: [DISTANT_TERRAIN_ANALYSIS.md](DISTANT_TERRAIN_ANALYSIS.md).

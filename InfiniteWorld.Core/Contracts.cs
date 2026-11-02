@@ -81,11 +81,17 @@ namespace InfiniteWorld.Core
         }
         public void RequireCompatible(CompatibilityIdentity peer)
         {
-            if (peer == null || GameVersion != TargetGameVersion || peer.GameVersion != TargetGameVersion ||
-                string.IsNullOrWhiteSpace(ModVersion) || string.IsNullOrWhiteSpace(GeneratorVersion) || string.IsNullOrWhiteSpace(WorldId) ||
-                ModVersion != CurrentModVersion || ProtocolVersion != CurrentProtocolVersion ||
-                peer.ModVersion != ModVersion || peer.ProtocolVersion != ProtocolVersion || peer.GeneratorVersion != GeneratorVersion || peer.WorldId != WorldId)
-                throw new InvalidOperationException("IWE compatibility rejected: expected game V3.4.0, matching IWE, protocol, generator and world identity.");
+            if(peer==null)throw new InvalidOperationException("IWE compatibility rejected: missing peer identity.");
+            if((GameVersion!=TargetGameVersion && GameVersion!="3.4.0 b9" && GameVersion!="3.4.0 b10") || peer.GameVersion!=GameVersion)
+                throw new InvalidOperationException("IWE compatibility rejected: game build expected "+GameVersion+", received "+peer.GameVersion+".");
+            if(ModVersion!=CurrentModVersion || peer.ModVersion!=ModVersion)
+                throw new InvalidOperationException("IWE compatibility rejected: mod version differs.");
+            if(ProtocolVersion!=CurrentProtocolVersion || peer.ProtocolVersion!=ProtocolVersion)
+                throw new InvalidOperationException("IWE compatibility rejected: protocol differs.");
+            if(string.IsNullOrWhiteSpace(GeneratorVersion) || peer.GeneratorVersion!=GeneratorVersion)
+                throw new InvalidOperationException("IWE compatibility rejected: generator profile or IWE source build differs.");
+            if(string.IsNullOrWhiteSpace(WorldId) || peer.WorldId!=WorldId)
+                throw new InvalidOperationException("IWE compatibility rejected: world identity differs.");
         }
     }
 }

@@ -1,4 +1,57 @@
-# Abnahmeprotokoll – erster Core-Meilenstein
+# Abnahmeprotokoll – IWE / b10-Portierung
+
+> Stand der b10-Portierung (2026-11-02): [Versionsmatrix](VERSION_COMPATIBILITY.md) und [Migration](B10_MIGRATION.md). b10-Server und b10-Client sind gemeinsam kompiliert und offline geprüft, einschließlich nativer Terrain-/Neustart-/Admin-Bridge-Tests. Echter Multiplayer und grafisches Vulkan/LOD bleiben offen; historische b9-Nachweise werden nicht auf b10 übertragen.
+
+
+
+## Aktuelle b10-Abnahme – 2026-11-02
+
+**Lokal realisierbare Portierung erfolgreich. Echte Multiplayer-/Vulkanabnahme offen.**
+
+| Prüfung | Tatsächliches Ergebnis |
+|---|---|
+| Neuer Dedicated Server | V3.4.0 b10; Konstanten 3/40/10, Unity 2022.3.62f2, Steam-Build 26310339; tatsächlicher SHA256 `00a962dbbb5ef1bb454368322221f9eb4148dc2d548ed2b77244f9bda5ecc167` |
+| Serververgleich b9 → b10 | 1786 Methoden; keine untersuchten Signatur-/Tokenänderungen oder hinzugefügten/entfernten Methoden; 256 rohe IL-Abweichungen. Alle 15 erfassten Patchziele identisch. `Compatibility/SERVER_B9_B10_COMPARISON.json` |
+| Unabhängige Cecil-Prüfung | Versionsfelder/Initializer, 13 grundlegende Engine-Signaturen und Chunkdimensionen bestanden |
+| B10-Standard-/Terrainpakete | Beide Rollen erfolgreich kompiliert; gleicher IWE-Quellbuild `8bfd31b479982dced3a8bbc6`; Paket-/Installationsprüfung sowie SHA256-Abgleich der endlichen Lab-Weltdateien erfolgreich |
+| Core | 11 Gruppen / 3291 Assertions erfolgreich |
+| Hosting/Codec-Integration | 33 Assertions erfolgreich |
+| Regionen / NativeRegionLink | 2547 Assertions erfolgreich |
+| Generierung / Scheduler / SQLite | 383 Assertions erfolgreich |
+| Coherent / Biome / LOD-Daten / Cache | 54459 Assertions erfolgreich, reine Datentests |
+| Versions-/Profil-/Handshakekontrakt | 19 Assertions erfolgreich, einschließlich unbekannter Hashes/Builds, Rollenfehler, b9/b10-Mischbetrieb, falscher Generator-/IWE-Build und gehashter Weltidentität; kein Netzwerktransport |
+| Adminprotokoll | 24 Assertions erfolgreich, simulierte Transporte |
+| Python-Tests | 5 Kompatibilitäts-/Staging-/Parser- und 17 Dashboard-/Auth-/CSRF-/HMAC-Tests erfolgreich. Synthetische Live-Parserlogs sind keine Spielbelege |
+| Dashboard-JavaScript | Syntax mit JavaScriptCore geprüft; kein Browser-/GPU-Test |
+| Echter b10-Coherent-Erststart | Native Höhen, Biome, Oberflächen und Blockdaten bestätigt; siebenparametriger Teil-Rebuild korrekt; konkrete Blockmarkierung erstellt; originale `.7rg` gespeichert |
+| Echter b10-Coherent-Neustart | Blockmarkierung wiederhergestellt; Referenzvoxels bleiben befüllt. SQLite `restoredRun=1 currentRun=2`; read-only Integritätsprüfung `ok` |
+| NativeRegionLink im b10-Prozess | 12 beobachtete native Chunks, vier logische Regionen, keine Spieler. Das ist kein Online-Spieler-/Terrainübergangsnachweis |
+| Echter b10-Client headless | Beide Mods geladen, Coherent initialisiert, 289 LOD-Tile-Samples ohne Vanilla-Innenzugriff, regulärer Shutdown / Exit 0 |
+| Echte b10-Dashboard-Bridge | Signierter frischer Snapshot passt zu tatsächlicher PID und Instanz; automatische Discovery und expliziter Pfad stimmen überein; Reader-Reconnect und Offline nach Shutdown bestätigt |
+| Originale b10-Adminverwaltung | Offline-Testidentität: Level 0 vergeben, Letztadminschutz geprüft, Eintrag entfernt (1000); Speicher und originales XML bestätigt. Effektive Gruppen-/Crossplatformrechte eines verbundenen Spielers bleiben ungeprüft |
+| height-v1 unter b10 | Native Testblöcke und konkrete Blockmutation über zwei echte Serverläufe wiederhergestellt |
+| B10-Standardwelt mit installierten Experimentmods | Ohne Aktivierungsvariablen erfolgreich gestartet und regulär beendet; keine Coherent-/height-v1-Aktivierungsmarker. Keine produktive Welt verwendet |
+| Echter b10-Netzwerk-/Vulkanlauf | Nicht durchgeführt: bereits lokale Socket-Erzeugung endet mit PermissionError; `/dev/dri` fehlt. Beitritt, beidseitiger Pakettransport und `COHERENT_LOD_BOUND` am grafischen Client bleiben offen |
+
+Native Belege:
+
+- `artifacts/integration/b10-coherent-server/logs/b10-{first,restart}-coherent.json`
+- `artifacts/integration/b10-coherent-server/logs/b10-dashboard-bridge.json`
+- `artifacts/integration/b10-coherent-server/logs/b10-offline-validation.json`: alle elf aggregierten Offlineprüfungen erfolgreich; Netzwerk-/Vulkan-/Online-Rechteflags ausdrücklich false.
+- `artifacts/integration/b10-coherent-client/logs/client-{result,coherent}.json`
+- `artifacts/integration/b10-height-regression/logs/b10-height-{first,restart}-generation.json`
+- `artifacts/integration/b10-vanilla-regression/logs/b10-inactive-result.json`
+- `artifacts/b10-sandbox-capabilities.json`: tatsächlicher Socket-/GPU-Befund.
+
+Aktuelle Coherent-Testroots: `artifacts/integration/b10-coherent-{server,client}`. Identisches Profil: Seed 414141, `balanced-v2`, 24 Cachetiles, Fingerprint `9c52725c73c1a7782f993a6f7d64f55350975739fb27ee593da1847678575672`. Der neue native Save-Seed ist `1979279395`; er ist vom expliziten IWE-Terrainseed getrennt. Die alte b9-Installation und produktive Saves wurden nicht verändert.
+
+Befehle und echte Liveabnahme: **B10_MIGRATION.md**. Das vollständige Reproduktionsskript `bash tools/test-b10-offline.sh b10-repro-final` wurde anschließend Ende zu Ende erfolgreich ausgeführt (Exit 0), einschließlich sämtlicher Einheitentests, nativer Weltvorbereitung vor Clientkopie, Erststart, Neustart, Clientprobe, Dashboard-/Adminprobe und abschließendem vollständigem Weltdatei-/Paketabgleich. Zusätzliche Belege liegen unter `artifacts/integration/b10-repro-final-{server,client}/logs/`; alle elf aggregierten Offlineprüfungen sind erfolgreich. Für eine Wiederholung einen neuen eindeutigen Präfix verwenden. Vorbereitete Paarinstallation: `bash tools/b10-live-test.sh check`. Den Livebetrieb ohne Testtimer über `server`, `client`, `dashboard` starten. Ein bestandener Offlinebericht ersetzt keinen erfolgreichen Clientbeitritt oder sichtbaren LOD-Übergang.
+
+### Erkannte und behobene Vorbereitungsabweichung
+
+Ein erster vollständiger Reproduktionslauf (`b10-repro-check`) bestand die nativen Tests, scheiterte aber anschließend korrekt am strikten Weltdateivergleich: Die originale Engine hatte nach der geänderten POI-Datei sechs abgeleitete Cachedateien neu erzeugt (`dtm_processed.raw`, Splatbilder und `checksums.txt`), während die Clientkopie noch den Stand vor diesem Schritt enthielt. Der fehlgeschlagene Beleg wurde nicht überschrieben. Die tatsächlichen b10-Schreibpfade wurden per Cecil/IL geprüft (`Compatibility/B10_WORLD_PREPARATION.json`). Die Vorbereitung führt jetzt zuerst einen echten Offline-Weltstart ohne Blockprobe mit regulärem Shutdown aus und kopiert erst danach die fertig verarbeiteten Weltdateien zum Client. **Alle Dateien bleiben im vollständigen SHA256-Vergleich; keine Build-, Sicherheits- oder Handshakeprüfung wurde entfernt.** Der nachfolgende frische Gesamtlauf `b10-repro-final` bestätigt diese Reihenfolge.
+
+## Historische Nachweise
 
 Datum: 2026-11-01. Zielspiel: **7 Days to Die V3.4.0**. Tests laufen eigenständig auf Linux, ohne Spielprozess.
 
@@ -110,3 +163,45 @@ Alle bisherigen 3291 Core-, 33 Integrations-, 2547 M3- und 24 Dashboard-C#-Asser
 Originale RWG-Welt **South Ximulina Valley** (6144, fester Eingabeseed) im originalen Dedicated Server generiert und erneut gestartet. Native Terrainprobe erzeugt echte Chunks und stellt eine konkrete `.7rg`-Blockänderung nach Prozessneustart wieder her (`terrain-final`, marker=created→restored). Initialer Speicherversuch ohne abgeschlossene Dekoration war erfolglos und ist dokumentiert. Optionales Paket ohne Aktivierungsvariable in separater Navezgane-Welt geprüft: keine Terrainpatchmarker, regulärer Start/Shutdown.
 
 Keine Client-/GPU-/Socketabnahme der neuen Welten. A/B/C bleiben offen. Messwertumfang, ursprünglicher Fehlerbefund, vollständige Reproduktion und Live-Abnahme: **WORLD_GENERATION_VALIDATION.md**.
+
+## Meilenstein 4A – coherent-v2, V3.4.0 b9
+
+Der Betreiber bestätigt inzwischen sichtbares, erkundbares height-v1-Terrain. Diese Mitteilung ist kein eigenständiger neuer v2-Rendering-/Kollisionsnachweis.
+
+Alle bisherigen Tests bleiben erfolgreich: 3291 Core-, 33 Integrations-, 2547 M3-, 383 Generierungs- und 24 Dashboard-C#-Assertions. Dazu **54.459 neue Coherent-Assertions**: deterministische/cultureunabhängige Profile und Int64-Samples, vier Biome/sechs Formklassen, vertikale Grenzen/Gradienten, identische native-/LOD-Höhendaten und Geisterkanten, paralleler begrenzter LRU/Fehlerfälle, native Dichtekonvention sowie kompatible/abweichende Profile im bisherigen Handshakecodec. Dashboard nun **15 Python-Testfälle** inklusive v2-Biome-/Job-/Cachetelemetrie; JavaScript-Syntax geprüft.
+
+Echter Server unter `artifacts/integration/coherent-release`: native Höhen/Biome/Oberflächen stimmen mit der zentralen Quelle; begrenzter siebenparametriger Reset verwendet dieselbe Höhe. Eine Luftmutation bei (497,20,1) übersteht `.7rg` und echten Prozessneustart (created→restored). Regulärer Shutdown, Exit 0, keine IWE-Laufzeitfehler. Die ersten Versuche unter coherent-01 fanden einen zu frühen Probeaufruf vor ChunkCache-Initialisierung; dies wurde durch GameStartDone-Gating behoben. Die Bindung nur am unbenutzten Init-Pfad genügte nicht, weshalb der reale Biomekonstruktor ebenfalls geprüft/gebunden wird.
+
+Echter Headless-Client unter `artifacts/integration/coherent-client-release`: Mod geladen/beendet, 289 native Tile-Interface-Stichproben mit null Vanilla-Innenzugriffen. Diese Probe benutzt eine synthetische Außendatenquelle ohne Terrain-/GPUobjekte; **kein echter Weltbeitritt, kein grafischer LOD-Übergang**. Ohne Aktivierungsvariable unter `coherent-disabled`: normale Navezgane-Initialisierung/Shutdown, keine Coherent-Bind-/Aktivierungsmarker.
+
+Reproduzierbare Schritte und noch notwendige grafische Multiplayerabnahme in **MILESTONE_4A.md**. Grenzen/Strahlung bleiben unverändert; vollständige RAW-/Wasser-/Splat-/POI-/Nav-Entkopplung und native Außenwelt bleiben offen. 4A wird nicht als vollständig abgeschlossen markiert.
+
+Die bisherige height-v1-Variante wurde mit den aktuellen Standard-/Experimentpaketen zusätzlich erneut im Originalserver geprüft: `artifacts/integration/height-v1-regression-4a`, first/restart, created→restored, Exit 0 und alle Offlinechecks erfolgreich. Der vorhandene Multiplayer-Validator besteht weiterhin mit sieben Prüfungen an den bestehenden Betreiberlogs; das ist kein neuer v2-Multiplayerlauf. Die Live-Vorbereitung wurde für beide 4A-Rollen ohne Prozessstart ausgeführt und die platform.cfg jeweils bytegenau mit der Originalinstallation verglichen.
+
+## Historische Teilportierung vor Bereitstellung des b10-Servers (2026-11-02)
+
+**Gesamtstatus: teilweise umgesetzt, b10-Multiplayerfreigabe offen.**
+
+| Prüfung | Ergebnis / Evidenz |
+|---|---|
+| Installierte Builds / SHA256 | b9 Dedicated, b10 Steam Client; siehe VERSION_COMPATIBILITY.md |
+| Standardmods und optionale Terrainmods | Beide Rollen gegen ihre tatsächlichen Assemblies kompiliert; `IWE.Package.json` + SHA256SUMS in allen vier Paketen |
+| Core | 11 Gruppen / 3291 Assertions erfolgreich |
+| Integrationseinheiten | 33 Assertions erfolgreich |
+| Regions-/Chunkbridge | 2547 Assertions erfolgreich |
+| Generierung / Scheduler / SQLite | 383 Assertions erfolgreich |
+| Coherent Terrain / Biome / LOD-Daten / Cache | 54459 Assertions erfolgreich; reine Datentests |
+| Adminprotokoll | 24 Assertions erfolgreich; simulierte Transporte |
+| Neue Runtimeprofil-/Handshakeprüfung | 15 Assertions erfolgreich; b9/b10, unbekannte Hashes/Builds, IWE-/Generatorabweichung und gehashte Weltidentität |
+| Assembly-/Paket-/Staging-/Live-Parsertests | 5 Python-Tests erfolgreich; darunter 15 Patchziele je tatsächlichem Profil, falsche Paketrolle und verweigerte gemischte Vorbereitung ohne Teilverzeichnis |
+| Dashboard HTTP/Auth/CSRF/HMAC/Snapshots | 17 Python-Tests erfolgreich; Discovery-Verifikation, verbindlicher expliziter Pfad, veraltet/gestoppt/fehlend getrennt |
+| JavaScript | Syntaxprüfung mit JavaScriptCore erfolgreich; kein Browsertest |
+| Echter b10-Client headless | `artifacts/integration/b10-client-port-final/logs/client-{result,coherent}.json`: Exit 0, Standardmod und Terrainmod geladen, Coherent aktiviert, 289 LOD-Interface-Samples, keine IWE-Fehler |
+| Echter b9-Server: native Regression | `artifacts/integration/b9-port-final/logs/final-{first,restart}-coherent.json`: Höhen/Biome/native Blöcke/Oberfläche/Teil-Reset erfolgreich; Markierung beim ersten Start erstellt, nach echtem Neustart wiederhergestellt; `.7rg` vorhanden |
+| Echter b9-Server: Dashboard und Rechte | `artifacts/integration/b9-port-regression/logs/port-dashboard-bridge.json`: signierte automatische Discovery, originale direkte Adminrechte vergeben/entfernt und persistiert, Letztadminschutz, Leser-Reconnect und Offline nach Shutdown. Offline-Testidentität, kein verbundener Spieler |
+| b10 Dedicated / Rechte / Terrainpersistenz | Nicht durchgeführt: b10-Dedicated-Assemblies fehlen |
+| b10 Multiplayer / Vulkan / grafisches LOD | Nicht durchgeführt: fehlender b10-Server und Sandbox-Netzwerk-/GPU-Grenzen |
+
+Der finale geprüfte native Quellbuild ist `a8f27e78aacab11ba3ffb783`; die b9-Dashboard-Regressionsprobe entstand zuvor mit `dade53ee7af8ce3a3b61deed` (vor präziseren Handshakefehlermeldungen). Kein b9-Ergebnis wird als b10-Servernachweis verwendet. Das Coherent-Profil der nativen Proben: Seed 414141, Fingerprint `9c52725c73c1a7782f993a6f7d64f55350975739fb27ee593da1847678575672`.
+
+Reproduktion: `tools/build-mods.sh`, `tools/build-terrain-experiment.sh`, `tools/build.sh`, `tools/test-integration-unit.sh`, `tools/test-milestone3.sh`, `tools/test-generation.sh`, `tools/test-coherent.sh`, `tools/test-version-compatibility.sh`, `tools/test-dashboard.sh`. Native Testvorbereitung und ausstehende Liveabnahme stehen in B10_MIGRATION.md. Testlogs sind lokale ignorierte Artefakte; keine synthetischen Logs werden als Spielnachweis ausgegeben.

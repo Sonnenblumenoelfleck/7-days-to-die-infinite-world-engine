@@ -32,12 +32,18 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "InfiniteWorld.GenerationTes
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "InfiniteWorld.Terrain.Experiment", "InfiniteWorld.Terrain.Experiment\InfiniteWorld.Terrain.Experiment.csproj", "{A0F19C0C-02AE-5424-A77F-82448EC88BA3}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "InfiniteWorld.CoherentTests", "InfiniteWorld.CoherentTests\InfiniteWorld.CoherentTests.csproj", "{3B102B5B-FFFE-58C4-BD2B-7D2993767AE2}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
 		Release|Any CPU = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{3B102B5B-FFFE-58C4-BD2B-7D2993767AE2}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3B102B5B-FFFE-58C4-BD2B-7D2993767AE2}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3B102B5B-FFFE-58C4-BD2B-7D2993767AE2}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{3B102B5B-FFFE-58C4-BD2B-7D2993767AE2}.Release|Any CPU.Build.0 = Release|Any CPU
 		{A0F19C0C-02AE-5424-A77F-82448EC88BA3}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{A0F19C0C-02AE-5424-A77F-82448EC88BA3}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{A0F19C0C-02AE-5424-A77F-82448EC88BA3}.Release|Any CPU.ActiveCfg = Release|Any CPU

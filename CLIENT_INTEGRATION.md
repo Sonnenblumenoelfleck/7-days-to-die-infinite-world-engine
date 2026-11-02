@@ -1,5 +1,8 @@
 # Client-Integration – V3.4.0 b9
 
+> Stand der b10-Portierung (2026-11-02): [Versionsmatrix](VERSION_COMPATIBILITY.md) und [Migration](B10_MIGRATION.md). b10-Server und b10-Client sind gemeinsam kompiliert und offline geprüft, einschließlich nativer Terrain-/Neustart-/Admin-Bridge-Tests. Echter Multiplayer und grafisches Vulkan/LOD bleiben offen; historische b9-Nachweise werden nicht auf b10 übertragen.
+
+
 Das Clientpaket ist gebaut und wurde im echten Linux-Clientprozess **headless** vom originalen Modloader geladen. Profilprüfung, Core-Laden und Client-Shutdown wurden beobachtet. Zusätzlich wurden inzwischen externe Logs eines echten OpenGL-Multiplayerbeitritts und positiven Versionsaustauschs gelesen. Vulkan ist in separaten früheren Startlogs belegt, noch nicht in demselben positiven Multiplayerlauf. Der neue Build benötigt seine eigene Live-Regression.
 
 ## Aufbau
@@ -31,3 +34,7 @@ Der erste Probeversuch scheiterte an einem Stagingfehler: Ein Symlink für das g
 Für den nächsten Test außerhalb der Sandbox: Kopie/Testumgebung des V3.4.0-b9-Clients mit GPU-/Displayzugriff und deaktiviertem EAC starten, Vulkan prüfen, mit dem separaten Testserver verbinden und beide Handshake-Logs sowie das native Chunkladen kontrollieren. Erst danach Rendering und Multiplayer als bestanden markieren.
 
 Meilenstein 3 ergänzt einen kopierten nativen Snapshot-Rückgabewert und Messwerte in der gemeinsamen Beobachtung; die autoritative Regionsverknüpfung läuft nur auf dem Server. Es gibt keine clientseitige Terrain-, Bounds- oder Originänderung. Reproduzierbare normale und negative Testumgebungen stehen in MILESTONE_3_VALIDATION.md.
+
+## Versionsbezogene Vorbereitung
+
+Für die aktuelle b10-Portierung die Schritte in `B10_MIGRATION.md` verwenden. `prepare-b10-server.sh` beschafft ausschließlich eine neue Installation und gibt unbekannte Assemblies nicht automatisch frei. `b10-live-test.sh` bündelt Vorbereitung, Server-, Vulkan-Client- und Dashboardstart. Die neue Installation `server-b10` und die vorbereiteten `b10-coherent-{server,client}`-Testroots verwenden b10; die alte b9-Installation bleibt Referenz.

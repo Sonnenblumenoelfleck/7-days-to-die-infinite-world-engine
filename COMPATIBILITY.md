@@ -1,4 +1,11 @@
-# Kompatibilität – ausschließlich V3.4.0 b9
+# Kompatibilität – Ziel V3.4.0 b10, b9-Serverreferenz
+
+> Stand der b10-Portierung (2026-11-02): [Versionsmatrix](VERSION_COMPATIBILITY.md) und [Migration](B10_MIGRATION.md). b10-Server und b10-Client sind gemeinsam kompiliert und offline geprüft, einschließlich nativer Terrain-/Neustart-/Admin-Bridge-Tests. Echter Multiplayer und grafisches Vulkan/LOD bleiben offen; historische b9-Nachweise werden nicht auf b10 übertragen.
+
+
+## Historische b9-Abnahme
+
+Die folgende Matrix dokumentiert den früheren Stand. Maßgebliche aktuelle Buildprofile und b10-Nachweise stehen in VERSION_COMPATIBILITY.md und VALIDATION.md.
 
 | Gegenstand | Verifizierter Stand |
 |---|---|
@@ -46,3 +53,9 @@ Separater Dashboardprozess: Python ≥3.9, unter Ubuntu/Python 3.14.4 geprüft; 
 ## Optionales Terrainexperiment
 
 Weiterhin ausschließlich **V3.4.0 b9**. Normale Server-/Clientpakete bleiben patchfrei. Das neue optionale Paket prüft Serverhash, Mod-/Spielversion und Methodentoken 0x060056b9 sowie die dreiparametrige Signatur; es verwendet die installierte 0Harmony 2.13.0.0. Es ist ohne explizite Variable und markierte Welt inaktiv. Native Vanilla-Block-/Dichte-/Paket-/Regionformate bleiben original. Rendering/Collider/Online-Synchronisierung des neuen Terrainprofils sind noch nicht abgenommen; keine daraus abgeleitete Windows-/EAC-/andere-Version-Freigabe. A/B/C-Nachweisstufen siehe WORLD_GENERATION_VALIDATION.md.
+
+## coherent-v2 / 4A
+
+Exakt V3.4.0 b9 und die bekannten jeweiligen Assemblyhashes bleiben Pflicht. Neue optionale Clientrolle mit originaler UnityDistantTerrain-Tile-Signatur; normale Pakete sind weiterhin patchfrei. Ein Profilhash im vorhandenen GeneratorVersion-Feld erfordert denselben Algorithmus/Seed/Parameter auf beiden Seiten, ohne neuen Pakettyp oder IDs. Bestehende Welten behalten ihre bisherige Identität. Aktuelle Standardpakete und passende optionale Pakete gemeinsam installieren; ältere gleich benannte 0.1.0-Bridges besitzen die neue Registrierungsfunktion noch nicht.
+
+Linux-/Offline-/Datenprüfung bedeutet keine Freigabe für grafisches v2-Multiplayer, Windows, EAC, fremde Harmony-Patches oder native Außenkoordinaten. Diese bleiben offen. Aktivierung und Nachweise in MILESTONE_4A.md.

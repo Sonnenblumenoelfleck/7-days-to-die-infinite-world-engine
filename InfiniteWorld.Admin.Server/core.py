@@ -5,8 +5,8 @@ import base64,collections,hashlib,hmac,json,math,os,pathlib,re,secrets,stat,thre
 MAX_FILE=2*1024*1024
 ID=re.compile(r'^[0-9a-f]{32}$')
 PLATFORM=re.compile(r'^[A-Za-z][A-Za-z0-9]{0,15}_[A-Za-z0-9:.-]{1,96}$')
-METRIC=re.compile(r'\b(captureMs|nativeScanMs|reconcileMs|logicalPrepareMs|logicalReleaseMs|logicalTerrainMs|generationQueueMs|generationPersistMs|nativeTerrainMs|nativeSaveRequestMs|nativeChunksProduced)=([0-9]+(?:\.[0-9]+)?)')
-DEFAULTS={'Enabled':True,'BindAddress':'127.0.0.1','Port':8080,'PlayerUpdateIntervalMs':500,'WorldUpdateIntervalMs':2000,'MetricsHistorySeconds':600,'BridgeDirectory':'','StateDirectory':'artifacts/dashboard/state','DemoMode':False}
+METRIC=re.compile(r'\b(captureMs|nativeScanMs|reconcileMs|logicalPrepareMs|logicalReleaseMs|logicalTerrainMs|generationQueueMs|generationPersistMs|nativeTerrainMs|nativeSaveRequestMs|nativeChunksProduced|terrainHeightReads|terrainBiomeReads|terrainDensityWrites|terrainErrors|terrainCacheHits|terrainCacheMisses|terrainActiveJobs|terrainGeneratedChunks|terrainTouchedRegions|lodTileRequests|lodCacheTiles|lodCacheHits|lodCacheMisses|lodCacheEvictions|lodLastBuildMs)=([0-9]+(?:\.[0-9]+)?)')
+DEFAULTS={'Enabled':True,'BindAddress':'127.0.0.1','Port':8080,'PlayerUpdateIntervalMs':500,'WorldUpdateIntervalMs':2000,'MetricsHistorySeconds':600,'BridgeDirectory':'','AutoDiscover':True,'StateDirectory':'artifacts/dashboard/state','DemoMode':False}
 class Problem(Exception):
  def __init__(self,status,message):self.status=status;self.message=message;super().__init__(message)
 def now_ms():return int(time.time()*1000)
@@ -44,7 +44,7 @@ def config_load(path):
  if type(cfg['Port']) is not int or not 1024<=cfg['Port']<=65535:raise ValueError('Port must be 1024..65535.')
  for key,low,high in [('PlayerUpdateIntervalMs',250,5000),('WorldUpdateIntervalMs',1000,10000),('MetricsHistorySeconds',30,3600)]:
   if type(cfg[key]) is not int or not low<=cfg[key]<=high:raise ValueError('Invalid '+key)
- for field in ('Enabled','DemoMode'):
+ for field in ('Enabled','DemoMode','AutoDiscover'):
   if type(cfg[field]) is not bool:raise ValueError('Invalid '+field)
  return cfg
 
@@ -119,7 +119,7 @@ class Bridge:
  def __init__(self,cfg,audit):
   self.cfg=cfg;self.audit=audit;self.root=pathlib.Path(cfg['BridgeDirectory']).expanduser().absolute() if cfg['BridgeDirectory'] else None
   self.lock=threading.RLock();self.data=None;self.error='Noch keine verifizierten Serverdaten.';self.key=None;self.signature=None
-  self.logs=collections.deque(maxlen=1000);self.seen_logs=set();self.seen_order=collections.deque();self.metrics={k:collections.deque(maxlen=2048) for k in ('captureMs','nativeScanMs','reconcileMs','logicalPrepareMs','logicalReleaseMs','logicalTerrainMs','generationQueueMs','generationPersistMs','nativeTerrainMs','nativeSaveRequestMs','nativeChunksProduced','nativeChunks','cpuPercent','ramBytes')};self.commands=collections.OrderedDict();self.stop_event=threading.Event();self.thread=None;self.last_system_sample=0
+  self.logs=collections.deque(maxlen=1000);self.seen_logs=set();self.seen_order=collections.deque();self.metrics={k:collections.deque(maxlen=2048) for k in ('captureMs','nativeScanMs','reconcileMs','logicalPrepareMs','logicalReleaseMs','logicalTerrainMs','generationQueueMs','generationPersistMs','nativeTerrainMs','nativeSaveRequestMs','nativeChunksProduced','terrainHeightReads','terrainBiomeReads','terrainDensityWrites','terrainErrors','terrainCacheHits','terrainCacheMisses','terrainActiveJobs','terrainGeneratedChunks','terrainTouchedRegions','lodTileRequests','lodCacheTiles','lodCacheHits','lodCacheMisses','lodCacheEvictions','lodLastBuildMs','nativeChunks','cpuPercent','ramBytes')};self.commands=collections.OrderedDict();self.stop_event=threading.Event();self.thread=None;self.last_system_sample=0;self.player_terrain={}
  def start(self):
   self.thread=threading.Thread(target=self._loop,name='iwe-admin-snapshot-reader',daemon=True);self.thread.start()
  def close(self):
@@ -127,11 +127,34 @@ class Bridge:
   if self.thread:self.thread.join(timeout=2)
  def _loop(self):
   while not self.stop_event.wait(.25):self.refresh()
+ def discover(self):
+  """Only live same-user dedicated processes; never recursively search user data."""
+  candidates=[]
+  for proc in pathlib.Path('/proc').iterdir():
+   if not proc.name.isdecimal():continue
+   try:
+    if proc.stat().st_uid!=os.getuid():continue
+    args=(proc/'cmdline').read_bytes().decode().split('\0')
+    if not args or '7DaysToDieServer' not in pathlib.Path(args[0]).name:continue
+    folder=next((v.split('=',1)[1] for v in args if v.lower().startswith('-userdatafolder=')),None)
+    if not folder:continue
+    root=pathlib.Path(folder).absolute()/'IWE/Admin';info=root.lstat()
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid!=os.getuid() or info.st_mode&0o077:continue
+    key=bytes.fromhex(private_read(root/'shared.key',128).decode().strip())
+    if len(key)!=32:continue
+    snap=validate_snapshot(verify(private_read(root/'snapshot.json'),key))
+    if snap['pid']!=int(proc.name) or not snap['online'] or not -2000<=now_ms()-snap['utcMs']<=5000:continue
+    if root not in candidates:candidates.append(root)
+   except (OSError,ValueError,KeyError,UnicodeError):continue
+  if len(candidates)>1:raise ValueError('Mehrere aktive verifizierte Server: BridgeDirectory explizit konfigurieren.')
+  if not candidates:raise ValueError('Keine aktive signierte Bridge gefunden. Server mit IWE starten oder BridgeDirectory prüfen.')
+  return candidates[0]
  def refresh(self):
   if self.cfg.get('DemoMode'):
    with self.lock:self._accept(demo_snapshot());self.error=None
    return
   try:
+   if not self.cfg['BridgeDirectory'] and self.cfg.get('AutoDiscover',True):self.root=self.discover()
    if self.root is None:raise ValueError('BridgeDirectory ist noch nicht konfiguriert.')
    info=self.root.lstat()
    if not stat.S_ISDIR(info.st_mode) or info.st_uid!=os.getuid() or info.st_mode&0o077:raise ValueError('Bridge-Verzeichnis muss privat (0700) und im Besitz dieses Benutzers sein.')
@@ -143,19 +166,27 @@ class Bridge:
     if digest!=self.signature:
      snapshot=validate_snapshot(verify(raw,key));self._accept(snapshot);self.signature=digest
     self.error=None
-  except Exception:
-   with self.lock:self.error='Keine gültige Verbindung zur privaten IWE-Bridge. Pfad, Rechte und Serverstatus prüfen.'
+  except FileNotFoundError:
+   with self.lock:self.error='Bridge-Pfad oder Snapshot fehlt: '+str(self.root)+'. Konfiguration und aktive Serverinstanz prüfen.'
+  except Exception as exc:
+   with self.lock:self.error='Bridge-Verifikation fehlgeschlagen ('+type(exc).__name__+'): '+redact_text(str(exc))
  def _accept(self,s):
   previous=self.data
   if previous and previous['instance']!=s['instance']:
-   self.logs.clear();self.seen_logs.clear();self.seen_order.clear()
+   self.logs.clear();self.seen_logs.clear();self.seen_order.clear();self.player_terrain.clear()
    for series in self.metrics.values():series.clear()
   self.data=s
+  active_ids={p['entityId'] for p in s['players']}
+  self.player_terrain={k:v for k,v in self.player_terrain.items() if k in active_ids}
   for row in s['logs']:
    ident=(s['instance'],row['id'])
    if ident in self.seen_logs:continue
    self.seen_logs.add(ident);self.seen_order.append(ident)
    while len(self.seen_order)>4096:self.seen_logs.discard(self.seen_order.popleft())
+   outside=re.search(r'COHERENT_PLAYER_OUTSIDE entity=(\d+)',row['message'])
+   if outside:self.player_terrain.pop(int(outside[1]),None)
+   biome=re.search(r'COHERENT_PLAYER_BIOME entity=(\d+) biome=(Forest|Desert|Snow|Burnt) surface=([A-Za-z0-9_]+) landscape=([A-Za-z]+)',row['message'])
+   if biome and int(biome[1]) in active_ids:self.player_terrain[int(biome[1])]={'biome':biome[2],'surface':biome[3],'landscape':biome[4],'utcMs':row['utcMs']}
    safe=row.copy();safe['message']=redact_text(safe['message']);self.logs.append(safe)
    for name,value in METRIC.findall(row['message']):self.metrics[name].append((row['utcMs'],float(value)))
   if s['utcMs']-self.last_system_sample>=2000:
@@ -179,9 +210,9 @@ class Bridge:
     values=[p[1] for p in series];ordered=sorted(values)
     metrics[name]={'current':values[-1] if values else None,'average':sum(values)/len(values) if values else None,'p95':ordered[math.ceil(.95*len(ordered))-1] if ordered else None,'maximum':ordered[-1] if ordered else None,'samples':len(values),'history':list(series)}
     if name=='nativeChunksProduced':metrics[name]['observedRatePerSecond']=(sum(values[1:])*1000/(series[-1][0]-series[0][0])) if len(values)>1 and series[-1][0]>series[0][0] else None
-   return {'online':online,'stale':not online,'reason':self.error if self.error else None if online else 'Heartbeat abgelaufen oder Server beendet.','simulation':bool(s.get('simulation')),'data':data,'metrics':metrics,'capabilities':{'set_permission':True,'kick':True,'ban':False,'unban':False,'teleport':False}}
+   return {'online':online,'stale':not online,'reason':self.error if self.error else None if online else ('Server hat regulär Offline gemeldet.' if not s['online'] else 'Bridge-Heartbeat abgelaufen: Snapshot ist veraltet; aktive Instanz und BridgeDirectory prüfen.'),'bridgeDirectory':str(self.root) if self.root else None,'simulation':bool(s.get('simulation')),'data':data,'metrics':metrics,'generation':{k:metrics.get(k,{}).get('current') for k in ('terrainActiveJobs','terrainGeneratedChunks','terrainTouchedRegions','terrainErrors','terrainCacheHits','terrainCacheMisses','lodCacheTiles')},'capabilities':{'set_permission':True,'kick':True,'ban':False,'unban':False,'teleport':False}}
  def players(self):
-  with self.lock:return {'online':self.online(),'players':self.data['players'] if self.data else [],'admins':self.data['admins'] if self.data else []}
+  with self.lock:return {'online':self.online(),'players':[p|{'terrain':self.player_terrain.get(p['entityId']) if now_ms()-self.player_terrain.get(p['entityId'],{}).get('utcMs',0)<=5000 else None} for p in self.data['players']] if self.data else [],'admins':self.data['admins'] if self.data else []}
  def world(self):
   with self.lock:return {'online':self.online(),'regions':self.data['regions'] if self.data else [],'chunks':self.data['chunks'] if self.data else [],'chunkMapTruncated':bool(self.data and self.data.get('chunkMapTruncated'))}
  def log_rows(self):

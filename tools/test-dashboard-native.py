@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Real V3.4.0 b9 offline integration. Only a marked disposable runtime is accepted."""
+"""Real allowlisted-build offline integration. Only a marked disposable runtime is accepted."""
 import json,pathlib,subprocess,sys,time
 sys.path.insert(0,str(pathlib.Path('InfiniteWorld.Admin.Server').resolve()))
 from core import *
@@ -19,6 +19,13 @@ def wait(predicate,seconds=120):
 try:
  wait(lambda:bridge.online() and bridge.data.get('phase')=='world_ready')
  wait(lambda:len(bridge.data['regions'])>=2,5)
+ auto=Bridge(DEFAULTS|{'BridgeDirectory':'','AutoDiscover':True},audit);auto.refresh()
+ if not auto.online() or auto.root!=bridge.root:raise RuntimeError('Process-based signed bridge discovery failed.')
+ if auto.data['instance']!=bridge.data['instance'] or auto.data['pid']!=bridge.data['pid']:raise RuntimeError('Discovery points to another server instance.')
+ expected=json.loads((root/'runtime/Mods/InfiniteWorldEngine/IWE.Package.json').read_text())['profile']
+ if bridge.data['gameVersion']!='3.4.0 b'+str(expected['build']):raise RuntimeError('Snapshot build differs from the installed server profile.')
+ evidence['automaticDiscoveryVerified']=True
+ evidence['matchedInstance']=bridge.data['instance'];evidence['matchedPid']=bridge.data['pid'];evidence['matchedBridgeDirectory']=str(bridge.root)
  evidence['gameVersion']=bridge.data['gameVersion'];evidence['native_snapshot']=bridge.status();evidence['transport']='signed filesystem IPC / original Unity server'
  # Offline identity is deliberately not a real connected account. No network/auth claims.
  target='Steam_76561198000000000'

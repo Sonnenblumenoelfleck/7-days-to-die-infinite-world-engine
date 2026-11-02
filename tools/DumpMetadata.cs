@@ -12,6 +12,8 @@ class DumpMetadata
             foreach(var f in t.Fields)Console.WriteLine("FIELD "+f.Attributes+" "+f.FullName+(f.HasConstant?" = "+f.Constant:""));
             foreach(var m in t.Methods)
             {
+                string filter=Environment.GetEnvironmentVariable("IWE_METHODS");
+                if(!string.IsNullOrEmpty(filter) && !filter.Split(',').Contains(m.Name))continue;
                 Console.WriteLine("METHOD "+m.MetadataToken+" "+m.Attributes+" "+m.FullName);
                 if(Environment.GetEnvironmentVariable("IWE_DUMP_IL")=="1" && m.HasBody)
                     foreach(var i in m.Body.Instructions)Console.WriteLine("  "+i);

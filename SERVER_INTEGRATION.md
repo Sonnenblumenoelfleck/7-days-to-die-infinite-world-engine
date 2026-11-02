@@ -1,6 +1,6 @@
 # Dedicated-Server-Integration – V3.4.0 b9
 
-Stand 2026-11-01. Der originale Linux-Dedicated-Server hat die IWE-Mod geladen, den World Manager initialisiert, eine native Navezgane-Testwelt gestartet und IWE-Daten über echte Prozessneustarts wiederhergestellt. Diese erfolgreichen Läufe erfolgten **offline mit deaktivierten Netzwerktransporten**. Ein öffentlich/normal vernetzter Serverbetrieb ist hier nicht abgenommen.
+Stand 2026-11-01. Der originale Linux-Dedicated-Server hat die IWE-Mod geladen, den World Manager initialisiert, eine native Navezgane-Testwelt gestartet und IWE-Daten über echte Prozessneustarts wiederhergestellt. Diese erfolgreichen Läufe erfolgten **offline mit deaktivierten Netzwerktransporten**. Inzwischen wurden außerdem vollständige externe Multiplayerlogs des bisherigen Builds überprüft: positiver Beitritt/Handshake und bis zu 289 Serverchunks sind belegt (MILESTONE_3_VALIDATION.md). Der neue Tracker braucht seinen eigenen Live-Test.
 
 ## Nachgewiesene Installation
 
@@ -17,10 +17,10 @@ Unity-Header und echtes Startlog: `2022.3.62f2`. Laufendes Managed-Profil meldet
 1. Der native Modloader ruft `IModApi.InitMod(Mod)` auf. IWE prüft Paketrolle, ModInfo-Version, reflektierte Spielkonstanten und den exakten Spielassembly-Hash. Unbekannte Profile aktivieren keine IWE-Handler. Der Installer lehnt unbekannte Profile bereits vor dem Kopieren ab.
 2. `ModEvents.GameStartDone.RegisterHandler` erhält einen Delegate mit `ref ModEvents.SGameStartDoneData`. Auf dem Spielthread liest IWE `GameManager.Instance.World`, `World.Seed`, `GamePrefs` und `World.GetWorldExtent(out Vector3i,out Vector3i)`.
 3. Ausschließlich diese kopierten Identitäts-/Konfigurationswerte gehen in die Hintergrundinitialisierung. `ServerWorldSession` öffnet SQLite und erzeugt den **bestehenden** World Manager. Der Session-Adapter besitzt genau zwei private Fixture-Leases, keine nativen Chunks. Ein monotoner Fixture-Laufzähler belegt die Wiederherstellung.
-4. `GameUpdate` liest höchstens alle zehn Sekunden Chunk-/Spielersnapshots. `WorldShuttingDown` läuft laut untersuchtem IL in `GameManager.SaveAndCleanupWorld()` vor der nativen Weltbereinigung. Die Session wartet auf ihre Start-/DB-Operationen, gibt ihre Leases frei, entlädt/speichert beide eigenen Regionen und schließt SQLite.
+4. `GameUpdate` liest serverseitig alle zwei Sekunden Chunk-/Spielersnapshots. `WorldShuttingDown` läuft laut untersuchtem IL in `GameManager.SaveAndCleanupWorld()` vor der nativen Weltbereinigung. Die Session wartet auf ihre Start-/DB-Operationen, gibt ihre Leases frei, entlädt/speichert beide eigenen Regionen und schließt SQLite.
 5. `GameShutdown` wird in `GameManager.Cleanup()` ausgelöst und dient als idempotenter zweiter Aufräumpfad. Kein synchroner Wait hängt von einer Unity-Fortsetzung ab; Hosting-/DB-Arbeit verwendet Hintergrundtasks und `ConfigureAwait(false)`.
 
-Die Session erlaubt noch keinen allgemeinen Modulzugriff auf zusätzliche Regionsbesitzer. Ihr Shutdown verwaltet die zwei eigenen Fixtures. Für weitere Module ist ein allgemeines Manager-Drain-Protokoll erforderlich. Bei Savefehlern wird kein erfolgreicher Commit behauptet; das Log enthält `SHUTDOWN_SAVE_FAILED`. Der Provider wird geschlossen, bereits bestätigte SQLite-Commits bleiben erhalten. Änderungen seit dem letzten bestätigten Save können bei hartem Prozessabbruch verloren gehen.
+Die Session erlaubt noch keinen allgemeinen Modulzugriff auf zusätzliche Regionsbesitzer. Ab Meilenstein 3 verwaltet und beendet sie zusätzlich einen NativeRegionTracker mit Chunk-/Spielerinteressen (CHUNK_INTEGRATION.md); danach folgen die zwei eigenen Fixtures. Für weitere Module ist ein allgemeines Manager-Drain-Protokoll erforderlich. Bei Savefehlern wird kein erfolgreicher Commit behauptet; das Log enthält `SHUTDOWN_SAVE_FAILED`. Der Provider wird geschlossen, bereits bestätigte SQLite-Commits bleiben erhalten. Änderungen seit dem letzten bestätigten Save können bei hartem Prozessabbruch verloren gehen.
 
 ## Lesende Engine-Anbindung
 
@@ -42,7 +42,7 @@ Der native Paketcallback legt Nachrichten zunächst in eine auf 128 Einträge be
 
 Nach `PlayerJoinedGame` sendet der Server Spiel-/Mod-/Protokoll-/Generator-/Weltidentität. Der Client validiert Versionen und antwortet mit der vom Server vorgegebenen Weltidentität. Der Server prüft den authentifizierten `Sender` und eine ausstehende Anfrage; falsche Identitäten oder Timeout führen zu `DisconnectClient`. Abgemeldete Clients sollten künftig zusätzlich über `PlayerDisconnected` aus der Timeoutliste entfernt werden.
 
-Dieser Pfad ist kompiliert und sein Payload-Codec getestet, **aber nicht über eine Verbindung ausgeführt**. Er ist kein nachgewiesenes Gate vor dem nativen Weltbeitritt: `PlayerJoinedGame` liegt nach dem ursprünglichen Login. Noch keine IWE-Weltdaten werden über ihn synchronisiert. Ein fehlender Pakettyp kann bereits durch das originale Paketmapping zur Trennung führen. Ein wirksamer früher Handshake muss separat im echten Multiplayer getestet werden.
+Der bisherige Pfad ist inzwischen in vollständigen externen Multiplayerlogs auf beiden positiven Seiten belegt; neue Tracker-/Disconnectänderungen und negative Fälle brauchen weitere Live-Tests. Er ist kein nachgewiesenes Gate vor dem nativen Weltbeitritt: `PlayerJoinedGame` liegt nach dem ursprünglichen Login. Noch keine IWE-Weltdaten werden über ihn synchronisiert. Ein fehlender Pakettyp kann bereits durch das originale Paketmapping zur Trennung führen. Ein wirksamer früher Handshake muss separat im echten Multiplayer getestet werden.
 
 ## Echte Tests und Grenzen
 

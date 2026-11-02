@@ -77,3 +77,12 @@ Kuratiert und im Projekt gespeichert: Documentation/INTEGRATION_LOG_EXCERPTS.txt
 Meilenstein-2-Kriterien 1–6, 8 und 9 sind für den beschriebenen Offline-/Headless-Umfang belegt. Kriterium 7 ist wegen der nativen Socketfehler nur eingeschränkt belegt. Normaler Serverbetrieb, Clientbeitritt, Versionspaket-Transport, nichtleere Chunkbeobachtung und Rendering bleiben offen. **Meilenstein 2 wird deshalb insgesamt noch nicht als vollständig abgeschlossen bezeichnet.**
 
 Auch die finalen Pakete mit begrenzter Handshake-Inbox wurden erneut in beiden realen Prozessen geladen und regulär beendet. Ihre Paketmanifeste stimmen mit den tatsächlich getesteten Installationen überein. Die abschließende unabhängige SQLite-Leseprüfung bestätigt zwei Regionen, Marker IWE_SESSION_V1:4, gültige SHA256-Payloadprüfsummen und PRAGMA integrity_check=ok (Documentation/persisted-game-session-check.json).
+
+
+# Meilenstein 3 (2026-11-02)
+
+Die inzwischen vorhandenen vollständigen externen Multiplayerlogs wurden ausgewertet. Sie belegen beide positiven Handshake-Seiten, native Chunkbewegungen mit maximal 289 Serverchunks und einen regulären Shutdown des bisherigen Builds. Das zugehörige Grafikbackend war OpenGL; Vulkan ist separat nur als Start nachgewiesen. Frühere Aussagen „noch keine Netzwerkprüfung“ beschreiben den damaligen Sandboxstand und sind damit für diesen historischen positiven Lauf überholt.
+
+Aktuell erfolgreich: 3291 bestehende Core-Assertions, 33 bestehende Hosting-/Codec-Assertions und 2547 zusätzliche Assertions für native Schlüssel-/Snapshot-/Regionsinteressen, Fehler-/Kapazitätsfälle und den isolierten Height-Fixture-Übergang samt SQLite-Reopen. Beide Modpakete kompilieren unverändert gegen die bekannten Spielprofile. Der neue Tracker wurde zusätzlich im echten leeren Offline-Server ausgeführt und sauber gestoppt; nichtleere Live-Verknüpfung ist noch offen.
+
+Detaillierte Abnahme, Provenienz, Grenzen und manuelle Testskripte: MILESTONE_3_VALIDATION.md. Diese Ergebnisse sind kein Nachweis neu generierter nativer Chunks außerhalb Navezganes; Meilenstein 3 bleibt unvollständig. Keine Performanceverbesserung behauptet.

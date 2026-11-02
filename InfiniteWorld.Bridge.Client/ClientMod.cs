@@ -16,7 +16,15 @@ namespace InfiniteWorld.Bridge.Client
         {
             try
             {
-                RuntimeGuard.Verify(mod,false);IweHelloPackage.RequireDiscovery();IweHelloPackage.Received=Receive;
+                RuntimeGuard.Verify(mod,false);
+#if IWE_NEGATIVE_HANDSHAKE_TEST
+                string negativeRoot=Environment.GetEnvironmentVariable("IWE_TEST_ROOT");
+                if(string.IsNullOrEmpty(negativeRoot) || !File.Exists(Path.Combine(negativeRoot,".iwe-test-environment")) ||
+                   !Path.GetFullPath(GameIO.GetUserGameDataDir()).StartsWith(Path.GetFullPath(negativeRoot)+Path.DirectorySeparatorChar,StringComparison.Ordinal))
+                    throw new InvalidOperationException("Negative handshake fixture requires isolated marked test data.");
+                GameLog.Info("NEGATIVE_HANDSHAKE_TEST_ENABLED: this fixture intentionally sends an incompatible version.");
+#endif
+                IweHelloPackage.RequireDiscovery();IweHelloPackage.Received=Receive;
                 ModEvents.GameStartDone.RegisterHandler(WorldStarted);
                 ModEvents.WorldShuttingDown.RegisterHandler(WorldEnding);
                 ModEvents.GameShutdown.RegisterHandler(Shutdown);
@@ -43,6 +51,10 @@ namespace InfiniteWorld.Bridge.Client
                 if(response || sender!=null)throw new InvalidOperationException("Unexpected IWE server announcement.");
                 // Server chooses the world identity. The client checks software versions before echoing that identity.
                 var local=IweHelloPackage.Identity(peer.WorldId);local.RequireCompatible(peer);
+#if IWE_NEGATIVE_HANDSHAKE_TEST
+                local=new CompatibilityIdentity(local.GameVersion,"0.0.0-test",local.ProtocolVersion,local.GeneratorVersion,local.WorldId);
+                GameLog.Info("NEGATIVE_HANDSHAKE_TEST_REPLY version="+local.ModVersion);
+#endif
                 ConnectionManager.Instance.SendToServer(NetPackageManager.GetPackage<IweHelloPackage>().Setup(local,true),false);
                 GameLog.Info("HANDSHAKE_SERVER_VALIDATED mod="+peer.ModVersion+" world="+peer.WorldId+" replySent=true");
             }

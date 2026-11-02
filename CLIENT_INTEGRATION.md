@@ -1,6 +1,6 @@
 # Client-Integration – V3.4.0 b9
 
-Das Clientpaket ist gebaut und wurde im echten Linux-Clientprozess **headless** vom originalen Modloader geladen. Profilprüfung, Core-Laden und Client-Shutdown wurden beobachtet. Keine Serververbindung, kein Vulkan-/Renderingtest und kein nativer Client-Weltbeitritt wurden durchgeführt.
+Das Clientpaket ist gebaut und wurde im echten Linux-Clientprozess **headless** vom originalen Modloader geladen. Profilprüfung, Core-Laden und Client-Shutdown wurden beobachtet. Zusätzlich wurden inzwischen externe Logs eines echten OpenGL-Multiplayerbeitritts und positiven Versionsaustauschs gelesen. Vulkan ist in separaten früheren Startlogs belegt, noch nicht in demselben positiven Multiplayerlauf. Der neue Build benötigt seine eigene Live-Regression.
 
 ## Aufbau
 
@@ -14,7 +14,7 @@ Die RuntimeGuard verlangt den Clienthash `9e0a2c60586852e44d37a12629122341cd65ee
 
 Der eigene `IweHelloPackage`-Typ wird durch die native Paketentdeckung gefunden. Seine Entdeckung wurde beim tatsächlichen Client-Modstart bestätigt. Eingehende Nachrichten wechseln zunächst über eine begrenzte Inbox zum UnityUpdate-Thread. Die Bridge prüft eine Serverankündigung mit `CompatibilityIdentity.RequireCompatible`, übernimmt ausschließlich die autoritative Weltidentität und antwortet über `ConnectionManager.SendToServer(NetPackage,bool)`. Unpassende Versionen führen zur originalen Disconnect-Funktion. Der Server prüft die Antwort separat.
 
-Der Transport-/Join-Test ist **offen**. Das lokale Clientlog `handshake=unconfirmed` bezeichnet ausdrücklich keinen erfolgreichen Handshake. Es gibt noch keine Bestätigung der Serverannahme an den Client und kein Gate vor der nativen Weltaktivierung. Die Paket-ID-Zuordnung und das Verhalten bei fehlendem/falschem Clientmod müssen in einer tatsächlichen Sitzung geprüft werden.
+Der positive Transport-/Join-Test des bisherigen Builds ist durch vorhandene vollständige Logs bestätigt. Negative Version, Wiederverbindung und neue Code-Regression bleiben **offen**. Das lokale Clientlog `handshake=unconfirmed` bezeichnet ausdrücklich keinen erfolgreichen Handshake. Es gibt noch keine Bestätigung der Serverannahme an den Client und kein Gate vor der nativen Weltaktivierung. Die Paket-ID-Zuordnung und das Verhalten bei fehlendem/falschem Clientmod müssen in einer tatsächlichen Sitzung geprüft werden.
 
 ## Rendering, Koordinaten und spätere Eingriffe
 
@@ -29,3 +29,5 @@ Die Sandbox bietet kein `/dev/dri` und verweigert Netzwerk-Sockets. Der diagnost
 Der erste Probeversuch scheiterte an einem Stagingfehler: Ein Symlink für das gesamte `7DaysToDie_Data` ließ `Application.dataPath/../Mods` in die ursprüngliche Installation auflösen. Das Skript erzeugt nun das Data-Wurzelverzeichnis selbst und verlinkt dessen Inhalte. Mit dieser Korrektur wurde die Client-Mod geladen. Die ursprüngliche Installation wurde nicht modifiziert.
 
 Für den nächsten Test außerhalb der Sandbox: Kopie/Testumgebung des V3.4.0-b9-Clients mit GPU-/Displayzugriff und deaktiviertem EAC starten, Vulkan prüfen, mit dem separaten Testserver verbinden und beide Handshake-Logs sowie das native Chunkladen kontrollieren. Erst danach Rendering und Multiplayer als bestanden markieren.
+
+Meilenstein 3 ergänzt einen kopierten nativen Snapshot-Rückgabewert und Messwerte in der gemeinsamen Beobachtung; die autoritative Regionsverknüpfung läuft nur auf dem Server. Es gibt keine clientseitige Terrain-, Bounds- oder Originänderung. Reproduzierbare normale und negative Testumgebungen stehen in MILESTONE_3_VALIDATION.md.

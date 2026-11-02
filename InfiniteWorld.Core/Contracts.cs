@@ -16,7 +16,12 @@ namespace InfiniteWorld.Core
     {
         public readonly WorldEventKind Kind;
         public readonly RegionCoordinate Coordinate;
-        public WorldEvent(WorldEventKind kind, RegionCoordinate coordinate) { Kind = kind; Coordinate = coordinate; }
+        public readonly ChunkCoordinate? Chunk;
+        public readonly int? PlayerEntityId;
+        public readonly bool Sampled;
+        public WorldEvent(WorldEventKind kind, RegionCoordinate coordinate) : this(kind, coordinate, null, null, false) { }
+        public WorldEvent(WorldEventKind kind, RegionCoordinate coordinate, ChunkCoordinate? chunk, int? playerEntityId, bool sampled)
+        { Kind=kind; Coordinate=coordinate; Chunk=chunk; PlayerEntityId=playerEntityId; Sampled=sampled; }
     }
     public interface IWorldLog { void Error(string message, Exception error); }
     public interface IWorldEventListener { void OnWorldEvent(WorldEvent message); }

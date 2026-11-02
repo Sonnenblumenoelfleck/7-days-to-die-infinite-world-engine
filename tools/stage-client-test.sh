@@ -9,7 +9,12 @@ runtime=dest/'runtime';runtime.mkdir(parents=True)
 for p in source.iterdir():
  if p.name in ('Mods','Data','7DaysToDie_Data'):continue
  if p.is_file():shutil.copy2(p,runtime/p.name)
-(runtime/'Data').symlink_to(source/'Data',target_is_directory=True)
+assets=runtime/'Data';assets.mkdir()
+for p in (source/'Data').iterdir():
+ if p.name!='Worlds':(assets/p.name).symlink_to(p,target_is_directory=p.is_dir())
+worlds=assets/'Worlds';worlds.mkdir()
+for name in ('Navezgane','Empty','Playtesting'):
+ if (source/'Data/Worlds'/name).exists():shutil.copytree(source/'Data/Worlds'/name,worlds/name)
 # Application.dataPath/../Mods must resolve inside the staged runtime, not through a directory symlink.
 game_data=runtime/'7DaysToDie_Data';game_data.mkdir()
 for p in (source/'7DaysToDie_Data').iterdir():(game_data/p.name).symlink_to(p,target_is_directory=p.is_dir())

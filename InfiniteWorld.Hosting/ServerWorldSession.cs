@@ -19,6 +19,8 @@ namespace InfiniteWorld.Hosting
         private readonly List<WorldManager.RegionLease> leases = new List<WorldManager.RegionLease>();
         private IWorldPersistenceProvider store;
         private Task startup, shutdown;
+        private volatile NativeRegionTracker nativeRegions;
+        public IWorldEvents Events { get; private set; }
         public WorldManager Manager { get; private set; }
         public long CommittedRunAtStart { get; private set; }
         public long CurrentRun { get; private set; }
@@ -40,7 +42,8 @@ namespace InfiniteWorld.Hosting
         private async Task Start()
         {
             store = openStore();
-            Manager = new WorldManager(configuration, new TestRegionGenerator(), store, new WorldEvents(log), log);
+            Events = new WorldEvents(log);
+            Manager = new WorldManager(configuration, new TestRegionGenerator(), store, Events, log);
             info("WORLD_MANAGER_INITIALIZED world=" + configuration.WorldId + " seed=" + configuration.Seed);
             foreach (var coordinate in new[] { new RegionCoordinate(0, 0), new RegionCoordinate(1, 0) })
                 leases.Add(await Manager.AcquireAsync(coordinate).ConfigureAwait(false));
@@ -57,7 +60,16 @@ namespace InfiniteWorld.Hosting
             else if (payload.Length != 32) throw new InvalidOperationException("Unrecognized IWE lifecycle fixture payload.");
             CurrentRun = checked(CommittedRunAtStart + 1);
             Manager.UpdatePayload(leases[0], Encoding.UTF8.GetBytes(prefix + CurrentRun.ToString(CultureInfo.InvariantCulture)));
+            nativeRegions = new NativeRegionTracker(Manager,configuration,Events,log,info);
             info("SESSION_READY restoredRun=" + CommittedRunAtStart + " currentRun=" + CurrentRun + " regions=2 nativeChunksUntouched=true");
+        }
+        public Task SubmitNativeSnapshot(NativeWorldSnapshot snapshot)
+        {
+            lock(gate)
+            {
+                if(shutdown!=null || nativeRegions==null)return Task.FromResult(0);
+                return nativeRegions.Submit(snapshot);
+            }
         }
         public Task StopAsync()
         {
@@ -71,6 +83,8 @@ namespace InfiniteWorld.Hosting
                 try { await pending.ConfigureAwait(false); }
                 catch (Exception ex) { log.Error("IWE session initialization failed; draining owned resources.", ex); }
             }
+            Exception nativeError=null;
+            if(nativeRegions!=null)try{await nativeRegions.StopAsync().ConfigureAwait(false);}catch(Exception ex){nativeError=ex;}
             foreach (var lease in leases) lease.Dispose();
             // Dispose provider only after all saves have settled. A failed save remains an explicit failure.
             try
@@ -78,6 +92,7 @@ namespace InfiniteWorld.Hosting
                 if (Manager != null)
                     foreach (var coordinate in new[] { new RegionCoordinate(0, 0), new RegionCoordinate(1, 0) })
                         if (!await Manager.TryUnloadAsync(coordinate).ConfigureAwait(false)) throw new InvalidOperationException("IWE shutdown found an unexpected active region owner.");
+                if(nativeError!=null)throw new InvalidOperationException("Native region links could not all be persisted.",nativeError);
                 info("SESSION_SAVED committedRun=" + CurrentRun + " residentRegions=" + (Manager == null ? 0 : Manager.ResidentCount));
             }
             finally { var disposable = store as IDisposable; if (disposable != null) disposable.Dispose(); }

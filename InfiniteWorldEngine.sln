@@ -8,9 +8,13 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "InfiniteWorld.Bridge.Server
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "InfiniteWorld.Core", "InfiniteWorld.Core\InfiniteWorld.Core.csproj", "{0091E9D0-8915-58EB-8D65-2B1547FC55BD}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "InfiniteWorld.Generation", "InfiniteWorld.Generation\InfiniteWorld.Generation.csproj", "{1A469B1F-6681-5E0D-85C2-12C8C23B31FD}"
+EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "InfiniteWorld.Hosting", "InfiniteWorld.Hosting\InfiniteWorld.Hosting.csproj", "{EAD43BCF-A3BC-5724-BB5C-C2DABD988A0D}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "InfiniteWorld.IntegrationTests", "InfiniteWorld.IntegrationTests\InfiniteWorld.IntegrationTests.csproj", "{952CE2F1-DF4C-594A-BF6B-0A06D791EF87}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "InfiniteWorld.Milestone3Tests", "InfiniteWorld.Milestone3Tests\InfiniteWorld.Milestone3Tests.csproj", "{0E99C3BB-953C-501F-A694-446802F2BE01}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "InfiniteWorld.Persistence", "InfiniteWorld.Persistence\InfiniteWorld.Persistence.csproj", "{29F44868-40CB-5B2A-AE2A-6684DAEEAA65}"
 EndProject
@@ -42,6 +46,10 @@ Global
 		{0091E9D0-8915-58EB-8D65-2B1547FC55BD}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{0091E9D0-8915-58EB-8D65-2B1547FC55BD}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{0091E9D0-8915-58EB-8D65-2B1547FC55BD}.Release|Any CPU.Build.0 = Release|Any CPU
+		{1A469B1F-6681-5E0D-85C2-12C8C23B31FD}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{1A469B1F-6681-5E0D-85C2-12C8C23B31FD}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{1A469B1F-6681-5E0D-85C2-12C8C23B31FD}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{1A469B1F-6681-5E0D-85C2-12C8C23B31FD}.Release|Any CPU.Build.0 = Release|Any CPU
 		{EAD43BCF-A3BC-5724-BB5C-C2DABD988A0D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{EAD43BCF-A3BC-5724-BB5C-C2DABD988A0D}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{EAD43BCF-A3BC-5724-BB5C-C2DABD988A0D}.Release|Any CPU.ActiveCfg = Release|Any CPU
@@ -50,6 +58,10 @@ Global
 		{952CE2F1-DF4C-594A-BF6B-0A06D791EF87}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{952CE2F1-DF4C-594A-BF6B-0A06D791EF87}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{952CE2F1-DF4C-594A-BF6B-0A06D791EF87}.Release|Any CPU.Build.0 = Release|Any CPU
+		{0E99C3BB-953C-501F-A694-446802F2BE01}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{0E99C3BB-953C-501F-A694-446802F2BE01}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{0E99C3BB-953C-501F-A694-446802F2BE01}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{0E99C3BB-953C-501F-A694-446802F2BE01}.Release|Any CPU.Build.0 = Release|Any CPU
 		{29F44868-40CB-5B2A-AE2A-6684DAEEAA65}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{29F44868-40CB-5B2A-AE2A-6684DAEEAA65}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{29F44868-40CB-5B2A-AE2A-6684DAEEAA65}.Release|Any CPU.ActiveCfg = Release|Any CPU

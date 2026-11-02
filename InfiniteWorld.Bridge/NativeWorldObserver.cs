@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
+using InfiniteWorld.Protocol;
 using InfiniteWorld.Core;
 
 namespace InfiniteWorld.Bridge
@@ -8,11 +10,13 @@ namespace InfiniteWorld.Bridge
     public sealed class NativeWorldObserver
     {
         private HashSet<ChunkCoordinate> previous = new HashSet<ChunkCoordinate>();
-        public void Sample(World world)
+        public NativeWorldSnapshot Sample(World world)
         {
-            if (world == null || world.ChunkCache == null) return;
+            if (world == null || world.ChunkCache == null) return null;
+            var watch=Stopwatch.StartNew();
             var current = new HashSet<ChunkCoordinate>();
             var cache = world.ChunkCache; var sync = cache.GetSyncRoot();
+            var scan=Stopwatch.StartNew();
             sync.EnterReadLock();
             try
             {
@@ -23,6 +27,7 @@ namespace InfiniteWorld.Bridge
                 }
             }
             finally { sync.ExitReadLock(); }
+            scan.Stop();
             int added=0, removed=0;
             foreach(var c in current) if (!previous.Contains(c)) added++;
             foreach(var c in previous) if (!current.Contains(c)) removed++;
@@ -34,9 +39,16 @@ namespace InfiniteWorld.Bridge
                 var global = new WorldPosition(p.x,p.z);
                 GameLog.Info("PLAYER_BLOCK globalXZ=" + global + " nativeY=" + p.y);
             }
+            var people=new List<NativePlayerSample>();
+            foreach(var player in world.Players.list)
+            {var block=player.GetBlockPosition();people.Add(new NativePlayerSample(player.entityId,new WorldPosition(block.x,block.z)));}
+            var snapshot=new NativeWorldSnapshot(Stopwatch.GetTimestamp(),current,people);
+            watch.Stop();
+            GameLog.Info("NATIVE_SAMPLE_METRIC captureMs="+watch.Elapsed.TotalMilliseconds.ToString("F3",System.Globalization.CultureInfo.InvariantCulture)+" nativeScanMs="+scan.Elapsed.TotalMilliseconds.ToString("F3",System.Globalization.CultureInfo.InvariantCulture)+" chunkCount="+current.Count+" sampled=true");
             previous = current;
+            return snapshot;
         }
         public static WorldPosition ChunkOrigin(ChunkCoordinate coordinate)
-        { return new WorldPosition(checked(coordinate.X * 16), checked(coordinate.Z * 16)); }
+        { return NativeCoordinateCodec.ChunkOrigin(coordinate); }
     }
 }

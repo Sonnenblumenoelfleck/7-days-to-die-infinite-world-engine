@@ -33,8 +33,9 @@ namespace InfiniteWorld.Bridge.Server
                 ModEvents.GameShutdown.RegisterHandler(Shutdown);
                 ModEvents.GameUpdate.RegisterHandler(Update);
                 ModEvents.PlayerJoinedGame.RegisterHandler(PlayerJoined);
+                ModEvents.PlayerDisconnected.RegisterHandler(PlayerLeft);
                 enabled = true;
-                GameLog.Info("MOD_INITIALIZED server lifecycleHandlers=5 coreLoaded=true");
+                GameLog.Info("MOD_INITIALIZED server lifecycleHandlers=6 coreLoaded=true");
             }
             catch(Exception ex) { log.Error("SERVER_INIT_FAILED; IWE disabled, no native world changes.",ex); }
         }
@@ -50,7 +51,7 @@ namespace InfiniteWorld.Bridge.Server
                 string key;using(var sha=SHA256.Create())key=BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(name))).Replace("-","").ToLowerInvariant();
                 string folder=Path.Combine(GameIO.GetUserGameDataDir(),"IWE",key);Directory.CreateDirectory(folder);
                 string database=Path.Combine(folder,"world.sqlite");
-                var config=new WorldConfiguration(name,world.Seed);
+                var config=new WorldConfiguration(name,world.Seed,maxResidentRegions:64);
                 identity=IweHelloPackage.Identity(key);
                 session=new ServerWorldSession(config,()=>new SqliteWorldPersistence(()=>new SqliteConnection(new SqliteConnectionStringBuilder{DataSource=database,Pooling=false}.ToString()),config,"fixture-v1"),log,GameLog.Info);
                 observer=new NativeWorldObserver();nextSample=DateTime.MinValue;
@@ -76,10 +77,14 @@ namespace InfiniteWorld.Bridge.Server
             try{IweHelloPackage.Pump();}catch(Exception ex){log.Error("HANDSHAKE_DISPATCH_FAILED",ex);}
             DateTime now=DateTime.UtcNow;
             if(now>=testStopAt){testStopAt=DateTime.MaxValue;GameLog.Info("TEST_REQUEST_NATIVE_SHUTDOWN");UnityEngine.Application.Quit();return;}
-            if(now<nextSample)return;nextSample=now.AddSeconds(10);
+            if(now<nextSample)return;nextSample=now.AddSeconds(2);
             try
             {
-                if(observer!=null)observer.Sample(GameManager.Instance.World);
+                if(observer!=null)
+                {
+                    var snapshot=observer.Sample(GameManager.Instance.World);
+                    if(snapshot!=null && session!=null)ObserveFailure(session.SubmitNativeSnapshot(snapshot));
+                }
                 foreach(var pair in new List<KeyValuePair<ClientInfo,DateTime>>(awaiting))
                     if(now>pair.Value){awaiting.Remove(pair.Key);log.Error("HANDSHAKE_TIMEOUT: compatible IWE client required.",new TimeoutException());ConnectionManager.Instance.DisconnectClient(pair.Key,false,false);}
             }
@@ -91,6 +96,8 @@ namespace InfiniteWorld.Bridge.Server
             try{awaiting[data.ClientInfo]=DateTime.UtcNow.AddSeconds(30);data.ClientInfo.SendPackage(NetPackageManager.GetPackage<IweHelloPackage>().Setup(identity,false));}
             catch(Exception ex){log.Error("HANDSHAKE_SEND_FAILED",ex);}
         }
+        private void PlayerLeft(ref ModEvents.SPlayerDisconnectedData data)
+        {if(data.ClientInfo!=null)awaiting.Remove(data.ClientInfo);nextSample=DateTime.MinValue;}
         private void Receive(CompatibilityIdentity peer,bool response,ClientInfo sender)
         {
             if(!enabled || sender==null || identity==null)return;

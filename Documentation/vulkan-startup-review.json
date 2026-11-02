@@ -1,0 +1,12 @@
+{
+  "source": "artifacts/integration/multiplayer-client/logs/multiplayer-client-2.log",
+  "sha256": "380d9e9e2a1acc93c2bf59b5f28e6ec65d02105fd8eb02410504ef335f68dd13",
+  "graphics_api": [
+    "Vulkan 1.1.0 [0x912c8100] (shader level 5.0)"
+  ],
+  "renderer": [
+    "[NVIDIA GeForce GTX 1080 Ti] id=[1b06]"
+  ],
+  "handshake_server_validated": false,
+  "scope": "Separate earlier Vulkan startup; not the 00:08 multiplayer session"
+}

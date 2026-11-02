@@ -16,3 +16,7 @@ Die installierte TFP-Harmony-Wrapper-Mod 1.1.0.4 lädt im echten Server-/Clientp
 Die früher dokumentierten Kandidaten `Origin.DoReposition(Vector3)`, `ChunkManager.DetermineChunksToLoad()`, `ChunkCluster.UnloadChunk(Chunk)`, `ChunkProviderGenerateWorldFromRaw.GetWorldExtent(Vector3i&,Vector3i&)` und `VersionAuthorizer.Authorize(ClientInfo)` bleiben **unveränderte Untersuchungsstellen**. Es wurden keine Karten-/Weltgrenzen aufgehoben und kein nativer Chunk-Lebenszyklus ersetzt.
 
 Vor jeder zukünftigen Patchimplementierung sind Zielhash auf Server und Client, vollständige Signatur, Originalfluss, Zweck, Thread, Risiken, Wechselwirkungen und Rückbau zu dokumentieren. Ein passender Versionsstring allein reicht nicht. Die aktuelle RuntimeGuard ist keine Freigabe für spätere Patches.
+
+## Meilenstein 3
+
+Weiterhin **0 IWE-Patches**. Neue Snapshot-/Lease-/Regions-/Testkomponenten arbeiten ohne native Methodenänderung. GetWorldExtent und IsPositionInBounds wurden im konkreten IL untersucht, aber wegen endlicher Terrain-/Biome-/Clientdaten nicht pauschal erweitert. Keine Transformverschiebung. Für Navezgane ist die Sonderprüfung ±2900 zusätzlich zum RAW-Extent ±3072 dokumentiert. Der isolierte Höhenfeldtest ist keine Patch-Freigabe.

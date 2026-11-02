@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../InfiniteWorld.Core/InfiniteWorld.Core.csproj" />
+    <ProjectReference Include="../InfiniteWorld.Server/InfiniteWorld.Server.csproj" />
+    <ProjectReference Include="../InfiniteWorld.Hosting/InfiniteWorld.Hosting.csproj" />
+    <ProjectReference Include="../InfiniteWorld.Protocol/InfiniteWorld.Protocol.csproj" />
+    <ProjectReference Include="../InfiniteWorld.Persistence/InfiniteWorld.Persistence.csproj" />
+    <ProjectReference Include="../InfiniteWorld.Generation/InfiniteWorld.Generation.csproj" />
+    <Reference Include="System.Data" />
+    <Reference Include="Mono.Data.Sqlite"><HintPath>$(SqliteProviderPath)</HintPath></Reference>
+  </ItemGroup>
+</Project>

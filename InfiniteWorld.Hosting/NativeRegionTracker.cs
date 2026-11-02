@@ -1,0 +1,130 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Threading.Tasks;
+using InfiniteWorld.Core;
+using InfiniteWorld.Server;
+
+namespace InfiniteWorld.Hosting
+{
+    public sealed class NativeLinkStatistics
+    {
+        public readonly int Chunks,Players,Regions,Added,Removed;
+        public readonly double ReconcileMilliseconds;
+        public NativeLinkStatistics(int chunks,int players,int regions,int added,int removed,double milliseconds)
+        {Chunks=chunks;Players=players;Regions=regions;Added=added;Removed=removed;ReconcileMilliseconds=milliseconds;}
+    }
+    /// <summary>One IWE lease per required region, with distinct native chunk/player interest counts.
+    /// This tracks sampled residency; it never requests, generates or unloads native chunks.</summary>
+    public sealed class NativeRegionTracker
+    {
+        private sealed class Link{public WorldManager.RegionLease Lease;public int Chunks,Players;}
+        private readonly object gate=new object();
+        private readonly WorldManager manager;
+        private readonly CoordinateConverter coordinates;
+        private readonly int chunksPerRegion;
+        private readonly IWorldEvents events;
+        private readonly IWorldLog log;
+        private readonly Action<string> info;
+        private readonly Dictionary<RegionCoordinate,Link> links=new Dictionary<RegionCoordinate,Link>();
+        private HashSet<ChunkCoordinate> previousChunks=new HashSet<ChunkCoordinate>();
+        private Dictionary<int,RegionCoordinate> previousPlayers=new Dictionary<int,RegionCoordinate>();
+        private NativeWorldSnapshot latest;
+        private Task worker,shutdown;
+        private long lastSequence=long.MinValue;
+        private bool stopping;
+        private volatile NativeLinkStatistics statistics=new NativeLinkStatistics(0,0,0,0,0,0);
+        public NativeLinkStatistics Statistics{get{return statistics;}}
+        public NativeRegionTracker(WorldManager manager,WorldConfiguration configuration,IWorldEvents events,IWorldLog log,Action<string> info)
+        {
+            this.manager=manager??throw new ArgumentNullException("manager");coordinates=new CoordinateConverter(configuration);
+            chunksPerRegion=configuration.RegionSize/configuration.ChunkSize;
+            this.events=events??throw new ArgumentNullException("events");this.log=log??throw new ArgumentNullException("log");this.info=info??throw new ArgumentNullException("info");
+        }
+        public RegionCoordinate RegionFor(ChunkCoordinate chunk)
+        {return new RegionCoordinate(CoordinateConverter.FloorDivide(chunk.X,chunksPerRegion),CoordinateConverter.FloorDivide(chunk.Z,chunksPerRegion));}
+        /// <summary>At most one worker plus the latest pending snapshot. Intermediate snapshots can be coalesced.</summary>
+        public Task Submit(NativeWorldSnapshot snapshot)
+        {
+            if(snapshot==null)throw new ArgumentNullException("snapshot");
+            lock(gate)
+            {
+                if(stopping)throw new InvalidOperationException("Native region tracker is stopping.");
+                if(snapshot.Sequence<=lastSequence)throw new ArgumentException("Snapshot sequence must increase.");
+                lastSequence=snapshot.Sequence;latest=snapshot;
+                if(worker==null || worker.IsCompleted)worker=Task.Run((Func<Task>)Drain);
+                return worker;
+            }
+        }
+        private async Task Drain()
+        {
+            while(true)
+            {
+                NativeWorldSnapshot snapshot;
+                lock(gate){snapshot=latest;latest=null;if(snapshot==null){worker=null;return;}}
+                try{await Apply(snapshot).ConfigureAwait(false);}
+                catch(Exception ex){log.Error("NATIVE_LINK_FAILED; original chunks unchanged, next sample may retry.",ex);throw;}
+            }
+        }
+        private async Task Apply(NativeWorldSnapshot snapshot)
+        {
+            var watch=Stopwatch.StartNew();var wanted=new Dictionary<RegionCoordinate,Link>();
+            foreach(var chunk in snapshot.Chunks){RegionCoordinate region=RegionFor(chunk);Link interest;if(!wanted.TryGetValue(region,out interest))wanted.Add(region,interest=new Link());interest.Chunks++;}
+            var players=new Dictionary<int,RegionCoordinate>();
+            foreach(var player in snapshot.Players)
+            {
+                var region=coordinates.ToRegion(player.Position);players.Add(player.EntityId,region);
+                Link interest;if(!wanted.TryGetValue(region,out interest))wanted.Add(region,interest=new Link());interest.Players++;
+            }
+            // Retire obsolete interests first so ordinary movement can reuse a bounded resident budget.
+            foreach(var region in new List<RegionCoordinate>(links.Keys))if(!wanted.ContainsKey(region))await Release(region).ConfigureAwait(false);
+            foreach(var pair in wanted)
+            {
+                Link link;if(!links.TryGetValue(pair.Key,out link))links.Add(pair.Key,link=new Link());
+                if(link.Lease==null)
+                {
+                    var prepare=Stopwatch.StartNew();link.Lease=await manager.AcquireAsync(pair.Key).ConfigureAwait(false);prepare.Stop();
+                    info("NATIVE_REGION_ACQUIRED region="+pair.Key+" chunks="+pair.Value.Chunks+" players="+pair.Value.Players+" logicalPrepareMs="+prepare.Elapsed.TotalMilliseconds.ToString("F3",System.Globalization.CultureInfo.InvariantCulture));
+                }
+                link.Chunks=pair.Value.Chunks;link.Players=pair.Value.Players;
+            }
+            var chunks=new HashSet<ChunkCoordinate>(snapshot.Chunks);int added=0,removed=0;
+            foreach(var chunk in chunks)if(!previousChunks.Contains(chunk)){added++;Publish(WorldEventKind.ChunkLoaded,RegionFor(chunk),chunk,null);}
+            foreach(var chunk in previousChunks)if(!chunks.Contains(chunk)){removed++;Publish(WorldEventKind.ChunkUnloaded,RegionFor(chunk),chunk,null);}
+            foreach(var player in previousPlayers)
+            {RegionCoordinate now;if(!players.TryGetValue(player.Key,out now) || !now.Equals(player.Value))Publish(WorldEventKind.PlayerLeftRegion,player.Value,null,player.Key);}
+            foreach(var player in players)
+            {RegionCoordinate before;if(!previousPlayers.TryGetValue(player.Key,out before) || !before.Equals(player.Value))Publish(WorldEventKind.PlayerEnteredRegion,player.Value,null,player.Key);}
+            previousChunks=chunks;previousPlayers=players;watch.Stop();
+            statistics=new NativeLinkStatistics(chunks.Count,players.Count,links.Count,added,removed,watch.Elapsed.TotalMilliseconds);
+            info("NATIVE_REGION_LINK chunks="+chunks.Count+" players="+players.Count+" regions="+links.Count+" added="+added+" removed="+removed+" reconcileMs="+watch.Elapsed.TotalMilliseconds.ToString("F3",System.Globalization.CultureInfo.InvariantCulture));
+        }
+        private void Publish(WorldEventKind kind,RegionCoordinate region,ChunkCoordinate? chunk,int? player)
+        {
+            events.Publish(new WorldEvent(kind,region,chunk,player,true));
+            if(player.HasValue)info("REGION_PLAYER_"+(kind==WorldEventKind.PlayerEnteredRegion?"ENTER":"LEAVE")+" entity="+player.Value+" region="+region+" sampled=true");
+        }
+        private async Task Release(RegionCoordinate region)
+        {
+            var link=links[region];if(link.Lease!=null){link.Lease.Dispose();link.Lease=null;}
+            // False means another owner (e.g. the lifecycle fixture) still holds the region.
+            var watch=Stopwatch.StartNew();bool unloaded=await manager.TryUnloadAsync(region).ConfigureAwait(false);watch.Stop();links.Remove(region);
+            info("NATIVE_REGION_RELEASED region="+region+" logicalUnloaded="+unloaded+" logicalReleaseMs="+watch.Elapsed.TotalMilliseconds.ToString("F3",System.Globalization.CultureInfo.InvariantCulture));
+        }
+        public Task StopAsync()
+        {
+            lock(gate)
+            {
+                if(shutdown!=null)return shutdown;stopping=true;var pending=worker;
+                return shutdown=Task.Run(async()=>
+                {
+                    if(pending!=null)try{await pending.ConfigureAwait(false);}catch(Exception ex){log.Error("Native link update failed before shutdown; releasing partial leases.",ex);}
+                    var errors=new List<Exception>();
+                    foreach(var region in new List<RegionCoordinate>(links.Keys))try{await Release(region).ConfigureAwait(false);}catch(Exception ex){errors.Add(ex);}
+                    if(errors.Count!=0)throw new AggregateException("Native region link save failed.",errors);
+                    statistics=new NativeLinkStatistics(0,0,0,0,0,0);info("NATIVE_REGION_LINK_STOPPED");
+                });
+            }
+        }
+    }
+}

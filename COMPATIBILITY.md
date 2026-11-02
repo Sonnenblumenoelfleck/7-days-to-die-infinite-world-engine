@@ -9,9 +9,9 @@
 | Core | 11 Testgruppen / 3291 Assertions; zusätzlich Hosting-/Codec-Tests mit 33 Assertions |
 | Server-Mod | Nativer Loader, Offline-Weltstart, SQLite, Shutdown und echte Prozessneustarts erfolgreich |
 | Client-Mod | Nativer Loader und Shutdown im Headless-Lauf erfolgreich |
-| IWE-Netzwerk/Handshake | Kompiliert; Codec getestet, Transport/Join noch nicht getestet |
-| Native Chunks/Spieler | Lesende Snapshot-Anbindung gebaut; beobachtet wurden 0 Chunks / 0 Spieler |
-| Vulkan/Rendering, EAC, Windows | Nicht getestet; EAC für aktuelle Tests abgeschaltet |
+| IWE-Netzwerk/Handshake | Positiver externer Austausch des bisherigen Builds beidseitig belegt; neue Live-Regression offen |
+| Native Chunks/Spieler | Historisch bis 289/1; neuer Tracker isoliert und im leeren Offline-Server geprüft |
+| Grafik, EAC, Windows | Historischer OpenGL-Multiplayer und separater Vulkan-Start belegt; EAC/Windows nicht abgenommen |
 | 16K/32K, globale native Int64-Simulation | Nicht implementiert/abgenommen |
 | Andere Spielversionen/Builds | Nicht freigegeben |
 
@@ -26,4 +26,13 @@ Client-/Server-DLLs werden getrennt gegen ihre jeweilige Installation kompiliert
 
 Der vorbereitete Versionsaustausch prüft Spiel 3.4.0, IWE 0.1.0, Protokoll 1, Generator fixture-v1 und Weltidentität. Die exakte b9-Bindung erfolgt lokal zusätzlich über den Assemblyguard. Es handelt sich um einen Austausch **nach** dem ursprünglichen Login, noch nicht um ein getestetes Gate vor nativer Weltaktivierung. Netzwerk-/Timeout-/Fehlversiontests bleiben offen.
 
-Für die restliche Abnahme fehlen keine Assemblies mehr. Benötigt wird eine Testumgebung mit erlaubten lokalen Sockets, funktionierenden Plattform-Backends beziehungsweise einem geprüften LAN-Betrieb sowie GPU-/Displayzugriff für den Client. Der Default-Serverlauf scheitert hier schon ohne IWE; Offline-Lifecycle-Erfolge dürfen nicht als fehlerfreier Netzwerkbetrieb gewertet werden.
+Für die restliche Abnahme fehlen keine Assemblies mehr. Benötigt wird eine Testumgebung mit erlaubten lokalen Sockets, funktionierenden Plattform-Backends beziehungsweise einem geprüften LAN-Betrieb sowie GPU-/Displayzugriff für den Client. Der Default-Serverlauf scheitert in der Sandbox schon ohne IWE; Offline-Lifecycle-Erfolge dürfen nicht als fehlerfreier Netzwerkbetrieb gewertet werden.
+
+
+## Aktualisierung für Meilenstein 3
+
+Der bisherige Paketstand wurde inzwischen außerhalb der Sandbox tatsächlich im Multiplayer gespielt: positiver Versionsaustausch auf beiden Seiten, bis zu 289 native Serverchunks, Spielerbewegung und Disconnect sind in vollständigen Logs bestätigt. Der konkrete Client nutzte OpenGL 4.5; ein separates Vulkan-Startlog ersetzt keinen Vulkan-Multiplayernachweis.
+
+Der neue Build ergänzt native Snapshot-/Regionsverknüpfung, 2547 Tests, Telemetrie und Disconnect-Aufräumen der Handshakewarteliste. Das Paket-/Wireformat bleibt 0.1.0 / Protokoll 1, die frühere positive Netzabnahme ist jedoch noch keine Regression dieses neuen Codes. Die ursprünglichen 3291 + 33 Assertions bleiben erhalten. Core-Verträge wurden additiv ergänzt, einschließlich Erhalt des bisherigen WorldEvent-Konstruktors.
+
+Neue Weltgrenzen, natives Außenweltterrain, Origin-/Physikverschiebungen und ein früher Authentifizierungs-/Weltaktivierungs-Gate sind nicht freigegeben. RuntimeGuard akzeptiert weiterhin nur die beiden genannten V3.4.0-b9-Hashes. Die kanonischen Pakete enthalten keine negative Versionswerbung; dafür gibt es ein separat kompiliertes, auf markierte Testdaten beschränktes Fixture. Anleitung und aktueller Nachweisumfang stehen in MILESTONE_3_VALIDATION.md.

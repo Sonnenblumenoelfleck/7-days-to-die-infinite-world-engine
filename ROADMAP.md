@@ -22,3 +22,12 @@ Die erfolgreichen Offline-Läufe und der Headless-Clienttest reichen für eine v
 5. **Skalierung:** 16K vor 32K; RAM, Tickzeit, Generierung, DB, Mesh-/Physiklast und Bandbreite messen. Int64 im Core ist weiterhin kein Beleg für unbegrenzte native Simulationskoordinaten.
 
 Nach wesentlichen Änderungen kompilieren, relevante Tests ausführen und Ergebnisse mit ihren Grenzen dokumentieren. Keine Freigabe ausschließlich aufgrund vorhandener Interfaces oder kompilierbarer Patches.
+
+
+## Meilenstein 3 – aktueller Arbeitsstand
+
+Übernommen und gegengeprüft: reale Multiplayerlogs des bisherigen Builds. Neu umgesetzt: Chunk-/Spielerwerte -> IWE-Regionsinteressen mit geschützten Leases, abgetasteten Übergangsereignissen, begrenzter Hintergrundarbeit und Shutdown-Drain. Native Datentypen und mehrere voneinander unabhängige Grenzen wurden untersucht. Zwei persistent gespeicherte Höhen-Fixtures teilen eine deterministische Kante bei X=3072; sie sind kein natives Terrain.
+
+Als Nächstes außerhalb der Sandbox: neue Pakete im Multiplayer regressionsprüfen, positive Regionswechsel innerhalb der bestehenden Karte, negative Versionsantwort, Wiederverbindung und konkrete native Blockpersistenz. Vulkan separat von OpenGL abnehmen. Danach eine vollständige, endliche Testwelt-Dateipipeline und Terrain-/Biome-/POI-/Map-/Physik-/Netzpfade für echte Außenchunks nachweisen. Keine pauschale Grenzaufhebung vor Bereitstellung gültiger Daten.
+
+Der reale Übergang über eine ursprüngliche native Weltgrenze bleibt offen. Details und Tests in MILESTONE_3_VALIDATION.md; kein Abschluss allein wegen des isolierten Höhenfeldtests.

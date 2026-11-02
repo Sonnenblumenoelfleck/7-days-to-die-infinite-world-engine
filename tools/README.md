@@ -22,3 +22,11 @@ Ein anfänglich untersuchter Bootstrap der System-Compilerbibliothek wurde verwo
 - `stage-client-test.sh`, `run-client-probe.sh`: isolierte Headless-Ladeprobe, kein Rendering-/Verbindungsnachweis.
 
 Die SDK-Projekte sind IDE-/Buildvorbereitung. Der tatsächlich geprüfte Modbuild ist Bash/Mono gegen die Spielreferenzen; ein SDK-Build ist mangels SDK nicht abgenommen. Die Skripte führen weder sudo noch Installation/Updates von Spiel oder Werkzeugen aus.
+
+## Meilenstein 3
+
+`test-milestone3.sh` prüft nach build.sh/test-integration-unit.sh die native Koordinatenmodellierung, Snapshot-/Regionsbesitzer, Fehler-/Rückstaufälle und isolierte Höhen-Fixtures. `analyze-native-world.sh` exportiert die gezielt untersuchten Methoden beider verifizierten Assemblies. DumpMetadata unterstützt dafür zusätzlich `IWE_METHODS` als kommagetrennte Methodennamen.
+
+`analyze-multiplayer-logs.py` exportiert nur IWE-Auszüge und zusammengefasste Metadaten, keine Authentifizierungstokens aus vollständigen Logs. `summarize-native-metrics.py` berechnet Messwertstatistiken ohne erfundene Native-Ladezeiten oder Performancevergleiche. `prepare-m3-test.sh`, `run-m3-multiplayer.sh` und `validate-m3-multiplayer.py` bereiten getrennte reale Bedienertests vor. `prepare-m3-negative-client.sh` kompiliert eine ausschließlich für markierte Testdaten zugelassene negative Wire-Versionsantwort; kanonische Pakete bleiben unverändert.
+
+Der tatsächliche Außenweltübergang ist nicht implementiert; aktuelle Grenzen stehen in WORLD_LIMITS_ANALYSIS.md. Alle neuen Skripte sind über Bash/Python aufrufbar und ändern keine produktiven Spielstände oder Originalassemblies.

@@ -1,0 +1,3221 @@
+TYPE NetPackageChunk : NetPackage
+FIELD Public Chunk NetPackageChunk::chunk
+FIELD Public PooledMemoryStream NetPackageChunk::serializedData
+FIELD Public System.Boolean NetPackageChunk::bOverwriteExisting
+FIELD Public System.Int32 NetPackageChunk::dataLen
+FIELD Public System.Byte[] NetPackageChunk::data
+FIELD Public System.Int32 NetPackageChunk::chunkX
+FIELD Public System.Int32 NetPackageChunk::chunkY
+FIELD Public System.Int32 NetPackageChunk::chunkZ
+METHOD [Method:0x3aaa] ReuseSlot, Public, Virtual, HideBySig System.Void NetPackageChunk::read(PooledBinaryReader)
+  IL_0000: ldarg.0
+  IL_0001: ldarg.1
+  IL_0002: callvirt System.Boolean System.IO.BinaryReader::ReadBoolean()
+  IL_0007: stfld System.Boolean NetPackageChunk::bOverwriteExisting
+  IL_000c: ldarg.0
+  IL_000d: ldfld System.Boolean NetPackageChunk::bOverwriteExisting
+  IL_0012: brfalse.s IL_0038
+  IL_0014: ldarg.0
+  IL_0015: ldarg.1
+  IL_0016: callvirt System.Int16 System.IO.BinaryReader::ReadInt16()
+  IL_001b: stfld System.Int32 NetPackageChunk::chunkX
+  IL_0020: ldarg.0
+  IL_0021: ldarg.1
+  IL_0022: callvirt System.Int16 System.IO.BinaryReader::ReadInt16()
+  IL_0027: stfld System.Int32 NetPackageChunk::chunkY
+  IL_002c: ldarg.0
+  IL_002d: ldarg.1
+  IL_002e: callvirt System.Int16 System.IO.BinaryReader::ReadInt16()
+  IL_0033: stfld System.Int32 NetPackageChunk::chunkZ
+  IL_0038: ldarg.0
+  IL_0039: ldarg.1
+  IL_003a: callvirt System.Int32 System.IO.BinaryReader::ReadInt32()
+  IL_003f: stfld System.Int32 NetPackageChunk::dataLen
+  IL_0044: ldarg.0
+  IL_0045: ldarg.1
+  IL_0046: ldarg.0
+  IL_0047: ldfld System.Int32 NetPackageChunk::dataLen
+  IL_004c: callvirt System.Byte[] System.IO.BinaryReader::ReadBytes(System.Int32)
+  IL_0051: stfld System.Byte[] NetPackageChunk::data
+  IL_0056: ldarg.0
+  IL_0057: ldfld System.Boolean NetPackageChunk::bOverwriteExisting
+  IL_005c: brtrue.s IL_00ad
+  IL_005e: ldarg.0
+  IL_005f: ldfld Chunk NetPackageChunk::chunk
+  IL_0064: brtrue.s IL_0077
+  IL_0066: ldarg.0
+  IL_0067: ldsfld MemoryPooledObject`1<Chunk> MemoryPools::PoolChunks
+  IL_006c: ldc.i4.1
+  IL_006d: callvirt T MemoryPooledObject`1<Chunk>::AllocSync(System.Boolean)
+  IL_0072: stfld Chunk NetPackageChunk::chunk
+  IL_0077: ldsfld MemoryPooledObject`1<PooledBinaryReader> MemoryPools::poolBinaryReader
+  IL_007c: ldc.i4.0
+  IL_007d: callvirt T MemoryPooledObject`1<PooledBinaryReader>::AllocSync(System.Boolean)
+  IL_0082: stloc.0
+  IL_0083: ldloc.0
+  IL_0084: ldarg.0
+  IL_0085: ldfld System.Byte[] NetPackageChunk::data
+  IL_008a: newobj System.Void System.IO.MemoryStream::.ctor(System.Byte[])
+  IL_008f: callvirt System.Void PooledBinaryReader::SetBaseStream(System.IO.Stream)
+  IL_0094: ldarg.0
+  IL_0095: ldfld Chunk NetPackageChunk::chunk
+  IL_009a: ldloc.0
+  IL_009b: ldc.i4.m1
+  IL_009c: callvirt System.Void Chunk::read(PooledBinaryReader,System.UInt32)
+  IL_00a1: leave.s IL_00ad
+  IL_00a3: ldloc.0
+  IL_00a4: brfalse.s IL_00ac
+  IL_00a6: ldloc.0
+  IL_00a7: callvirt System.Void System.IDisposable::Dispose()
+  IL_00ac: endfinally
+  IL_00ad: ret
+METHOD [Method:0x3aab] ReuseSlot, Public, Virtual, HideBySig System.Void NetPackageChunk::write(PooledBinaryWriter)
+  IL_0000: ldarg.0
+  IL_0001: ldarg.1
+  IL_0002: call System.Void NetPackage::write(PooledBinaryWriter)
+  IL_0007: ldarg.1
+  IL_0008: ldarg.0
+  IL_0009: ldfld System.Boolean NetPackageChunk::bOverwriteExisting
+  IL_000e: callvirt System.Void System.IO.BinaryWriter::Write(System.Boolean)
+  IL_0013: ldarg.0
+  IL_0014: ldfld System.Boolean NetPackageChunk::bOverwriteExisting
+  IL_0019: brfalse.s IL_0051
+  IL_001b: ldarg.1
+  IL_001c: ldarg.0
+  IL_001d: ldfld Chunk NetPackageChunk::chunk
+  IL_0022: callvirt System.Int32 Chunk::get_X()
+  IL_0027: conv.i2
+  IL_0028: callvirt System.Void System.IO.BinaryWriter::Write(System.Int16)
+  IL_002d: ldarg.1
+  IL_002e: ldarg.0
+  IL_002f: ldfld Chunk NetPackageChunk::chunk
+  IL_0034: callvirt System.Int32 Chunk::get_Y()
+  IL_0039: conv.i2
+  IL_003a: callvirt System.Void System.IO.BinaryWriter::Write(System.Int16)
+  IL_003f: ldarg.1
+  IL_0040: ldarg.0
+  IL_0041: ldfld Chunk NetPackageChunk::chunk
+  IL_0046: callvirt System.Int32 Chunk::get_Z()
+  IL_004b: conv.i2
+  IL_004c: callvirt System.Void System.IO.BinaryWriter::Write(System.Int16)
+  IL_0051: ldarg.1
+  IL_0052: ldarg.0
+  IL_0053: ldfld PooledMemoryStream NetPackageChunk::serializedData
+  IL_0058: callvirt System.Int64 System.IO.Stream::get_Length()
+  IL_005d: conv.i4
+  IL_005e: callvirt System.Void System.IO.BinaryWriter::Write(System.Int32)
+  IL_0063: ldarg.0
+  IL_0064: ldfld PooledMemoryStream NetPackageChunk::serializedData
+  IL_0069: ldc.i4.0
+  IL_006a: conv.i8
+  IL_006b: callvirt System.Void System.IO.Stream::set_Position(System.Int64)
+  IL_0070: ldarg.0
+  IL_0071: ldfld PooledMemoryStream NetPackageChunk::serializedData
+  IL_0076: ldarg.1
+  IL_0077: callvirt System.IO.Stream System.IO.BinaryWriter::get_BaseStream()
+  IL_007c: ldnull
+  IL_007d: ldc.i4.1
+  IL_007e: call System.Void StreamUtils::StreamCopy(System.IO.Stream,System.IO.Stream,System.Byte[],System.Boolean)
+  IL_0083: ldsfld MemoryPooledObject`1<PooledMemoryStream> MemoryPools::poolMS
+  IL_0088: ldarg.0
+  IL_0089: ldfld PooledMemoryStream NetPackageChunk::serializedData
+  IL_008e: callvirt System.Void MemoryPooledObject`1<PooledMemoryStream>::FreeSync(T)
+  IL_0093: ldarg.0
+  IL_0094: ldnull
+  IL_0095: stfld PooledMemoryStream NetPackageChunk::serializedData
+  IL_009a: ldarg.0
+  IL_009b: ldnull
+  IL_009c: stfld Chunk NetPackageChunk::chunk
+  IL_00a1: ret
+TYPE NetPackageEntityPosAndRot : NetPackageEntityTargeted
+FIELD Public UnityEngine.Vector3 NetPackageEntityPosAndRot::pos
+FIELD Public UnityEngine.Vector3 NetPackageEntityPosAndRot::rot
+FIELD Public System.Boolean NetPackageEntityPosAndRot::onGround
+FIELD Public UnityEngine.Quaternion NetPackageEntityPosAndRot::qrot
+FIELD Public System.Boolean NetPackageEntityPosAndRot::bUseQRotation
+METHOD [Method:0x3b8e] ReuseSlot, Public, Virtual, HideBySig System.Void NetPackageEntityPosAndRot::read(PooledBinaryReader)
+  IL_0000: ldarg.0
+  IL_0001: ldarg.1
+  IL_0002: call System.Void NetPackageEntityTargeted::read(PooledBinaryReader)
+  IL_0007: ldarg.0
+  IL_0008: ldarg.1
+  IL_0009: callvirt System.Single System.IO.BinaryReader::ReadSingle()
+  IL_000e: ldarg.1
+  IL_000f: callvirt System.Single System.IO.BinaryReader::ReadSingle()
+  IL_0014: ldarg.1
+  IL_0015: callvirt System.Single System.IO.BinaryReader::ReadSingle()
+  IL_001a: newobj System.Void UnityEngine.Vector3::.ctor(System.Single,System.Single,System.Single)
+  IL_001f: stfld UnityEngine.Vector3 NetPackageEntityPosAndRot::pos
+  IL_0024: ldarg.0
+  IL_0025: ldarg.1
+  IL_0026: callvirt System.Boolean System.IO.BinaryReader::ReadBoolean()
+  IL_002b: stfld System.Boolean NetPackageEntityPosAndRot::bUseQRotation
+  IL_0030: ldarg.0
+  IL_0031: ldfld System.Boolean NetPackageEntityPosAndRot::bUseQRotation
+  IL_0036: brtrue.s IL_0057
+  IL_0038: ldarg.0
+  IL_0039: ldarg.1
+  IL_003a: callvirt System.Single System.IO.BinaryReader::ReadSingle()
+  IL_003f: ldarg.1
+  IL_0040: callvirt System.Single System.IO.BinaryReader::ReadSingle()
+  IL_0045: ldarg.1
+  IL_0046: callvirt System.Single System.IO.BinaryReader::ReadSingle()
+  IL_004b: newobj System.Void UnityEngine.Vector3::.ctor(System.Single,System.Single,System.Single)
+  IL_0050: stfld UnityEngine.Vector3 NetPackageEntityPosAndRot::rot
+  IL_0055: br.s IL_007a
+  IL_0057: ldarg.0
+  IL_0058: ldarg.1
+  IL_0059: callvirt System.Single System.IO.BinaryReader::ReadSingle()
+  IL_005e: ldarg.1
+  IL_005f: callvirt System.Single System.IO.BinaryReader::ReadSingle()
+  IL_0064: ldarg.1
+  IL_0065: callvirt System.Single System.IO.BinaryReader::ReadSingle()
+  IL_006a: ldarg.1
+  IL_006b: callvirt System.Single System.IO.BinaryReader::ReadSingle()
+  IL_0070: newobj System.Void UnityEngine.Quaternion::.ctor(System.Single,System.Single,System.Single,System.Single)
+  IL_0075: stfld UnityEngine.Quaternion NetPackageEntityPosAndRot::qrot
+  IL_007a: ldarg.0
+  IL_007b: ldarg.1
+  IL_007c: callvirt System.Boolean System.IO.BinaryReader::ReadBoolean()
+  IL_0081: stfld System.Boolean NetPackageEntityPosAndRot::onGround
+  IL_0086: ret
+METHOD [Method:0x3b8f] ReuseSlot, Public, Virtual, HideBySig System.Void NetPackageEntityPosAndRot::write(PooledBinaryWriter)
+  IL_0000: ldarg.0
+  IL_0001: ldarg.1
+  IL_0002: call System.Void NetPackageEntityTargeted::write(PooledBinaryWriter)
+  IL_0007: ldarg.1
+  IL_0008: ldarg.0
+  IL_0009: ldflda UnityEngine.Vector3 NetPackageEntityPosAndRot::pos
+  IL_000e: ldfld System.Single UnityEngine.Vector3::x
+  IL_0013: conv.r4
+  IL_0014: callvirt System.Void System.IO.BinaryWriter::Write(System.Single)
+  IL_0019: ldarg.1
+  IL_001a: ldarg.0
+  IL_001b: ldflda UnityEngine.Vector3 NetPackageEntityPosAndRot::pos
+  IL_0020: ldfld System.Single UnityEngine.Vector3::y
+  IL_0025: conv.r4
+  IL_0026: callvirt System.Void System.IO.BinaryWriter::Write(System.Single)
+  IL_002b: ldarg.1
+  IL_002c: ldarg.0
+  IL_002d: ldflda UnityEngine.Vector3 NetPackageEntityPosAndRot::pos
+  IL_0032: ldfld System.Single UnityEngine.Vector3::z
+  IL_0037: conv.r4
+  IL_0038: callvirt System.Void System.IO.BinaryWriter::Write(System.Single)
+  IL_003d: ldarg.1
+  IL_003e: ldarg.0
+  IL_003f: ldfld System.Boolean NetPackageEntityPosAndRot::bUseQRotation
+  IL_0044: callvirt System.Void System.IO.BinaryWriter::Write(System.Boolean)
+  IL_0049: ldarg.0
+  IL_004a: ldfld System.Boolean NetPackageEntityPosAndRot::bUseQRotation
+  IL_004f: brtrue.s IL_0089
+  IL_0051: ldarg.1
+  IL_0052: ldarg.0
+  IL_0053: ldflda UnityEngine.Vector3 NetPackageEntityPosAndRot::rot
+  IL_0058: ldfld System.Single UnityEngine.Vector3::x
+  IL_005d: conv.r4
+  IL_005e: callvirt System.Void System.IO.BinaryWriter::Write(System.Single)
+  IL_0063: ldarg.1
+  IL_0064: ldarg.0
+  IL_0065: ldflda UnityEngine.Vector3 NetPackageEntityPosAndRot::rot
+  IL_006a: ldfld System.Single UnityEngine.Vector3::y
+  IL_006f: conv.r4
+  IL_0070: callvirt System.Void System.IO.BinaryWriter::Write(System.Single)
+  IL_0075: ldarg.1
+  IL_0076: ldarg.0
+  IL_0077: ldflda UnityEngine.Vector3 NetPackageEntityPosAndRot::rot
+  IL_007c: ldfld System.Single UnityEngine.Vector3::z
+  IL_0081: conv.r4
+  IL_0082: callvirt System.Void System.IO.BinaryWriter::Write(System.Single)
+  IL_0087: br.s IL_00d1
+  IL_0089: ldarg.1
+  IL_008a: ldarg.0
+  IL_008b: ldflda UnityEngine.Quaternion NetPackageEntityPosAndRot::qrot
+  IL_0090: ldfld System.Single UnityEngine.Quaternion::x
+  IL_0095: conv.r4
+  IL_0096: callvirt System.Void System.IO.BinaryWriter::Write(System.Single)
+  IL_009b: ldarg.1
+  IL_009c: ldarg.0
+  IL_009d: ldflda UnityEngine.Quaternion NetPackageEntityPosAndRot::qrot
+  IL_00a2: ldfld System.Single UnityEngine.Quaternion::y
+  IL_00a7: conv.r4
+  IL_00a8: callvirt System.Void System.IO.BinaryWriter::Write(System.Single)
+  IL_00ad: ldarg.1
+  IL_00ae: ldarg.0
+  IL_00af: ldflda UnityEngine.Quaternion NetPackageEntityPosAndRot::qrot
+  IL_00b4: ldfld System.Single UnityEngine.Quaternion::z
+  IL_00b9: conv.r4
+  IL_00ba: callvirt System.Void System.IO.BinaryWriter::Write(System.Single)
+  IL_00bf: ldarg.1
+  IL_00c0: ldarg.0
+  IL_00c1: ldflda UnityEngine.Quaternion NetPackageEntityPosAndRot::qrot
+  IL_00c6: ldfld System.Single UnityEngine.Quaternion::w
+  IL_00cb: conv.r4
+  IL_00cc: callvirt System.Void System.IO.BinaryWriter::Write(System.Single)
+  IL_00d1: ldarg.1
+  IL_00d2: ldarg.0
+  IL_00d3: ldfld System.Boolean NetPackageEntityPosAndRot::onGround
+  IL_00d8: callvirt System.Void System.IO.BinaryWriter::Write(System.Boolean)
+  IL_00dd: ret
+TYPE NetPackageMapPosition : NetPackage
+FIELD Public System.Int32 NetPackageMapPosition::entityId
+FIELD Public Vector2i NetPackageMapPosition::mapMiddlePosition
+METHOD [Method:0x3c75] ReuseSlot, Public, Virtual, HideBySig System.Void NetPackageMapPosition::read(PooledBinaryReader)
+  IL_0000: ldarg.0
+  IL_0001: ldarg.1
+  IL_0002: callvirt System.Int32 System.IO.BinaryReader::ReadInt32()
+  IL_0007: stfld System.Int32 NetPackageMapPosition::entityId
+  IL_000c: ldarg.0
+  IL_000d: ldarg.1
+  IL_000e: call Vector2i StreamUtils::ReadVector2i(System.IO.BinaryReader)
+  IL_0013: stfld Vector2i NetPackageMapPosition::mapMiddlePosition
+  IL_0018: ret
+METHOD [Method:0x3c76] ReuseSlot, Public, Virtual, HideBySig System.Void NetPackageMapPosition::write(PooledBinaryWriter)
+  IL_0000: ldarg.0
+  IL_0001: ldarg.1
+  IL_0002: call System.Void NetPackage::write(PooledBinaryWriter)
+  IL_0007: ldarg.1
+  IL_0008: ldarg.0
+  IL_0009: ldfld System.Int32 NetPackageMapPosition::entityId
+  IL_000e: callvirt System.Void System.IO.BinaryWriter::Write(System.Int32)
+  IL_0013: ldarg.1
+  IL_0014: ldarg.0
+  IL_0015: ldfld Vector2i NetPackageMapPosition::mapMiddlePosition
+  IL_001a: call System.Void StreamUtils::Write(System.IO.BinaryWriter,Vector2i)
+  IL_001f: ret
+TYPE Chunk : System.Object
+FIELD Public, Static, Literal, HasDefault System.UInt32 Chunk::CurrentSaveVersion = 47
+FIELD Public, Static, Literal, HasDefault System.UInt32 Chunk::SupportedSaveVersion = 32
+FIELD Public, Static, Literal, HasDefault System.Int32 Chunk::cAreaMasterSizeChunks = 5
+FIELD Public, Static, Literal, HasDefault System.Int32 Chunk::cAreaMasterSizeBlocks = 80
+FIELD Public, Static, Literal, HasDefault System.Int32 Chunk::cTextureChannelCount = 1
+FIELD Public ChunkBlockLayer[] Chunk::m_BlockLayers
+FIELD Public ChunkBlockChannel Chunk::chnStability
+FIELD Public ChunkBlockChannel Chunk::chnDensity
+FIELD Public ChunkBlockChannel Chunk::chnLight
+FIELD Public ChunkBlockChannel Chunk::chnDamage
+FIELD Public ChunkBlockChannel[] Chunk::chnTextures
+FIELD Public ChunkBlockChannel Chunk::chnWater
+FIELD Public System.Int32 Chunk::m_X
+FIELD Public System.Int32 Chunk::m_Y
+FIELD Public System.Int32 Chunk::m_Z
+FIELD Public Vector3i Chunk::worldPosIMin
+FIELD Public Vector3i Chunk::worldPosIMax
+FIELD Public, Static, Literal, HasDefault System.Double Chunk::cEntityListHeight = 16
+FIELD Public, Static, Literal, HasDefault System.Int32 Chunk::cEntityListCount = 16
+FIELD Public System.Collections.Generic.List`1<Entity>[] Chunk::entityLists
+FIELD Public DictionaryList`2<Vector3i,TileEntity> Chunk::tileEntities
+FIELD Public System.Collections.Generic.List`1<System.Int32> Chunk::sleeperVolumes
+FIELD Public System.Collections.Generic.List`1<System.Int32> Chunk::triggerVolumes
+FIELD Public System.Collections.Generic.List`1<System.Int32> Chunk::wallVolumes
+FIELD Public System.Byte[] Chunk::m_HeightMap
+FIELD Public System.Byte[] Chunk::m_bTopSoilBroken
+FIELD Public System.Byte[] Chunk::m_Biomes
+FIELD Public System.Byte[] Chunk::m_BiomeIntensities
+FIELD Public System.Byte Chunk::DominantBiome
+FIELD Public System.Byte Chunk::AreaMasterDominantBiome
+FIELD Public System.Byte[] Chunk::m_NormalX
+FIELD Public System.Byte[] Chunk::m_NormalY
+FIELD Public System.Byte[] Chunk::m_NormalZ
+FIELD Public System.Byte[] Chunk::m_TerrainHeight
+FIELD Public System.Collections.Generic.List`1<EntityCreationData> Chunk::entityStubs
+FIELD Public System.Collections.Generic.HashSet`1<EntityAsyncManager/EntityCreateHandle> Chunk::pendingEntityCreateOps
+FIELD Public DictionaryKeyValueList`2<System.String,ChunkCustomData> Chunk::ChunkCustomData
+FIELD Public System.UInt64 Chunk::SavedInWorldTicks
+FIELD Public System.UInt64 Chunk::LastTimeRandomTicked
+FIELD Public System.Collections.Generic.List`1<Vector3b> Chunk::insideDevices
+FIELD Public System.Collections.Generic.HashSet`1<System.Int32> Chunk::insideDevicesHashSet
+FIELD Public DictionaryList`2<Vector3i,BlockTrigger> Chunk::triggerData
+FIELD Public, InitOnly LinkedDictionary`2<System.Int32,PropValue> Chunk::props
+FIELD Public, InitOnly System.Collections.Generic.Dictionary`2<System.Int32,PropEntityData> Chunk::propEntities
+FIELD Public, InitOnly System.Collections.Generic.List`1<PropEntityData> Chunk::propEntitiesToRemove
+FIELD Public System.Int32 Chunk::propIdNext
+FIELD Public DictionaryList`2<System.UInt64,BlockEntityData> Chunk::blockEntityStubs
+FIELD Public System.Collections.Generic.List`1<BlockEntityData> Chunk::blockEntityStubsToRemove
+FIELD Public ChunkAreaBiomeSpawnData Chunk::biomeSpawnData
+FIELD Public System.Collections.Generic.Queue`1<System.Int32> Chunk::m_layerIndexQueue
+FIELD Public VoxelMeshLayer[] Chunk::m_meshLayers
+FIELD Public System.Boolean modreq(System.Runtime.CompilerServices.IsVolatile) Chunk::hasEntities
+FIELD Public System.Boolean Chunk::isModified
+FIELD Public UnityEngine.Bounds Chunk::boundingBox
+FIELD Public DictionarySave`2<System.String,System.Collections.Generic.List`1<Vector3i>> Chunk::IndexedBlocks
+FIELD Public System.Int32 modreq(System.Runtime.CompilerServices.IsVolatile) Chunk::m_NeedsRegenerationAtY
+FIELD Public EnumDecoAllowed[] Chunk::m_DecoBiomeArray
+FIELD Public System.UInt16[] Chunk::mapColors
+FIELD Public System.Boolean Chunk::bMapDirty
+FIELD Public System.Boolean Chunk::bEmpty
+FIELD Public System.Boolean Chunk::bEmptyDirty
+FIELD Public DictionaryKeyList`2<Vector3i,System.Int32> Chunk::tickedBlocks
+FIELD Public System.Boolean Chunk::IsInternalBlocksCulled
+FIELD Public System.Boolean Chunk::stopStabilityCalculation
+FIELD Public OcclusionManager/OccludeeZone Chunk::occludeeZone
+FIELD Public, InitOnly System.Threading.ReaderWriterLockSlim Chunk::sync
+FIELD Public WaterSimulationNative/ChunkHandle Chunk::waterSimHandle
+FIELD Public, Static System.Int32 Chunk::InstanceCount
+FIELD Public System.Int32 Chunk::TotalMemory
+FIELD Public System.Int32 Chunk::totalTris
+FIELD Public System.Int32[][] Chunk::trisInMesh
+FIELD Public System.Int32[][] Chunk::sizeOfMesh
+FIELD Public WaterDebugManager/RendererHandle Chunk::waterDebugHandle
+FIELD Public System.Boolean modreq(System.Runtime.CompilerServices.IsVolatile) Chunk::InProgressCopying
+FIELD Public System.Boolean modreq(System.Runtime.CompilerServices.IsVolatile) Chunk::InProgressDecorating
+FIELD Public System.Boolean modreq(System.Runtime.CompilerServices.IsVolatile) Chunk::InProgressLighting
+FIELD Public System.Boolean modreq(System.Runtime.CompilerServices.IsVolatile) Chunk::InProgressRegeneration
+FIELD Public System.Boolean modreq(System.Runtime.CompilerServices.IsVolatile) Chunk::InProgressUnloading
+FIELD Public System.Boolean modreq(System.Runtime.CompilerServices.IsVolatile) Chunk::InProgressSaving
+FIELD Public System.Boolean modreq(System.Runtime.CompilerServices.IsVolatile) Chunk::InProgressNetworking
+FIELD Public System.Boolean modreq(System.Runtime.CompilerServices.IsVolatile) Chunk::InProgressWaterSim
+FIELD Public System.Boolean modreq(System.Runtime.CompilerServices.IsVolatile) Chunk::IsDisplayed
+FIELD Public System.Boolean modreq(System.Runtime.CompilerServices.IsVolatile) Chunk::IsCollisionMeshGenerated
+FIELD Public System.Boolean modreq(System.Runtime.CompilerServices.IsVolatile) Chunk::NeedsOnlyCollisionMesh
+FIELD Public System.Int32 Chunk::NeedsRegenerationDebug
+FIELD Public System.Boolean modreq(System.Runtime.CompilerServices.IsVolatile) Chunk::NeedsDecoration
+FIELD Public System.Boolean modreq(System.Runtime.CompilerServices.IsVolatile) Chunk::NeedsLightDecoration
+FIELD Public System.Boolean modreq(System.Runtime.CompilerServices.IsVolatile) Chunk::NeedsLightCalculation
+FIELD Public, Static BlockValue Chunk::bvPOIFiller
+FIELD Public, Static System.Boolean Chunk::IgnorePaintTextures
+FIELD Public System.Boolean Chunk::spawnedBiomeParticles
+FIELD Public System.Collections.Generic.List`1<UnityEngine.GameObject> Chunk::biomeParticles
+FIELD Public, Static, InitOnly System.Collections.Generic.List`1<UnityEngine.Transform> Chunk::occlusionTs
+FIELD Public Chunk/DisplayState Chunk::displayState
+FIELD Public System.Int32 Chunk::blockEntitiesIndex
+FIELD Public, Static System.Collections.Generic.List`1<UnityEngine.MeshRenderer> Chunk::tempMeshRenderers
+FIELD Public System.Int32 Chunk::MeshLayerCount
+FIELD Public, Static System.Int32[] Chunk::biomeCnt
+FIELD Public System.String Chunk::cachedToString
+FIELD Public, Static, Literal, HasDefault System.Int32 Chunk::dbChunkX = 136
+FIELD Public, Static, Literal, HasDefault System.Int32 Chunk::dbChunkZ = 25
+METHOD [Method:0x5415] ReuseSlot, Public, HideBySig System.Void Chunk::read(PooledBinaryReader,System.UInt32)
+  IL_0000: ldarg.0
+  IL_0001: ldarg.1
+  IL_0002: ldarg.2
+  IL_0003: ldc.i4.1
+  IL_0004: call System.Void Chunk::read(PooledBinaryReader,System.UInt32,System.Boolean)
+  IL_0009: ret
+METHOD [Method:0x5416] ReuseSlot, Public, HideBySig System.Void Chunk::read(PooledBinaryReader,System.UInt32,System.Boolean)
+  IL_0000: ldarg.0
+  IL_0001: ldnull
+  IL_0002: stfld System.String Chunk::cachedToString
+  IL_0007: ldarg.0
+  IL_0008: ldarg.1
+  IL_0009: callvirt System.Int32 System.IO.BinaryReader::ReadInt32()
+  IL_000e: stfld System.Int32 Chunk::m_X
+  IL_0013: ldarg.0
+  IL_0014: ldarg.1
+  IL_0015: callvirt System.Int32 System.IO.BinaryReader::ReadInt32()
+  IL_001a: stfld System.Int32 Chunk::m_Y
+  IL_001f: ldarg.0
+  IL_0020: ldarg.1
+  IL_0021: callvirt System.Int32 System.IO.BinaryReader::ReadInt32()
+  IL_0026: call System.Void Chunk::set_Z(System.Int32)
+  IL_002b: ldarg.0
+  IL_002c: ldarg.1
+  IL_002d: callvirt System.UInt64 System.IO.BinaryReader::ReadUInt64()
+  IL_0032: stfld System.UInt64 Chunk::SavedInWorldTicks
+  IL_0037: ldarg.0
+  IL_0038: ldarg.0
+  IL_0039: ldfld System.UInt64 Chunk::SavedInWorldTicks
+  IL_003e: stfld System.UInt64 Chunk::LastTimeRandomTicked
+  IL_0043: ldsfld MemoryPooledObject`1<ChunkBlockLayer> MemoryPools::poolCBL
+  IL_0048: ldarg.0
+  IL_0049: ldfld ChunkBlockLayer[] Chunk::m_BlockLayers
+  IL_004e: callvirt System.Void MemoryPooledObject`1<ChunkBlockLayer>::FreeSync(System.Collections.Generic.IList`1<T>)
+  IL_0053: ldarg.0
+  IL_0054: ldfld System.Byte[] Chunk::m_HeightMap
+  IL_0059: ldc.i4.0
+  IL_005a: ldc.i4 256
+  IL_005f: call System.Void System.Array::Clear(System.Array,System.Int32,System.Int32)
+  IL_0064: ldarg.2
+  IL_0065: ldc.i4.s 32
+  IL_0067: bge.un.s IL_0085
+  IL_0069: ldstr "Chunk version "
+  IL_006e: ldarga.s _version
+  IL_0070: call System.String System.UInt32::ToString()
+  IL_0075: ldstr " not supported!"
+  IL_007a: call System.String System.String::Concat(System.String,System.String,System.String)
+  IL_007f: newobj System.Void System.Exception::.ctor(System.String)
+  IL_0084: throw
+  IL_0085: ldc.i4.0
+  IL_0086: stloc.2
+  IL_0087: br.s IL_00ba
+  IL_0089: ldarg.1
+  IL_008a: callvirt System.Boolean System.IO.BinaryReader::ReadBoolean()
+  IL_008f: brfalse.s IL_00b6
+  IL_0091: ldsfld MemoryPooledObject`1<ChunkBlockLayer> MemoryPools::poolCBL
+  IL_0096: ldc.i4.0
+  IL_0097: callvirt T MemoryPooledObject`1<ChunkBlockLayer>::AllocSync(System.Boolean)
+  IL_009c: stloc.3
+  IL_009d: ldloc.3
+  IL_009e: ldarg.1
+  IL_009f: ldarg.2
+  IL_00a0: ldarg.3
+  IL_00a1: callvirt System.Void ChunkBlockLayer::Read(System.IO.BinaryReader,System.UInt32,System.Boolean)
+  IL_00a6: ldarg.0
+  IL_00a7: ldfld ChunkBlockLayer[] Chunk::m_BlockLayers
+  IL_00ac: ldloc.2
+  IL_00ad: ldloc.3
+  IL_00ae: stelem.ref
+  IL_00af: ldarg.0
+  IL_00b0: ldc.i4.1
+  IL_00b1: stfld System.Boolean Chunk::bEmptyDirty
+  IL_00b6: ldloc.2
+  IL_00b7: ldc.i4.1
+  IL_00b8: add
+  IL_00b9: stloc.2
+  IL_00ba: ldloc.2
+  IL_00bb: ldc.i4.s 64
+  IL_00bd: blt.s IL_0089
+  IL_00bf: ldarg.3
+  IL_00c0: brtrue.s IL_00d0
+  IL_00c2: ldarg.0
+  IL_00c3: ldfld ChunkBlockChannel Chunk::chnStability
+  IL_00c8: ldarg.1
+  IL_00c9: ldarg.2
+  IL_00ca: ldarg.3
+  IL_00cb: callvirt System.Void ChunkBlockChannel::Read(System.IO.BinaryReader,System.UInt32,System.Boolean)
+  IL_00d0: ldarg.1
+  IL_00d1: callvirt System.Void PooledBinaryReader::Flush()
+  IL_00d6: ldarg.0
+  IL_00d7: call System.Void Chunk::recalcIndexedBlocks()
+  IL_00dc: ldarg.1
+  IL_00dd: ldarg.0
+  IL_00de: ldfld System.Byte[] Chunk::m_HeightMap
+  IL_00e3: ldc.i4.0
+  IL_00e4: ldc.i4 256
+  IL_00e9: callvirt System.Int32 System.IO.BinaryReader::Read(System.Byte[],System.Int32,System.Int32)
+  IL_00ee: pop
+  IL_00ef: ldarg.1
+  IL_00f0: ldarg.0
+  IL_00f1: ldfld System.Byte[] Chunk::m_TerrainHeight
+  IL_00f6: ldc.i4.0
+  IL_00f7: ldarg.0
+  IL_00f8: ldfld System.Byte[] Chunk::m_TerrainHeight
+  IL_00fd: ldlen
+  IL_00fe: conv.i4
+  IL_00ff: callvirt System.Int32 System.IO.BinaryReader::Read(System.Byte[],System.Int32,System.Int32)
+  IL_0104: pop
+  IL_0105: ldarg.2
+  IL_0106: ldc.i4.s 41
+  IL_0108: ble.un.s IL_011a
+  IL_010a: ldarg.1
+  IL_010b: ldarg.0
+  IL_010c: ldfld System.Byte[] Chunk::m_bTopSoilBroken
+  IL_0111: ldc.i4.0
+  IL_0112: ldc.i4.s 32
+  IL_0114: callvirt System.Int32 System.IO.BinaryReader::Read(System.Byte[],System.Int32,System.Int32)
+  IL_0119: pop
+  IL_011a: ldarg.1
+  IL_011b: ldarg.0
+  IL_011c: ldfld System.Byte[] Chunk::m_Biomes
+  IL_0121: ldc.i4.0
+  IL_0122: ldc.i4 256
+  IL_0127: callvirt System.Int32 System.IO.BinaryReader::Read(System.Byte[],System.Int32,System.Int32)
+  IL_012c: pop
+  IL_012d: ldarg.1
+  IL_012e: ldarg.0
+  IL_012f: ldfld System.Byte[] Chunk::m_BiomeIntensities
+  IL_0134: ldc.i4.0
+  IL_0135: ldc.i4 1536
+  IL_013a: callvirt System.Int32 System.IO.BinaryReader::Read(System.Byte[],System.Int32,System.Int32)
+  IL_013f: pop
+  IL_0140: ldarg.0
+  IL_0141: ldarg.1
+  IL_0142: callvirt System.Byte System.IO.BinaryReader::ReadByte()
+  IL_0147: stfld System.Byte Chunk::DominantBiome
+  IL_014c: ldarg.0
+  IL_014d: ldarg.1
+  IL_014e: callvirt System.Byte System.IO.BinaryReader::ReadByte()
+  IL_0153: stfld System.Byte Chunk::AreaMasterDominantBiome
+  IL_0158: ldarg.1
+  IL_0159: callvirt System.UInt16 System.IO.BinaryReader::ReadUInt16()
+  IL_015e: stloc.0
+  IL_015f: ldarg.0
+  IL_0160: ldfld DictionaryKeyValueList`2<System.String,ChunkCustomData> Chunk::ChunkCustomData
+  IL_0165: callvirt System.Void DictionaryKeyValueList`2<System.String,ChunkCustomData>::Clear()
+  IL_016a: ldc.i4.0
+  IL_016b: stloc.s V_4
+  IL_016d: br.s IL_0198
+  IL_016f: newobj System.Void ChunkCustomData::.ctor()
+  IL_0174: stloc.s V_5
+  IL_0176: ldloc.s V_5
+  IL_0178: ldarg.1
+  IL_0179: callvirt System.Void ChunkCustomData::Read(System.IO.BinaryReader)
+  IL_017e: ldarg.0
+  IL_017f: ldfld DictionaryKeyValueList`2<System.String,ChunkCustomData> Chunk::ChunkCustomData
+  IL_0184: ldloc.s V_5
+  IL_0186: ldfld System.String ChunkCustomData::key
+  IL_018b: ldloc.s V_5
+  IL_018d: callvirt System.Void DictionaryKeyValueList`2<System.String,ChunkCustomData>::Set(T,S)
+  IL_0192: ldloc.s V_4
+  IL_0194: ldc.i4.1
+  IL_0195: add
+  IL_0196: stloc.s V_4
+  IL_0198: ldloc.s V_4
+  IL_019a: ldloc.0
+  IL_019b: blt.s IL_016f
+  IL_019d: ldarg.1
+  IL_019e: ldarg.0
+  IL_019f: ldfld System.Byte[] Chunk::m_NormalX
+  IL_01a4: ldc.i4.0
+  IL_01a5: ldc.i4 256
+  IL_01aa: callvirt System.Int32 System.IO.BinaryReader::Read(System.Byte[],System.Int32,System.Int32)
+  IL_01af: pop
+  IL_01b0: ldarg.1
+  IL_01b1: ldarg.0
+  IL_01b2: ldfld System.Byte[] Chunk::m_NormalY
+  IL_01b7: ldc.i4.0
+  IL_01b8: ldc.i4 256
+  IL_01bd: callvirt System.Int32 System.IO.BinaryReader::Read(System.Byte[],System.Int32,System.Int32)
+  IL_01c2: pop
+  IL_01c3: ldarg.1
+  IL_01c4: ldarg.0
+  IL_01c5: ldfld System.Byte[] Chunk::m_NormalZ
+  IL_01ca: ldc.i4.0
+  IL_01cb: ldc.i4 256
+  IL_01d0: callvirt System.Int32 System.IO.BinaryReader::Read(System.Byte[],System.Int32,System.Int32)
+  IL_01d5: pop
+  IL_01d6: ldarg.0
+  IL_01d7: ldfld ChunkBlockChannel Chunk::chnDensity
+  IL_01dc: ldarg.1
+  IL_01dd: ldarg.2
+  IL_01de: ldarg.3
+  IL_01df: callvirt System.Void ChunkBlockChannel::Read(System.IO.BinaryReader,System.UInt32,System.Boolean)
+  IL_01e4: ldarg.0
+  IL_01e5: ldfld ChunkBlockChannel Chunk::chnLight
+  IL_01ea: ldarg.1
+  IL_01eb: ldarg.2
+  IL_01ec: ldarg.3
+  IL_01ed: callvirt System.Void ChunkBlockChannel::Read(System.IO.BinaryReader,System.UInt32,System.Boolean)
+  IL_01f2: ldarg.2
+  IL_01f3: ldc.i4.s 33
+  IL_01f5: blt.un.s IL_0215
+  IL_01f7: ldarg.2
+  IL_01f8: ldc.i4.s 36
+  IL_01fa: bge.un.s IL_0215
+  IL_01fc: ldc.i4.0
+  IL_01fd: conv.i8
+  IL_01fe: ldc.i4.1
+  IL_01ff: newobj System.Void ChunkBlockChannel::.ctor(System.Int64,System.Int32)
+  IL_0204: dup
+  IL_0205: ldarg.1
+  IL_0206: ldarg.2
+  IL_0207: ldarg.3
+  IL_0208: callvirt System.Void ChunkBlockChannel::Read(System.IO.BinaryReader,System.UInt32,System.Boolean)
+  IL_020d: ldarg.1
+  IL_020e: ldarg.2
+  IL_020f: ldarg.3
+  IL_0210: callvirt System.Void ChunkBlockChannel::Read(System.IO.BinaryReader,System.UInt32,System.Boolean)
+  IL_0215: ldarg.2
+  IL_0216: ldc.i4.s 36
+  IL_0218: blt.un.s IL_0228
+  IL_021a: ldarg.0
+  IL_021b: ldfld ChunkBlockChannel Chunk::chnDamage
+  IL_0220: ldarg.1
+  IL_0221: ldarg.2
+  IL_0222: ldarg.3
+  IL_0223: callvirt System.Void ChunkBlockChannel::Read(System.IO.BinaryReader,System.UInt32,System.Boolean)
+  IL_0228: ldarg.2
+  IL_0229: ldc.i4.s 47
+  IL_022b: blt.un.s IL_0250
+  IL_022d: ldc.i4.0
+  IL_022e: stloc.s V_6
+  IL_0230: br.s IL_0249
+  IL_0232: ldarg.0
+  IL_0233: ldfld ChunkBlockChannel[] Chunk::chnTextures
+  IL_0238: ldloc.s V_6
+  IL_023a: ldelem.ref
+  IL_023b: ldarg.1
+  IL_023c: ldarg.2
+  IL_023d: ldarg.3
+  IL_023e: callvirt System.Void ChunkBlockChannel::Read(System.IO.BinaryReader,System.UInt32,System.Boolean)
+  IL_0243: ldloc.s V_6
+  IL_0245: ldc.i4.1
+  IL_0246: add
+  IL_0247: stloc.s V_6
+  IL_0249: ldloc.s V_6
+  IL_024b: ldc.i4.1
+  IL_024c: blt.s IL_0232
+  IL_024e: br.s IL_0265
+  IL_0250: ldarg.2
+  IL_0251: ldc.i4.s 35
+  IL_0253: blt.un.s IL_0265
+  IL_0255: ldarg.0
+  IL_0256: ldfld ChunkBlockChannel[] Chunk::chnTextures
+  IL_025b: ldc.i4.0
+  IL_025c: ldelem.ref
+  IL_025d: ldarg.1
+  IL_025e: ldarg.2
+  IL_025f: ldarg.3
+  IL_0260: callvirt System.Void ChunkBlockChannel::Read(System.IO.BinaryReader,System.UInt32,System.Boolean)
+  IL_0265: ldarg.2
+  IL_0266: ldc.i4.s 46
+  IL_0268: blt.un.s IL_027a
+  IL_026a: ldarg.0
+  IL_026b: ldfld ChunkBlockChannel Chunk::chnWater
+  IL_0270: ldarg.1
+  IL_0271: ldarg.2
+  IL_0272: ldarg.3
+  IL_0273: callvirt System.Void ChunkBlockChannel::Read(System.IO.BinaryReader,System.UInt32,System.Boolean)
+  IL_0278: br.s IL_0291
+  IL_027a: call WaterSimulationNative WaterSimulationNative::get_Instance()
+  IL_027f: callvirt System.Boolean WaterSimulationNative::get_IsInitialized()
+  IL_0284: brfalse.s IL_0291
+  IL_0286: ldstr "Serialized data incompatible with new water simulation"
+  IL_028b: newobj System.Void System.Exception::.ctor(System.String)
+  IL_0290: throw
+  IL_0291: ldarg.0
+  IL_0292: ldc.i4.0
+  IL_0293: volatile.
+  IL_0295: stfld System.Boolean modreq(System.Runtime.CompilerServices.IsVolatile) Chunk::NeedsDecoration
+  IL_029a: ldarg.0
+  IL_029b: ldarg.1
+  IL_029c: callvirt System.Boolean System.IO.BinaryReader::ReadBoolean()
+  IL_02a1: volatile.
+  IL_02a3: stfld System.Boolean modreq(System.Runtime.CompilerServices.IsVolatile) Chunk::NeedsLightCalculation
+  IL_02a8: ldarg.1
+  IL_02a9: callvirt System.Int32 System.IO.BinaryReader::ReadInt32()
+  IL_02ae: stloc.1
+  IL_02af: ldc.i4.0
+  IL_02b0: stloc.s V_7
+  IL_02b2: br.s IL_02c8
+  IL_02b4: ldarg.0
+  IL_02b5: ldfld System.Collections.Generic.List`1<Entity>[] Chunk::entityLists
+  IL_02ba: ldloc.s V_7
+  IL_02bc: ldelem.ref
+  IL_02bd: callvirt System.Void System.Collections.Generic.List`1<Entity>::Clear()
+  IL_02c2: ldloc.s V_7
+  IL_02c4: ldc.i4.1
+  IL_02c5: add
+  IL_02c6: stloc.s V_7
+  IL_02c8: ldloc.s V_7
+  IL_02ca: ldc.i4.s 16
+  IL_02cc: blt.s IL_02b4
+  IL_02ce: ldarg.0
+  IL_02cf: ldfld System.Collections.Generic.List`1<EntityCreationData> Chunk::entityStubs
+  IL_02d4: callvirt System.Void System.Collections.Generic.List`1<EntityCreationData>::Clear()
+  IL_02d9: ldc.i4.0
+  IL_02da: stloc.s V_8
+  IL_02dc: br.s IL_0307
+  IL_02de: newobj System.Void EntityCreationData::.ctor()
+  IL_02e3: stloc.s V_9
+  IL_02e5: ldloc.s V_9
+  IL_02e7: ldarg.1
+  IL_02e8: ldarg.3
+  IL_02e9: brtrue.s IL_02ee
+  IL_02eb: ldc.i4.0
+  IL_02ec: br.s IL_02ef
+  IL_02ee: ldc.i4.1
+  IL_02ef: callvirt System.Void EntityCreationData::read(PooledBinaryReader,StreamModeRead)
+  IL_02f4: ldarg.0
+  IL_02f5: ldfld System.Collections.Generic.List`1<EntityCreationData> Chunk::entityStubs
+  IL_02fa: ldloc.s V_9
+  IL_02fc: callvirt System.Void System.Collections.Generic.List`1<EntityCreationData>::Add(!0)
+  IL_0301: ldloc.s V_8
+  IL_0303: ldc.i4.1
+  IL_0304: add
+  IL_0305: stloc.s V_8
+  IL_0307: ldloc.s V_8
+  IL_0309: ldloc.1
+  IL_030a: blt.s IL_02de
+  IL_030c: ldarg.0
+  IL_030d: ldarg.0
+  IL_030e: ldfld System.Collections.Generic.List`1<EntityCreationData> Chunk::entityStubs
+  IL_0313: callvirt System.Int32 System.Collections.Generic.List`1<EntityCreationData>::get_Count()
+  IL_0318: ldc.i4.0
+  IL_0319: cgt
+  IL_031b: volatile.
+  IL_031d: stfld System.Boolean modreq(System.Runtime.CompilerServices.IsVolatile) Chunk::hasEntities
+  IL_0322: ldarg.1
+  IL_0323: callvirt System.Int32 System.IO.BinaryReader::ReadInt32()
+  IL_0328: stloc.1
+  IL_0329: ldarg.0
+  IL_032a: ldfld DictionaryList`2<Vector3i,TileEntity> Chunk::tileEntities
+  IL_032f: callvirt System.Void DictionaryList`2<Vector3i,TileEntity>::Clear()
+  IL_0334: ldc.i4.0
+  IL_0335: stloc.s V_10
+  IL_0337: br.s IL_038b
+  IL_0339: ldarg.1
+  IL_033a: callvirt System.Int32 System.IO.BinaryReader::ReadInt32()
+  IL_033f: conv.u1
+  IL_0340: stloc.s V_11
+  IL_0342: ldarg.3
+  IL_0343: brtrue.s IL_0348
+  IL_0345: ldc.i4.0
+  IL_0346: br.s IL_0349
+  IL_0348: ldc.i4.1
+  IL_0349: stloc.s V_12
+  IL_034b: ldarg.1
+  IL_034c: ldloc.s V_12
+  IL_034e: ldloc.s V_11
+  IL_0350: ldarg.0
+  IL_0351: ldnull
+  IL_0352: ldarg.0
+  IL_0353: dup
+  IL_0354: ldvirtftn BlockValue Chunk::GetBlock(System.Int32,System.Int32,System.Int32)
+  IL_035a: newobj System.Void System.Func`4<System.Int32,System.Int32,System.Int32,BlockValue>::.ctor(System.Object,System.IntPtr)
+  IL_035f: call TileEntity TileEntity::InstantiateFromRead(PooledBinaryReader,StreamModeRead,TileEntityType,Chunk,System.Int32[],System.Func`4<System.Int32,System.Int32,System.Int32,BlockValue>)
+  IL_0364: stloc.s V_13
+  IL_0366: ldloc.s V_13
+  IL_0368: brfalse.s IL_0385
+  IL_036a: ldloc.s V_13
+  IL_036c: callvirt System.Void TileEntity::OnReadComplete()
+  IL_0371: ldarg.0
+  IL_0372: ldfld DictionaryList`2<Vector3i,TileEntity> Chunk::tileEntities
+  IL_0377: ldloc.s V_13
+  IL_0379: callvirt Vector3i TileEntity::get_localChunkPos()
+  IL_037e: ldloc.s V_13
+  IL_0380: callvirt System.Void DictionaryList`2<Vector3i,TileEntity>::Set(T,S)
+  IL_0385: ldloc.s V_10
+  IL_0387: ldc.i4.1
+  IL_0388: add
+  IL_0389: stloc.s V_10
+  IL_038b: ldloc.s V_10
+  IL_038d: ldloc.1
+  IL_038e: blt.s IL_0339
+  IL_0390: ldarg.2
+  IL_0391: ldc.i4.s 10
+  IL_0393: ble.un.s IL_03ab
+  IL_0395: ldarg.2
+  IL_0396: ldc.i4.s 43
+  IL_0398: bge.un.s IL_03ab
+  IL_039a: ldarg.3
+  IL_039b: brtrue.s IL_03ab
+  IL_039d: ldarg.1
+  IL_039e: callvirt System.UInt16 System.IO.BinaryReader::ReadUInt16()
+  IL_03a3: pop
+  IL_03a4: ldarg.1
+  IL_03a5: callvirt System.Byte System.IO.BinaryReader::ReadByte()
+  IL_03aa: pop
+  IL_03ab: ldarg.2
+  IL_03ac: ldc.i4.s 33
+  IL_03ae: ble.un.s IL_03d0
+  IL_03b0: ldarg.1
+  IL_03b1: callvirt System.Boolean System.IO.BinaryReader::ReadBoolean()
+  IL_03b6: brfalse.s IL_03d0
+  IL_03b8: ldc.i4.0
+  IL_03b9: stloc.s V_14
+  IL_03bb: br.s IL_03ca
+  IL_03bd: ldarg.1
+  IL_03be: callvirt System.UInt16 System.IO.BinaryReader::ReadUInt16()
+  IL_03c3: pop
+  IL_03c4: ldloc.s V_14
+  IL_03c6: ldc.i4.1
+  IL_03c7: add
+  IL_03c8: stloc.s V_14
+  IL_03ca: ldloc.s V_14
+  IL_03cc: ldc.i4.s 16
+  IL_03ce: blt.s IL_03bd
+  IL_03d0: ldarg.3
+  IL_03d1: brtrue.s IL_03f8
+  IL_03d3: ldarg.2
+  IL_03d4: ldc.i4.s 37
+  IL_03d6: bne.un.s IL_03f8
+  IL_03d8: ldarg.1
+  IL_03d9: callvirt System.Byte System.IO.BinaryReader::ReadByte()
+  IL_03de: stloc.s V_15
+  IL_03e0: ldc.i4.0
+  IL_03e1: stloc.s V_16
+  IL_03e3: br.s IL_03f2
+  IL_03e5: ldarg.1
+  IL_03e6: call SleeperVolume SleeperVolume::Read(PooledBinaryReader)
+  IL_03eb: pop
+  IL_03ec: ldloc.s V_16
+  IL_03ee: ldc.i4.1
+  IL_03ef: add
+  IL_03f0: stloc.s V_16
+  IL_03f2: ldloc.s V_16
+  IL_03f4: ldloc.s V_15
+  IL_03f6: blt.s IL_03e5
+  IL_03f8: ldarg.3
+  IL_03f9: brtrue.s IL_0455
+  IL_03fb: ldarg.2
+  IL_03fc: ldc.i4.s 37
+  IL_03fe: ble.un.s IL_0455
+  IL_0400: ldarg.0
+  IL_0401: ldfld System.Collections.Generic.List`1<System.Int32> Chunk::sleeperVolumes
+  IL_0406: callvirt System.Void System.Collections.Generic.List`1<System.Int32>::Clear()
+  IL_040b: ldarg.1
+  IL_040c: callvirt System.Byte System.IO.BinaryReader::ReadByte()
+  IL_0411: stloc.s V_17
+  IL_0413: ldc.i4.0
+  IL_0414: stloc.s V_18
+  IL_0416: br.s IL_044f
+  IL_0418: ldarg.1
+  IL_0419: callvirt System.Int32 System.IO.BinaryReader::ReadInt32()
+  IL_041e: stloc.s V_19
+  IL_0420: ldloc.s V_19
+  IL_0422: ldc.i4.0
+  IL_0423: bge.s IL_0441
+  IL_0425: ldstr "chunk sleeper volumeId invalid {0}"
+  IL_042a: ldc.i4.1
+  IL_042b: newarr System.Object
+  IL_0430: dup
+  IL_0431: ldc.i4.0
+  IL_0432: ldloc.s V_19
+  IL_0434: box System.Int32
+  IL_0439: stelem.ref
+  IL_043a: call System.Void Log::Error(System.String,System.Object[])
+  IL_043f: br.s IL_0449
+  IL_0441: ldarg.0
+  IL_0442: ldloc.s V_19
+  IL_0444: call System.Void Chunk::AddSleeperVolumeId(System.Int32)
+  IL_0449: ldloc.s V_18
+  IL_044b: ldc.i4.1
+  IL_044c: add
+  IL_044d: stloc.s V_18
+  IL_044f: ldloc.s V_18
+  IL_0451: ldloc.s V_17
+  IL_0453: blt.s IL_0418
+  IL_0455: ldarg.3
+  IL_0456: brtrue.s IL_04b2
+  IL_0458: ldarg.2
+  IL_0459: ldc.i4.s 44
+  IL_045b: blt.un.s IL_04b2
+  IL_045d: ldarg.0
+  IL_045e: ldfld System.Collections.Generic.List`1<System.Int32> Chunk::triggerVolumes
+  IL_0463: callvirt System.Void System.Collections.Generic.List`1<System.Int32>::Clear()
+  IL_0468: ldarg.1
+  IL_0469: callvirt System.Byte System.IO.BinaryReader::ReadByte()
+  IL_046e: stloc.s V_20
+  IL_0470: ldc.i4.0
+  IL_0471: stloc.s V_21
+  IL_0473: br.s IL_04ac
+  IL_0475: ldarg.1
+  IL_0476: callvirt System.Int32 System.IO.BinaryReader::ReadInt32()
+  IL_047b: stloc.s V_22
+  IL_047d: ldloc.s V_22
+  IL_047f: ldc.i4.0
+  IL_0480: bge.s IL_049e
+  IL_0482: ldstr "chunk trigger volumeId invalid {0}"
+  IL_0487: ldc.i4.1
+  IL_0488: newarr System.Object
+  IL_048d: dup
+  IL_048e: ldc.i4.0
+  IL_048f: ldloc.s V_22
+  IL_0491: box System.Int32
+  IL_0496: stelem.ref
+  IL_0497: call System.Void Log::Error(System.String,System.Object[])
+  IL_049c: br.s IL_04a6
+  IL_049e: ldarg.0
+  IL_049f: ldloc.s V_22
+  IL_04a1: call System.Void Chunk::AddTriggerVolumeId(System.Int32)
+  IL_04a6: ldloc.s V_21
+  IL_04a8: ldc.i4.1
+  IL_04a9: add
+  IL_04aa: stloc.s V_21
+  IL_04ac: ldloc.s V_21
+  IL_04ae: ldloc.s V_20
+  IL_04b0: blt.s IL_0475
+  IL_04b2: ldarg.2
+  IL_04b3: ldc.i4.s 45
+  IL_04b5: blt.un.s IL_050c
+  IL_04b7: ldarg.0
+  IL_04b8: ldfld System.Collections.Generic.List`1<System.Int32> Chunk::wallVolumes
+  IL_04bd: callvirt System.Void System.Collections.Generic.List`1<System.Int32>::Clear()
+  IL_04c2: ldarg.1
+  IL_04c3: callvirt System.Byte System.IO.BinaryReader::ReadByte()
+  IL_04c8: stloc.s V_23
+  IL_04ca: ldc.i4.0
+  IL_04cb: stloc.s V_24
+  IL_04cd: br.s IL_0506
+  IL_04cf: ldarg.1
+  IL_04d0: callvirt System.Int32 System.IO.BinaryReader::ReadInt32()
+  IL_04d5: stloc.s V_25
+  IL_04d7: ldloc.s V_25
+  IL_04d9: ldc.i4.0
+  IL_04da: bge.s IL_04f8
+  IL_04dc: ldstr "chunk wall volumeId invalid {0}"
+  IL_04e1: ldc.i4.1
+  IL_04e2: newarr System.Object
+  IL_04e7: dup
+  IL_04e8: ldc.i4.0
+  IL_04e9: ldloc.s V_25
+  IL_04eb: box System.Int32
+  IL_04f0: stelem.ref
+  IL_04f1: call System.Void Log::Error(System.String,System.Object[])
+  IL_04f6: br.s IL_0500
+  IL_04f8: ldarg.0
+  IL_04f9: ldloc.s V_25
+  IL_04fb: call System.Void Chunk::AddWallVolumeId(System.Int32)
+  IL_0500: ldloc.s V_24
+  IL_0502: ldc.i4.1
+  IL_0503: add
+  IL_0504: stloc.s V_24
+  IL_0506: ldloc.s V_24
+  IL_0508: ldloc.s V_23
+  IL_050a: blt.s IL_04cf
+  IL_050c: ldarg.3
+  IL_050d: brfalse.s IL_0516
+  IL_050f: ldarg.1
+  IL_0510: callvirt System.Boolean System.IO.BinaryReader::ReadBoolean()
+  IL_0515: pop
+  IL_0516: ldarg.0
+  IL_0517: ldfld DictionaryKeyList`2<Vector3i,System.Int32> Chunk::tickedBlocks
+  IL_051c: stloc.s V_26
+  IL_051e: ldc.i4.0
+  IL_051f: stloc.s V_27
+  IL_0521: ldloc.s V_26
+  IL_0523: ldloca.s V_27
+  IL_0525: call System.Void System.Threading.Monitor::Enter(System.Object,System.Boolean&)
+  IL_052a: ldarg.0
+  IL_052b: ldfld DictionaryKeyList`2<Vector3i,System.Int32> Chunk::tickedBlocks
+  IL_0530: callvirt System.Void DictionaryKeyList`2<Vector3i,System.Int32>::Clear()
+  IL_0535: ldc.i4.0
+  IL_0536: stloc.s V_28
+  IL_0538: br IL_0601
+  IL_053d: ldarg.0
+  IL_053e: ldfld ChunkBlockLayer[] Chunk::m_BlockLayers
+  IL_0543: ldloc.s V_28
+  IL_0545: ldelem.ref
+  IL_0546: stloc.s V_29
+  IL_0548: ldloc.s V_29
+  IL_054a: brfalse IL_05fb
+  IL_054f: ldc.i4.0
+  IL_0550: stloc.s V_30
+  IL_0552: br IL_05ef
+  IL_0557: ldloc.s V_29
+  IL_0559: ldloc.s V_30
+  IL_055b: callvirt System.Int32 ChunkBlockLayer::GetIdAt(System.Int32)
+  IL_0560: stloc.s V_31
+  IL_0562: ldloc.s V_31
+  IL_0564: brfalse IL_05e9
+  IL_0569: call System.Boolean Block::get_BlocksLoaded()
+  IL_056e: brfalse.s IL_05e9
+  IL_0570: ldloc.s V_31
+  IL_0572: ldsfld Block[] Block::list
+  IL_0577: ldlen
+  IL_0578: conv.i4
+  IL_0579: bge.s IL_05e9
+  IL_057b: ldsfld Block[] Block::list
+  IL_0580: ldloc.s V_31
+  IL_0582: ldelem.ref
+  IL_0583: brfalse.s IL_05e9
+  IL_0585: ldsfld Block[] Block::list
+  IL_058a: ldloc.s V_31
+  IL_058c: ldelem.ref
+  IL_058d: ldfld System.Boolean Block::IsRandomlyTick
+  IL_0592: brfalse.s IL_05e9
+  IL_0594: ldloc.s V_29
+  IL_0596: ldloc.s V_30
+  IL_0598: callvirt BlockValue ChunkBlockLayer::GetAt(System.Int32)
+  IL_059d: stloc.s V_32
+  IL_059f: ldloca.s V_32
+  IL_05a1: call System.Boolean BlockValue::get_ischild()
+  IL_05a6: brtrue.s IL_05e9
+  IL_05a8: ldloc.s V_30
+  IL_05aa: ldc.i4 256
+  IL_05af: rem
+  IL_05b0: ldc.i4.s 16
+  IL_05b2: rem
+  IL_05b3: stloc.s V_33
+  IL_05b5: ldloc.s V_28
+  IL_05b7: ldc.i4.4
+  IL_05b8: mul
+  IL_05b9: ldloc.s V_30
+  IL_05bb: ldc.i4 256
+  IL_05c0: div
+  IL_05c1: add
+  IL_05c2: stloc.s V_34
+  IL_05c4: ldloc.s V_30
+  IL_05c6: ldc.i4 256
+  IL_05cb: rem
+  IL_05cc: ldc.i4.s 16
+  IL_05ce: div
+  IL_05cf: stloc.s V_35
+  IL_05d1: ldarg.0
+  IL_05d2: ldfld DictionaryKeyList`2<Vector3i,System.Int32> Chunk::tickedBlocks
+  IL_05d7: ldarg.0
+  IL_05d8: ldloc.s V_33
+  IL_05da: ldloc.s V_34
+  IL_05dc: ldloc.s V_35
+  IL_05de: call Vector3i Chunk::ToWorldPos(System.Int32,System.Int32,System.Int32)
+  IL_05e3: ldc.i4.0
+  IL_05e4: callvirt System.Void DictionaryKeyList`2<Vector3i,System.Int32>::Add(T,S)
+  IL_05e9: ldloc.s V_30
+  IL_05eb: ldc.i4.1
+  IL_05ec: add
+  IL_05ed: stloc.s V_30
+  IL_05ef: ldloc.s V_30
+  IL_05f1: ldc.i4 1024
+  IL_05f6: blt IL_0557
+  IL_05fb: ldloc.s V_28
+  IL_05fd: ldc.i4.1
+  IL_05fe: add
+  IL_05ff: stloc.s V_28
+  IL_0601: ldloc.s V_28
+  IL_0603: ldc.i4.s 64
+  IL_0605: blt IL_053d
+  IL_060a: leave.s IL_0618
+  IL_060c: ldloc.s V_27
+  IL_060e: brfalse.s IL_0617
+  IL_0610: ldloc.s V_26
+  IL_0612: call System.Void System.Threading.Monitor::Exit(System.Object)
+  IL_0617: endfinally
+  IL_0618: ldarg.0
+  IL_0619: ldfld System.Collections.Generic.List`1<Vector3b> Chunk::insideDevices
+  IL_061e: callvirt System.Void System.Collections.Generic.List`1<Vector3b>::Clear()
+  IL_0623: ldarg.2
+  IL_0624: ldc.i4.s 39
+  IL_0626: ble.un IL_06b3
+  IL_062b: ldarg.1
+  IL_062c: callvirt System.Int16 System.IO.BinaryReader::ReadInt16()
+  IL_0631: stloc.s V_36
+  IL_0633: ldarg.0
+  IL_0634: ldfld System.Collections.Generic.List`1<Vector3b> Chunk::insideDevices
+  IL_0639: ldloc.s V_36
+  IL_063b: callvirt System.Void System.Collections.Generic.List`1<Vector3b>::set_Capacity(System.Int32)
+  IL_0640: ldc.i4.0
+  IL_0641: stloc.s V_37
+  IL_0643: ldc.i4.0
+  IL_0644: stloc.s V_38
+  IL_0646: ldc.i4.0
+  IL_0647: stloc.s V_39
+  IL_0649: ldc.i4.0
+  IL_064a: stloc.s V_40
+  IL_064c: br.s IL_06ad
+  IL_064e: ldloc.s V_39
+  IL_0650: brtrue.s IL_066a
+  IL_0652: ldarg.1
+  IL_0653: callvirt System.Byte System.IO.BinaryReader::ReadByte()
+  IL_0658: stloc.s V_37
+  IL_065a: ldarg.1
+  IL_065b: callvirt System.Byte System.IO.BinaryReader::ReadByte()
+  IL_0660: stloc.s V_38
+  IL_0662: ldarg.1
+  IL_0663: callvirt System.Byte System.IO.BinaryReader::ReadByte()
+  IL_0668: stloc.s V_39
+  IL_066a: ldloca.s V_41
+  IL_066c: ldloc.s V_37
+  IL_066e: ldarg.1
+  IL_066f: callvirt System.Byte System.IO.BinaryReader::ReadByte()
+  IL_0674: ldloc.s V_38
+  IL_0676: call System.Void Vector3b::.ctor(System.Byte,System.Byte,System.Byte)
+  IL_067b: ldarg.0
+  IL_067c: ldfld System.Collections.Generic.List`1<Vector3b> Chunk::insideDevices
+  IL_0681: ldloc.s V_41
+  IL_0683: callvirt System.Void System.Collections.Generic.List`1<Vector3b>::Add(!0)
+  IL_0688: ldarg.0
+  IL_0689: ldfld System.Collections.Generic.HashSet`1<System.Int32> Chunk::insideDevicesHashSet
+  IL_068e: ldloca.s V_41
+  IL_0690: constrained. Vector3b
+  IL_0696: callvirt System.Int32 System.Object::GetHashCode()
+  IL_069b: callvirt System.Boolean System.Collections.Generic.HashSet`1<System.Int32>::Add(!0)
+  IL_06a0: pop
+  IL_06a1: ldloc.s V_39
+  IL_06a3: ldc.i4.1
+  IL_06a4: sub
+  IL_06a5: stloc.s V_39
+  IL_06a7: ldloc.s V_40
+  IL_06a9: ldc.i4.1
+  IL_06aa: add
+  IL_06ab: stloc.s V_40
+  IL_06ad: ldloc.s V_40
+  IL_06af: ldloc.s V_36
+  IL_06b1: blt.s IL_064e
+  IL_06b3: ldarg.2
+  IL_06b4: ldc.i4.s 40
+  IL_06b6: ble.un.s IL_06c4
+  IL_06b8: ldarg.0
+  IL_06b9: ldarg.1
+  IL_06ba: callvirt System.Boolean System.IO.BinaryReader::ReadBoolean()
+  IL_06bf: stfld System.Boolean Chunk::IsInternalBlocksCulled
+  IL_06c4: ldarg.2
+  IL_06c5: ldc.i4.s 42
+  IL_06c7: ble.un.s IL_0720
+  IL_06c9: ldarg.3
+  IL_06ca: brtrue.s IL_0720
+  IL_06cc: ldarg.0
+  IL_06cd: ldfld DictionaryList`2<Vector3i,BlockTrigger> Chunk::triggerData
+  IL_06d2: callvirt System.Void DictionaryList`2<Vector3i,BlockTrigger>::Clear()
+  IL_06d7: ldarg.1
+  IL_06d8: callvirt System.Int16 System.IO.BinaryReader::ReadInt16()
+  IL_06dd: stloc.s V_42
+  IL_06df: ldc.i4.0
+  IL_06e0: stloc.s V_43
+  IL_06e2: br.s IL_071a
+  IL_06e4: ldarg.1
+  IL_06e5: call Vector3i StreamUtils::ReadVector3i(System.IO.BinaryReader)
+  IL_06ea: stloc.s V_44
+  IL_06ec: ldarg.0
+  IL_06ed: newobj System.Void BlockTrigger::.ctor(Chunk)
+  IL_06f2: stloc.s V_45
+  IL_06f4: ldloc.s V_45
+  IL_06f6: ldloc.s V_44
+  IL_06f8: stfld Vector3i BlockTrigger::LocalChunkPos
+  IL_06fd: ldloc.s V_45
+  IL_06ff: ldarg.1
+  IL_0700: callvirt System.Void BlockTrigger::Read(PooledBinaryReader)
+  IL_0705: ldarg.0
+  IL_0706: ldfld DictionaryList`2<Vector3i,BlockTrigger> Chunk::triggerData
+  IL_070b: ldloc.s V_44
+  IL_070d: ldloc.s V_45
+  IL_070f: callvirt System.Void DictionaryList`2<Vector3i,BlockTrigger>::Add(T,S)
+  IL_0714: ldloc.s V_43
+  IL_0716: ldc.i4.1
+  IL_0717: add
+  IL_0718: stloc.s V_43
+  IL_071a: ldloc.s V_43
+  IL_071c: ldloc.s V_42
+  IL_071e: blt.s IL_06e4
+  IL_0720: ldarg.3
+  IL_0721: brfalse.s IL_0732
+  IL_0723: ldarg.0
+  IL_0724: call System.Void Chunk::ResetStabilityToBottomMost()
+  IL_0729: ldarg.0
+  IL_072a: ldc.i4.1
+  IL_072b: volatile.
+  IL_072d: stfld System.Boolean modreq(System.Runtime.CompilerServices.IsVolatile) Chunk::NeedsLightCalculation
+  IL_0732: ldarg.0
+  IL_0733: ldc.i4.1
+  IL_0734: stfld System.Boolean Chunk::bMapDirty
+  IL_0739: ldarg.0
+  IL_073a: ldc.i4.0
+  IL_073b: call System.Void Chunk::set_StopStabilityCalculation(System.Boolean)
+  IL_0740: ret
+METHOD [Method:0x5419] ReuseSlot, Public, HideBySig System.Void Chunk::write(PooledBinaryWriter)
+  IL_0000: ldarg.0
+  IL_0001: ldarg.1
+  IL_0002: ldc.i4.1
+  IL_0003: call System.Void Chunk::write(PooledBinaryWriter,System.Boolean)
+  IL_0008: ret
+METHOD [Method:0x541a] ReuseSlot, Public, HideBySig System.Void Chunk::write(PooledBinaryWriter,System.Boolean)
+  IL_0000: ldsfld MemoryPooledArray`1<System.Byte> MemoryPools::poolByte
+  IL_0005: ldc.i4 256
+  IL_000a: callvirt T[] MemoryPooledArray`1<System.Byte>::Alloc(System.Int32)
+  IL_000f: stloc.0
+  IL_0010: ldarg.1
+  IL_0011: ldarg.0
+  IL_0012: ldfld System.Int32 Chunk::m_X
+  IL_0017: callvirt System.Void System.IO.BinaryWriter::Write(System.Int32)
+  IL_001c: ldarg.1
+  IL_001d: ldarg.0
+  IL_001e: ldfld System.Int32 Chunk::m_Y
+  IL_0023: callvirt System.Void System.IO.BinaryWriter::Write(System.Int32)
+  IL_0028: ldarg.1
+  IL_0029: ldarg.0
+  IL_002a: ldfld System.Int32 Chunk::m_Z
+  IL_002f: callvirt System.Void System.IO.BinaryWriter::Write(System.Int32)
+  IL_0034: ldarg.1
+  IL_0035: ldarg.0
+  IL_0036: ldfld System.UInt64 Chunk::SavedInWorldTicks
+  IL_003b: callvirt System.Void System.IO.BinaryWriter::Write(System.UInt64)
+  IL_0040: ldc.i4.0
+  IL_0041: stloc.s V_6
+  IL_0043: br.s IL_0075
+  IL_0045: ldarg.0
+  IL_0046: ldfld ChunkBlockLayer[] Chunk::m_BlockLayers
+  IL_004b: ldloc.s V_6
+  IL_004d: ldelem.ref
+  IL_004e: ldnull
+  IL_004f: cgt.un
+  IL_0051: stloc.s V_7
+  IL_0053: ldarg.1
+  IL_0054: ldloc.s V_7
+  IL_0056: callvirt System.Void System.IO.BinaryWriter::Write(System.Boolean)
+  IL_005b: ldloc.s V_7
+  IL_005d: brfalse.s IL_006f
+  IL_005f: ldarg.0
+  IL_0060: ldfld ChunkBlockLayer[] Chunk::m_BlockLayers
+  IL_0065: ldloc.s V_6
+  IL_0067: ldelem.ref
+  IL_0068: ldarg.1
+  IL_0069: ldarg.2
+  IL_006a: callvirt System.Void ChunkBlockLayer::Write(System.IO.BinaryWriter,System.Boolean)
+  IL_006f: ldloc.s V_6
+  IL_0071: ldc.i4.1
+  IL_0072: add
+  IL_0073: stloc.s V_6
+  IL_0075: ldloc.s V_6
+  IL_0077: ldc.i4.s 64
+  IL_0079: blt.s IL_0045
+  IL_007b: ldarg.2
+  IL_007c: brtrue.s IL_008c
+  IL_007e: ldarg.0
+  IL_007f: ldfld ChunkBlockChannel Chunk::chnStability
+  IL_0084: ldarg.1
+  IL_0085: ldarg.2
+  IL_0086: ldloc.0
+  IL_0087: callvirt System.Void ChunkBlockChannel::Write(System.IO.BinaryWriter,System.Boolean,System.Byte[])
+  IL_008c: ldarg.1
+  IL_008d: ldarg.0
+  IL_008e: ldfld System.Byte[] Chunk::m_HeightMap
+  IL_0093: callvirt System.Void System.IO.BinaryWriter::Write(System.Byte[])
+  IL_0098: ldarg.1
+  IL_0099: ldarg.0
+  IL_009a: ldfld System.Byte[] Chunk::m_TerrainHeight
+  IL_009f: callvirt System.Void System.IO.BinaryWriter::Write(System.Byte[])
+  IL_00a4: ldarg.1
+  IL_00a5: ldarg.0
+  IL_00a6: ldfld System.Byte[] Chunk::m_bTopSoilBroken
+  IL_00ab: callvirt System.Void System.IO.BinaryWriter::Write(System.Byte[])
+  IL_00b0: ldarg.1
+  IL_00b1: ldarg.0
+  IL_00b2: ldfld System.Byte[] Chunk::m_Biomes
+  IL_00b7: callvirt System.Void System.IO.BinaryWriter::Write(System.Byte[])
+  IL_00bc: ldarg.1
+  IL_00bd: ldarg.0
+  IL_00be: ldfld System.Byte[] Chunk::m_BiomeIntensities
+  IL_00c3: callvirt System.Void System.IO.BinaryWriter::Write(System.Byte[])
+  IL_00c8: ldarg.1
+  IL_00c9: ldarg.0
+  IL_00ca: ldfld System.Byte Chunk::DominantBiome
+  IL_00cf: callvirt System.Void System.IO.BinaryWriter::Write(System.Byte)
+  IL_00d4: ldarg.1
+  IL_00d5: ldarg.0
+  IL_00d6: ldfld System.Byte Chunk::AreaMasterDominantBiome
+  IL_00db: callvirt System.Void System.IO.BinaryWriter::Write(System.Byte)
+  IL_00e0: ldc.i4.0
+  IL_00e1: stloc.1
+  IL_00e2: ldarg.2
+  IL_00e3: brfalse.s IL_0123
+  IL_00e5: ldc.i4.0
+  IL_00e6: stloc.s V_8
+  IL_00e8: br.s IL_010d
+  IL_00ea: ldarg.0
+  IL_00eb: ldfld DictionaryKeyValueList`2<System.String,ChunkCustomData> Chunk::ChunkCustomData
+  IL_00f0: ldfld System.Collections.Generic.List`1<S> DictionaryKeyValueList`2<System.String,ChunkCustomData>::valueList
+  IL_00f5: ldloc.s V_8
+  IL_00f7: callvirt !0 System.Collections.Generic.List`1<ChunkCustomData>::get_Item(System.Int32)
+  IL_00fc: ldfld System.Boolean ChunkCustomData::isSavedToNetwork
+  IL_0101: brfalse.s IL_0107
+  IL_0103: ldloc.1
+  IL_0104: ldc.i4.1
+  IL_0105: add
+  IL_0106: stloc.1
+  IL_0107: ldloc.s V_8
+  IL_0109: ldc.i4.1
+  IL_010a: add
+  IL_010b: stloc.s V_8
+  IL_010d: ldloc.s V_8
+  IL_010f: ldarg.0
+  IL_0110: ldfld DictionaryKeyValueList`2<System.String,ChunkCustomData> Chunk::ChunkCustomData
+  IL_0115: ldfld System.Collections.Generic.List`1<S> DictionaryKeyValueList`2<System.String,ChunkCustomData>::valueList
+  IL_011a: callvirt System.Int32 System.Collections.Generic.List`1<ChunkCustomData>::get_Count()
+  IL_011f: blt.s IL_00ea
+  IL_0121: br.s IL_0134
+  IL_0123: ldarg.0
+  IL_0124: ldfld DictionaryKeyValueList`2<System.String,ChunkCustomData> Chunk::ChunkCustomData
+  IL_0129: ldfld System.Collections.Generic.List`1<S> DictionaryKeyValueList`2<System.String,ChunkCustomData>::valueList
+  IL_012e: callvirt System.Int32 System.Collections.Generic.List`1<ChunkCustomData>::get_Count()
+  IL_0133: stloc.1
+  IL_0134: ldarg.1
+  IL_0135: ldloc.1
+  IL_0136: conv.u2
+  IL_0137: callvirt System.Void System.IO.BinaryWriter::Write(System.UInt16)
+  IL_013c: ldc.i4.0
+  IL_013d: stloc.s V_9
+  IL_013f: br.s IL_017b
+  IL_0141: ldarg.2
+  IL_0142: brfalse.s IL_015d
+  IL_0144: ldarg.0
+  IL_0145: ldfld DictionaryKeyValueList`2<System.String,ChunkCustomData> Chunk::ChunkCustomData
+  IL_014a: ldfld System.Collections.Generic.List`1<S> DictionaryKeyValueList`2<System.String,ChunkCustomData>::valueList
+  IL_014f: ldloc.s V_9
+  IL_0151: callvirt !0 System.Collections.Generic.List`1<ChunkCustomData>::get_Item(System.Int32)
+  IL_0156: ldfld System.Boolean ChunkCustomData::isSavedToNetwork
+  IL_015b: brfalse.s IL_0175
+  IL_015d: ldarg.0
+  IL_015e: ldfld DictionaryKeyValueList`2<System.String,ChunkCustomData> Chunk::ChunkCustomData
+  IL_0163: ldfld System.Collections.Generic.List`1<S> DictionaryKeyValueList`2<System.String,ChunkCustomData>::valueList
+  IL_0168: ldloc.s V_9
+  IL_016a: callvirt !0 System.Collections.Generic.List`1<ChunkCustomData>::get_Item(System.Int32)
+  IL_016f: ldarg.1
+  IL_0170: callvirt System.Void ChunkCustomData::Write(System.IO.BinaryWriter)
+  IL_0175: ldloc.s V_9
+  IL_0177: ldc.i4.1
+  IL_0178: add
+  IL_0179: stloc.s V_9
+  IL_017b: ldloc.s V_9
+  IL_017d: ldarg.0
+  IL_017e: ldfld DictionaryKeyValueList`2<System.String,ChunkCustomData> Chunk::ChunkCustomData
+  IL_0183: ldfld System.Collections.Generic.List`1<S> DictionaryKeyValueList`2<System.String,ChunkCustomData>::valueList
+  IL_0188: callvirt System.Int32 System.Collections.Generic.List`1<ChunkCustomData>::get_Count()
+  IL_018d: blt.s IL_0141
+  IL_018f: ldarg.1
+  IL_0190: ldarg.0
+  IL_0191: ldfld System.Byte[] Chunk::m_NormalX
+  IL_0196: callvirt System.Void System.IO.BinaryWriter::Write(System.Byte[])
+  IL_019b: ldarg.1
+  IL_019c: ldarg.0
+  IL_019d: ldfld System.Byte[] Chunk::m_NormalY
+  IL_01a2: callvirt System.Void System.IO.BinaryWriter::Write(System.Byte[])
+  IL_01a7: ldarg.1
+  IL_01a8: ldarg.0
+  IL_01a9: ldfld System.Byte[] Chunk::m_NormalZ
+  IL_01ae: callvirt System.Void System.IO.BinaryWriter::Write(System.Byte[])
+  IL_01b3: ldarg.0
+  IL_01b4: ldfld ChunkBlockChannel Chunk::chnDensity
+  IL_01b9: ldarg.1
+  IL_01ba: ldarg.2
+  IL_01bb: ldloc.0
+  IL_01bc: callvirt System.Void ChunkBlockChannel::Write(System.IO.BinaryWriter,System.Boolean,System.Byte[])
+  IL_01c1: ldarg.0
+  IL_01c2: ldfld ChunkBlockChannel Chunk::chnLight
+  IL_01c7: ldarg.1
+  IL_01c8: ldarg.2
+  IL_01c9: ldloc.0
+  IL_01ca: callvirt System.Void ChunkBlockChannel::Write(System.IO.BinaryWriter,System.Boolean,System.Byte[])
+  IL_01cf: ldarg.0
+  IL_01d0: ldfld ChunkBlockChannel Chunk::chnDamage
+  IL_01d5: ldarg.1
+  IL_01d6: ldarg.2
+  IL_01d7: ldloc.0
+  IL_01d8: callvirt System.Void ChunkBlockChannel::Write(System.IO.BinaryWriter,System.Boolean,System.Byte[])
+  IL_01dd: ldc.i4.0
+  IL_01de: stloc.s V_10
+  IL_01e0: br.s IL_01f9
+  IL_01e2: ldarg.0
+  IL_01e3: ldfld ChunkBlockChannel[] Chunk::chnTextures
+  IL_01e8: ldloc.s V_10
+  IL_01ea: ldelem.ref
+  IL_01eb: ldarg.1
+  IL_01ec: ldarg.2
+  IL_01ed: ldloc.0
+  IL_01ee: callvirt System.Void ChunkBlockChannel::Write(System.IO.BinaryWriter,System.Boolean,System.Byte[])
+  IL_01f3: ldloc.s V_10
+  IL_01f5: ldc.i4.1
+  IL_01f6: add
+  IL_01f7: stloc.s V_10
+  IL_01f9: ldloc.s V_10
+  IL_01fb: ldc.i4.1
+  IL_01fc: blt.s IL_01e2
+  IL_01fe: ldarg.0
+  IL_01ff: ldfld ChunkBlockChannel Chunk::chnWater
+  IL_0204: ldarg.1
+  IL_0205: ldarg.2
+  IL_0206: ldloc.0
+  IL_0207: callvirt System.Void ChunkBlockChannel::Write(System.IO.BinaryWriter,System.Boolean,System.Byte[])
+  IL_020c: ldarg.1
+  IL_020d: ldarg.0
+  IL_020e: volatile.
+  IL_0210: ldfld System.Boolean modreq(System.Runtime.CompilerServices.IsVolatile) Chunk::NeedsLightCalculation
+  IL_0215: callvirt System.Void System.IO.BinaryWriter::Write(System.Boolean)
+  IL_021a: ldc.i4.0
+  IL_021b: stloc.2
+  IL_021c: ldc.i4.0
+  IL_021d: stloc.s V_11
+  IL_021f: br.s IL_0281
+  IL_0221: ldarg.0
+  IL_0222: ldfld System.Collections.Generic.List`1<Entity>[] Chunk::entityLists
+  IL_0227: ldloc.s V_11
+  IL_0229: ldelem.ref
+  IL_022a: stloc.s V_12
+  IL_022c: ldc.i4.0
+  IL_022d: stloc.s V_13
+  IL_022f: br.s IL_0270
+  IL_0231: ldloc.s V_12
+  IL_0233: ldloc.s V_13
+  IL_0235: callvirt !0 System.Collections.Generic.List`1<Entity>::get_Item(System.Int32)
+  IL_023a: stloc.s V_14
+  IL_023c: ldloc.s V_14
+  IL_023e: isinst EntityVehicle
+  IL_0243: brtrue.s IL_026a
+  IL_0245: ldloc.s V_14
+  IL_0247: isinst EntityDrone
+  IL_024c: brtrue.s IL_026a
+  IL_024e: ldarg.2
+  IL_024f: brtrue.s IL_025a
+  IL_0251: ldloc.s V_14
+  IL_0253: callvirt System.Boolean Entity::IsSavedToFile()
+  IL_0258: brtrue.s IL_0266
+  IL_025a: ldarg.2
+  IL_025b: brfalse.s IL_026a
+  IL_025d: ldloc.s V_14
+  IL_025f: callvirt System.Boolean Entity::IsSavedToNetwork()
+  IL_0264: brfalse.s IL_026a
+  IL_0266: ldloc.2
+  IL_0267: ldc.i4.1
+  IL_0268: add
+  IL_0269: stloc.2
+  IL_026a: ldloc.s V_13
+  IL_026c: ldc.i4.1
+  IL_026d: add
+  IL_026e: stloc.s V_13
+  IL_0270: ldloc.s V_13
+  IL_0272: ldloc.s V_12
+  IL_0274: callvirt System.Int32 System.Collections.Generic.List`1<Entity>::get_Count()
+  IL_0279: blt.s IL_0231
+  IL_027b: ldloc.s V_11
+  IL_027d: ldc.i4.1
+  IL_027e: add
+  IL_027f: stloc.s V_11
+  IL_0281: ldloc.s V_11
+  IL_0283: ldc.i4.s 16
+  IL_0285: blt.s IL_0221
+  IL_0287: ldarg.1
+  IL_0288: ldloc.2
+  IL_0289: callvirt System.Void System.IO.BinaryWriter::Write(System.Int32)
+  IL_028e: ldc.i4.0
+  IL_028f: stloc.s V_15
+  IL_0291: br.s IL_0304
+  IL_0293: ldarg.0
+  IL_0294: ldfld System.Collections.Generic.List`1<Entity>[] Chunk::entityLists
+  IL_0299: ldloc.s V_15
+  IL_029b: ldelem.ref
+  IL_029c: stloc.s V_16
+  IL_029e: ldc.i4.0
+  IL_029f: stloc.s V_17
+  IL_02a1: br.s IL_02f3
+  IL_02a3: ldloc.s V_16
+  IL_02a5: ldloc.s V_17
+  IL_02a7: callvirt !0 System.Collections.Generic.List`1<Entity>::get_Item(System.Int32)
+  IL_02ac: stloc.s V_18
+  IL_02ae: ldloc.s V_18
+  IL_02b0: isinst EntityVehicle
+  IL_02b5: brtrue.s IL_02ed
+  IL_02b7: ldloc.s V_18
+  IL_02b9: isinst EntityDrone
+  IL_02be: brtrue.s IL_02ed
+  IL_02c0: ldarg.2
+  IL_02c1: brtrue.s IL_02cc
+  IL_02c3: ldloc.s V_18
+  IL_02c5: callvirt System.Boolean Entity::IsSavedToFile()
+  IL_02ca: brtrue.s IL_02d8
+  IL_02cc: ldarg.2
+  IL_02cd: brfalse.s IL_02ed
+  IL_02cf: ldloc.s V_18
+  IL_02d1: callvirt System.Boolean Entity::IsSavedToNetwork()
+  IL_02d6: brfalse.s IL_02ed
+  IL_02d8: ldloc.s V_18
+  IL_02da: ldc.i4.2
+  IL_02db: newobj System.Void EntityCreationData::.ctor(Entity,StreamModeWrite)
+  IL_02e0: ldarg.1
+  IL_02e1: ldarg.2
+  IL_02e2: brtrue.s IL_02e7
+  IL_02e4: ldc.i4.0
+  IL_02e5: br.s IL_02e8
+  IL_02e7: ldc.i4.2
+  IL_02e8: callvirt System.Void EntityCreationData::write(PooledBinaryWriter,StreamModeWrite)
+  IL_02ed: ldloc.s V_17
+  IL_02ef: ldc.i4.1
+  IL_02f0: add
+  IL_02f1: stloc.s V_17
+  IL_02f3: ldloc.s V_17
+  IL_02f5: ldloc.s V_16
+  IL_02f7: callvirt System.Int32 System.Collections.Generic.List`1<Entity>::get_Count()
+  IL_02fc: blt.s IL_02a3
+  IL_02fe: ldloc.s V_15
+  IL_0300: ldc.i4.1
+  IL_0301: add
+  IL_0302: stloc.s V_15
+  IL_0304: ldloc.s V_15
+  IL_0306: ldc.i4.s 16
+  IL_0308: blt.s IL_0293
+  IL_030a: ldarg.1
+  IL_030b: ldarg.0
+  IL_030c: ldfld DictionaryList`2<Vector3i,TileEntity> Chunk::tileEntities
+  IL_0311: callvirt System.Int32 DictionaryList`2<Vector3i,TileEntity>::get_Count()
+  IL_0316: callvirt System.Void System.IO.BinaryWriter::Write(System.Int32)
+  IL_031b: ldc.i4.0
+  IL_031c: stloc.s V_19
+  IL_031e: br.s IL_0362
+  IL_0320: ldarg.1
+  IL_0321: ldarg.0
+  IL_0322: ldfld DictionaryList`2<Vector3i,TileEntity> Chunk::tileEntities
+  IL_0327: ldfld System.Collections.Generic.List`1<S> DictionaryList`2<Vector3i,TileEntity>::list
+  IL_032c: ldloc.s V_19
+  IL_032e: callvirt !0 System.Collections.Generic.List`1<TileEntity>::get_Item(System.Int32)
+  IL_0333: callvirt TileEntityType TileEntity::GetTileEntityType()
+  IL_0338: callvirt System.Void System.IO.BinaryWriter::Write(System.Int32)
+  IL_033d: ldarg.0
+  IL_033e: ldfld DictionaryList`2<Vector3i,TileEntity> Chunk::tileEntities
+  IL_0343: ldfld System.Collections.Generic.List`1<S> DictionaryList`2<Vector3i,TileEntity>::list
+  IL_0348: ldloc.s V_19
+  IL_034a: callvirt !0 System.Collections.Generic.List`1<TileEntity>::get_Item(System.Int32)
+  IL_034f: ldarg.1
+  IL_0350: ldarg.2
+  IL_0351: brtrue.s IL_0356
+  IL_0353: ldc.i4.0
+  IL_0354: br.s IL_0357
+  IL_0356: ldc.i4.2
+  IL_0357: callvirt System.Void TileEntity::write(PooledBinaryWriter,StreamModeWrite)
+  IL_035c: ldloc.s V_19
+  IL_035e: ldc.i4.1
+  IL_035f: add
+  IL_0360: stloc.s V_19
+  IL_0362: ldloc.s V_19
+  IL_0364: ldarg.0
+  IL_0365: ldfld DictionaryList`2<Vector3i,TileEntity> Chunk::tileEntities
+  IL_036a: ldfld System.Collections.Generic.List`1<S> DictionaryList`2<Vector3i,TileEntity>::list
+  IL_036f: callvirt System.Int32 System.Collections.Generic.List`1<TileEntity>::get_Count()
+  IL_0374: blt.s IL_0320
+  IL_0376: ldarg.1
+  IL_0377: ldc.i4.0
+  IL_0378: callvirt System.Void System.IO.BinaryWriter::Write(System.Boolean)
+  IL_037d: ldarg.2
+  IL_037e: brtrue.s IL_03ba
+  IL_0380: ldarg.0
+  IL_0381: ldfld System.Collections.Generic.List`1<System.Int32> Chunk::sleeperVolumes
+  IL_0386: callvirt System.Int32 System.Collections.Generic.List`1<System.Int32>::get_Count()
+  IL_038b: stloc.s V_20
+  IL_038d: ldarg.1
+  IL_038e: ldloc.s V_20
+  IL_0390: conv.u1
+  IL_0391: callvirt System.Void System.IO.BinaryWriter::Write(System.Byte)
+  IL_0396: ldc.i4.0
+  IL_0397: stloc.s V_21
+  IL_0399: br.s IL_03b4
+  IL_039b: ldarg.1
+  IL_039c: ldarg.0
+  IL_039d: ldfld System.Collections.Generic.List`1<System.Int32> Chunk::sleeperVolumes
+  IL_03a2: ldloc.s V_21
+  IL_03a4: callvirt !0 System.Collections.Generic.List`1<System.Int32>::get_Item(System.Int32)
+  IL_03a9: callvirt System.Void System.IO.BinaryWriter::Write(System.Int32)
+  IL_03ae: ldloc.s V_21
+  IL_03b0: ldc.i4.1
+  IL_03b1: add
+  IL_03b2: stloc.s V_21
+  IL_03b4: ldloc.s V_21
+  IL_03b6: ldloc.s V_20
+  IL_03b8: blt.s IL_039b
+  IL_03ba: ldarg.2
+  IL_03bb: brtrue.s IL_03f7
+  IL_03bd: ldarg.0
+  IL_03be: ldfld System.Collections.Generic.List`1<System.Int32> Chunk::triggerVolumes
+  IL_03c3: callvirt System.Int32 System.Collections.Generic.List`1<System.Int32>::get_Count()
+  IL_03c8: stloc.s V_22
+  IL_03ca: ldarg.1
+  IL_03cb: ldloc.s V_22
+  IL_03cd: conv.u1
+  IL_03ce: callvirt System.Void System.IO.BinaryWriter::Write(System.Byte)
+  IL_03d3: ldc.i4.0
+  IL_03d4: stloc.s V_23
+  IL_03d6: br.s IL_03f1
+  IL_03d8: ldarg.1
+  IL_03d9: ldarg.0
+  IL_03da: ldfld System.Collections.Generic.List`1<System.Int32> Chunk::triggerVolumes
+  IL_03df: ldloc.s V_23
+  IL_03e1: callvirt !0 System.Collections.Generic.List`1<System.Int32>::get_Item(System.Int32)
+  IL_03e6: callvirt System.Void System.IO.BinaryWriter::Write(System.Int32)
+  IL_03eb: ldloc.s V_23
+  IL_03ed: ldc.i4.1
+  IL_03ee: add
+  IL_03ef: stloc.s V_23
+  IL_03f1: ldloc.s V_23
+  IL_03f3: ldloc.s V_22
+  IL_03f5: blt.s IL_03d8
+  IL_03f7: ldarg.0
+  IL_03f8: ldfld System.Collections.Generic.List`1<System.Int32> Chunk::wallVolumes
+  IL_03fd: callvirt System.Int32 System.Collections.Generic.List`1<System.Int32>::get_Count()
+  IL_0402: stloc.s V_24
+  IL_0404: ldarg.1
+  IL_0405: ldloc.s V_24
+  IL_0407: conv.u1
+  IL_0408: callvirt System.Void System.IO.BinaryWriter::Write(System.Byte)
+  IL_040d: ldc.i4.0
+  IL_040e: stloc.s V_25
+  IL_0410: br.s IL_042b
+  IL_0412: ldarg.1
+  IL_0413: ldarg.0
+  IL_0414: ldfld System.Collections.Generic.List`1<System.Int32> Chunk::wallVolumes
+  IL_0419: ldloc.s V_25
+  IL_041b: callvirt !0 System.Collections.Generic.List`1<System.Int32>::get_Item(System.Int32)
+  IL_0420: callvirt System.Void System.IO.BinaryWriter::Write(System.Int32)
+  IL_0425: ldloc.s V_25
+  IL_0427: ldc.i4.1
+  IL_0428: add
+  IL_0429: stloc.s V_25
+  IL_042b: ldloc.s V_25
+  IL_042d: ldloc.s V_24
+  IL_042f: blt.s IL_0412
+  IL_0431: ldarg.2
+  IL_0432: brfalse.s IL_043b
+  IL_0434: ldarg.1
+  IL_0435: ldc.i4.0
+  IL_0436: callvirt System.Void System.IO.BinaryWriter::Write(System.Boolean)
+  IL_043b: newobj System.Void System.Collections.Generic.List`1<System.Byte>::.ctor()
+  IL_0440: stloc.3
+  IL_0441: ldc.i4 2147483647
+  IL_0446: stloc.s V_4
+  IL_0448: ldc.i4 2147483647
+  IL_044d: stloc.s V_5
+  IL_044f: ldarg.1
+  IL_0450: ldarg.0
+  IL_0451: ldfld System.Collections.Generic.List`1<Vector3b> Chunk::insideDevices
+  IL_0456: callvirt System.Int32 System.Collections.Generic.List`1<Vector3b>::get_Count()
+  IL_045b: conv.i2
+  IL_045c: callvirt System.Void System.IO.BinaryWriter::Write(System.Int16)
+  IL_0461: ldarg.0
+  IL_0462: ldfld System.Collections.Generic.List`1<Vector3b> Chunk::insideDevices
+  IL_0467: callvirt System.Collections.Generic.List`1/Enumerator<!0> System.Collections.Generic.List`1<Vector3b>::GetEnumerator()
+  IL_046c: stloc.s V_26
+  IL_046e: br IL_050f
+  IL_0473: ldloca.s V_26
+  IL_0475: call !0 System.Collections.Generic.List`1/Enumerator<Vector3b>::get_Current()
+  IL_047a: stloc.s V_27
+  IL_047c: ldloc.3
+  IL_047d: callvirt System.Int32 System.Collections.Generic.List`1<System.Byte>::get_Count()
+  IL_0482: ldc.i4 254
+  IL_0487: bgt.s IL_049f
+  IL_0489: ldloc.s V_4
+  IL_048b: ldloc.s V_27
+  IL_048d: ldfld System.Byte Vector3b::x
+  IL_0492: bne.un.s IL_049f
+  IL_0494: ldloc.s V_5
+  IL_0496: ldloc.s V_27
+  IL_0498: ldfld System.Byte Vector3b::z
+  IL_049d: beq.s IL_0502
+  IL_049f: ldloc.3
+  IL_04a0: callvirt System.Int32 System.Collections.Generic.List`1<System.Byte>::get_Count()
+  IL_04a5: ldc.i4.0
+  IL_04a6: ble.s IL_04f0
+  IL_04a8: ldarg.1
+  IL_04a9: ldloc.s V_4
+  IL_04ab: conv.u1
+  IL_04ac: callvirt System.Void System.IO.BinaryWriter::Write(System.Byte)
+  IL_04b1: ldarg.1
+  IL_04b2: ldloc.s V_5
+  IL_04b4: conv.u1
+  IL_04b5: callvirt System.Void System.IO.BinaryWriter::Write(System.Byte)
+  IL_04ba: ldarg.1
+  IL_04bb: ldloc.3
+  IL_04bc: callvirt System.Int32 System.Collections.Generic.List`1<System.Byte>::get_Count()
+  IL_04c1: conv.u1
+  IL_04c2: callvirt System.Void System.IO.BinaryWriter::Write(System.Byte)
+  IL_04c7: ldc.i4.0
+  IL_04c8: stloc.s V_28
+  IL_04ca: br.s IL_04e0
+  IL_04cc: ldarg.1
+  IL_04cd: ldloc.3
+  IL_04ce: ldloc.s V_28
+  IL_04d0: callvirt !0 System.Collections.Generic.List`1<System.Byte>::get_Item(System.Int32)
+  IL_04d5: callvirt System.Void System.IO.BinaryWriter::Write(System.Byte)
+  IL_04da: ldloc.s V_28
+  IL_04dc: ldc.i4.1
+  IL_04dd: add
+  IL_04de: stloc.s V_28
+  IL_04e0: ldloc.s V_28
+  IL_04e2: ldloc.3
+  IL_04e3: callvirt System.Int32 System.Collections.Generic.List`1<System.Byte>::get_Count()
+  IL_04e8: blt.s IL_04cc
+  IL_04ea: ldloc.3
+  IL_04eb: callvirt System.Void System.Collections.Generic.List`1<System.Byte>::Clear()
+  IL_04f0: ldloc.s V_27
+  IL_04f2: ldfld System.Byte Vector3b::x
+  IL_04f7: stloc.s V_4
+  IL_04f9: ldloc.s V_27
+  IL_04fb: ldfld System.Byte Vector3b::z
+  IL_0500: stloc.s V_5
+  IL_0502: ldloc.3
+  IL_0503: ldloc.s V_27
+  IL_0505: ldfld System.Byte Vector3b::y
+  IL_050a: callvirt System.Void System.Collections.Generic.List`1<System.Byte>::Add(!0)
+  IL_050f: ldloca.s V_26
+  IL_0511: call System.Boolean System.Collections.Generic.List`1/Enumerator<Vector3b>::MoveNext()
+  IL_0516: brtrue IL_0473
+  IL_051b: leave.s IL_052b
+  IL_051d: ldloca.s V_26
+  IL_051f: constrained. System.Collections.Generic.List`1/Enumerator<Vector3b>
+  IL_0525: callvirt System.Void System.IDisposable::Dispose()
+  IL_052a: endfinally
+  IL_052b: ldloc.3
+  IL_052c: callvirt System.Int32 System.Collections.Generic.List`1<System.Byte>::get_Count()
+  IL_0531: ldc.i4.0
+  IL_0532: ble.s IL_0576
+  IL_0534: ldarg.1
+  IL_0535: ldloc.s V_4
+  IL_0537: conv.u1
+  IL_0538: callvirt System.Void System.IO.BinaryWriter::Write(System.Byte)
+  IL_053d: ldarg.1
+  IL_053e: ldloc.s V_5
+  IL_0540: conv.u1
+  IL_0541: callvirt System.Void System.IO.BinaryWriter::Write(System.Byte)
+  IL_0546: ldarg.1
+  IL_0547: ldloc.3
+  IL_0548: callvirt System.Int32 System.Collections.Generic.List`1<System.Byte>::get_Count()
+  IL_054d: conv.u1
+  IL_054e: callvirt System.Void System.IO.BinaryWriter::Write(System.Byte)
+  IL_0553: ldc.i4.0
+  IL_0554: stloc.s V_29
+  IL_0556: br.s IL_056c
+  IL_0558: ldarg.1
+  IL_0559: ldloc.3
+  IL_055a: ldloc.s V_29
+  IL_055c: callvirt !0 System.Collections.Generic.List`1<System.Byte>::get_Item(System.Int32)
+  IL_0561: callvirt System.Void System.IO.BinaryWriter::Write(System.Byte)
+  IL_0566: ldloc.s V_29
+  IL_0568: ldc.i4.1
+  IL_0569: add
+  IL_056a: stloc.s V_29
+  IL_056c: ldloc.s V_29
+  IL_056e: ldloc.3
+  IL_056f: callvirt System.Int32 System.Collections.Generic.List`1<System.Byte>::get_Count()
+  IL_0574: blt.s IL_0558
+  IL_0576: ldarg.1
+  IL_0577: ldarg.0
+  IL_0578: ldfld System.Boolean Chunk::IsInternalBlocksCulled
+  IL_057d: callvirt System.Void System.IO.BinaryWriter::Write(System.Boolean)
+  IL_0582: ldarg.2
+  IL_0583: brtrue.s IL_05e1
+  IL_0585: ldarg.0
+  IL_0586: ldfld DictionaryList`2<Vector3i,BlockTrigger> Chunk::triggerData
+  IL_058b: callvirt System.Int32 DictionaryList`2<Vector3i,BlockTrigger>::get_Count()
+  IL_0590: stloc.s V_30
+  IL_0592: ldarg.1
+  IL_0593: ldloc.s V_30
+  IL_0595: conv.i2
+  IL_0596: callvirt System.Void System.IO.BinaryWriter::Write(System.Int16)
+  IL_059b: ldc.i4.0
+  IL_059c: stloc.s V_31
+  IL_059e: br.s IL_05db
+  IL_05a0: ldarg.1
+  IL_05a1: ldarg.0
+  IL_05a2: ldfld DictionaryList`2<Vector3i,BlockTrigger> Chunk::triggerData
+  IL_05a7: ldfld System.Collections.Generic.List`1<S> DictionaryList`2<Vector3i,BlockTrigger>::list
+  IL_05ac: ldloc.s V_31
+  IL_05ae: callvirt !0 System.Collections.Generic.List`1<BlockTrigger>::get_Item(System.Int32)
+  IL_05b3: ldfld Vector3i BlockTrigger::LocalChunkPos
+  IL_05b8: call System.Void StreamUtils::Write(System.IO.BinaryWriter,Vector3i)
+  IL_05bd: ldarg.0
+  IL_05be: ldfld DictionaryList`2<Vector3i,BlockTrigger> Chunk::triggerData
+  IL_05c3: ldfld System.Collections.Generic.List`1<S> DictionaryList`2<Vector3i,BlockTrigger>::list
+  IL_05c8: ldloc.s V_31
+  IL_05ca: callvirt !0 System.Collections.Generic.List`1<BlockTrigger>::get_Item(System.Int32)
+  IL_05cf: ldarg.1
+  IL_05d0: callvirt System.Void BlockTrigger::Write(PooledBinaryWriter)
+  IL_05d5: ldloc.s V_31
+  IL_05d7: ldc.i4.1
+  IL_05d8: add
+  IL_05d9: stloc.s V_31
+  IL_05db: ldloc.s V_31
+  IL_05dd: ldloc.s V_30
+  IL_05df: blt.s IL_05a0
+  IL_05e1: ldsfld MemoryPooledArray`1<System.Byte> MemoryPools::poolByte
+  IL_05e6: ldloc.0
+  IL_05e7: callvirt System.Void MemoryPooledArray`1<System.Byte>::Free(T[])
+  IL_05ec: ret
+TYPE ChunkManager : System.Object
+FIELD Public, Static, Literal, HasDefault System.Int32 ChunkManager::cReloadPosY = -1
+FIELD Public, Static, Literal, HasDefault System.Int32 ChunkManager::cMaxChunksSupported = 100000
+FIELD Public, Static, Literal, HasDefault System.Int32 ChunkManager::cMaxChunksAroundPlayers = 15
+FIELD Public, Static System.Boolean ChunkManager::GenerateCollidersOnlyAroundEntites
+FIELD Public World ChunkManager::m_World
+FIELD Public System.Object ChunkManager::lockObject
+FIELD Public System.Int32 ChunkManager::chunksToCopyIdx
+FIELD Public System.ArraySegment`1<System.Int64> ChunkManager::m_ChunksToCopy
+FIELD Public System.Int64[] ChunkManager::chunksToCopyArr
+FIELD Public System.ArraySegment`1<System.Int64> ChunkManager::m_ChunksToFree
+FIELD Public System.Int64[] ChunkManager::chunksToFreeArr
+FIELD Public System.Int32 ChunkManager::chunksToLightIdx
+FIELD Public System.ArraySegment`1<System.Int64> ChunkManager::m_ChunksToLight
+FIELD Public System.Int64[] ChunkManager::chunksToLightArr
+FIELD Public System.Int64[] ChunkManager::allChunkPositionsCopy
+FIELD Public BucketHashSetList ChunkManager::m_ViewingChunkPositions
+FIELD Public BucketHashSetList ChunkManager::m_AllChunkPositions
+FIELD Public BucketHashSetList ChunkManager::m_CollisionChunkPositions
+FIELD Public System.Int64[] ChunkManager::activeChunkSetArr
+FIELD Public System.Collections.Generic.List`1<ChunkGameObject> ChunkManager::m_FreeChunkGameObjects
+FIELD Public System.Collections.Generic.List`1<ChunkGameObject> ChunkManager::m_UsedChunkGameObjects
+FIELD Public System.Collections.Generic.List`1<ChunkManager/ChunkObserver> ChunkManager::m_ObservedEntities
+FIELD Public ThreadManager/ThreadInfo ChunkManager::threadInfoRegenerating
+FIELD Public ThreadManager/ThreadInfo ChunkManager::threadInfoCalc
+FIELD Public HashSetList`1<Chunk> ChunkManager::chunksToUnload
+FIELD Public System.Int64[] modreq(System.Runtime.CompilerServices.IsVolatile) ChunkManager::chunkKeysToUnloadSnapshot
+FIELD Public System.Collections.Generic.List`1<Vector2i>[] ChunkManager::rectanglesAroundPlayers
+FIELD Public, InitOnly System.Collections.Generic.List`1<NetPackage> ChunkManager::sendToClientPackages
+FIELD Public, Static System.Collections.Concurrent.ConcurrentDictionary`2<System.Int64,System.DateTime> ChunkManager::chunkGenerationTimestamps
+FIELD Public, Static System.DateTime ChunkManager::lastVmlExhaustionLog
+FIELD Public, Static System.TimeSpan ChunkManager::vmlExhaustionLogInterval
+FIELD Public, Static System.TimeSpan ChunkManager::MaxVmlLogInterval
+FIELD Public, Static System.DateTime ChunkManager::vmlExhaustionStartTime
+FIELD Public, Static, Literal, HasDefault System.Double ChunkManager::MinLogThresholdSeconds = 1
+FIELD Public Chunk ChunkManager::currentCopiedChunk
+FIELD Public ChunkGameObject ChunkManager::currentCopiedChunkGameObject
+FIELD Public System.Boolean ChunkManager::isContinueCopying
+FIELD Public System.Int32 ChunkManager::currentCopiedChunkLayer
+FIELD Public System.Boolean ChunkManager::isInternalForceUpdate
+FIELD Public System.Boolean ChunkManager::isChunkClusterChanged
+FIELD Public System.Threading.AutoResetEvent ChunkManager::calcThreadWaitHandle
+FIELD Public, Static System.Int32 ChunkManager::MaxQueuedMeshLayers
+FIELD Public System.Action`1<Chunk> ChunkManager::OnChunkInitialized
+FIELD Public System.Action`1<Chunk> ChunkManager::OnChunkRegenerated
+FIELD Public System.Action`1<Chunk> ChunkManager::OnChunkCopiedToUnity
+FIELD Public System.Action`1<Chunk> ChunkManager::OnChunkStabilityCalculationEnabled
+FIELD Public System.Collections.Generic.List`1<Chunk> ChunkManager::ChunksToCopyInOneFrame
+FIELD Public System.Int32 ChunkManager::chunksToCopyInOneFrameIndex
+FIELD Public System.Int32 ChunkManager::chunksToCopyInOneFramePass
+FIELD Public Chunk[] ChunkManager::neighborsLightingThread
+FIELD Public System.Boolean modreq(System.Runtime.CompilerServices.IsVolatile) ChunkManager::bLightingDone
+FIELD Public System.Boolean modreq(System.Runtime.CompilerServices.IsVolatile) ChunkManager::bCalcPositionsDone
+FIELD Public System.Boolean modreq(System.Runtime.CompilerServices.IsVolatile) ChunkManager::isViewingOrCollisionPositionsChanged_threadCalc
+FIELD Public System.Collections.Generic.List`1<System.Int64> ChunkManager::viewingChunkPositionsCopy
+FIELD Public System.Collections.Generic.List`1<System.Int64> ChunkManager::collisionChunkPositionsCopy
+FIELD Public System.Collections.Generic.List`1<System.Int64> ChunkManager::lightingChunkPositionsCopy
+FIELD Public System.Collections.Generic.List`1<System.Int64> ChunkManager::chunksToCopyTemp
+FIELD Public System.Collections.Generic.List`1<System.Int64> ChunkManager::chunksToFreeTemp
+FIELD Public System.Collections.Generic.List`1<System.Int64> ChunkManager::chunksToLightTemp
+FIELD Public Chunk[] ChunkManager::neighborsGenerationThread2
+FIELD Public System.Boolean modreq(System.Runtime.CompilerServices.IsVolatile) ChunkManager::isViewingOrCollisionPositionsChanged_threadReg
+FIELD Public Chunk[] ChunkManager::regenerateNextChunkNeighbors
+FIELD Public, Static, Literal, HasDefault System.Int32 ChunkManager::cMaxCGOsToUnloadPerFrame = 8
+FIELD Public System.Collections.Generic.List`1<ChunkGameObject> ChunkManager::tempDisplayedCGOs
+FIELD Public System.Collections.Generic.List`1<System.Int64> ChunkManager::cgoToRemove
+FIELD Public System.Collections.Generic.List`1<BlockEntityData>[] ChunkManager::groundAlignBlockLists
+FIELD Public System.Int32 ChunkManager::groundAlignIndex
+FIELD Public ThreadManager/ThreadInfo ChunkManager::bakeThreadInfo
+FIELD Public System.Threading.AutoResetEvent ChunkManager::bakeEvent
+FIELD Public System.Collections.IEnumerator ChunkManager::bakeCoroutine
+FIELD Public System.Collections.Generic.List`1<ChunkManager/BakeCollider> ChunkManager::bakes
+FIELD Public System.Int32 ChunkManager::bakeIndex
+FIELD Public ChunkManager/BakeCollider modreq(System.Runtime.CompilerServices.IsVolatile) ChunkManager::bakeCurrent
+FIELD Public, Static System.Collections.Generic.Dictionary`2<System.String,MicroStopwatch> ChunkManager::debugTimers
+METHOD [Method:0x562f] ReuseSlot, Public, HideBySig System.Void ChunkManager::SendChunksToClients()
+  IL_0000: ldarg.0
+  IL_0001: ldfld World ChunkManager::m_World
+  IL_0006: ldfld ChunkCluster WorldBase::ChunkCache
+  IL_000b: stloc.0
+  IL_000c: ldarg.0
+  IL_000d: ldfld System.Collections.Generic.List`1<NetPackage> ChunkManager::sendToClientPackages
+  IL_0012: callvirt System.Void System.Collections.Generic.List`1<NetPackage>::Clear()
+  IL_0017: ldc.i4.0
+  IL_0018: stloc.1
+  IL_0019: br IL_0253
+  IL_001e: ldarg.0
+  IL_001f: ldfld System.Collections.Generic.List`1<ChunkManager/ChunkObserver> ChunkManager::m_ObservedEntities
+  IL_0024: ldloc.1
+  IL_0025: callvirt !0 System.Collections.Generic.List`1<ChunkManager/ChunkObserver>::get_Item(System.Int32)
+  IL_002a: stloc.2
+  IL_002b: ldloc.2
+  IL_002c: ldfld System.Int32 ChunkManager/ChunkObserver::entityIdToSendChunksTo
+  IL_0031: ldc.i4.m1
+  IL_0032: beq IL_024f
+  IL_0037: ldloc.2
+  IL_0038: ldfld System.Collections.Generic.HashSetLong ChunkManager/ChunkObserver::chunksToRemove
+  IL_003d: callvirt System.Collections.Generic.HashSetLong/Enumerator System.Collections.Generic.HashSetLong::GetEnumerator()
+  IL_0042: stloc.3
+  IL_0043: br.s IL_0081
+  IL_0045: ldloca.s V_3
+  IL_0047: call System.Int64 System.Collections.Generic.HashSetLong/Enumerator::get_Current()
+  IL_004c: stloc.s V_4
+  IL_004e: ldarg.0
+  IL_004f: ldfld System.Collections.Generic.List`1<NetPackage> ChunkManager::sendToClientPackages
+  IL_0054: call TPackage NetPackageManager::GetPackage<NetPackageChunkRemove>()
+  IL_0059: ldloc.s V_4
+  IL_005b: callvirt NetPackageChunkRemove NetPackageChunkRemove::Setup(System.Int64)
+  IL_0060: callvirt System.Void System.Collections.Generic.List`1<NetPackage>::Add(!0)
+  IL_0065: ldloc.2
+  IL_0066: ldfld System.Collections.Generic.HashSetLong ChunkManager/ChunkObserver::chunksLoaded
+  IL_006b: ldloc.s V_4
+  IL_006d: callvirt System.Boolean System.Collections.Generic.HashSetLong::Remove(System.Int64)
+  IL_0072: pop
+  IL_0073: ldloc.2
+  IL_0074: ldfld System.Collections.Generic.List`1<System.Int64> ChunkManager/ChunkObserver::chunksToReload
+  IL_0079: ldloc.s V_4
+  IL_007b: callvirt System.Boolean System.Collections.Generic.List`1<System.Int64>::Remove(!0)
+  IL_0080: pop
+  IL_0081: ldloca.s V_3
+  IL_0083: call System.Boolean System.Collections.Generic.HashSetLong/Enumerator::MoveNext()
+  IL_0088: brtrue.s IL_0045
+  IL_008a: leave.s IL_009a
+  IL_008c: ldloca.s V_3
+  IL_008e: constrained. System.Collections.Generic.HashSetLong/Enumerator
+  IL_0094: callvirt System.Void System.IDisposable::Dispose()
+  IL_0099: endfinally
+  IL_009a: ldloc.2
+  IL_009b: ldfld System.Collections.Generic.HashSetLong ChunkManager/ChunkObserver::chunksToRemove
+  IL_00a0: callvirt System.Void System.Collections.Generic.HashSetLong::Clear()
+  IL_00a5: ldarg.0
+  IL_00a6: ldfld System.Collections.Generic.List`1<NetPackage> ChunkManager::sendToClientPackages
+  IL_00ab: callvirt System.Int32 System.Collections.Generic.List`1<NetPackage>::get_Count()
+  IL_00b0: ldc.i4.0
+  IL_00b1: ble.s IL_00e7
+  IL_00b3: ldsfld T SingletonMonoBehaviour`1<ConnectionManager>::Instance
+  IL_00b8: ldarg.0
+  IL_00b9: ldfld System.Collections.Generic.List`1<NetPackage> ChunkManager::sendToClientPackages
+  IL_00be: ldc.i4.0
+  IL_00bf: ldloc.2
+  IL_00c0: ldfld System.Int32 ChunkManager/ChunkObserver::entityIdToSendChunksTo
+  IL_00c5: ldc.i4.m1
+  IL_00c6: ldc.i4.m1
+  IL_00c7: ldloca.s V_5
+  IL_00c9: initobj System.Nullable`1<UnityEngine.Vector3>
+  IL_00cf: ldloc.s V_5
+  IL_00d1: ldc.i4 192
+  IL_00d6: ldc.i4.0
+  IL_00d7: callvirt System.Void ConnectionManager::SendPackage(System.Collections.Generic.List`1<NetPackage>,System.Boolean,System.Int32,System.Int32,System.Int32,System.Nullable`1<UnityEngine.Vector3>,System.Int32,System.Boolean)
+  IL_00dc: ldarg.0
+  IL_00dd: ldfld System.Collections.Generic.List`1<NetPackage> ChunkManager::sendToClientPackages
+  IL_00e2: callvirt System.Void System.Collections.Generic.List`1<NetPackage>::Clear()
+  IL_00e7: ldc.i4.0
+  IL_00e8: stloc.s V_6
+  IL_00ea: br.s IL_0164
+  IL_00ec: ldloc.2
+  IL_00ed: ldfld BucketHashSetList ChunkManager/ChunkObserver::chunksToLoad
+  IL_00f2: ldfld System.Collections.Generic.List`1<System.Int64> BucketHashSetList::list
+  IL_00f7: ldloc.s V_6
+  IL_00f9: callvirt !0 System.Collections.Generic.List`1<System.Int64>::get_Item(System.Int32)
+  IL_00fe: stloc.s V_7
+  IL_0100: ldloc.0
+  IL_0101: brfalse.s IL_0150
+  IL_0103: ldloc.0
+  IL_0104: ldloc.s V_7
+  IL_0106: callvirt Chunk WorldChunkCache::GetChunkSync(System.Int64)
+  IL_010b: dup
+  IL_010c: stloc.s V_8
+  IL_010e: brfalse.s IL_0150
+  IL_0110: ldloc.s V_8
+  IL_0112: volatile.
+  IL_0114: ldfld System.Boolean modreq(System.Runtime.CompilerServices.IsVolatile) Chunk::NeedsLightCalculation
+  IL_0119: brtrue.s IL_0150
+  IL_011b: ldarg.0
+  IL_011c: ldfld System.Collections.Generic.List`1<NetPackage> ChunkManager::sendToClientPackages
+  IL_0121: call TPackage NetPackageManager::GetPackage<NetPackageChunk>()
+  IL_0126: ldloc.s V_8
+  IL_0128: ldc.i4.0
+  IL_0129: callvirt NetPackageChunk NetPackageChunk::Setup(Chunk,System.Boolean)
+  IL_012e: callvirt System.Void System.Collections.Generic.List`1<NetPackage>::Add(!0)
+  IL_0133: ldloc.2
+  IL_0134: ldfld System.Collections.Generic.HashSetLong ChunkManager/ChunkObserver::chunksLoaded
+  IL_0139: ldloc.s V_7
+  IL_013b: callvirt System.Boolean System.Collections.Generic.HashSetLong::Add(System.Int64)
+  IL_0140: pop
+  IL_0141: ldloc.2
+  IL_0142: ldfld BucketHashSetList ChunkManager/ChunkObserver::chunksToLoad
+  IL_0147: ldloc.s V_7
+  IL_0149: callvirt System.Void BucketHashSetList::Remove(System.Int64)
+  IL_014e: br.s IL_0156
+  IL_0150: ldloc.s V_6
+  IL_0152: ldc.i4.1
+  IL_0153: add
+  IL_0154: stloc.s V_6
+  IL_0156: ldarg.0
+  IL_0157: ldfld System.Collections.Generic.List`1<NetPackage> ChunkManager::sendToClientPackages
+  IL_015c: callvirt System.Int32 System.Collections.Generic.List`1<NetPackage>::get_Count()
+  IL_0161: ldc.i4.3
+  IL_0162: bge.s IL_017b
+  IL_0164: ldloc.s V_6
+  IL_0166: ldloc.2
+  IL_0167: ldfld BucketHashSetList ChunkManager/ChunkObserver::chunksToLoad
+  IL_016c: ldfld System.Collections.Generic.List`1<System.Int64> BucketHashSetList::list
+  IL_0171: callvirt System.Int32 System.Collections.Generic.List`1<System.Int64>::get_Count()
+  IL_0176: blt IL_00ec
+  IL_017b: ldloc.2
+  IL_017c: ldfld System.Collections.Generic.List`1<System.Int64> ChunkManager/ChunkObserver::chunksToReload
+  IL_0181: callvirt System.Int32 System.Collections.Generic.List`1<System.Int64>::get_Count()
+  IL_0186: ldc.i4.1
+  IL_0187: sub
+  IL_0188: stloc.s V_9
+  IL_018a: br.s IL_01e2
+  IL_018c: ldloc.2
+  IL_018d: ldfld System.Collections.Generic.List`1<System.Int64> ChunkManager/ChunkObserver::chunksToReload
+  IL_0192: ldloc.s V_9
+  IL_0194: callvirt !0 System.Collections.Generic.List`1<System.Int64>::get_Item(System.Int32)
+  IL_0199: stloc.s V_10
+  IL_019b: ldloc.0
+  IL_019c: brfalse.s IL_01dc
+  IL_019e: ldloc.0
+  IL_019f: ldloc.s V_10
+  IL_01a1: callvirt Chunk WorldChunkCache::GetChunkSync(System.Int64)
+  IL_01a6: stloc.s V_11
+  IL_01a8: ldloc.s V_11
+  IL_01aa: brfalse.s IL_01dc
+  IL_01ac: ldloc.s V_11
+  IL_01ae: volatile.
+  IL_01b0: ldfld System.Boolean modreq(System.Runtime.CompilerServices.IsVolatile) Chunk::NeedsLightCalculation
+  IL_01b5: brtrue.s IL_01dc
+  IL_01b7: ldarg.0
+  IL_01b8: ldfld System.Collections.Generic.List`1<NetPackage> ChunkManager::sendToClientPackages
+  IL_01bd: call TPackage NetPackageManager::GetPackage<NetPackageChunk>()
+  IL_01c2: ldloc.s V_11
+  IL_01c4: ldc.i4.1
+  IL_01c5: callvirt NetPackageChunk NetPackageChunk::Setup(Chunk,System.Boolean)
+  IL_01ca: callvirt System.Void System.Collections.Generic.List`1<NetPackage>::Add(!0)
+  IL_01cf: ldloc.2
+  IL_01d0: ldfld System.Collections.Generic.List`1<System.Int64> ChunkManager/ChunkObserver::chunksToReload
+  IL_01d5: ldloc.s V_9
+  IL_01d7: callvirt System.Void System.Collections.Generic.List`1<System.Int64>::RemoveAt(System.Int32)
+  IL_01dc: ldloc.s V_9
+  IL_01de: ldc.i4.1
+  IL_01df: sub
+  IL_01e0: stloc.s V_9
+  IL_01e2: ldloc.s V_9
+  IL_01e4: ldc.i4.0
+  IL_01e5: bge.s IL_018c
+  IL_01e7: ldloc.2
+  IL_01e8: ldfld IMapChunkDatabase ChunkManager/ChunkObserver::mapDatabase
+  IL_01ed: brfalse.s IL_020d
+  IL_01ef: ldloc.2
+  IL_01f0: ldfld IMapChunkDatabase ChunkManager/ChunkObserver::mapDatabase
+  IL_01f5: callvirt NetPackage IMapChunkDatabase::GetMapChunkPackagesToSend()
+  IL_01fa: stloc.s V_12
+  IL_01fc: ldloc.s V_12
+  IL_01fe: brfalse.s IL_020d
+  IL_0200: ldarg.0
+  IL_0201: ldfld System.Collections.Generic.List`1<NetPackage> ChunkManager::sendToClientPackages
+  IL_0206: ldloc.s V_12
+  IL_0208: callvirt System.Void System.Collections.Generic.List`1<NetPackage>::Add(!0)
+  IL_020d: ldarg.0
+  IL_020e: ldfld System.Collections.Generic.List`1<NetPackage> ChunkManager::sendToClientPackages
+  IL_0213: callvirt System.Int32 System.Collections.Generic.List`1<NetPackage>::get_Count()
+  IL_0218: ldc.i4.0
+  IL_0219: ble.s IL_024f
+  IL_021b: ldsfld T SingletonMonoBehaviour`1<ConnectionManager>::Instance
+  IL_0220: ldarg.0
+  IL_0221: ldfld System.Collections.Generic.List`1<NetPackage> ChunkManager::sendToClientPackages
+  IL_0226: ldc.i4.0
+  IL_0227: ldloc.2
+  IL_0228: ldfld System.Int32 ChunkManager/ChunkObserver::entityIdToSendChunksTo
+  IL_022d: ldc.i4.m1
+  IL_022e: ldc.i4.m1
+  IL_022f: ldloca.s V_5
+  IL_0231: initobj System.Nullable`1<UnityEngine.Vector3>
+  IL_0237: ldloc.s V_5
+  IL_0239: ldc.i4 192
+  IL_023e: ldc.i4.0
+  IL_023f: callvirt System.Void ConnectionManager::SendPackage(System.Collections.Generic.List`1<NetPackage>,System.Boolean,System.Int32,System.Int32,System.Int32,System.Nullable`1<UnityEngine.Vector3>,System.Int32,System.Boolean)
+  IL_0244: ldarg.0
+  IL_0245: ldfld System.Collections.Generic.List`1<NetPackage> ChunkManager::sendToClientPackages
+  IL_024a: callvirt System.Void System.Collections.Generic.List`1<NetPackage>::Clear()
+  IL_024f: ldloc.1
+  IL_0250: ldc.i4.1
+  IL_0251: add
+  IL_0252: stloc.1
+  IL_0253: ldloc.1
+  IL_0254: ldarg.0
+  IL_0255: ldfld System.Collections.Generic.List`1<ChunkManager/ChunkObserver> ChunkManager::m_ObservedEntities
+  IL_025a: callvirt System.Int32 System.Collections.Generic.List`1<ChunkManager/ChunkObserver>::get_Count()
+  IL_025f: blt IL_001e
+  IL_0264: ret
+TYPE ChunkProviderGenerateWorld : ChunkProviderAbstract
+FIELD Public, Static, Literal, HasDefault System.Int32 ChunkProviderGenerateWorld::cCacheChunks = 0
+FIELD Public World ChunkProviderGenerateWorld::world
+FIELD Public, InitOnly PathAbstractions/AbstractedLocation ChunkProviderGenerateWorld::worldLocation
+FIELD Public, InitOnly System.String ChunkProviderGenerateWorld::levelName
+FIELD Public, InitOnly System.String ChunkProviderGenerateWorld::gameName
+FIELD Public DynamicPrefabDecorator ChunkProviderGenerateWorld::prefabDecorator
+FIELD Public EventPrefabs ChunkProviderGenerateWorld::eventPrefabs
+FIELD Public SpawnPointManager ChunkProviderGenerateWorld::spawnPointManager
+FIELD Public RegionFileManager ChunkProviderGenerateWorld::m_RegionFileManager
+FIELD Public IBiomeProvider ChunkProviderGenerateWorld::m_BiomeProvider
+FIELD Public System.Collections.Generic.List`1<ChunkProviderParameter> ChunkProviderGenerateWorld::m_Parameters
+FIELD Public System.Collections.Generic.List`1<IWorldDecorator> ChunkProviderGenerateWorld::m_Decorators
+FIELD Public ITerrainGenerator ChunkProviderGenerateWorld::m_TerrainGenerator
+FIELD Public HashSetList`1<System.Int64> ChunkProviderGenerateWorld::m_ChunkQueue
+FIELD Public System.Threading.AutoResetEvent ChunkProviderGenerateWorld::m_WaitHandle
+FIELD Public ThreadManager/ThreadInfo ChunkProviderGenerateWorld::threadInfo
+FIELD Public System.Diagnostics.Stopwatch ChunkProviderGenerateWorld::chunkGenerationTimer
+FIELD Public System.Int64 ChunkProviderGenerateWorld::currentGeneratingChunk
+FIELD Public System.Boolean ChunkProviderGenerateWorld::bClientMode
+METHOD [Method:0x56bb] ReuseSlot, Public, HideBySig System.Boolean ChunkProviderGenerateWorld::GenerateSingleChunk(ChunkCluster,System.Int64,System.Boolean)
+  IL_0000: ldarg.0
+  IL_0001: ldarg.2
+  IL_0002: stfld System.Int64 ChunkProviderGenerateWorld::currentGeneratingChunk
+  IL_0007: ldarg.0
+  IL_0008: ldfld System.Diagnostics.Stopwatch ChunkProviderGenerateWorld::chunkGenerationTimer
+  IL_000d: callvirt System.Void System.Diagnostics.Stopwatch::Restart()
+  IL_0012: ldarg.3
+  IL_0013: brtrue.s IL_0028
+  IL_0015: ldarg.1
+  IL_0016: ldarg.2
+  IL_0017: callvirt System.Boolean WorldChunkCache::ContainsChunkSync(System.Int64)
+  IL_001c: brfalse.s IL_0028
+  IL_001e: ldarg.0
+  IL_001f: ldc.i4.0
+  IL_0020: conv.i8
+  IL_0021: stfld System.Int64 ChunkProviderGenerateWorld::currentGeneratingChunk
+  IL_0026: ldc.i4.0
+  IL_0027: ret
+  IL_0028: ldnull
+  IL_0029: stloc.0
+  IL_002a: ldarg.0
+  IL_002b: ldfld RegionFileManager ChunkProviderGenerateWorld::m_RegionFileManager
+  IL_0030: ldarg.2
+  IL_0031: callvirt System.Boolean WorldChunkCache::ContainsChunkSync(System.Int64)
+  IL_0036: brfalse.s IL_0051
+  IL_0038: ldarg.0
+  IL_0039: ldfld RegionFileManager ChunkProviderGenerateWorld::m_RegionFileManager
+  IL_003e: ldarg.2
+  IL_003f: callvirt Chunk WorldChunkCache::GetChunkSync(System.Int64)
+  IL_0044: stloc.0
+  IL_0045: ldarg.0
+  IL_0046: ldfld RegionFileManager ChunkProviderGenerateWorld::m_RegionFileManager
+  IL_004b: ldarg.2
+  IL_004c: callvirt System.Void WorldChunkCache::RemoveChunkSync(System.Int64)
+  IL_0051: ldarg.3
+  IL_0052: brfalse.s IL_006b
+  IL_0054: ldarg.1
+  IL_0055: ldarg.2
+  IL_0056: callvirt Chunk WorldChunkCache::GetChunkSync(System.Int64)
+  IL_005b: stloc.0
+  IL_005c: ldloc.0
+  IL_005d: brfalse.s IL_006b
+  IL_005f: ldloc.0
+  IL_0060: callvirt System.Void Chunk::RemoveBlockEntityTransforms()
+  IL_0065: ldloc.0
+  IL_0066: callvirt System.Void Chunk::Reset()
+  IL_006b: ldarg.3
+  IL_006c: brtrue.s IL_0074
+  IL_006e: ldloc.0
+  IL_006f: brtrue IL_0129
+  IL_0074: ldarg.2
+  IL_0075: call System.Int32 WorldChunkCache::extractX(System.Int64)
+  IL_007a: stloc.2
+  IL_007b: ldarg.2
+  IL_007c: call System.Int32 WorldChunkCache::extractZ(System.Int64)
+  IL_0081: stloc.3
+  IL_0082: ldloc.0
+  IL_0083: brtrue.s IL_0091
+  IL_0085: ldsfld MemoryPooledObject`1<Chunk> MemoryPools::PoolChunks
+  IL_008a: ldc.i4.1
+  IL_008b: callvirt T MemoryPooledObject`1<Chunk>::AllocSync(System.Boolean)
+  IL_0090: stloc.0
+  IL_0091: ldloc.0
+  IL_0092: brfalse IL_0129
+  IL_0097: ldloc.0
+  IL_0098: ldloc.2
+  IL_0099: callvirt System.Void Chunk::set_X(System.Int32)
+  IL_009e: ldloc.0
+  IL_009f: ldloc.3
+  IL_00a0: callvirt System.Void Chunk::set_Z(System.Int32)
+  IL_00a5: ldloc.2
+  IL_00a6: ldloc.3
+  IL_00a7: ldarg.0
+  IL_00a8: ldfld World ChunkProviderGenerateWorld::world
+  IL_00ad: ldfld System.Int32 World::Seed
+  IL_00b2: call GameRandom Utils::RandomFromSeedOnPos(System.Int32,System.Int32,System.Int32)
+  IL_00b7: stloc.s V_4
+  IL_00b9: ldarg.0
+  IL_00ba: ldarg.0
+  IL_00bb: ldfld World ChunkProviderGenerateWorld::world
+  IL_00c0: ldloc.0
+  IL_00c1: ldloc.s V_4
+  IL_00c3: callvirt System.Void ChunkProviderGenerateWorld::generateTerrain(World,Chunk,GameRandom)
+  IL_00c8: call GameRandomManager GameRandomManager::get_Instance()
+  IL_00cd: ldloc.s V_4
+  IL_00cf: callvirt System.Void GameRandomManager::FreeGameRandom(GameRandom)
+  IL_00d4: ldarg.0
+  IL_00d5: ldfld System.Boolean ChunkProviderAbstract::bDecorationsEnabled
+  IL_00da: brtrue.s IL_00f5
+  IL_00dc: ldloc.0
+  IL_00dd: ldc.i4.0
+  IL_00de: volatile.
+  IL_00e0: stfld System.Boolean modreq(System.Runtime.CompilerServices.IsVolatile) Chunk::NeedsDecoration
+  IL_00e5: ldloc.0
+  IL_00e6: ldc.i4.0
+  IL_00e7: volatile.
+  IL_00e9: stfld System.Boolean modreq(System.Runtime.CompilerServices.IsVolatile) Chunk::NeedsLightCalculation
+  IL_00ee: ldloc.0
+  IL_00ef: ldc.i4.1
+  IL_00f0: callvirt System.Void Chunk::set_NeedsRegeneration(System.Boolean)
+  IL_00f5: ldarg.0
+  IL_00f6: ldfld System.Boolean ChunkProviderAbstract::bDecorationsEnabled
+  IL_00fb: brfalse.s IL_0129
+  IL_00fd: ldloc.0
+  IL_00fe: ldc.i4.1
+  IL_00ff: volatile.
+  IL_0101: stfld System.Boolean modreq(System.Runtime.CompilerServices.IsVolatile) Chunk::NeedsDecoration
+  IL_0106: ldloc.0
+  IL_0107: ldc.i4.1
+  IL_0108: volatile.
+  IL_010a: stfld System.Boolean modreq(System.Runtime.CompilerServices.IsVolatile) Chunk::NeedsLightCalculation
+  IL_010f: ldarg.0
+  IL_0110: callvirt DynamicPrefabDecorator ChunkProviderAbstract::GetDynamicPrefabDecorator()
+  IL_0115: brfalse.s IL_0129
+  IL_0117: ldarg.0
+  IL_0118: callvirt DynamicPrefabDecorator ChunkProviderAbstract::GetDynamicPrefabDecorator()
+  IL_011d: ldarg.0
+  IL_011e: ldfld World ChunkProviderGenerateWorld::world
+  IL_0123: ldloc.0
+  IL_0124: callvirt System.Void DynamicPrefabDecorator::DecorateChunk(World,Chunk)
+  IL_0129: ldc.i4.0
+  IL_012a: stloc.1
+  IL_012b: ldloc.0
+  IL_012c: brfalse.s IL_0197
+  IL_012e: ldarg.3
+  IL_012f: brtrue.s IL_013c
+  IL_0131: ldarg.1
+  IL_0132: ldloc.0
+  IL_0133: ldc.i4.0
+  IL_0134: callvirt System.Boolean WorldChunkCache::AddChunkSync(Chunk,System.Boolean)
+  IL_0139: stloc.1
+  IL_013a: br.s IL_0166
+  IL_013c: ldarg.1
+  IL_013d: callvirt System.Threading.ReaderWriterLockSlim WorldChunkCache::GetSyncRoot()
+  IL_0142: dup
+  IL_0143: callvirt System.Void System.Threading.ReaderWriterLockSlim::EnterUpgradeableReadLock()
+  IL_0148: ldarg.1
+  IL_0149: ldarg.2
+  IL_014a: callvirt System.Boolean WorldChunkCache::ContainsChunkSync(System.Int64)
+  IL_014f: brfalse.s IL_0158
+  IL_0151: ldarg.1
+  IL_0152: ldarg.2
+  IL_0153: callvirt System.Void WorldChunkCache::RemoveChunkSync(System.Int64)
+  IL_0158: ldarg.1
+  IL_0159: ldloc.0
+  IL_015a: ldc.i4.0
+  IL_015b: callvirt System.Boolean WorldChunkCache::AddChunkSync(Chunk,System.Boolean)
+  IL_0160: stloc.1
+  IL_0161: callvirt System.Void System.Threading.ReaderWriterLockSlim::ExitUpgradeableReadLock()
+  IL_0166: ldloc.1
+  IL_0167: brfalse.s IL_018c
+  IL_0169: ldloc.0
+  IL_016a: volatile.
+  IL_016c: ldfld System.Boolean modreq(System.Runtime.CompilerServices.IsVolatile) Chunk::NeedsDecoration
+  IL_0171: brtrue.s IL_0179
+  IL_0173: ldloc.0
+  IL_0174: call System.Void ChunkProviderGenerateWorld::OnChunkSyncedAndDecorated(Chunk)
+  IL_0179: ldarg.0
+  IL_017a: ldloc.0
+  IL_017b: call System.Void ChunkProviderGenerateWorld::updateDecorationsWherePossible(Chunk)
+  IL_0180: ldarg.3
+  IL_0181: brfalse.s IL_0197
+  IL_0183: ldloc.0
+  IL_0184: ldc.i4.1
+  IL_0185: stfld System.Boolean Chunk::isModified
+  IL_018a: br.s IL_0197
+  IL_018c: ldsfld MemoryPooledObject`1<Chunk> MemoryPools::PoolChunks
+  IL_0191: ldloc.0
+  IL_0192: callvirt System.Void MemoryPooledObject`1<Chunk>::FreeSync(T)
+  IL_0197: ldloc.1
+  IL_0198: ret
+METHOD [Method:0x56bd] ReuseSlot, Public, HideBySig System.Int32 ChunkProviderGenerateWorld::GenerateChunksThread(ThreadManager/ThreadInfo)
+  IL_0000: ldarg.1
+  IL_0001: callvirt System.Boolean ThreadManager/ThreadInfo::TerminationRequested()
+  IL_0006: brtrue.s IL_0058
+  IL_0008: ldarg.0
+  IL_0009: ldfld RegionFileManager ChunkProviderGenerateWorld::m_RegionFileManager
+  IL_000e: brtrue.s IL_0013
+  IL_0010: ldc.i4.s 15
+  IL_0012: ret
+  IL_0013: ldarg.0
+  IL_0014: ldfld World ChunkProviderGenerateWorld::world
+  IL_0019: callvirt System.Int64 World::GetNextChunkToProvide()
+  IL_001e: stloc.0
+  IL_001f: ldloc.0
+  IL_0020: ldc.i8 9223372036854775807
+  IL_0029: bne.un.s IL_0040
+  IL_002b: call System.Int64 DynamicMeshThread::GetNextChunkToLoad()
+  IL_0030: stloc.0
+  IL_0031: ldloc.0
+  IL_0032: ldc.i8 9223372036854775807
+  IL_003b: bne.un.s IL_0040
+  IL_003d: ldc.i4.s 15
+  IL_003f: ret
+  IL_0040: ldarg.0
+  IL_0041: ldfld World ChunkProviderGenerateWorld::world
+  IL_0046: ldfld ChunkCluster WorldBase::ChunkCache
+  IL_004b: stloc.1
+  IL_004c: ldarg.0
+  IL_004d: ldloc.1
+  IL_004e: ldloc.0
+  IL_004f: ldc.i4.0
+  IL_0050: call System.Boolean ChunkProviderGenerateWorld::GenerateSingleChunk(ChunkCluster,System.Int64,System.Boolean)
+  IL_0055: pop
+  IL_0056: ldc.i4.0
+  IL_0057: ret
+  IL_0058: ldc.i4.m1
+  IL_0059: ret
+TYPE ChunkProviderGenerateWorldFromRaw : ChunkProviderGenerateWorld
+FIELD Public, Static, Literal, HasDefault System.String ChunkProviderGenerateWorldFromRaw::cRawProcessed = _processed
+FIELD Public, Static, Literal, HasDefault System.String ChunkProviderGenerateWorldFromRaw::cHalf = _half
+FIELD Public, Static, Literal, HasDefault System.Int32 ChunkProviderGenerateWorldFromRaw::cMaxHeight = 255
+FIELD Public System.Int32 ChunkProviderGenerateWorldFromRaw::heightMapWidth
+FIELD Public System.Int32 ChunkProviderGenerateWorldFromRaw::heightMapHeight
+FIELD Public System.Int32 ChunkProviderGenerateWorldFromRaw::heightMapScale
+FIELD Public, Static, Literal, HasDefault System.Single ChunkProviderGenerateWorldFromRaw::hmFac = 0.003891051
+FIELD Public IBackedArray`1<System.UInt16> ChunkProviderGenerateWorldFromRaw::heightData
+FIELD Public WorldDecoratorPOIFromImage ChunkProviderGenerateWorldFromRaw::poiFromImage
+FIELD Public HeightMap ChunkProviderGenerateWorldFromRaw::heightMap
+FIELD Public UnityEngine.Texture2D[] ChunkProviderGenerateWorldFromRaw::splats
+FIELD Public UnityEngine.Texture2D ChunkProviderGenerateWorldFromRaw::procBiomeMask1
+FIELD Public UnityEngine.Texture2D ChunkProviderGenerateWorldFromRaw::procBiomeMask2
+FIELD Public System.Collections.Generic.Dictionary`2<System.String,ChunkProviderGenerateWorldFromRaw/Bluff> ChunkProviderGenerateWorldFromRaw::bluffs
+FIELD Public System.Boolean ChunkProviderGenerateWorldFromRaw::bFixedWaterLevel
+FIELD Public, InitOnly System.Collections.Generic.Dictionary`2<System.String,System.UInt32> ChunkProviderGenerateWorldFromRaw::worldFileCrcs
+FIELD Public System.Int64 ChunkProviderGenerateWorldFromRaw::<worldFileTotalSize>k__BackingField
+FIELD Public, Static, InitOnly System.String[] ChunkProviderGenerateWorldFromRaw::FilesUsedForProcessing
+METHOD [Method:0x56fb] ReuseSlot, Public, Virtual, HideBySig System.Boolean ChunkProviderGenerateWorldFromRaw::GetWorldExtent(Vector3i&,Vector3i&)
+  IL_0000: ldarg.1
+  IL_0001: ldarg.0
+  IL_0002: ldfld System.Int32 ChunkProviderGenerateWorldFromRaw::heightMapWidth
+  IL_0007: neg
+  IL_0008: ldarg.0
+  IL_0009: ldfld System.Int32 ChunkProviderGenerateWorldFromRaw::heightMapScale
+  IL_000e: mul
+  IL_000f: ldc.i4.2
+  IL_0010: div
+  IL_0011: ldc.i4.0
+  IL_0012: ldarg.0
+  IL_0013: ldfld System.Int32 ChunkProviderGenerateWorldFromRaw::heightMapHeight
+  IL_0018: neg
+  IL_0019: ldarg.0
+  IL_001a: ldfld System.Int32 ChunkProviderGenerateWorldFromRaw::heightMapScale
+  IL_001f: mul
+  IL_0020: ldc.i4.2
+  IL_0021: div
+  IL_0022: newobj System.Void Vector3i::.ctor(System.Int32,System.Int32,System.Int32)
+  IL_0027: stobj Vector3i
+  IL_002c: ldarg.2
+  IL_002d: ldarg.0
+  IL_002e: ldfld System.Int32 ChunkProviderGenerateWorldFromRaw::heightMapWidth
+  IL_0033: ldarg.0
+  IL_0034: ldfld System.Int32 ChunkProviderGenerateWorldFromRaw::heightMapScale
+  IL_0039: mul
+  IL_003a: ldc.i4.2
+  IL_003b: div
+  IL_003c: ldc.i4 255
+  IL_0041: ldarg.0
+  IL_0042: ldfld System.Int32 ChunkProviderGenerateWorldFromRaw::heightMapHeight
+  IL_0047: ldarg.0
+  IL_0048: ldfld System.Int32 ChunkProviderGenerateWorldFromRaw::heightMapScale
+  IL_004d: mul
+  IL_004e: ldc.i4.2
+  IL_004f: div
+  IL_0050: newobj System.Void Vector3i::.ctor(System.Int32,System.Int32,System.Int32)
+  IL_0055: stobj Vector3i
+  IL_005a: ldc.i4.1
+  IL_005b: ret
+METHOD [Method:0x56fc] ReuseSlot, Public, Virtual, HideBySig Vector2i ChunkProviderGenerateWorldFromRaw::GetWorldSize()
+  IL_0000: ldarg.0
+  IL_0001: ldfld System.Int32 ChunkProviderGenerateWorldFromRaw::heightMapWidth
+  IL_0006: ldarg.0
+  IL_0007: ldfld System.Int32 ChunkProviderGenerateWorldFromRaw::heightMapScale
+  IL_000c: mul
+  IL_000d: ldarg.0
+  IL_000e: ldfld System.Int32 ChunkProviderGenerateWorldFromRaw::heightMapHeight
+  IL_0013: ldarg.0
+  IL_0014: ldfld System.Int32 ChunkProviderGenerateWorldFromRaw::heightMapScale
+  IL_0019: mul
+  IL_001a: newobj System.Void Vector2i::.ctor(System.Int32,System.Int32)
+  IL_001f: ret
+TYPE RegionFileAccessMultipleChunks : RegionFileAccessAbstract
+FIELD Public System.Collections.Generic.Dictionary`2<System.String,RegionFileAccessMultipleChunks/Region> RegionFileAccessMultipleChunks::regionTable
+FIELD Public System.Collections.Generic.HashSet`1<RegionFile> RegionFileAccessMultipleChunks::regionsWithRemovedChunks
+FIELD Public ChunkMemoryStreamWriter RegionFileAccessMultipleChunks::writeStream
+FIELD Public ChunkMemoryStreamReader RegionFileAccessMultipleChunks::readStream
+FIELD Public, Static, InitOnly Unity.Profiling.ProfilerMarker RegionFileAccessMultipleChunks::s_OptimizeLayoutsMarker
+METHOD [Method:0x597e] ReuseSlot, Public, Virtual, HideBySig, VtableLayoutMask, Abstract System.Void RegionFileAccessMultipleChunks::GetRegionCoords(System.Int32,System.Int32,System.Int32&,System.Int32&)
+TYPE RegionFileAccessSectorBased : RegionFileAccessMultipleChunks
+METHOD [Method:0x5995] ReuseSlot, Public, Virtual, HideBySig System.Void RegionFileAccessSectorBased::GetRegionCoords(System.Int32,System.Int32,System.Int32&,System.Int32&)
+  IL_0000: ldarg.3
+  IL_0001: ldarg.1
+  IL_0002: conv.r8
+  IL_0003: ldc.r8 32
+  IL_000c: div
+  IL_000d: call System.Double System.Math::Floor(System.Double)
+  IL_0012: conv.i4
+  IL_0013: stind.i4
+  IL_0014: ldarg.s _regionZ
+  IL_0016: ldarg.2
+  IL_0017: conv.r8
+  IL_0018: ldc.r8 32
+  IL_0021: div
+  IL_0022: call System.Double System.Math::Floor(System.Double)
+  IL_0027: conv.i4
+  IL_0028: stind.i4
+  IL_0029: ret
+TYPE RegionFileSectorBased : RegionFile
+FIELD Public, Static, Literal, HasDefault System.Int32 RegionFileSectorBased::CURRENT_VERSION = 1
+FIELD Public, Static, InitOnly System.Byte[] RegionFileSectorBased::FileHeaderMagicBytes
+FIELD Public, Static, Literal, HasDefault System.Int32 RegionFileSectorBased::FileHeaderMagicBytesLength = 3
+FIELD Public, Static, Literal, HasDefault System.Int32 RegionFileSectorBased::ChunksPerRegionPerDimension = 32
+FIELD Public, Static, Literal, HasDefault System.Int32 RegionFileSectorBased::ChunksPerRegion = 1024
+FIELD Public, Static, Literal, HasDefault System.Int32 RegionFileSectorBased::SECTOR_SIZE = 4096
+FIELD Public, InitOnly System.Byte[] RegionFileSectorBased::regionLocationHeader
+FIELD Public, InitOnly System.Byte[] RegionFileSectorBased::regionTimestampHeader
+FIELD Public, InitOnly System.Int32 RegionFileSectorBased::Version
+TYPE World : WorldBase
+FIELD Public, Static, Literal, HasDefault System.Int32 World::cCollisionBlocks = 5
+FIELD Private World/OnEntityLoadedDelegate World::EntityLoadedDelegates
+FIELD Private World/OnEntityUnloadedDelegate World::EntityUnloadedDelegates
+FIELD Public System.UInt64 World::worldTime
+FIELD Public System.Int32 World::DawnHour
+FIELD Public System.Int32 World::DuskHour
+FIELD Public System.Single World::Gravity
+FIELD Public DictionaryList`2<System.Int32,Entity> World::Entities
+FIELD Public DictionaryList`2<System.Int32,EntityPlayer> World::Players
+FIELD Public System.Collections.Generic.List`1<EntityAlive> World::EntityAlives
+FIELD Public EntityAsyncManager World::entityAsyncManager
+FIELD Public NetEntityDistribution World::entityDistributer
+FIELD Public NetEntityPackageQueue World::netEntityPackageQueue
+FIELD Public AIDirector World::aiDirector
+FIELD Public Audio.Manager World::audioManager
+FIELD Public DynamicMusic.Conductor World::dmsConductor
+FIELD Public IGameManager World::gameManager
+FIELD Public System.Int32 World::Seed
+FIELD Public WorldBiomes World::Biomes
+FIELD Public SpawnManagerBiomes World::biomeSpawnManager
+FIELD Public BiomeIntensity World::LocalPlayerBiomeIntensityStandingOn
+FIELD Public WorldCreationData World::wcd
+FIELD Public WorldState World::worldState
+FIELD Public ChunkManager World::m_ChunkManager
+FIELD Public SharedChunkObserverCache World::m_SharedChunkObserverCache
+FIELD Public, InitOnly PrefabCache World::m_PrefabCache
+FIELD Public EventPrefabsClient World::m_EventPrefabsClient
+FIELD Public WorldEnvironment World::m_WorldEnvironment
+FIELD Public BiomeAtmosphereEffects World::BiomeAtmosphereEffects
+FIELD Public FlatAreaManager World::FlatAreaManager
+FIELD Public, Static System.Boolean World::IsSplatMapAvailable
+FIELD Public System.Collections.Generic.List`1<SSpawnedEntity> World::Last4Spawned
+FIELD Public System.Int32 World::playerEntityUpdateCount
+FIELD Public System.Int32 World::clientLastEntityId
+FIELD Public UnityEngine.Transform World::EntitiesTransform
+FIELD Public GameRandom World::rand
+FIELD Public System.Boolean World::isUnityTerrainConfigured
+FIELD Public System.Collections.Generic.List`1<EntityPlayerLocal> World::m_LocalPlayerEntities
+FIELD Public EntityPlayerLocal World::m_LocalPlayerEntity
+FIELD Public System.Collections.Generic.List`1<Entity> World::entitiesWithinAABBExcludingEntity
+FIELD Public System.Collections.Generic.List`1<EntityAlive> World::livingEntitiesWithinAABBExcludingEntity
+FIELD Public MapObjectManager World::objectsOnMap
+FIELD Public SpawnManagerDynamic World::dynamicSpawnManager
+FIELD Public WorldBlockTicker World::worldBlockTicker
+FIELD Public, Static, Literal, HasDefault System.Int32 World::SleeperVolumeWorldStateSaveVersion = 1
+FIELD Public System.Int32 World::nextSleeperVolumeId
+FIELD Public System.Collections.Generic.Dictionary`2<System.Int32,SleeperVolume> World::sleeperVolumes
+FIELD Public System.Collections.Generic.Dictionary`2<VolumeKey,System.Int32> World::sleeperVolumeMap
+FIELD Public, Static, Literal, HasDefault System.Int32 World::TriggerVolumeWorldStateSaveVersion = 1
+FIELD Public System.Int32 World::nextTriggerVolumeId
+FIELD Public System.Collections.Generic.Dictionary`2<System.Int32,TriggerVolume> World::triggerVolumes
+FIELD Public System.Collections.Generic.Dictionary`2<VolumeKey,System.Int32> World::triggerVolumeMap
+FIELD Public, Static, Literal, HasDefault System.Int32 World::WallVolumeWorldStateSaveVersion = 1
+FIELD Public System.Int32 World::nextWallVolumeId
+FIELD Public System.Collections.Generic.Dictionary`2<System.Int32,WallVolume> World::wallVolumes
+FIELD Public System.Collections.Generic.Dictionary`2<VolumeKey,System.Int32> World::wallVolumeMap
+FIELD Public System.Collections.Generic.Dictionary`2<Vector3i,System.Object> World::blockData
+FIELD Public System.Collections.Generic.List`1<System.Int64> World::newlyLoadedChunksThisUpdate
+FIELD Public System.Collections.Generic.Dictionary`2<System.Int64,System.UInt64> World::areaMasterChunksToLock
+FIELD Public TriggerManager World::triggerManager
+FIELD Public, Static System.Boolean World::BiomeProgressionEnabled
+FIELD Public, Static System.Boolean World::TemperatureSurvival
+FIELD Public, Static System.Boolean World::MapEnabled
+FIELD Public, Static System.Int32 World::BloodMoonWarningHour
+FIELD Public, Static System.Single World::StormFrequency
+FIELD Public, Static System.Int32[][] World::supportOrder
+FIELD Public, Static System.Int32[] World::supportOffsets
+FIELD Public MicroStopwatch World::msUnculling
+FIELD Public HashSetList`1<Chunk> World::chunksToUncull
+FIELD Public HashSetList`1<Chunk> World::chunksToRegenerate
+FIELD Public World/ClipBlock[] World::_clipBlocks
+FIELD Public UnityEngine.Bounds[] World::_clipBounds
+FIELD Public, Static, Literal, HasDefault System.Int32 World::cCollCacheSize = 50
+FIELD Public BlockValue[0...,0...,0...] World::collBlockCache
+FIELD Public System.SByte[0...,0...,0...] World::collDensityCache
+FIELD Public System.Int32 World::tickEntityFrameCount
+FIELD Public System.Single World::tickEntityFrameCountAverage
+FIELD Public System.Collections.Generic.List`1<Entity> World::tickEntityList
+FIELD Public System.Single World::tickEntityPartialTicks
+FIELD Public System.Int32 World::tickEntityIndex
+FIELD Public System.Int32 World::tickEntitySliceCount
+FIELD Public System.Collections.Generic.Queue`1<Vector3i> World::fallingBlocks
+FIELD Public System.Collections.Generic.HashSet`1<Vector3i> World::fallingBlockSet
+FIELD Public System.Collections.Generic.Queue`1<System.Collections.Generic.List`1<Vector3i>> World::fallingGroups
+FIELD Public System.Collections.Generic.HashSet`1<Vector3i> World::groupedBlocks
+FIELD Public System.Collections.Generic.HashSet`1<Vector3i> World::processedBlocks
+FIELD Public System.Collections.Generic.List`1<Vector3i> World::resetTempPositions
+FIELD Public System.Collections.Generic.List`1<System.Collections.Generic.List`1<Vector3i>> World::resetTempGroups
+FIELD Public System.Collections.Generic.List`1<Chunk> World::m_lpChunkList
+FIELD Public, Static, Literal, HasDefault System.Int32 World::cWorldNavExtent = 2900
+FIELD Public, Static, Literal, HasDefault System.Int32 World::cWorldRWGBorder = 90
+FIELD Public, Static, Literal, HasDefault System.Single World::cEdgeHard = 50
+FIELD Public, Static, Literal, HasDefault System.Single World::cEdgeSoft = 80
+FIELD Public, Static, Literal, HasDefault System.Int32 World::cEdgeMinWorldSize = 1024
+FIELD Public, Static System.Collections.Generic.List`1<TraderArea> World::traderAreas
+FIELD Public, Static TraderAreaStates World::SandboxUseTraderArea
+FIELD Public, Static, Literal, HasDefault System.Int32 World::cTraderPlacingProtection = 2
+FIELD Public System.Boolean World::isEventBloodMoon
+FIELD Public System.UInt64 World::eventWorldTime
+FIELD Public System.Int32 World::WorldDay
+FIELD Public System.Int32 World::WorldHour
+FIELD Public System.Collections.Generic.HashSet`1<BlockValueRef> World::pendingUpgradeDowngradeBlocks
+METHOD [Method:0x5c9f] ReuseSlot, Public, HideBySig System.Boolean World::GetWorldExtent(Vector3i&,Vector3i&)
+  IL_0000: ldarg.0
+  IL_0001: ldfld ChunkCluster WorldBase::ChunkCache
+  IL_0006: ldfld IChunkProvider ChunkCluster::ChunkProvider
+  IL_000b: ldarg.1
+  IL_000c: ldarg.2
+  IL_000d: callvirt System.Boolean IChunkProvider::GetWorldExtent(Vector3i&,Vector3i&)
+  IL_0012: ret
+METHOD [Method:0x5cae] ReuseSlot, Public, HideBySig System.Boolean World::IsPositionInBounds(UnityEngine.Vector3)
+  IL_0000: ldarg.0
+  IL_0001: ldloca.s V_0
+  IL_0003: ldloca.s V_1
+  IL_0005: call System.Boolean World::GetWorldExtent(Vector3i&,Vector3i&)
+  IL_000a: pop
+  IL_000b: ldc.i4.s 33
+  IL_000d: call System.String GamePrefs::GetString(EnumGamePrefs)
+  IL_0012: ldstr "Navezgane"
+  IL_0017: call System.Boolean System.String::op_Equality(System.String,System.String)
+  IL_001c: brfalse.s IL_004e
+  IL_001e: ldloca.s V_0
+  IL_0020: ldc.i4 -2900
+  IL_0025: ldloc.0
+  IL_0026: ldfld System.Int32 Vector3i::y
+  IL_002b: ldc.i4 -2900
+  IL_0030: call System.Void Vector3i::.ctor(System.Int32,System.Int32,System.Int32)
+  IL_0035: ldloca.s V_1
+  IL_0037: ldc.i4 2900
+  IL_003c: ldloc.1
+  IL_003d: ldfld System.Int32 Vector3i::y
+  IL_0042: ldc.i4 2900
+  IL_0047: call System.Void Vector3i::.ctor(System.Int32,System.Int32,System.Int32)
+  IL_004c: br.s IL_0093
+  IL_004e: call System.Boolean GameUtils::IsPlaytesting()
+  IL_0053: brtrue.s IL_0093
+  IL_0055: ldloca.s V_0
+  IL_0057: ldloc.0
+  IL_0058: ldfld System.Int32 Vector3i::x
+  IL_005d: ldc.i4.s 90
+  IL_005f: add
+  IL_0060: ldloc.0
+  IL_0061: ldfld System.Int32 Vector3i::y
+  IL_0066: ldloc.0
+  IL_0067: ldfld System.Int32 Vector3i::z
+  IL_006c: ldc.i4.s 90
+  IL_006e: add
+  IL_006f: call System.Void Vector3i::.ctor(System.Int32,System.Int32,System.Int32)
+  IL_0074: ldloca.s V_1
+  IL_0076: ldloc.1
+  IL_0077: ldfld System.Int32 Vector3i::x
+  IL_007c: ldc.i4.s 90
+  IL_007e: sub
+  IL_007f: ldloc.1
+  IL_0080: ldfld System.Int32 Vector3i::y
+  IL_0085: ldloc.1
+  IL_0086: ldfld System.Int32 Vector3i::z
+  IL_008b: ldc.i4.s 90
+  IL_008d: sub
+  IL_008e: call System.Void Vector3i::.ctor(System.Int32,System.Int32,System.Int32)
+  IL_0093: ldloc.0
+  IL_0094: call UnityEngine.Vector3Int Vector3i::op_Implicit(Vector3i)
+  IL_0099: stloc.2
+  IL_009a: ldloc.1
+  IL_009b: call UnityEngine.Vector3Int Vector3i::op_Implicit(Vector3i)
+  IL_00a0: stloc.3
+  IL_00a1: ldloca.s V_4
+  IL_00a3: ldloc.2
+  IL_00a4: ldloc.3
+  IL_00a5: ldloc.2
+  IL_00a6: call UnityEngine.Vector3Int UnityEngine.Vector3Int::op_Subtraction(UnityEngine.Vector3Int,UnityEngine.Vector3Int)
+  IL_00ab: call System.Void UnityEngine.BoundsInt::.ctor(UnityEngine.Vector3Int,UnityEngine.Vector3Int)
+  IL_00b0: ldloca.s V_4
+  IL_00b2: ldarg.1
+  IL_00b3: call UnityEngine.Vector3Int UnityEngine.Vector3Int::RoundToInt(UnityEngine.Vector3)
+  IL_00b8: call System.Boolean UnityEngine.BoundsInt::Contains(UnityEngine.Vector3Int)
+  IL_00bd: ret
+METHOD [Method:0x5caf] ReuseSlot, Public, HideBySig System.Single World::InBoundsForPlayersPercent(UnityEngine.Vector3)
+  IL_0000: ldarg.0
+  IL_0001: ldloca.s V_0
+  IL_0003: ldloca.s V_1
+  IL_0005: call System.Boolean World::GetWorldExtent(Vector3i&,Vector3i&)
+  IL_000a: pop
+  IL_000b: ldloc.1
+  IL_000c: ldfld System.Int32 Vector3i::x
+  IL_0011: ldloc.0
+  IL_0012: ldfld System.Int32 Vector3i::x
+  IL_0017: sub
+  IL_0018: ldc.i4 1024
+  IL_001d: bge.s IL_0025
+  IL_001f: ldc.r4 1
+  IL_0024: ret
+  IL_0025: ldloca.s V_2
+  IL_0027: ldloc.0
+  IL_0028: ldfld System.Int32 Vector3i::x
+  IL_002d: ldloc.1
+  IL_002e: ldfld System.Int32 Vector3i::x
+  IL_0033: add
+  IL_0034: conv.r4
+  IL_0035: ldc.r4 0.5
+  IL_003a: mul
+  IL_003b: stfld System.Single UnityEngine.Vector2::x
+  IL_0040: ldloca.s V_2
+  IL_0042: ldloc.0
+  IL_0043: ldfld System.Int32 Vector3i::z
+  IL_0048: ldloc.1
+  IL_0049: ldfld System.Int32 Vector3i::z
+  IL_004e: add
+  IL_004f: conv.r4
+  IL_0050: ldc.r4 0.5
+  IL_0055: mul
+  IL_0056: stfld System.Single UnityEngine.Vector2::y
+  IL_005b: ldarg.1
+  IL_005c: ldfld System.Single UnityEngine.Vector3::x
+  IL_0061: ldloc.2
+  IL_0062: ldfld System.Single UnityEngine.Vector2::x
+  IL_0067: bge.un.s IL_0086
+  IL_0069: ldarg.1
+  IL_006a: ldfld System.Single UnityEngine.Vector3::x
+  IL_006f: ldloc.0
+  IL_0070: ldfld System.Int32 Vector3i::x
+  IL_0075: conv.r4
+  IL_0076: ldc.r4 50
+  IL_007b: add
+  IL_007c: sub
+  IL_007d: ldc.r4 80
+  IL_0082: div
+  IL_0083: stloc.3
+  IL_0084: br.s IL_00a1
+  IL_0086: ldloc.1
+  IL_0087: ldfld System.Int32 Vector3i::x
+  IL_008c: conv.r4
+  IL_008d: ldc.r4 50
+  IL_0092: sub
+  IL_0093: ldarg.1
+  IL_0094: ldfld System.Single UnityEngine.Vector3::x
+  IL_0099: sub
+  IL_009a: ldc.r4 80
+  IL_009f: div
+  IL_00a0: stloc.3
+  IL_00a1: ldloc.3
+  IL_00a2: call System.Single Utils::FastClamp01(System.Single)
+  IL_00a7: stloc.3
+  IL_00a8: ldarg.1
+  IL_00a9: ldfld System.Single UnityEngine.Vector3::z
+  IL_00ae: ldloc.2
+  IL_00af: ldfld System.Single UnityEngine.Vector2::y
+  IL_00b4: bge.un.s IL_00d4
+  IL_00b6: ldarg.1
+  IL_00b7: ldfld System.Single UnityEngine.Vector3::z
+  IL_00bc: ldloc.0
+  IL_00bd: ldfld System.Int32 Vector3i::z
+  IL_00c2: conv.r4
+  IL_00c3: ldc.r4 50
+  IL_00c8: add
+  IL_00c9: sub
+  IL_00ca: ldc.r4 80
+  IL_00cf: div
+  IL_00d0: stloc.s V_4
+  IL_00d2: br.s IL_00f0
+  IL_00d4: ldloc.1
+  IL_00d5: ldfld System.Int32 Vector3i::z
+  IL_00da: conv.r4
+  IL_00db: ldc.r4 50
+  IL_00e0: sub
+  IL_00e1: ldarg.1
+  IL_00e2: ldfld System.Single UnityEngine.Vector3::z
+  IL_00e7: sub
+  IL_00e8: ldc.r4 80
+  IL_00ed: div
+  IL_00ee: stloc.s V_4
+  IL_00f0: ldloc.s V_4
+  IL_00f2: call System.Single Utils::FastClamp01(System.Single)
+  IL_00f7: stloc.s V_4
+  IL_00f9: ldloc.3
+  IL_00fa: ldloc.s V_4
+  IL_00fc: call System.Single Utils::FastMin(System.Single,System.Single)
+  IL_0101: ret
+TYPE WorldChunkCache : System.Object
+FIELD Public, Static, Literal, HasDefault System.Int64 WorldChunkCache::InvalidChunk = 9223372036854775807
+FIELD Public Vector2i WorldChunkCache::ChunkMinPos
+FIELD Public Vector2i WorldChunkCache::ChunkMaxPos
+FIELD Public DictionaryLinkedList`2<System.Int64,Chunk> WorldChunkCache::chunks
+FIELD Public System.Collections.Generic.List`1<IChunkCallback> WorldChunkCache::chunkCallbacks
+FIELD Public System.Collections.Generic.HashSetLong WorldChunkCache::chunkKeys
+FIELD Public System.Boolean modreq(System.Runtime.CompilerServices.IsVolatile) WorldChunkCache::isChunkKeysDirty
+FIELD Public System.Collections.Generic.HashSetLong WorldChunkCache::chunkKeysCopy
+FIELD Public System.Boolean modreq(System.Runtime.CompilerServices.IsVolatile) WorldChunkCache::isChunkArrayDirty
+FIELD Public System.Collections.Generic.List`1<Chunk> WorldChunkCache::chunkArrayCopy
+FIELD Public, InitOnly System.Threading.ReaderWriterLockSlim WorldChunkCache::sync
+METHOD [Method:0x5dd4] ReuseSlot, Public, Static, HideBySig System.Int64 WorldChunkCache::MakeChunkKey(System.Int32,System.Int32)
+  IL_0000: ldarg.1
+  IL_0001: conv.i8
+  IL_0002: ldc.i4 16777215
+  IL_0007: conv.i8
+  IL_0008: and
+  IL_0009: ldc.i4.s 24
+  IL_000b: shl
+  IL_000c: ldarg.0
+  IL_000d: conv.i8
+  IL_000e: ldc.i4 16777215
+  IL_0013: conv.i8
+  IL_0014: and
+  IL_0015: or
+  IL_0016: ret
+METHOD [Method:0x5dd5] ReuseSlot, Public, Static, HideBySig System.Int32 WorldChunkCache::extractX(System.Int64)
+  IL_0000: ldarg.0
+  IL_0001: ldc.i4.8
+  IL_0002: shl
+  IL_0003: conv.i4
+  IL_0004: ldc.i4.8
+  IL_0005: shr
+  IL_0006: ret
+METHOD [Method:0x5dd6] ReuseSlot, Public, Static, HideBySig System.Int32 WorldChunkCache::extractZ(System.Int64)
+  IL_0000: ldarg.0
+  IL_0001: ldc.i4.s 16
+  IL_0003: shr
+  IL_0004: conv.i4
+  IL_0005: ldc.i4.8
+  IL_0006: shr
+  IL_0007: ret
+METHOD [Method:0x5de9] ReuseSlot, Public, HideBySig System.Collections.Generic.LinkedList`1<Chunk> WorldChunkCache::GetChunkArray()
+  IL_0000: ldarg.0
+  IL_0001: ldfld DictionaryLinkedList`2<System.Int64,Chunk> WorldChunkCache::chunks
+  IL_0006: ldfld System.Collections.Generic.LinkedList`1<S> DictionaryLinkedList`2<System.Int64,Chunk>::list
+  IL_000b: ret
+METHOD [Method:0x5dec] ReuseSlot, Public, HideBySig System.Threading.ReaderWriterLockSlim WorldChunkCache::GetSyncRoot()
+  IL_0000: ldarg.0
+  IL_0001: ldfld System.Threading.ReaderWriterLockSlim WorldChunkCache::sync
+  IL_0006: ret
+TYPE HeightMap : System.Object
+FIELD Public, InitOnly System.Int32 HeightMap::w
+FIELD Public, InitOnly System.Int32 HeightMap::h
+FIELD Public, InitOnly System.Int32 HeightMap::scaleShift
+FIELD Public, InitOnly System.Int32 HeightMap::scalePixs
+FIELD Public, InitOnly System.Single HeightMap::maxHeight
+FIELD Public IBackedArrayView`1<System.UInt16> HeightMap::data
+METHOD [Method:0x5f84] ReuseSlot, Public, HideBySig System.Single HeightMap::GetAt(System.Int32,System.Int32)
+  IL_0000: ldarg.0
+  IL_0001: ldfld System.Int32 HeightMap::scaleShift
+  IL_0006: brtrue.s IL_0037
+  IL_0008: ldarg.1
+  IL_0009: ldarg.2
+  IL_000a: ldarg.0
+  IL_000b: ldfld System.Int32 HeightMap::w
+  IL_0010: mul
+  IL_0011: add
+  IL_0012: ldarg.0
+  IL_0013: ldfld IBackedArrayView`1<System.UInt16> HeightMap::data
+  IL_0018: callvirt System.Int32 IBackedArrayView`1<System.UInt16>::get_Length()
+  IL_001d: bge.s IL_0037
+  IL_001f: ldarg.0
+  IL_0020: ldfld IBackedArrayView`1<System.UInt16> HeightMap::data
+  IL_0025: ldarg.1
+  IL_0026: ldarg.2
+  IL_0027: ldarg.0
+  IL_0028: ldfld System.Int32 HeightMap::w
+  IL_002d: mul
+  IL_002e: add
+  IL_002f: callvirt T IBackedArrayView`1<System.UInt16>::get_Item(System.Int32)
+  IL_0034: stloc.0
+  IL_0035: br.s IL_0040
+  IL_0037: ldarg.0
+  IL_0038: ldarg.1
+  IL_0039: ldarg.2
+  IL_003a: call System.UInt16 HeightMap::getInterpolatedHeight(System.Int32,System.Int32)
+  IL_003f: stloc.0
+  IL_0040: ldloc.0
+  IL_0041: conv.r4
+  IL_0042: ldarg.0
+  IL_0043: ldfld System.Single HeightMap::maxHeight
+  IL_0048: ldc.r4 65535
+  IL_004d: div
+  IL_004e: mul
+  IL_004f: ret
+METHOD [Method:0x5f85] ReuseSlot, Public, HideBySig System.UInt16 HeightMap::getInterpolatedHeight(System.Int32,System.Int32)
+  IL_0000: ldarg.1
+  IL_0001: ldc.i4.0
+  IL_0002: bge.s IL_001a
+  IL_0004: ldarg.1
+  IL_0005: ldarg.0
+  IL_0006: ldfld System.Int32 HeightMap::scalePixs
+  IL_000b: sub
+  IL_000c: ldc.i4.1
+  IL_000d: add
+  IL_000e: ldarg.0
+  IL_000f: ldfld System.Int32 HeightMap::scaleShift
+  IL_0014: ldc.i4.s 31
+  IL_0016: and
+  IL_0017: shr
+  IL_0018: br.s IL_0025
+  IL_001a: ldarg.1
+  IL_001b: ldarg.0
+  IL_001c: ldfld System.Int32 HeightMap::scaleShift
+  IL_0021: ldc.i4.s 31
+  IL_0023: and
+  IL_0024: shr
+  IL_0025: ldarg.2
+  IL_0026: ldc.i4.0
+  IL_0027: bge.s IL_003f
+  IL_0029: ldarg.2
+  IL_002a: ldarg.0
+  IL_002b: ldfld System.Int32 HeightMap::scalePixs
+  IL_0030: sub
+  IL_0031: ldc.i4.1
+  IL_0032: add
+  IL_0033: ldarg.0
+  IL_0034: ldfld System.Int32 HeightMap::scaleShift
+  IL_0039: ldc.i4.s 31
+  IL_003b: and
+  IL_003c: shr
+  IL_003d: br.s IL_004a
+  IL_003f: ldarg.2
+  IL_0040: ldarg.0
+  IL_0041: ldfld System.Int32 HeightMap::scaleShift
+  IL_0046: ldc.i4.s 31
+  IL_0048: and
+  IL_0049: shr
+  IL_004a: stloc.0
+  IL_004b: dup
+  IL_004c: ldloc.0
+  IL_004d: ldarg.0
+  IL_004e: ldfld System.Int32 HeightMap::w
+  IL_0053: mul
+  IL_0054: add
+  IL_0055: stloc.1
+  IL_0056: ldarg.0
+  IL_0057: ldfld IBackedArrayView`1<System.UInt16> HeightMap::data
+  IL_005c: ldloc.1
+  IL_005d: ldarg.0
+  IL_005e: ldfld System.Int32 HeightMap::w
+  IL_0063: add
+  IL_0064: ldarg.0
+  IL_0065: ldfld IBackedArrayView`1<System.UInt16> HeightMap::data
+  IL_006a: callvirt System.Int32 IBackedArrayView`1<System.UInt16>::get_Length()
+  IL_006f: ldc.i4.1
+  IL_0070: sub
+  IL_0071: and
+  IL_0072: callvirt T IBackedArrayView`1<System.UInt16>::get_Item(System.Int32)
+  IL_0077: stloc.2
+  IL_0078: ldarg.0
+  IL_0079: ldfld IBackedArrayView`1<System.UInt16> HeightMap::data
+  IL_007e: ldloc.1
+  IL_007f: ldarg.0
+  IL_0080: ldfld IBackedArrayView`1<System.UInt16> HeightMap::data
+  IL_0085: callvirt System.Int32 IBackedArrayView`1<System.UInt16>::get_Length()
+  IL_008a: ldc.i4.1
+  IL_008b: sub
+  IL_008c: and
+  IL_008d: callvirt T IBackedArrayView`1<System.UInt16>::get_Item(System.Int32)
+  IL_0092: stloc.3
+  IL_0093: ldarg.0
+  IL_0094: ldfld IBackedArrayView`1<System.UInt16> HeightMap::data
+  IL_0099: ldloc.1
+  IL_009a: ldc.i4.1
+  IL_009b: add
+  IL_009c: ldarg.0
+  IL_009d: ldfld IBackedArrayView`1<System.UInt16> HeightMap::data
+  IL_00a2: callvirt System.Int32 IBackedArrayView`1<System.UInt16>::get_Length()
+  IL_00a7: ldc.i4.1
+  IL_00a8: sub
+  IL_00a9: and
+  IL_00aa: callvirt T IBackedArrayView`1<System.UInt16>::get_Item(System.Int32)
+  IL_00af: stloc.s V_4
+  IL_00b1: ldarg.0
+  IL_00b2: ldfld IBackedArrayView`1<System.UInt16> HeightMap::data
+  IL_00b7: ldloc.1
+  IL_00b8: ldc.i4.1
+  IL_00b9: add
+  IL_00ba: ldarg.0
+  IL_00bb: ldfld System.Int32 HeightMap::w
+  IL_00c0: add
+  IL_00c1: ldarg.0
+  IL_00c2: ldfld IBackedArrayView`1<System.UInt16> HeightMap::data
+  IL_00c7: callvirt System.Int32 IBackedArrayView`1<System.UInt16>::get_Length()
+  IL_00cc: ldc.i4.1
+  IL_00cd: sub
+  IL_00ce: and
+  IL_00cf: callvirt T IBackedArrayView`1<System.UInt16>::get_Item(System.Int32)
+  IL_00d4: stloc.s V_5
+  IL_00d6: ldarg.0
+  IL_00d7: ldfld System.Int32 HeightMap::scaleShift
+  IL_00dc: ldc.i4.s 31
+  IL_00de: and
+  IL_00df: shl
+  IL_00e0: stloc.s V_6
+  IL_00e2: ldloc.0
+  IL_00e3: ldarg.0
+  IL_00e4: ldfld System.Int32 HeightMap::scaleShift
+  IL_00e9: ldc.i4.s 31
+  IL_00eb: and
+  IL_00ec: shl
+  IL_00ed: stloc.s V_7
+  IL_00ef: ldc.r4 1
+  IL_00f4: ldarg.2
+  IL_00f5: ldloc.s V_7
+  IL_00f7: sub
+  IL_00f8: conv.r4
+  IL_00f9: ldarg.0
+  IL_00fa: ldfld System.Int32 HeightMap::scalePixs
+  IL_00ff: conv.r4
+  IL_0100: div
+  IL_0101: sub
+  IL_0102: stloc.s V_8
+  IL_0104: ldarg.1
+  IL_0105: ldloc.s V_6
+  IL_0107: sub
+  IL_0108: conv.r4
+  IL_0109: ldarg.0
+  IL_010a: ldfld System.Int32 HeightMap::scalePixs
+  IL_010f: conv.r4
+  IL_0110: div
+  IL_0111: stloc.s V_9
+  IL_0113: ldc.r4 1
+  IL_0118: ldloc.s V_8
+  IL_011a: sub
+  IL_011b: ldc.r4 1
+  IL_0120: ldloc.s V_9
+  IL_0122: sub
+  IL_0123: ldloc.2
+  IL_0124: conv.r4
+  IL_0125: mul
+  IL_0126: ldloc.s V_9
+  IL_0128: ldloc.s V_5
+  IL_012a: conv.r4
+  IL_012b: mul
+  IL_012c: add
+  IL_012d: mul
+  IL_012e: ldloc.s V_8
+  IL_0130: ldc.r4 1
+  IL_0135: ldloc.s V_9
+  IL_0137: sub
+  IL_0138: ldloc.3
+  IL_0139: conv.r4
+  IL_013a: mul
+  IL_013b: ldloc.s V_9
+  IL_013d: ldloc.s V_4
+  IL_013f: conv.r4
+  IL_0140: mul
+  IL_0141: add
+  IL_0142: mul
+  IL_0143: add
+  IL_0144: conv.u2
+  IL_0145: ret
+METHOD [Method:0x5f86] ReuseSlot, Public, HideBySig System.Single HeightMap::GetAt(System.Int32)
+  IL_0000: ldarg.0
+  IL_0001: ldfld System.Int32 HeightMap::scaleShift
+  IL_0006: brtrue.s IL_0017
+  IL_0008: ldarg.0
+  IL_0009: ldfld IBackedArrayView`1<System.UInt16> HeightMap::data
+  IL_000e: ldarg.1
+  IL_000f: callvirt T IBackedArrayView`1<System.UInt16>::get_Item(System.Int32)
+  IL_0014: stloc.0
+  IL_0015: br.s IL_0032
+  IL_0017: ldarg.1
+  IL_0018: ldarg.0
+  IL_0019: ldfld System.Int32 HeightMap::w
+  IL_001e: div
+  IL_001f: stloc.1
+  IL_0020: ldarg.1
+  IL_0021: ldarg.0
+  IL_0022: ldfld System.Int32 HeightMap::w
+  IL_0027: rem
+  IL_0028: stloc.2
+  IL_0029: ldarg.0
+  IL_002a: ldloc.2
+  IL_002b: ldloc.1
+  IL_002c: call System.UInt16 HeightMap::getInterpolatedHeight(System.Int32,System.Int32)
+  IL_0031: stloc.0
+  IL_0032: ldloc.0
+  IL_0033: conv.r4
+  IL_0034: ldarg.0
+  IL_0035: ldfld System.Single HeightMap::maxHeight
+  IL_003a: mul
+  IL_003b: ldc.r4 65535
+  IL_0040: div
+  IL_0041: ret
+TYPE Origin : UnityEngine.MonoBehaviour
+FIELD Public, Static, Literal, NotSerialized, HasDefault System.Single Origin::cAutoRepositionDistanceSq = 67600
+FIELD Public, Static Origin Origin::Instance
+FIELD Public, Static System.Action`1<UnityEngine.Vector3> Origin::OriginChanged
+FIELD Public, Static UnityEngine.Vector3 Origin::position
+FIELD Public System.Boolean Origin::isAuto
+FIELD Public UnityEngine.Vector3 Origin::OriginPos
+FIELD Public System.Single Origin::timedMove
+FIELD Public, NotSerialized System.Single Origin::timedMoveTime
+FIELD Public UnityEngine.Vector3 Origin::timedMoveDistance
+FIELD Public, NotSerialized System.Int32 Origin::timedMoveCount
+FIELD Public UnityEngine.Vector3 Origin::MoveOriginTo
+FIELD Public System.Boolean Origin::isMoveOriginNow
+FIELD Public, Static, InitOnly, NotSerialized System.Collections.Generic.List`1<Origin/TransformLevel> Origin::RepositionObjects
+FIELD Public, Static System.Collections.Generic.List`1<UnityEngine.Transform> Origin::particleSystemTs
+FIELD Public, NotSerialized System.Collections.Generic.List`1<UnityEngine.ParticleSystem> Origin::particleSystems
+FIELD Public, NotSerialized Unity.Collections.NativeArray`1<UnityEngine.ParticleSystem/Particle> Origin::particles
+FIELD Public, NotSerialized UnityEngine.Transform Origin::physicsCheckT
+FIELD Public, NotSerialized UnityEngine.Vector3 Origin::physicsCheckPos
+FIELD Public, NotSerialized System.Int32 Origin::checkRepositionDelay
+METHOD [Method:0x9837] ReuseSlot, Public, HideBySig System.Void Origin::DoReposition(UnityEngine.Vector3)
+  IL_0000: ldarga.s _newOrigin
+  IL_0002: ldarg.1
+  IL_0003: ldfld System.Single UnityEngine.Vector3::x
+  IL_0008: conv.i4
+  IL_0009: ldc.i4.s -16
+  IL_000b: and
+  IL_000c: conv.r4
+  IL_000d: stfld System.Single UnityEngine.Vector3::x
+  IL_0012: ldarga.s _newOrigin
+  IL_0014: ldarg.1
+  IL_0015: ldfld System.Single UnityEngine.Vector3::y
+  IL_001a: conv.i4
+  IL_001b: ldc.i4.s -16
+  IL_001d: and
+  IL_001e: conv.r4
+  IL_001f: stfld System.Single UnityEngine.Vector3::y
+  IL_0024: ldarga.s _newOrigin
+  IL_0026: ldarg.1
+  IL_0027: ldfld System.Single UnityEngine.Vector3::z
+  IL_002c: conv.i4
+  IL_002d: ldc.i4.s -16
+  IL_002f: and
+  IL_0030: conv.r4
+  IL_0031: stfld System.Single UnityEngine.Vector3::z
+  IL_0036: ldstr "{0}+{1} Origin Reposition {2} to {3}"
+  IL_003b: ldc.i4.4
+  IL_003c: newarr System.Object
+  IL_0041: dup
+  IL_0042: ldc.i4.0
+  IL_0043: ldsfld System.Int32 GameManager::frameCount
+  IL_0048: box System.Int32
+  IL_004d: stelem.ref
+  IL_004e: dup
+  IL_004f: ldc.i4.1
+  IL_0050: ldsfld System.Int32 GameManager::fixedUpdateCount
+  IL_0055: box System.Int32
+  IL_005a: stelem.ref
+  IL_005b: dup
+  IL_005c: ldc.i4.2
+  IL_005d: ldsfld UnityEngine.Vector3 Origin::position
+  IL_0062: call System.String Extensions::ToCultureInvariantString(UnityEngine.Vector3)
+  IL_0067: stelem.ref
+  IL_0068: dup
+  IL_0069: ldc.i4.3
+  IL_006a: ldarg.1
+  IL_006b: call System.String Extensions::ToCultureInvariantString(UnityEngine.Vector3)
+  IL_0070: stelem.ref
+  IL_0071: call System.Void Log::Out(System.String,System.Object[])
+  IL_0076: ldsfld UnityEngine.Vector3 Origin::position
+  IL_007b: ldarg.1
+  IL_007c: call UnityEngine.Vector3 UnityEngine.Vector3::op_Subtraction(UnityEngine.Vector3,UnityEngine.Vector3)
+  IL_0081: stloc.0
+  IL_0082: ldarg.1
+  IL_0083: stsfld UnityEngine.Vector3 Origin::position
+  IL_0088: ldarg.0
+  IL_0089: ldarg.1
+  IL_008a: stfld UnityEngine.Vector3 Origin::OriginPos
+  IL_008f: ldarg.0
+  IL_0090: ldsfld UnityEngine.Vector3 Origin::position
+  IL_0095: call UnityEngine.Vector3 UnityEngine.Vector3::op_UnaryNegation(UnityEngine.Vector3)
+  IL_009a: stfld UnityEngine.Vector3 Origin::physicsCheckPos
+  IL_009f: ldarg.0
+  IL_00a0: ldflda UnityEngine.Vector3 Origin::physicsCheckPos
+  IL_00a5: ldflda System.Single UnityEngine.Vector3::y
+  IL_00aa: dup
+  IL_00ab: ldind.r4
+  IL_00ac: ldc.r4 256
+  IL_00b1: sub
+  IL_00b2: stind.r4
+  IL_00b3: ldarg.0
+  IL_00b4: ldfld UnityEngine.Transform Origin::physicsCheckT
+  IL_00b9: ldarg.0
+  IL_00ba: ldfld UnityEngine.Vector3 Origin::physicsCheckPos
+  IL_00bf: callvirt System.Void UnityEngine.Transform::set_position(UnityEngine.Vector3)
+  IL_00c4: ldarg.0
+  IL_00c5: ldc.i4.0
+  IL_00c6: stfld System.Int32 Origin::checkRepositionDelay
+  IL_00cb: ldstr "_OriginPos"
+  IL_00d0: ldsfld UnityEngine.Vector3 Origin::position
+  IL_00d5: call UnityEngine.Vector4 UnityEngine.Vector4::op_Implicit(UnityEngine.Vector3)
+  IL_00da: call System.Void UnityEngine.Shader::SetGlobalVector(System.String,UnityEngine.Vector4)
+  IL_00df: ldc.i4.0
+  IL_00e0: stloc.s V_4
+  IL_00e2: br.s IL_0112
+  IL_00e4: ldloc.0
+  IL_00e5: ldsfld System.Collections.Generic.List`1<Origin/TransformLevel> Origin::RepositionObjects
+  IL_00ea: ldloc.s V_4
+  IL_00ec: callvirt !0 System.Collections.Generic.List`1<Origin/TransformLevel>::get_Item(System.Int32)
+  IL_00f1: ldfld UnityEngine.Transform Origin/TransformLevel::transform
+  IL_00f6: ldsfld System.Collections.Generic.List`1<Origin/TransformLevel> Origin::RepositionObjects
+  IL_00fb: ldloc.s V_4
+  IL_00fd: callvirt !0 System.Collections.Generic.List`1<Origin/TransformLevel>::get_Item(System.Int32)
+  IL_0102: ldfld System.Int32 Origin/TransformLevel::level
+  IL_0107: call System.Void Origin::RepositionTransform(UnityEngine.Vector3,UnityEngine.Transform,System.Int32)
+  IL_010c: ldloc.s V_4
+  IL_010e: ldc.i4.1
+  IL_010f: add
+  IL_0110: stloc.s V_4
+  IL_0112: ldloc.s V_4
+  IL_0114: ldsfld System.Collections.Generic.List`1<Origin/TransformLevel> Origin::RepositionObjects
+  IL_0119: callvirt System.Int32 System.Collections.Generic.List`1<Origin/TransformLevel>::get_Count()
+  IL_011e: blt.s IL_00e4
+  IL_0120: ldsfld GameManager GameManager::Instance
+  IL_0125: callvirt World GameManager::get_World()
+  IL_012a: stloc.1
+  IL_012b: ldloc.1
+  IL_012c: brtrue.s IL_012f
+  IL_012e: ret
+  IL_012f: ldloc.1
+  IL_0130: callvirt EntityPlayerLocal WorldBase::GetPrimaryPlayer()
+  IL_0135: stloc.2
+  IL_0136: ldloc.2
+  IL_0137: call System.Boolean UnityEngine.Object::op_Implicit(UnityEngine.Object)
+  IL_013c: brfalse.s IL_0162
+  IL_013e: ldloc.2
+  IL_013f: callvirt !!0 UnityEngine.Component::GetComponent<vp_FPController>()
+  IL_0144: stloc.s V_5
+  IL_0146: ldloc.s V_5
+  IL_0148: call System.Boolean UnityEngine.Object::op_Implicit(UnityEngine.Object)
+  IL_014d: brfalse.s IL_0157
+  IL_014f: ldloc.s V_5
+  IL_0151: ldloc.0
+  IL_0152: callvirt System.Void vp_FPController::Reposition(UnityEngine.Vector3)
+  IL_0157: ldloc.2
+  IL_0158: ldfld EModelBase Entity::emodel
+  IL_015d: callvirt System.Void EModelBase::ClearClothMotion()
+  IL_0162: ldloc.1
+  IL_0163: ldfld DictionaryList`2<System.Int32,Entity> World::Entities
+  IL_0168: ldfld System.Collections.Generic.List`1<S> DictionaryList`2<System.Int32,Entity>::list
+  IL_016d: stloc.3
+  IL_016e: ldloc.3
+  IL_016f: callvirt System.Int32 System.Collections.Generic.List`1<Entity>::get_Count()
+  IL_0174: ldc.i4.1
+  IL_0175: sub
+  IL_0176: stloc.s V_6
+  IL_0178: br.s IL_018e
+  IL_017a: ldloc.3
+  IL_017b: ldloc.s V_6
+  IL_017d: callvirt !0 System.Collections.Generic.List`1<Entity>::get_Item(System.Int32)
+  IL_0182: ldloc.0
+  IL_0183: callvirt System.Void Entity::OriginChanged(UnityEngine.Vector3)
+  IL_0188: ldloc.s V_6
+  IL_018a: ldc.i4.1
+  IL_018b: sub
+  IL_018c: stloc.s V_6
+  IL_018e: ldloc.s V_6
+  IL_0190: ldc.i4.0
+  IL_0191: bge.s IL_017a
+  IL_0193: ldarg.0
+  IL_0194: ldloc.0
+  IL_0195: call System.Void Origin::RepositionParticles(UnityEngine.Vector3)
+  IL_019a: ldsfld AstarManager AstarManager::Instance
+  IL_019f: ldnull
+  IL_01a0: call System.Boolean UnityEngine.Object::op_Inequality(UnityEngine.Object,UnityEngine.Object)
+  IL_01a5: brfalse.s IL_01b1
+  IL_01a7: ldsfld AstarManager AstarManager::Instance
+  IL_01ac: callvirt System.Void AstarManager::OriginChanged()
+  IL_01b1: ldloc.1
+  IL_01b2: ldfld ChunkManager World::m_ChunkManager
+  IL_01b7: brfalse.s IL_01c5
+  IL_01b9: ldloc.1
+  IL_01ba: ldfld ChunkManager World::m_ChunkManager
+  IL_01bf: ldloc.0
+  IL_01c0: callvirt System.Void ChunkManager::OriginChanged(UnityEngine.Vector3)
+  IL_01c5: call DecoManager DecoManager::get_Instance()
+  IL_01ca: brfalse.s IL_01d7
+  IL_01cc: call DecoManager DecoManager::get_Instance()
+  IL_01d1: ldloc.0
+  IL_01d2: callvirt System.Void DecoManager::OriginChanged(UnityEngine.Vector3)
+  IL_01d7: ldsfld OcclusionManager OcclusionManager::Instance
+  IL_01dc: call System.Boolean UnityEngine.Object::op_Implicit(UnityEngine.Object)
+  IL_01e1: brfalse.s IL_01ee
+  IL_01e3: ldsfld OcclusionManager OcclusionManager::Instance
+  IL_01e8: ldloc.0
+  IL_01e9: callvirt System.Void OcclusionManager::OriginChanged(UnityEngine.Vector3)
+  IL_01ee: ldloc.0
+  IL_01ef: call System.Void Audio.Manager::OriginChanged(UnityEngine.Vector3)
+  IL_01f4: ldsfld System.Action`1<UnityEngine.Vector3> Origin::OriginChanged
+  IL_01f9: dup
+  IL_01fa: brtrue.s IL_01fe
+  IL_01fc: pop
+  IL_01fd: ret
+  IL_01fe: ldarg.1
+  IL_01ff: callvirt System.Void System.Action`1<UnityEngine.Vector3>::Invoke(!0)
+  IL_0204: ret
+METHOD [Method:0x983b] ReuseSlot, Public, HideBySig System.Void Origin::UpdateLocalPlayer(EntityPlayerLocal)
+  IL_0000: ldarg.0
+  IL_0001: ldfld System.Boolean Origin::isAuto
+  IL_0006: brtrue.s IL_0009
+  IL_0008: ret
+  IL_0009: ldarg.1
+  IL_000a: callvirt System.Boolean Entity::IsSpawned()
+  IL_000f: brfalse.s IL_003c
+  IL_0011: ldarg.1
+  IL_0012: ldfld UnityEngine.Vector3 Entity::position
+  IL_0017: ldsfld UnityEngine.Vector3 Origin::position
+  IL_001c: call UnityEngine.Vector3 UnityEngine.Vector3::op_Subtraction(UnityEngine.Vector3,UnityEngine.Vector3)
+  IL_0021: stloc.0
+  IL_0022: ldloca.s V_0
+  IL_0024: call System.Single UnityEngine.Vector3::get_sqrMagnitude()
+  IL_0029: ldc.r4 67600
+  IL_002e: ble.un.s IL_003c
+  IL_0030: ldarg.0
+  IL_0031: ldarg.1
+  IL_0032: ldfld UnityEngine.Vector3 Entity::position
+  IL_0037: call System.Void Origin::Reposition(UnityEngine.Vector3)
+  IL_003c: ret

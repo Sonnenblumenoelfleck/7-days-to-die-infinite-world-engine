@@ -62,3 +62,12 @@ Ein Prefix macht keine nativen Int32-Koordinaten, Chunkdateinamen, Entitypositio
 ## Realistischer Weg
 
 Zuerst getesteten Core und getrennte Metadatenpersistenz aufbauen. Dann Original-Client und Dedicated Server mit unverändertem Terrain in isolierter V3.4.0-Testwelt instrumentieren. Zunächst endliche 16K-, anschließend 32K-Welten samt Rendering, Navigation, Speicher und Netzwerk messen. Erst danach entscheiden, ob ein Provider mit eigenen Weltdateien genügt oder ob eine wesentlich invasivere Adressübersetzung nötig ist. Segmentwechsel mit Ladepause ist eine mögliche Rückfalllösung, aber weder nahtlos noch bereits nachgewiesen. Wiederverwendung von RWG nur nach Verifikation; keine Behauptung abschnittsweiser RWG-Unterstützung.
+
+
+## Aktualisierung Meilenstein 3 (2026-11-02)
+
+Vollständige externe Multiplayerlogs bestätigen nun einen grafischen Linux-Weltbeitritt, beide positiven Versionprüfungen, 32 Server-Snapshots mit maximal 289 Chunks/1 Spieler sowie reguläres Speichern/Shutdown. Das zugehörige Clientlog meldet OpenGL 4.5; separate ältere Logs zeigen Vulkan-Initialisierung. Belege: Documentation/multiplayer-log-review.json und vulkan-startup-review.json. Dies korrigiert den früheren Status „nur headless“ für den bisherigen Build; der neue Regionslink braucht seinen eigenen Live-Test.
+
+Die erneute gezielte IL-Analyse zeigt unterschiedliche Grenzen: RAW-Extent aus heightMapWidth/Height und heightMapScale, separate Navezgane-Spielerprüfung ±2900, signierte 24-Bit-Chunkachsen im Int64-Key, Int32-Chunkpayload und zusätzlicher Int16-Overwrite-Kopf im Chunkpaket. Entitypositionen bleiben Single-Vector3. SectorBased-Regiondateien haben nachgewiesen 32x32 Chunks; die bisher nur logische 512-Block-Konvention stimmt in diesem Format mit der horizontalen Regionkante überein.
+
+Details, originale Signaturen/Datentypen, untersuchte IL und offene Verbraucher: WORLD_LIMITS_ANALYSIS.md und Documentation/native-world-{server,client}-v340b9.txt. Die Untersuchung deckt die kritischen benannten Pfade ab, nicht jede AI-, Karten-, Quest- oder Renderingreferenz im gesamten Spiel. Keine GetWorldExtent-/Bounds-/Origin-Patches aktiviert. Der native Provider besitzt keine hier verifizierte dynamische Außenwelt-Samplingpipeline.

@@ -43,3 +43,14 @@ Native Mod-Events lesen auf dem Spielthread Weltidentität, Seed und Koordinaten
 Der Server speichert IWE-Daten unter dem eigenen UserData/IWE-Verzeichnis. Originale Save-/Chunkpfade werden nicht ersetzt. Weltende wartet synchron auf ausschließlich hintergrundfähige Hosting-/DB-Arbeit, danach schließt der Provider. Ein allgemeiner Shutdown für beliebige zukünftige Modul-Leases fehlt weiterhin; aktuelle Integrationstests decken die explizit besessenen Fixture-Operationen ab.
 
 RuntimeGuard und Build-/Installerprüfungen binden die Rolle an die konkreten V3.4.0-b9-Assemblyhashes. Das native Paketmapping entdeckt den gemeinsamen Hello-Pakettyp. Dieser Versionsaustausch startet nach dem ursprünglichen Login und besitzt noch keine Transportabnahme. Weitere Weltzustände, Chunkdaten oder Transformkorrekturen werden nicht über IWE synchronisiert.
+
+
+## Meilenstein 3: native Interessen und isolierte Außenbereichs-Fixtures
+
+Der Core ergänzt unveränderliche NativeWorldSnapshot-/NativePlayerSample-Daten sowie einen zusätzlichen WorldEvent-Konstruktor mit Chunk-/Spieler-/Sampled-Kontext. Der bisherige Zweiargument-Konstruktor bleibt erhalten. Server, Koordinatenmathematik und bestehende Tests wurden nicht ersetzt.
+
+Hosting.NativeRegionTracker ordnet native Chunk- und Spielerwerte den vorhandenen logischen Regionen zu. Getrennte Interessenbestände halten genau ein eigenes Lease pro benötigter Region. Ein einzelner Worker verarbeitet höchstens den neuesten wartenden Snapshot. Abgelöste Regionen werden kontrolliert freigegeben und logisch gespeichert; fremde Leases bleiben geschützt. Der Manager verwaltet damit erstmals den zur nativen Beobachtung passenden IWE-Metadatenbestand, aber weiterhin keine nativen Chunkobjekte. Shutdown wartet zuerst auf Tracker und dessen Saves, danach auf die bisherigen Fixture-Leases.
+
+Die Serverabtastung erfolgt alle zwei Sekunden. IWE-Ereignisse aus der Reconciliation laufen auf dem Worker und enthalten ausschließlich Werte. Erweiterungsmodule dürfen aus solchen Handlern keine Unity-Objekte anfassen oder synchron auf denselben Worker warten; erforderliche Unity-Arbeit muss zum Spielthread übergeben werden. Natives Snapshotlesen selbst bleibt auf GameUpdate unter dem nativen Read-Lock.
+
+Generation.BoundaryHeightFixture ist ein isoliertes, deterministisches Höhenfeld mit gemeinsamer Geisterkante und eigener Generatorversion. Es wird nur in Tests eingesetzt, nicht in die native RAW-/Terrainpipeline injiziert und nicht mit Session-fixture-v1-Datensätzen vermischt. Ein realer Außenweltprovider und eine gemeinsame Frame-/Epochensynchronisation fehlen weiterhin.

@@ -1,0 +1,42 @@
+{
+  "target": "7 Days to Die V3.4.0 b9",
+  "core_assertions": 3291,
+  "existing_integration_assertions": 33,
+  "milestone3_assertions": 2547,
+  "native_world_expansion_implemented": false,
+  "real_new_terrain_transition_verified": false,
+  "new_tracker_populated_multiplayer_verified": false,
+  "negative_wire_fixture_compiled": true,
+  "negative_wire_connection_executed": false,
+  "runs": [
+    {
+      "log": "artifacts/integration/m3-native/logs/first.log",
+      "sha256": "7848e40495602454952f342d8b2220993480d82a42272785b0902728f55e595c",
+      "result": {
+        "mode": "offline",
+        "modded": true,
+        "exit_code": 0,
+        "interrupted": false,
+        "startup_observed": true,
+        "missing_markers": [],
+        "iwe_errors": [],
+        "network_tested": false,
+        "duration_seconds": 50.54,
+        "log": "/home/caitlin/Projects/7-days-to-die-infinite-world-engine/artifacts/integration/m3-native/logs/first.log"
+      }
+    },
+    {
+      "log": "artifacts/integration/m3-client/logs/client-headless.log",
+      "sha256": "d2f99f33d0af41655a0eeeec59f7fcf4d1e52a92161e2c79198cbc7ff5cdf1eb",
+      "result": {
+        "scope": "headless load only",
+        "exit_code": 0,
+        "interrupted": false,
+        "missing_markers": [],
+        "rendering_tested": false,
+        "vulkan_tested": false,
+        "network_tested": false
+      }
+    }
+  ]
+}

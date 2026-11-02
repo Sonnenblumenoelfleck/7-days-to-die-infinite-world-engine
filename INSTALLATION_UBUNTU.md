@@ -72,3 +72,7 @@ Das ist ausschließlich eine Headless-Ladeprobe. Kein Vulkan- oder Verbindungste
 `bash tools/install-mod.sh server /absoluter/serverpfad` beziehungsweise `client /absoluter/clientpfad` prüft Profil und Paketmanifest und kopiert danach nach `Mods/InfiniteWorldEngine`. Das Skript überschreibt keine vorhandene IWE-Mod. Vor einem Update den Server/Client beenden und das alte Verzeichnis **außerhalb von Mods** sichern, damit der Loader keine zweite Kopie lädt. Nicht beide Paketrollen gemeinsam installieren. Der Defaultbetrieb besitzt keinen automatischen Shutdown-Timer.
 
 SQLite-Backups nur nach sauberem Stop beziehungsweise mit einem geeigneten SQLite-Backupverfahren sichern; die Hauptdatei einer laufenden WAL-Datenbank allein ist kein vollständiges Backup. Installations-/Savetargets außerhalb des aktuellen Workspace können in einer eingeschränkten Agentenumgebung nicht beschreibbar sein; deshalb wurden alle tatsächlichen Tests hier im Repository durchgeführt.
+
+## Aktueller Meilenstein 3
+
+Zusätzlich `bash tools/test-milestone3.sh` ausführen. Die neuen Pakete enthalten eine native Snapshot-/Regionsverknüpfung, aber keine Grenzpatches. Für positive/negative Live-Sitzungen die frischen Staging- und Startskripte aus MILESTONE_3_VALIDATION.md benutzen; bestehende Multiplayer-Saves nicht überlagern. Die historischen externen Logs bestätigen einen OpenGL-Multiplayerlauf, nicht Vulkan in derselben Sitzung.

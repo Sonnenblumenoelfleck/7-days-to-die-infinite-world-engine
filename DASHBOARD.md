@@ -162,3 +162,11 @@ Das Skript startet den originalen Unity-Server ohne Netzwerk, prüft signierte e
 8. Vanilla-/IWE-Lauf unter identischen Spielern/Bewegungen messen, bevor eine Performanceverbesserung behauptet wird.
 
 **Abnahmestatus:** Implementiert und offline/protokollseitig geprüft. Browser-/HTTP-Socketbetrieb und effektive Online-Rechteänderungen sind in dieser Sandbox nicht nachgewiesen; der Dashboard-Meilenstein ist daher noch nicht vollständig abgeschlossen.
+
+## Generierungsmetriken (Meilenstein 3B/4)
+
+Das Dashboard liest zusätzlich `logicalTerrainMs`, `generationQueueMs`, `generationPersistMs`, `nativeTerrainMs`, `nativeSaveRequestMs` und `nativeChunksProduced` aus echten IWE-Metriklogs. Neue Zeitreihen/Mittel/P95/Maximum nutzen dieselben begrenzten Ringbuffer. Fehlende Quellen liefern keine erfundenen Werte. Planungs-/Queue-/SQLite-Zeiten sind **logische IWE-Zeiten**, kein natives Streaming. Native Befüllungszeiten sind nur der eng begrenzte Adapter-Aufruf; SaveRequest umfasst den aufgerufenen nativen Speicherweg und beweist für sich keine persistierte Änderung.
+
+Bei mindestens zwei zeitlich getrennten `nativeChunksProduced`-Ereignissen zeigt die Tabelle die beobachtete Rate zwischen erstem und letztem Ereignis des Fensters. Das ist eine gemessene Füllereignisrate, **keine nachhaltige end-to-end Chunkbereitstellungsrate**. Tickzeiten, native Queue-/Mesh-/Netzwerklatenzen und Thread-Allokationen bleiben ohne Quelle nicht verfügbar; vorhandene Prozess-RAM-/GC-Zähler bleiben bestehen. Ein echter Vergleich mit Vanilla steht aus.
+
+Das optionale Experiment erzeugt native Chunks, während die weiterhin im Dashboard verwalteten logischen Regionen ihre bisherigen Fixture-Daten behalten. Die Anzeige `logical-fixture` wird deshalb nicht in vermeintlich spielbares IWE-Terrain umbenannt. Live-Abnahme für neue RWG-/Terrainwelten: WORLD_GENERATION_VALIDATION.md und NATIVE_TERRAIN_INTEGRATION.md.

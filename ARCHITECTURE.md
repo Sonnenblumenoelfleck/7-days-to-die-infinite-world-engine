@@ -62,3 +62,9 @@ Generation.BoundaryHeightFixture ist ein isoliertes, deterministisches Höhenfel
 Der separate Python-Standardbibliothek-Prozess `InfiniteWorld.Admin.Server` liefert API und Weboberfläche. Keine HTTP-Threads in Unity. Private, HMAC-signierte und atomar ersetzte Dateien transportieren Snapshots und kurzlebige, bestätigte Aktionen. Gemeinsamer Cache statt Chunkscan je Browser, begrenzte Queues/Ringbuffer/Auditrotation. Authentifizierung, CSRF, Host-/Origin-Allowlist und Loopback-Bindung gehören zum Webprozess; die native Seite prüft zusätzlich Instanz, Ablauf, Plattform-ID, Entity-Zuordnung und zulässige Aktion. Ausfall des Webprozesses löst keinen Spielshutdown aus.
 
 Rechteänderungen benutzen die originale Adminverwaltung, inklusive Crossplattform-/Gruppenprüfung und schreibgeschützter Kontrolle der nativen Speicherdatei. Offline-Direkteinträge und effektive Online-Rechte werden ausdrücklich getrennt. Details, Protokoll und verbleibende Abnahme: [DASHBOARD.md](DASHBOARD.md).
+
+## RWG / Terrainplanung – V3.4.0 b9
+
+`InfiniteWorld.Generation` enthält nun koordinatenbasierte Terrain-/Biom-/Featureplanung und einen begrenzten Prioritätsscheduler als Fassade um den bestehenden `WorldManager` (Referenz auf `InfiniteWorld.Server`). Die native Speicherhoheit bleibt unverändert. Logische Pläne benutzen die vorhandenen `IWorldGenerator`-/SQLite-Verträge mit separater Welt-/Generatoridentität; native Blöcke bleiben in `.7rg`.
+
+Der optionale `InfiniteWorld.Terrain.Experiment`-Mod wird separat gebaut und nur in mehrfach markierten Testwelten aktiviert. Sein verifizierter Prefix ersetzt einen Terrain-Befüllungsschritt innerhalb eines festen Rechtecks, keine Grenzen oder Netzwerke. Plan-Scheduler und endloser nativer Streamer sind noch nicht gekoppelt. Details: TERRAIN_GENERATION_ARCHITECTURE.md / NATIVE_TERRAIN_INTEGRATION.md.

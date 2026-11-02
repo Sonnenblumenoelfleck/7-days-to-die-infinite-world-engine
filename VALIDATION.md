@@ -102,3 +102,11 @@ Ein direkter Versuch, einen lokalen HTTP-Socket zu öffnen, endet mit `Permissio
 Der abschließende Paketstand wurde zusätzlich in `artifacts/integration/dashboard-final/` geprüft: `dashboard-native` sowie Neustart `dashboard-restart`, einschließlich nativer ADMIN_ACTION-/ADMIN_ACTION_DENIED-Logmarker, schreibgeschützter XML-Verifikation und zwei sichtbarer logischer Regionen. Beide Paketmanifeste (Server/Client) und Bash-Syntaxprüfungen sind erfolgreich.
 
 Auch das neu gebaute Clientpaket wurde erneut im **originalen Linux-Client headless** geladen und regulär beendet: `artifacts/integration/dashboard-client/logs/client-result.json`, Exit 0, alle Loader-/Shutdownmarker vorhanden. Dies ist ausdrücklich kein Rendering-, Vulkan- oder Verbindungstest des Dashboards.
+
+## Meilenstein 3B/4 – 2026-11-02, V3.4.0 b9
+
+Alle bisherigen 3291 Core-, 33 Integrations-, 2547 M3- und 24 Dashboard-C#-Assertions bestehen weiterhin; 383 neue Planungs-/Scheduling-/SQLite-Assertions und nun 14 Dashboard-Python-Testfälle bestehen. Der vorhandene Multiplayer-Validator besteht erneut mit allen sieben Prüfungen an den bestehenden Betreiberlogs; kein neuer Live-Lauf.
+
+Originale RWG-Welt **South Ximulina Valley** (6144, fester Eingabeseed) im originalen Dedicated Server generiert und erneut gestartet. Native Terrainprobe erzeugt echte Chunks und stellt eine konkrete `.7rg`-Blockänderung nach Prozessneustart wieder her (`terrain-final`, marker=created→restored). Initialer Speicherversuch ohne abgeschlossene Dekoration war erfolglos und ist dokumentiert. Optionales Paket ohne Aktivierungsvariable in separater Navezgane-Welt geprüft: keine Terrainpatchmarker, regulärer Start/Shutdown.
+
+Keine Client-/GPU-/Socketabnahme der neuen Welten. A/B/C bleiben offen. Messwertumfang, ursprünglicher Fehlerbefund, vollständige Reproduktion und Live-Abnahme: **WORLD_GENERATION_VALIDATION.md**.

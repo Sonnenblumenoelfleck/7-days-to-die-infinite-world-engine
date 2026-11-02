@@ -79,3 +79,7 @@ Ergänzende Cecil-/IL-Prüfung der installierten Serverassembly: `GameManager.ad
 `AddUser` speichert nativ; `RemoveUser` speichert abhängig vom bool-Parameter. `AdminTools.Save()` fängt eigene Fehler ab: zusätzliche schreibgeschützte Dateiprüfung ist deshalb notwendig. Der originale Kickweg über `GameUtils.KickPlayerForClientInfo` und `KickPlayerData(ManualKick, …)` ist vorhanden. IWE führt keine frei eingegebenen Konsolenstrings aus. Detaillierte Signaturen und Testgrenzen in DASHBOARD.md.
 
 Die Dashboard-Bridge nutzt UnityUpdate als Hauptthread-Pumpe und vorhandene Beobachtung; die unabhängige Python-API erfasst keine Chunks und berührt keine nativen Weltdateien. Tickrate, native Ladezeiten und lokale Unity-Transform-Koordinaten werden ohne verifizierte Messung als nicht verfügbar geführt. Native Weltgrenzen bleiben unverändert.
+
+## RWG-/Terrain-Ergänzung – Meilenstein 3B/4
+
+Die tatsächliche WorldBuilder-/RAW-/TerrainFromRaw-Pipeline wurde untersucht und mit einer neu erzeugten originalen 6144er-RWG-Welt überprüft. Ein separat aktivierter, versions-/hash-/tokengeprüfter Terrain-Prefix erzeugt native Chunkdaten innerhalb einer markierten Testwelt; eine Mutation übersteht den originalen `.7rg`-Speicherpfad und echten Prozessneustart. Native Dekoration ist dabei eine notwendige Speicherbedingung. Keine Grenzen geändert und keine abschnittsweise RWG-Unterstützung erfunden. Präzise Methoden/Formate, Grenzen und noch offene Nav-/Client-/Physikpfade in RWG_ANALYSIS.md; Abnahme in WORLD_GENERATION_VALIDATION.md.

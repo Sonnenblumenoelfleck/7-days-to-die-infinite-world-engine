@@ -39,3 +39,11 @@ Der reale Übergang über eine ursprüngliche native Weltgrenze bleibt offen. De
 - Noch offen: Browserabnahme über echte HTTP-Sockets, verbundene Spieler im neuen Dashboard, effektiver Online-Rechteentzug/Crossplattform-/Gruppenfälle, echter Kick und fortlaufender Spielbetrieb während Dashboardausfall. Abnahmeplan in DASHBOARD.md.
 - Ban/Unban/Teleport bleiben sichtbar deaktiviert. Keine zusätzlichen Weltgrenzen oder nativen Terrainchunks durch das Dashboard. Keine gemessene Performanceverbesserung behauptet.
 - Der Dashboard-Meilenstein ist **teilweise umgesetzt, nicht vollständig abgenommen**.
+
+## Meilenstein 3B/4 – RWG / natives Terrain
+
+- Originale 6144er-RWG-Welt mit festem Seed generiert, gestartet, gespeichert und erneut gestartet: offline nachgewiesen.
+- Deterministische Planungsinterfaces, überregionale Geisterkanten, reservierte Featurekorridore, priorisierte/budgetierte Schedulerfassade, separate Leases und SQLite-Reopen: 383 neue Assertions.
+- Optionaler nativer Befüllungsadapter: echte Chunks, native Dichten/Blöcke/Höhen, native Dekoration und konkrete `.7rg`-Mutation über Prozessneustart nachgewiesen. Standardmäßig nicht installiert/aktiv.
+- Offen: A = neuer RWG-Multiplayerlauf; B = Clientübertragung/Rendering/Kollision; C = echter Spielerübergang über X=512 und gemeinsame Persistenz. Kein Stufenabschluss aus Offline-Daten abgeleitet.
+- Nächster technischer Schritt: Live-Abnahme, danach konsistente native Höhen-/Normal-/Reset-/Clientmap-Abhängigkeiten und Integration der Plan-Queue. Keine bloße Vergrößerung erlaubter Spielerpositionen, kein unbelegtes abschnittsweises RWG.

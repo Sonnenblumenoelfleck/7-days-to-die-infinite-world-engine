@@ -26,7 +26,7 @@ Der neue NativeRegionTracker hält IWE-Leases anhand von Chunk-/Spielerinteresse
 - [INSTALLATION_UBUNTU.md](INSTALLATION_UBUNTU.md): Werkzeuge, SteamCMD, Build, getrennte Testumgebungen und Installation.
 - [SERVER_INTEGRATION.md](SERVER_INTEGRATION.md): tatsächlicher Lifecycle, lesende Engine-Anbindung und Speicherhoheit.
 - [CLIENT_INTEGRATION.md](CLIENT_INTEGRATION.md): Clientpaket und präzise Testgrenzen.
-- [HARMONY_PATCHES.md](HARMONY_PATCHES.md): keine IWE-Patches erforderlich oder implementiert.
+- [HARMONY_PATCHES.md](HARMONY_PATCHES.md): Standardpakete ohne IWE-Patches; optionaler Terrain-Prefix separat dokumentiert.
 - [ENGINE_ANALYSIS.md](ENGINE_ANALYSIS.md), [ARCHITECTURE.md](ARCHITECTURE.md), [ROADMAP.md](ROADMAP.md), [COMPATIBILITY.md](COMPATIBILITY.md).
 - [VALIDATION.md](VALIDATION.md): ausgeführte Prüfungen, Logbelege und offene Abnahmekriterien.
 
@@ -48,3 +48,17 @@ bash tools/start-dashboard.sh --bridge-directory /ABSOLUTER/UserDataFolder/IWE/A
 Zuvor das aktualisierte Serverpaket in einer separaten Testinstallation installieren; der exakte Bridge-Pfad steht im Serverlog `ADMIN_BRIDGE_READY`. Browseradresse: **http://127.0.0.1:8080**. Installation, Konfiguration, Sicherheit, API und Live-Abnahme: **[DASHBOARD.md](DASHBOARD.md)**.
 
 Native Snapshots und direkte Offline-Adminänderungen wurden im originalen Server getestet. HTTP-/Browserbetrieb sowie effektive Rechteänderungen eines verbundenen Spielers sind hier wegen der Socket-Sperre noch nicht nachgewiesen. Der Dashboard-Meilenstein bleibt deshalb offen. Vorhandene Core-/Integrations-/Regionsverknüpfung bleibt erhalten; die vom Betreiber gemeldeten Live-Regionswechsel (1,1) → (2,1) → (3,1) sind der Ausgangsstand, kein neuer Dashboardnachweis. Neue native Terrainchunks außerhalb der Weltgrenzen stehen weiterhin aus.
+
+## RWG und natives Terrain – Meilenstein 3B/4
+
+Die originale **6144er-RWG-Welt** wurde mit festem Seed erzeugt und nach echtem Serverneustart wieder geladen. Ein separates, standardmäßig deaktiviertes Experiment erzeugt außerdem echte native Block-/Dichte-Chunks in zwei benachbarten IWE-Bereichen. Eine konkrete native Blockänderung wurde aus `.7rg` nach Prozessneustart wiederhergestellt. **Rendering, Kollision und echter Spielerübergang sind noch nicht geprüft; A/B/C bleiben offen.**
+
+```bash
+bash tools/test-generation.sh
+bash tools/build-terrain-experiment.sh
+bash tools/prepare-generation-test.sh terrain artifacts/integration/NEUER_TERRAIN_TEST
+bash tools/run-generation-test.sh artifacts/integration/NEUER_TERRAIN_TEST offline first created
+bash tools/run-generation-test.sh artifacts/integration/NEUER_TERRAIN_TEST offline restart restored
+```
+
+Keine Weltgrenzen erweitert. Normale Server-/Clientpakete enthalten den Harmony-Terrainadapter nicht. Analyse, Architektur, Experiment und Nachweisstufen: [RWG_ANALYSIS.md](RWG_ANALYSIS.md), [TERRAIN_GENERATION_ARCHITECTURE.md](TERRAIN_GENERATION_ARCHITECTURE.md), [NATIVE_TERRAIN_INTEGRATION.md](NATIVE_TERRAIN_INTEGRATION.md), [WORLD_GENERATION_VALIDATION.md](WORLD_GENERATION_VALIDATION.md).

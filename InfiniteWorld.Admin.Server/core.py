@@ -5,7 +5,7 @@ import base64,collections,hashlib,hmac,json,math,os,pathlib,re,secrets,stat,thre
 MAX_FILE=2*1024*1024
 ID=re.compile(r'^[0-9a-f]{32}$')
 PLATFORM=re.compile(r'^[A-Za-z][A-Za-z0-9]{0,15}_[A-Za-z0-9:.-]{1,96}$')
-METRIC=re.compile(r'\b(captureMs|nativeScanMs|reconcileMs|logicalPrepareMs|logicalReleaseMs)=([0-9]+(?:\.[0-9]+)?)')
+METRIC=re.compile(r'\b(captureMs|nativeScanMs|reconcileMs|logicalPrepareMs|logicalReleaseMs|logicalTerrainMs|generationQueueMs|generationPersistMs|nativeTerrainMs|nativeSaveRequestMs|nativeChunksProduced)=([0-9]+(?:\.[0-9]+)?)')
 DEFAULTS={'Enabled':True,'BindAddress':'127.0.0.1','Port':8080,'PlayerUpdateIntervalMs':500,'WorldUpdateIntervalMs':2000,'MetricsHistorySeconds':600,'BridgeDirectory':'','StateDirectory':'artifacts/dashboard/state','DemoMode':False}
 class Problem(Exception):
  def __init__(self,status,message):self.status=status;self.message=message;super().__init__(message)
@@ -119,7 +119,7 @@ class Bridge:
  def __init__(self,cfg,audit):
   self.cfg=cfg;self.audit=audit;self.root=pathlib.Path(cfg['BridgeDirectory']).expanduser().absolute() if cfg['BridgeDirectory'] else None
   self.lock=threading.RLock();self.data=None;self.error='Noch keine verifizierten Serverdaten.';self.key=None;self.signature=None
-  self.logs=collections.deque(maxlen=1000);self.seen_logs=set();self.seen_order=collections.deque();self.metrics={k:collections.deque(maxlen=2048) for k in ('captureMs','nativeScanMs','reconcileMs','logicalPrepareMs','logicalReleaseMs','nativeChunks','cpuPercent','ramBytes')};self.commands=collections.OrderedDict();self.stop_event=threading.Event();self.thread=None;self.last_system_sample=0
+  self.logs=collections.deque(maxlen=1000);self.seen_logs=set();self.seen_order=collections.deque();self.metrics={k:collections.deque(maxlen=2048) for k in ('captureMs','nativeScanMs','reconcileMs','logicalPrepareMs','logicalReleaseMs','logicalTerrainMs','generationQueueMs','generationPersistMs','nativeTerrainMs','nativeSaveRequestMs','nativeChunksProduced','nativeChunks','cpuPercent','ramBytes')};self.commands=collections.OrderedDict();self.stop_event=threading.Event();self.thread=None;self.last_system_sample=0
  def start(self):
   self.thread=threading.Thread(target=self._loop,name='iwe-admin-snapshot-reader',daemon=True);self.thread.start()
  def close(self):
@@ -178,6 +178,7 @@ class Bridge:
    for name,series in self.metrics.items():
     values=[p[1] for p in series];ordered=sorted(values)
     metrics[name]={'current':values[-1] if values else None,'average':sum(values)/len(values) if values else None,'p95':ordered[math.ceil(.95*len(ordered))-1] if ordered else None,'maximum':ordered[-1] if ordered else None,'samples':len(values),'history':list(series)}
+    if name=='nativeChunksProduced':metrics[name]['observedRatePerSecond']=(sum(values[1:])*1000/(series[-1][0]-series[0][0])) if len(values)>1 and series[-1][0]>series[0][0] else None
    return {'online':online,'stale':not online,'reason':self.error if self.error else None if online else 'Heartbeat abgelaufen oder Server beendet.','simulation':bool(s.get('simulation')),'data':data,'metrics':metrics,'capabilities':{'set_permission':True,'kick':True,'ban':False,'unban':False,'teleport':False}}
  def players(self):
   with self.lock:return {'online':self.online(),'players':self.data['players'] if self.data else [],'admins':self.data['admins'] if self.data else []}

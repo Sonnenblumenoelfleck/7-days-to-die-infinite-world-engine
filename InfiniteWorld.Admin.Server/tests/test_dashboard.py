@@ -77,6 +77,9 @@ class TestDashboard(unittest.TestCase):
   for i in range(2200):
    self.s['logs']=[{'id':str(i),'utcMs':now_ms(),'message':'captureMs=2','level':'INFO','component':'TEST'}];self.bridge._accept(self.s)
   self.assertLessEqual(len(self.bridge.metrics['captureMs']),2048);self.assertLessEqual(len(self.bridge.logs),1000)
+ def test_generation_metrics_use_measured_logs(self):
+  self.s['logs']=[{'id':'generation','utcMs':now_ms(),'message':'nativeTerrainMs=12.5 nativeChunksProduced=1 generationQueueMs=4 logicalTerrainMs=8 generationPersistMs=2 nativeSaveRequestMs=3','level':'INFO','component':'TERRAIN_NATIVE_METRIC'}];self.write();m=self.bridge.status()['metrics'];self.assertEqual(m['nativeTerrainMs']['current'],12.5);self.assertEqual(m['generationQueueMs']['current'],4);self.assertEqual(m['nativeChunksProduced']['samples'],1)
+  self.assertIsNone(m['nativeChunksProduced']['observedRatePerSecond']);stamp=now_ms();self.bridge.metrics['nativeChunksProduced'].clear();self.bridge.metrics['nativeChunksProduced'].extend([(stamp-2000,1),(stamp,1)]);self.assertEqual(self.bridge.status()['metrics']['nativeChunksProduced']['observedRatePerSecond'],.5)
  def test_static_and_no_arbitrary_path(self):
   self.assertEqual(self.request('/')[0],200);self.assertEqual(self.request('/../core.py')[0],401)
 if __name__=='__main__':unittest.main()

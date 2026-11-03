@@ -1,11 +1,17 @@
 # Abnahmeprotokoll – IWE / b10-Portierung
 
+> Kritischer M6-Grenzfehler (2026-11-03): echter Client feuert `GameStartDone` vor `createWorld`; die frühe M6-Weltbindung blieb dadurch ungültig. Verzögerte, handshakengesicherte Bindung und begrenzte Laufzeitdiagnostik implementiert. Survival-Reparatur noch nicht live bestätigt. Siehe [Root-Cause und Diagnoseabnahme](M6_BOUNDARY_ROOT_CAUSE.md).
+
 > Meilenstein 4B: Eigenständige, selbst erzeugte `IWE_World_001` unter b10; nativer Offline-Weltstart, Coherent-Chunks/Rebuild/Persistenz und Dashboardmetadaten geprüft. Grafischer Multiplayer/Spawn/Kollision/LOD noch offen. Siehe [Bootstrap](IWE_WORLD_BOOTSTRAP.md), [Weltformat](IWE_WORLD_FORMAT.md) und [Abnahme](IWE_WORLD_GENERATION_VALIDATION.md).
 
 
 > Stand der b10-Portierung (2026-11-02): [Versionsmatrix](VERSION_COMPATIBILITY.md) und [Migration](B10_MIGRATION.md). b10-Server und b10-Client sind gemeinsam kompiliert und offline geprüft, einschließlich nativer Terrain-/Neustart-/Admin-Bridge-Tests. Echter Multiplayer und grafisches Vulkan/LOD bleiben offen; historische b9-Nachweise werden nicht auf b10 übertragen.
 
 
+
+## Kritischer M6-Fehler – Reparaturstand 2026-11-03
+
+Die echten Logs zeigen Client-`GameStartDone` rund 28 Sekunden vor `createWorld`. Der bisherige M6-Adapter hielt die frühe Weltreferenz fest und blieb dadurch unwirksam. Der neue Build `70fdbacad1a9131a54ae7506` bindet die spätere native Clientwelt erst nach passender Handshakeidentität und Terrainbindung. Alle Regressionen sowie neue Lifecycle-/Diagnoseprüfungen bestehen. Frischer nativer Server-Erststart/Neustart stellt vier Block-/TileEntity-Teststellen wieder her; headless Client bestätigt die Guard-/Harmony-Installation. Reale Survivalbewegung und Spielerplatzierung mit der Reparatur sind noch nicht geprüft. [Root-Cause, Belege und Live-Abnahme](M6_BOUNDARY_ROOT_CAUSE.md).
 
 ## Aktuelle b10-Abnahme – 2026-11-02
 
@@ -219,3 +225,19 @@ Die getrennten Ergebnisse und Nachweisgrenzen stehen vollständig in IWE_WORLD_G
 Siehe [MILESTONE_5.md](MILESTONE_5.md), [b10-Grenzpfade](WORLD_BOUNDARY_ANALYSIS_B10.md), [Erweiterungsarchitektur](WORLD_EXPANSION_ARCHITECTURE.md) und [Nachweise/Startbefehle](WORLD_EXPANSION_VALIDATION.md). Die Samplinghülle und Außenchunkprobe sind experimentell; spielbarer Grenzübergang und automatisches natives Streaming sind nicht abgenommen. Kein neuer WorldBounds-/Strahlungs-Patch. Dashboard: `observedOutsideBootstrapChunks` zählt nur die im signierten Snapshot enthaltenen nativen Chunks; bei gekürzter Chunkkarte ist dies eine Untergrenze. Nicht mit erzeugten vollständigen Regionen oder begehbarem Terrain gleichsetzen.
 
 Endgültiger M5-Build `beaa361a823e7ae9f1ce9fdf`: vier reale Offline-Serverprozesse und ein headless Client mit Exitcode 0. Außenmarkierung bei X=2049 nach Neustart wiederhergestellt; SQLite Integrität ok/Lauf 4. Signierter Dashboard-Snapshot: 42 native Chunks, davon 20 außerhalb des initialen Rasters. Grafischer Übergang/Strahlungsfreigabe/M5C bleiben offen. Vollständige Evidenzpfade und Testzahlen in WORLD_EXPANSION_VALIDATION.md.
+
+
+## M5B – serverautorisierter Testkorridor (2026-11-03)
+
+Die gezielte Grenz-/Strahlungsanbindung ist jetzt implementiert, aber im Survival-Multiplayer noch nicht abgenommen. Sie verlangt einen ausdrücklich aktivierten, separat gesperrten Korridormodus und echte native Bereitschaft plus individuelle Clientbestätigung. Ready ist keine Freigabe einer ganzen 512er-Region. Frühere Aussagen über unveränderte Grenzprüfungen gelten weiter für den normalen M5-Modus ohne `.iwe-playable`.
+
+Details: [Ursachenanalyse](M5B_BOUNDARY_ANALYSIS.md), [Zulassungsarchitektur](M5B_PLAYABLE_AREAS.md), [Installation, Nachweise und Live-Abnahme](M5B_VALIDATION.md). Neue Dashboardwerte stammen aus signierten nativen Logs; `playableExpansionVerified` bleibt bis zur realen Abnahme false.
+
+Endgültiger M5B-Build `894f04912e0e362adec57d00`: aktivierte Offlineumgebung `iwe-m5b-ready`, native Bereitschaft 160/160 vor/nach Neustart, keine Clientfreigabe ohne ACK, originale Grenze ohne Client weiter aktiv. Vier Serverprozesse und headless Client mit Exitcode 0, SQLite Integrität ok/Lauf 4. Deaktivierte Kontrollumgebung `iwe-m5b-disabled` erfolgreich. Alle Regressionen plus 50 neue Core- und zusätzliche Dashboard-/Parserprüfungen bestanden. Vollständige Evidenz und drei Live-Startbefehle in M5B_VALIDATION.md; M5B-Survivalabnahme bleibt offen.
+
+
+## M6 – allgemeines prozedurales Weltmodell
+
+M6 behandelt den Bootstrap nicht mehr als globale Weltgrenze und verwendet im eigenen Modus keinen M5B-Korridor. Globale Int64-Identitäten, dynamische chunkweise Interessen und native Datenbereitschaft sind getrennt. Native Regeln/RPC/TileEntities und Neustart wurden innen, unmittelbar außen und an entfernten positiven/negativen Teststellen geprüft. Echte Spielerplatzierung, vollständige native LOD-Grafik und globale Enginevirtualisierung bleiben offen.
+
+Details: [Weltmodell](M6_WORLD_VIRTUALIZATION.md), [b10-Audit](M6_NATIVE_WORLD_AUDIT.md), [Blockinteraktionen](M6_BLOCK_INTERACTIONS.md), [Streaming](M6_STREAMING_ARCHITECTURE.md), [Nachweise und Start](M6_VALIDATION.md). Keine vollständig grenzenlose native Welt behauptet.

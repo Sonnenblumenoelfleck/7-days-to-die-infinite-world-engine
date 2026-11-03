@@ -8,6 +8,11 @@ namespace InfiniteWorld.Bridge
     public sealed class IweHelloPackage : NetPackage
     {
         public static Action<CompatibilityIdentity, bool, ClientInfo> Received;
+        private static readonly object validationGate=new object();private static readonly System.Collections.Generic.HashSet<ClientInfo> validated=new System.Collections.Generic.HashSet<ClientInfo>();private static readonly System.Collections.Generic.Dictionary<ClientInfo,Guid> epochs=new System.Collections.Generic.Dictionary<ClientInfo,Guid>();private static bool serverValidated;public static string ValidatedServerWorld{get;private set;}
+        public static void MarkValidated(ClientInfo client,string world=null){lock(validationGate){if(client==null){serverValidated=true;ValidatedServerWorld=world;}else{validated.Add(client);epochs[client]=Guid.NewGuid();}}}
+        public static Guid ValidationEpoch(ClientInfo client){lock(validationGate){Guid epoch;return client!=null&&epochs.TryGetValue(client,out epoch)?epoch:Guid.Empty;}}
+        public static bool IsValidated(ClientInfo client){lock(validationGate)return client==null?serverValidated:validated.Contains(client);}
+        public static void ForgetValidated(ClientInfo client){lock(validationGate){if(client==null){serverValidated=false;ValidatedServerWorld=null;}else{validated.Remove(client);epochs.Remove(client);}}}
         private static readonly GeneratorIdentityRegistry generators=new GeneratorIdentityRegistry();
         public static void RegisterGeneratorIdentity(string world,string version){generators.RegisterWorld(world,version);}
         private static readonly HandshakeInbox inbox=new HandshakeInbox();
@@ -29,7 +34,7 @@ namespace InfiniteWorld.Bridge
         }
         public static void Pump()
         {inbox.Drain((peer,reply,context)=>{var handler=Received;if(handler!=null)handler(peer,reply,(ClientInfo)context);});}
-        public static void ClearReceipts(){inbox.Clear();}
+        public static void ClearReceipts(){inbox.Clear();lock(validationGate){validated.Clear();epochs.Clear();serverValidated=false;ValidatedServerWorld=null;}}
         public static CompatibilityIdentity Identity(string worldId)
         {return new CompatibilityIdentity(RuntimeGuard.GameVersion,CompatibilityIdentity.CurrentModVersion,CompatibilityIdentity.CurrentProtocolVersion,generators.Resolve(worldId,"fixture-v1")+"~iwe:"+BuildIdentity.Id,worldId);}
         public static void RequireDiscovery()

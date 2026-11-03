@@ -124,6 +124,86 @@
       "token": 100687841,
       "il_sha256": "e97bae6964b3045974f6f7b7cda4b29baf14a44ed2c07477b1a524a5bf7233b1",
       "parameter_count": 2
+    },
+    {
+      "type": "World",
+      "name": "InBoundsForPlayersPercent",
+      "signature": "System.Single World::InBoundsForPlayersPercent(UnityEngine.Vector3)",
+      "token": 100687023,
+      "il_sha256": "05c88b055a8b50663bf2071081a62f73f871833bbcf4fa64f9cb4472f6cbf079",
+      "parameter_count": 1
+    },
+    {
+      "type": "World",
+      "name": "IsPositionInBounds",
+      "signature": "System.Boolean World::IsPositionInBounds(UnityEngine.Vector3)",
+      "token": 100687022,
+      "il_sha256": "644571f5fecb7739e763c989e6e8f4cfba95248eec0a8b7642e8f87ca8be71de",
+      "parameter_count": 1
+    },
+    {
+      "type": "WorldBiomeProviderFromImage",
+      "name": "GetRadiationAt",
+      "signature": "System.Single WorldBiomeProviderFromImage::GetRadiationAt(System.Int32,System.Int32)",
+      "token": 100687840,
+      "il_sha256": "c19c8fa5d42b90aafaa8b1b34e6c5e6625b354d58ecfa0f0b09b2b3b68dd126b",
+      "parameter_count": 2
+    },
+    {
+      "type": "World",
+      "name": "SetBlocksRPC",
+      "signature": "System.Void World::SetBlocksRPC(System.Collections.Generic.List`1<BlockChangeInfo>)",
+      "token": 100686919,
+      "il_sha256": "2ce641890afb0b5b2604883d5973a931d12c7cbb3e6267310ecdeec18077a1c3",
+      "parameter_count": 1
+    },
+    {
+      "type": "World",
+      "name": "CanPlaceBlockAt",
+      "signature": "System.Boolean World::CanPlaceBlockAt(Vector3i,PersistentPlayerData,System.Boolean)",
+      "token": 100686990,
+      "il_sha256": "a442f6b5df39f6fbe43ca12abf6b49b5560bbff4943df7adfabf9bb9b8d9e546",
+      "parameter_count": 3
+    },
+    {
+      "type": "Block",
+      "name": "CanPlaceBlockAt",
+      "signature": "System.Boolean Block::CanPlaceBlockAt(WorldBase,Vector3i,BlockValue,System.Boolean)",
+      "token": 100664948,
+      "il_sha256": "8342931bba980dfd825e75f3e75c5ad7e1892757957db7b9ea8977dc6d4ae499",
+      "parameter_count": 4
+    },
+    {
+      "type": "NetPackageSetBlock",
+      "name": "ProcessPackage",
+      "signature": "System.Void NetPackageSetBlock::ProcessPackage(World,GameManager)",
+      "token": 100679057,
+      "il_sha256": "e179238057edf289a905f3c1de06bbf53a3bde5257dc5893038d98393b24e06b",
+      "parameter_count": 2
+    },
+    {
+      "type": "GameManager",
+      "name": "ChangeBlocks",
+      "signature": "System.Void GameManager::ChangeBlocks(PlatformUserIdentifierAbs,System.Collections.Generic.List`1<BlockChangeInfo>)",
+      "token": 100700494,
+      "il_sha256": "6660b05db51ddb55a7a790ebd83c3487c53d0c3002c71133cc97263a510d6c6a",
+      "parameter_count": 2
+    },
+    {
+      "type": "EntityPlayer",
+      "name": "CheckPosition",
+      "signature": "System.Void EntityPlayer::CheckPosition()",
+      "token": 100673224,
+      "il_sha256": "08f2ecb4d99df30a364125e35306ac9abbfa15373cc0fdbdbc4c059c8bed89fa",
+      "parameter_count": 0
+    },
+    {
+      "type": "NetPackageEntityPosAndRot",
+      "name": "ProcessPackage",
+      "signature": "System.Void NetPackageEntityPosAndRot::ProcessPackage(World,GameManager)",
+      "token": 100678544,
+      "il_sha256": "fbd8ba96e762eed660d5375b8d7a62a45d4c9b95908b425287752f0f5df043f9",
+      "parameter_count": 2
     }
   ]
 }

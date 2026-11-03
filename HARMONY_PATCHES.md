@@ -1,5 +1,7 @@
 # Harmony-Patchkatalog – V3.4.0 b9
 
+> Aktueller b10-M6-Grenzfehler: Lifecycleursache nachgewiesen, verzögerte Clientbindung korrigiert; echte Survivalabnahme weiterhin offen. [Methoden, Patchdiagnosen und Live-Schritte](M6_BOUNDARY_ROOT_CAUSE.md).
+
 > Stand der b10-Portierung (2026-11-02): [Versionsmatrix](VERSION_COMPATIBILITY.md) und [Migration](B10_MIGRATION.md). b10-Server und b10-Client sind gemeinsam kompiliert und offline geprüft, einschließlich nativer Terrain-/Neustart-/Admin-Bridge-Tests. Echter Multiplayer und grafisches Vulkan/LOD bleiben offen; historische b9-Nachweise werden nicht auf b10 übertragen.
 
 
@@ -75,3 +77,26 @@ RuntimeGuard prüft vor jeder Installation Assemblyprofil und Ziel-IL. Experimen
 ## M5 Außen-Sampling (b10)
 
 Keine neuen Harmony-Zielmethoden. Die vorhandenen, rollenweise gegen Hash/Token/Signatur/IL geprüften coherent-v2-Hooks erhalten bei ausdrücklicher M5-Aktivierung einen größeren **Sampling**bereich. `WorldExpansionWindow` ist IWE-Code, keine native API. Native Welt-/Spielergrenzen und Strahlung werden nicht gepatcht. Verifizierte Methodentokens bleiben in den bestehenden Compatibility-Manifests; Analyse zusätzlicher Methoden ist keine Patchfreigabe. Das veränderte Hookverhalten ist durch eine eigene Moduskennung im bestehenden Generatorhandshake getrennt.
+
+## M5B – bedingte b10-Korridorfreigabe
+
+Drei zusätzliche **Postfixes**, ausschließlich mit `IWE_PLAYABLE_CORRIDOR=1` und geprüfter `.iwe-playable` in einer eigenständigen IWE-Testwelt:
+
+| Ziel | Token | Zweck |
+|---|---|---|
+| `World.InBoundsForPlayersPercent(UnityEngine.Vector3): Single` | `0x06005caf` | Nur bei serverautorisierter und lokal geprüfter Bereitschaft 1 liefern; verhindert die davon abgeleitete Rückstellkraft. |
+| `World.IsPositionInBounds(UnityEngine.Vector3): Boolean` | `0x06005cae` | Dieselbe begrenzte Geometrie für native Gültigkeitsabfragen zulassen. |
+| `WorldBiomeProviderFromImage.GetRadiationAt(Int32,Int32): Single` | `0x06005fe0` | Nur den hashgeprüften synthetischen Bootstrap-Rand für bestätigte Positionen ersetzen. |
+
+Signaturen, Token und IL-Hashes wurden in den beiden b10-Manifeste ergänzt; Server-/Client-IL der World-Methoden ist unterschiedlich und separat geprüft. RuntimeGuard und vollständige Assemblyprüfung bleiben erhalten. b9 erhält keine neuen Ziele. Keine Änderung von WorldBounds, Positionen, Bewegungs-/Teleportpaketen, Entity.CheckPosition, EntityPlayer.CheckPosition oder Buffdefinitionen. Unbestätigte, fehlende und abgelaufene Bereiche behalten die Originalergebnisse. Risiken und offene Survivalabnahme: M5B_BOUNDARY_ANALYSIS.md, M5B_PLAYABLE_AREAS.md, M5B_VALIDATION.md.
+
+## M6 – allgemeine Weltbereitschaft
+
+Der eigene `.iwe-infinite`-Modus verwendet keine M5B-Korridore. Die vorhandenen b10-Ziele World.InBoundsForPlayersPercent, World.IsPositionInBounds und WorldBiomeProviderFromImage.GetRadiationAt werden nur für die eigene aktivierte Welt allgemein an Bereitschaft bzw. die nachweislich künstliche Randkarte gebunden. Native Schutz-/Sender-/Landclaim-/Blocktypregeln bleiben erhalten.
+
+Zusätzliche, tatsächlich gegen die b10-Clientassembly geprüfte Ziele:
+
+- `System.Void EntityPlayerLocal::WorldBoundsUpdate()`, Token `0x06002750`, IL SHA256 `c56802675ee07669cf38562365d4e17757837a85fe119b6ad88eb93e6c9ba2e6`: ersetzt die lokale geografische Rückstellkraft/Endmeldung in IWE-Welten.
+- `System.Boolean EntityPlayerLocal::canEntityMove()`, Token `0x06002749`, IL SHA256 `c73aa272c8a10de3191c0f88ab4181318ef2fce814d3169b674204e89f2ae4f2`: bestehende Kollisionsprüfung bleibt; zusätzliche lokale Zielumgebung/Clientbestätigung kann Bewegung vorübergehend sperren.
+
+Beide Ziele stehen ausschließlich im überprüften b10-Clientmanifest. Server erhält keinen künstlichen lokalen Playerpatch. Kein globaler WorldExtent-Patch und keine Entfernung von NaN-, Y<0- oder Fahrzeugrettungen. Die Ersatzbewegung und tatsächliche Survivalinteraktion sind noch live abzunehmen; Details M6_NATIVE_WORLD_AUDIT.md und M6_VALIDATION.md.

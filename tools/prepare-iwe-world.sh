@@ -28,6 +28,14 @@ if [[ "${IWE_WORLD_EXPANSION:-0}" == 1 ]]; then
  [[ "${2:-4096}" == 4096 ]] || { echo 'Expansion requires a 4096 bootstrap.' >&2; exit 1; }
  printf 'IWE-EXPANSION-1\nbootstrap=4096\nsamplingMin=-3072\nsamplingMax=3072\nprobeChunkX=128\nprobeChunkZ=0\nadmission=closed\n' > "$server/.iwe-expansion"
 fi
+if [[ "${IWE_PLAYABLE_CORRIDOR:-0}" == 1 ]]; then
+ [[ "${IWE_WORLD_EXPANSION:-0}" == 1 ]] || { echo 'Playable corridor requires expansion.' >&2; exit 1; }
+ printf 'IWE-PLAYABLE-1\nminX=1888\nmaxX=2112\nminZ=-64\nmaxZ=64\nhaloChunks=1\n' > "$server/.iwe-playable"
+fi
+if [[ "${IWE_INFINITE_WORLD:-0}" == 1 ]]; then
+ [[ "${IWE_WORLD_EXPANSION:-0}" == 0 && "${IWE_PLAYABLE_CORRIDOR:-0}" == 0 ]] || { echo 'M6 cannot share an M5 corridor profile.' >&2; exit 1; }
+ printf 'IWE-INFINITE-1\nchunkSize=16\nregionSize=512\ninterestRadius=3\nmaxDesiredChunks=1024\nmaxClients=16\nnativeMapping=identity-int16\n' > "$server/.iwe-infinite"
+fi
 python3 tools/validate-iwe-world.py "$server" --pre-native
 python3 tools/check-coherent-installation.py "$server" server
 # Native genesis serializer and native derived-cache processing, before copying to client.
@@ -39,7 +47,8 @@ python3 - "$server" "$client" <<'PY'
 import pathlib,sys,shutil,json
 s,c=map(pathlib.Path,sys.argv[1:]);shutil.copytree(s/'runtime/Data/Worlds/IWE_World_001',c/'runtime/Data/Worlds/IWE_World_001')
 for file in ('.iwe-world','.iwe-coherent-profile'):(c/file).write_bytes((s/file).read_bytes())
-if (s/'.iwe-expansion').exists():(c/'.iwe-expansion').write_bytes((s/'.iwe-expansion').read_bytes())
+for marker in ('.iwe-expansion','.iwe-playable','.iwe-infinite'):
+ if (s/marker).exists():(c/marker).write_bytes((s/marker).read_bytes())
 cfg=json.loads((s/'coherent-test.json').read_text());cfg['role']='client';(c/'coherent-test.json').write_text(json.dumps(cfg,indent=2)+'\n')
 PY
 python3 tools/validate-iwe-world.py "$client"

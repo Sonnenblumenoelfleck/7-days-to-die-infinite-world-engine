@@ -23,3 +23,10 @@ M5C soll den bestehenden RegionGenerationScheduler mit deduplizierten nativen An
 **B – Lokale Fenster:** Langfristig globale Int64-Regionsidentität mit lokalen nativen Chunk-/Entityadressen. Ein einzelner globaler Unity-Origin genügt nicht für zwei weit entfernte Spieler. Benötigt werden getrennte Simulationsinseln oder eine überprüfte Koordinatenvirtualisierung sämtlicher Physik-, KI-, Paket- und Speicherpfade. Clients können unterschiedliche Ursprünge besitzen, müssen aber Paketepoch und globale Regionsidentität kennen. Wiederverbindung/Neustart stellen globale Position und Fensterzuordnung wieder her; Entityübergänge brauchen atomaren Besitzerwechsel, gemeinsame Regionen eine eindeutige Autorität. Native `.7rg` dürfen niemals allein unter wiederverwendeten lokalen Koordinaten gespeichert werden.
 
 Entscheidung: jetzt A begrenzt untersuchen, B als eigenes späteres Protokoll-/Simulationsprojekt. Keine globale Transform-Verschiebung und keine modulo-basierte Adressierung implementiert.
+
+
+## M5B – serverautorisierter Testkorridor (2026-11-03)
+
+Die gezielte Grenz-/Strahlungsanbindung ist jetzt implementiert, aber im Survival-Multiplayer noch nicht abgenommen. Sie verlangt einen ausdrücklich aktivierten, separat gesperrten Korridormodus und echte native Bereitschaft plus individuelle Clientbestätigung. Ready ist keine Freigabe einer ganzen 512er-Region. Frühere Aussagen über unveränderte Grenzprüfungen gelten weiter für den normalen M5-Modus ohne `.iwe-playable`.
+
+Details: [Ursachenanalyse](M5B_BOUNDARY_ANALYSIS.md), [Zulassungsarchitektur](M5B_PLAYABLE_AREAS.md), [Installation, Nachweise und Live-Abnahme](M5B_VALIDATION.md). Neue Dashboardwerte stammen aus signierten nativen Logs; `playableExpansionVerified` bleibt bis zur realen Abnahme false.

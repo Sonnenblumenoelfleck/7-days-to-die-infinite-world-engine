@@ -33,3 +33,10 @@ Die IWE-Sampling-Erweiterung verändert weder endliche Rohdatenarrays noch GetWo
 ## Noch bestehende Barrieren
 
 Native LOD-Konfiguration, Splat-/Maskentiles, Weltkarte, Spawn-/Questverbraucher sowie Gameplaygrenzen sind weiter endlich. Keine dieser Grenzen wird durch die neue Samplinghülle als beseitigt behauptet. Auch unbekannte Chunknachbarn außerhalb dieser Hülle bleiben ungelöst. Es gibt noch keine synchronisierte, persistierte Bereitschaftsfreigabe zwischen Server und Client. Deshalb bleibt die Spielerzulassung geschlossen.
+
+
+## M5B – serverautorisierter Testkorridor (2026-11-03)
+
+Die gezielte Grenz-/Strahlungsanbindung ist jetzt implementiert, aber im Survival-Multiplayer noch nicht abgenommen. Sie verlangt einen ausdrücklich aktivierten, separat gesperrten Korridormodus und echte native Bereitschaft plus individuelle Clientbestätigung. Ready ist keine Freigabe einer ganzen 512er-Region. Frühere Aussagen über unveränderte Grenzprüfungen gelten weiter für den normalen M5-Modus ohne `.iwe-playable`.
+
+Details: [Ursachenanalyse](M5B_BOUNDARY_ANALYSIS.md), [Zulassungsarchitektur](M5B_PLAYABLE_AREAS.md), [Installation, Nachweise und Live-Abnahme](M5B_VALIDATION.md). Neue Dashboardwerte stammen aus signierten nativen Logs; `playableExpansionVerified` bleibt bis zur realen Abnahme false.

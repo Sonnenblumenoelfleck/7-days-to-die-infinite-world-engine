@@ -32,9 +32,25 @@ internal static class Program
         try
         {
             if (args.Length > 0) { Child(args).GetAwaiter().GetResult(); return 0; }
-            Run().GetAwaiter().GetResult(); return 0;
+            Run().GetAwaiter().GetResult(); PlayableAuthorityTests.Run(); M6WorldTests.Run(); ClientBindingTests(); return 0;
         }
         catch (Exception ex) { Console.Error.WriteLine(ex); return 1; }
+    }
+    private static void ClientBindingTests()
+    {
+        var world=new object(); var anotherWorld=new object();
+        Check(!ClientWorldBinding.MayAttach(null,null,false,false,false,null,"iwe"),"early GameStartDone has no world");
+        Check(ClientWorldBinding.MayAttach(null,world,true,true,true,"iwe","iwe"),"late verified native world attaches");
+        Check(!ClientWorldBinding.MayAttach(world,anotherWorld,true,true,true,"iwe","iwe"),"world replacement requires lifecycle reset");
+        Check(!ClientWorldBinding.MayAttach(null,world,false,true,true,"iwe","iwe"),"no native cache");
+        Check(!ClientWorldBinding.MayAttach(null,world,true,false,true,"iwe","iwe"),"terrain profile not bound");
+        Check(!ClientWorldBinding.MayAttach(null,world,true,true,false,"iwe","iwe"),"unvalidated peer");
+        Check(!ClientWorldBinding.MayAttach(null,world,true,true,true,"vanilla","iwe"),"different world");
+        Check(!ClientWorldBinding.MayAttach(null,world,true,true,true,null,"iwe"),"missing peer identity");
+        Check(!ClientWorldBinding.MayAttach(null,world,true,true,true,"",""),"missing expected identity");
+        Check(!ClientWorldBinding.MayAttach(null,world,true,true,true,"IWE","iwe"),"exact identity required");
+        Check(ClientWorldBinding.MayAttach(null,anotherWorld,true,true,true,"iwe","iwe"),"reconnect can attach after reset");
+        Console.WriteLine("PASS client deferred world binding (11 assertions; simulated lifecycle, no multiplayer claim)");
     }
     private static async Task Run()
     {

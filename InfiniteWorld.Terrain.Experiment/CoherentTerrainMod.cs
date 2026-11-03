@@ -20,7 +20,7 @@ namespace InfiniteWorld.Terrain.Experiment
   #if IWE_TERRAIN_SERVER
   private readonly ExpansionNativeProbe expansionProbe=new ExpansionNativeProbe();
   #endif
-  private static bool Covered(long x,long z){return Source!=null&&(Expansion!=null?Expansion.Contains(x,z):Source.Profile.Contains(x,z));}
+  private static bool Covered(long x,long z){return Source!=null&&(InfiniteNativeWorldAdapter.Enabled?InfiniteNativeWorldAdapter.CanSample(x,z):Expansion!=null?Expansion.Contains(x,z):Source.Profile.Contains(x,z));}
   private static readonly ConditionalWeakTable<WorldBiomeProviderFromImage,NativeScope> biomes=new ConditionalWeakTable<WorldBiomeProviderFromImage,NativeScope>();
   private static readonly ConditionalWeakTable<TerrainFromRaw,NativeScope> terrains=new ConditionalWeakTable<TerrainFromRaw,NativeScope>();
   [ThreadStatic] private static CoherentTerrainProvider cachedSource;[ThreadStatic] private static int cachedX,cachedZ;[ThreadStatic] private static TerrainSample cachedSample;
@@ -61,7 +61,7 @@ namespace InfiniteWorld.Terrain.Experiment
    else{string temporary=lockFile+"."+Guid.NewGuid().ToString("N")+".tmp";File.WriteAllText(temporary,spec.Canonical);File.Move(temporary,lockFile);}
    string expansionLock=Path.Combine(lockDir,"expansion-mode.lock");string mode=Expansion==null?"disabled":WorldExpansionWindow.Canonical;
    if(File.Exists(expansionLock)){if(File.ReadAllText(expansionLock)!=mode)throw new InvalidOperationException("Saved expansion mode differs; create a fresh world.");}else File.WriteAllText(expansionLock,mode);
-   string identity="coherent-v2:"+spec.Fingerprint+(Expansion==null?"":":"+WorldExpansionWindow.Identity);
+   string identity="coherent-v2:"+spec.Fingerprint+(Environment.GetEnvironmentVariable("IWE_INFINITE_WORLD")=="1"?":"+IweInfiniteWorld.GeneratorIdentity:Expansion==null?"":":"+(Environment.GetEnvironmentVariable("IWE_PLAYABLE_CORRIDOR")=="1"?PlayableAreaAuthority.Identity:WorldExpansionWindow.Identity));
    if(definition!=null){StandaloneWorldIntegration.GeneratorFactory=config=>Source.CreatePlanGenerator(config);IweHelloPackage.RegisterGeneratorIdentity(definition.Id,identity);}
    IweHelloPackage.RegisterGeneratorIdentity(WorldIdentity,identity);
    var harmony=new Harmony("iwe.coherent.v2");
@@ -77,7 +77,8 @@ namespace InfiniteWorld.Terrain.Experiment
    Patch(harmony,typeof(WorldBiomeProviderFromImage),"GetBiomeAt",new[]{typeof(int),typeof(int),typeof(float).MakeByRefType()},"BiomeIntensity",true);
    Patch(harmony,typeof(WorldBiomeProviderFromImage),"GetBiomeOrSubAt",new[]{typeof(int),typeof(int)},"Biome",true);
    Patch(harmony,typeof(WorldBiomeProviderFromImage),"GetTopmostBlockValue",new[]{typeof(int),typeof(int)},"Surface",true);
-   // No radiation/WorldBounds override. Outer admission stays closed until native/client tests prove safety.
+   InfiniteNativeWorldAdapter.Install(root,definition,harmony);
+   if(!InfiniteNativeWorldAdapter.Enabled)PlayableCorridorAdapter.Install(root,definition,harmony);
 #if IWE_TERRAIN_CLIENT
    CoherentDistantAdapter.Install(harmony);
    if(Environment.GetEnvironmentVariable("IWE_COHERENT_PROBE")=="1")CoherentDistantAdapter.Probe();
@@ -111,6 +112,7 @@ namespace InfiniteWorld.Terrain.Experiment
   public static void BindTerrain(TerrainFromRaw __instance,IBiomeProvider __1)
   {var p=__1 as WorldBiomeProviderFromImage;NativeScope scope;if(p!=null&&biomes.TryGetValue(p,out scope)){NativeScope existing;if(!terrains.TryGetValue(__instance,out existing)){if(++terrainProviders>4)throw new InvalidOperationException("Unexpected terrain provider count.");terrains.GetValue(__instance,key=>scope);}targetBound=true;GameLog.Info("COHERENT_HEIGHT_BOUND source=TerrainFromRaw");}}
   public static bool HasTargetBindings{get{return targetBound;}}
+  internal static bool IsBoundBiome(WorldBiomeProviderFromImage provider){NativeScope scope;return biomes.TryGetValue(provider,out scope);}
   private static bool Active(TerrainFromRaw provider,int x,int z){NativeScope scope;return Source!=null&&Covered(x,z)&&terrains.TryGetValue(provider,out scope);}
   public static bool RawHeight(ChunkProviderGenerateWorldFromRaw __instance,int __0,int __1,ref float __result)
   {var native=__instance.m_BiomeProvider as WorldBiomeProviderFromImage;NativeScope scope;int x=__0,z=__1;if(standalone){x-=__instance.heightMapWidth/2;z-=__instance.heightMapHeight/2;}if(Source==null||native==null||!biomes.TryGetValue(native,out scope)||!Covered(x,z))return true;__result=Sample(x,z).Height;return false;}
@@ -138,6 +140,8 @@ namespace InfiniteWorld.Terrain.Experiment
     Probe();
     if(worldReady&&Expansion!=null)expansionProbe.Update();
 #endif
+    if(worldReady&&InfiniteNativeWorldAdapter.Current!=null)InfiniteNativeWorldAdapter.Current.Update(Interlocked.Read(ref failures)>0);
+    if(worldReady&&PlayableCorridorAdapter.Current!=null)PlayableCorridorAdapter.Current.Update(Interlocked.Read(ref failures)>0);
     if(DateTime.UtcNow>=nextMetric){
 #if IWE_TERRAIN_CLIENT
      CoherentDistantAdapter.Report();
@@ -147,7 +151,7 @@ nextMetric=DateTime.UtcNow.AddSeconds(2);
      ReportPlayers();
 #endif
      GameLog.Info("COHERENT_METRIC terrainHeightReads="+Interlocked.Read(ref heightReads)+" terrainBiomeReads="+Interlocked.Read(ref biomeReads)+" terrainDensityWrites="+Interlocked.Read(ref densityWrites)+" terrainErrors="+Interlocked.Read(ref failures)+" terrainCacheHits="+Interlocked.Read(ref sampleHits)+" terrainCacheMisses="+Interlocked.Read(ref sampleMisses)+" terrainActiveJobs="+Interlocked.Read(ref activeGenerations));}
-   }catch(Exception ex){verified=true;Interlocked.Increment(ref failures);new GameLog().Error("COHERENT_PROBE_FAILED",ex);}
+   }catch(Exception ex){if(InfiniteNativeWorldAdapter.Current!=null)InfiniteNativeWorldAdapter.Current.Fail();if(PlayableCorridorAdapter.Current!=null)PlayableCorridorAdapter.Current.Fail();verified=true;Interlocked.Increment(ref failures);new GameLog().Error("COHERENT_PROBE_FAILED",ex);}
   }
   private void ReportPlayers()
   {
@@ -155,7 +159,7 @@ nextMetric=DateTime.UtcNow.AddSeconds(2);
    foreach(var client in ConnectionManager.Instance.Clients.list){var player=GameManager.Instance.World.GetEntity(client.entityId) as EntityPlayer;if(player==null)continue;var p=player.GetBlockPosition();if(!Covered(p.x,p.z)){GameLog.Info("COHERENT_PLAYER_OUTSIDE entity="+client.entityId);continue;}var sample=Sample(p.x,p.z);GameLog.Info("COHERENT_PLAYER_BIOME entity="+client.entityId+" biome="+sample.Biome+" surface="+sample.SurfaceBlock+" landscape="+sample.Landscape);}
   }
   private void Start(ref ModEvents.SGameStartDoneData data)
-  {worldReady=true;GameLog.Info("COHERENT_WORLD_READY terrainProviders="+terrainProviders+" biomeProviders="+biomeProviders);
+  {worldReady=true;if(InfiniteNativeWorldAdapter.Current!=null)InfiniteNativeWorldAdapter.Current.Start(GameManager.Instance.World);if(PlayableCorridorAdapter.Current!=null)PlayableCorridorAdapter.Current.Start(GameManager.Instance.World);GameLog.Info("COHERENT_WORLD_READY terrainProviders="+terrainProviders+" biomeProviders="+biomeProviders);
 #if IWE_TERRAIN_CLIENT
    if(HasTargetBindings){var driver=UnityDistantTerrainTest.Instance;if(driver!=null&&driver.unityTerrain!=null&&!(driver.unityTerrain.terrainHeights is CoherentDistantAdapter))throw new InvalidOperationException("Coherent world loaded without the required LOD adapter.");}
 #endif
@@ -176,7 +180,7 @@ nextMetric=DateTime.UtcNow.AddSeconds(2);
    a.SetBlockRaw(1,20,1,BlockValue.Air);a.SetDensity(1,20,1,MarchingCubes.DensityAir);a.isModified=true;provider.SaveAll();verified=true;
    GameLog.Info("COHERENT_NATIVE_PROBE heights=true biomes=true marker="+(restored?"restored":"created")+" rebuild=true surface="+s.SurfaceBlock+" renderingTested=false");
   }
-  private void Stop(ref ModEvents.SWorldShuttingDownData data){worldReady=false;targetBound=false;terrainProviders=0;biomeProviders=0;
+  private void Stop(ref ModEvents.SWorldShuttingDownData data){if(InfiniteNativeWorldAdapter.Current!=null)InfiniteNativeWorldAdapter.Current.Stop();if(PlayableCorridorAdapter.Current!=null)PlayableCorridorAdapter.Current.Stop();worldReady=false;targetBound=false;terrainProviders=0;biomeProviders=0;
    // Weak provider bindings remain valid for already-running native jobs until those providers are collected.
 #if IWE_TERRAIN_CLIENT
    CoherentDistantAdapter.ClearCaches();

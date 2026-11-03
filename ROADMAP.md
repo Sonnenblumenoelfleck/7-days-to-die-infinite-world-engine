@@ -1,5 +1,7 @@
 # Roadmap – Ziel V3.4.0 b9
 
+> Aktueller b10-M6-Grenzfehler: Lifecycleursache nachgewiesen, verzögerte Clientbindung korrigiert; echte Survivalabnahme weiterhin offen. [Methoden, Patchdiagnosen und Live-Schritte](M6_BOUNDARY_ROOT_CAUSE.md).
+
 > Meilenstein 4B: Eigenständige, selbst erzeugte `IWE_World_001` unter b10; nativer Offline-Weltstart, Coherent-Chunks/Rebuild/Persistenz und Dashboardmetadaten geprüft. Grafischer Multiplayer/Spawn/Kollision/LOD noch offen. Siehe [Bootstrap](IWE_WORLD_BOOTSTRAP.md), [Weltformat](IWE_WORLD_FORMAT.md) und [Abnahme](IWE_WORLD_GENERATION_VALIDATION.md).
 
 
@@ -78,3 +80,22 @@ Offen: neuer grafischer Multiplayerbeitritt, echter Spawn, Kollision, Karte und 
 ## M5: kontrollierter Außenbereich (V3.4.0 b10)
 
 Siehe [MILESTONE_5.md](MILESTONE_5.md), [b10-Grenzpfade](WORLD_BOUNDARY_ANALYSIS_B10.md), [Erweiterungsarchitektur](WORLD_EXPANSION_ARCHITECTURE.md) und [Nachweise/Startbefehle](WORLD_EXPANSION_VALIDATION.md). Die Samplinghülle und Außenchunkprobe sind experimentell; spielbarer Grenzübergang und automatisches natives Streaming sind nicht abgenommen. Kein neuer WorldBounds-/Strahlungs-Patch. Dashboard: `observedOutsideBootstrapChunks` zählt nur die im signierten Snapshot enthaltenen nativen Chunks; bei gekürzter Chunkkarte ist dies eine Untergrenze. Nicht mit erzeugten vollständigen Regionen oder begehbarem Terrain gleichsetzen.
+
+
+## M5B – serverautorisierter Testkorridor (2026-11-03)
+
+Die gezielte Grenz-/Strahlungsanbindung ist jetzt implementiert, aber im Survival-Multiplayer noch nicht abgenommen. Sie verlangt einen ausdrücklich aktivierten, separat gesperrten Korridormodus und echte native Bereitschaft plus individuelle Clientbestätigung. Ready ist keine Freigabe einer ganzen 512er-Region. Frühere Aussagen über unveränderte Grenzprüfungen gelten weiter für den normalen M5-Modus ohne `.iwe-playable`.
+
+Details: [Ursachenanalyse](M5B_BOUNDARY_ANALYSIS.md), [Zulassungsarchitektur](M5B_PLAYABLE_AREAS.md), [Installation, Nachweise und Live-Abnahme](M5B_VALIDATION.md). Neue Dashboardwerte stammen aus signierten nativen Logs; `playableExpansionVerified` bleibt bis zur realen Abnahme false.
+
+## M6 – autoritatives Weltmodell statt Testkorridor
+
+M6A: allgemeines IweInfiniteWorld, getrennte Gültigkeit/Bereitschaft, globale Identitäten, native Fenster- und Clientrenderprojektionen sowie systematisches b10-Abhängigkeitsinventar implementiert. Der vollständige Engine-Audit bleibt fortzuführen.
+
+M6B: allgemeine Terrainhooks und native Interaktionsbereitschaft statt geografischer Sonderfreigabe; native Regeln/RPC/TileEntities und Wiederherstellung an vier Stellen einschließlich ferner und negativer Koordinaten getestet. Echte Spielerplatzierung und grafische Survivalabnahme bleiben offen.
+
+M6C: spielerabhängige, priorisierte und deduplizierte Chunkinteressen/Requests implementiert. Native Queuebudgetierung vorhanden, ursprüngliches Unload und Regiontracking weiterverwendet. Mehrspieler-, schneller Reise-, Abbruch- und Langzeitnachweise fehlen.
+
+M6D: exakte Koordinatenfenster und globale Persistenzidentitäten als isolierte Komponenten implementiert; keine tatsächliche Unity-/Netz-/Entity-/Dateivirtualisierung. Native LOD-Renderfenster, Wasser, AI-/Spawn-/Map-/Fahrzeuggrenzen und korrupte native Dateien bleiben technische Blocker. Keine grenzenlose native Welt behaupten.
+
+Siehe M6_WORLD_VIRTUALIZATION.md, M6_NATIVE_WORLD_AUDIT.md, M6_BLOCK_INTERACTIONS.md, M6_STREAMING_ARCHITECTURE.md und M6_VALIDATION.md.

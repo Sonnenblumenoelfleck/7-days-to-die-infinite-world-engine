@@ -5,7 +5,7 @@ import base64,collections,hashlib,hmac,json,math,os,pathlib,re,secrets,stat,thre
 MAX_FILE=2*1024*1024
 ID=re.compile(r'^[0-9a-f]{32}$')
 PLATFORM=re.compile(r'^[A-Za-z][A-Za-z0-9]{0,15}_[A-Za-z0-9:.-]{1,96}$')
-METRIC=re.compile(r'\b(captureMs|nativeScanMs|reconcileMs|logicalPrepareMs|logicalReleaseMs|logicalTerrainMs|generationQueueMs|generationPersistMs|nativeTerrainMs|nativeSaveRequestMs|nativeChunksProduced|terrainHeightReads|terrainBiomeReads|terrainDensityWrites|terrainErrors|terrainCacheHits|terrainCacheMisses|terrainActiveJobs|terrainGeneratedChunks|terrainTouchedRegions|lodTileRequests|lodCacheTiles|lodCacheHits|lodCacheMisses|lodCacheEvictions|lodLastBuildMs)=([0-9]+(?:\.[0-9]+)?)')
+METRIC=re.compile(r'\b(captureMs|nativeScanMs|reconcileMs|logicalPrepareMs|logicalReleaseMs|logicalTerrainMs|generationQueueMs|generationPersistMs|nativeTerrainMs|nativeSaveRequestMs|nativeChunksProduced|terrainHeightReads|terrainBiomeReads|terrainDensityWrites|terrainErrors|terrainCacheHits|terrainCacheMisses|terrainActiveJobs|terrainGeneratedChunks|terrainTouchedRegions|lodTileRequests|lodCacheTiles|lodCacheHits|lodCacheMisses|lodCacheEvictions|lodLastBuildMs|playableNativeReady|playableRequired|playableGrantedChunks|playableActive|playableRequests|playableDenied|playableBoundaryOverrides|playableRadiationOverrides|region4ReadyChunks|regionRequiredChunks|m6Desired|m6Ready|m6Pending|m6Requests|m6BoundaryQueries|m6WaitingQueries|m6RadiationQueries)=([0-9]+(?:\.[0-9]+)?)')
 DEFAULTS={'Enabled':True,'BindAddress':'127.0.0.1','Port':8080,'PlayerUpdateIntervalMs':500,'WorldUpdateIntervalMs':2000,'MetricsHistorySeconds':600,'BridgeDirectory':'','AutoDiscover':True,'StateDirectory':'artifacts/dashboard/state','DemoMode':False}
 class Problem(Exception):
  def __init__(self,status,message):self.status=status;self.message=message;super().__init__(message)
@@ -119,7 +119,7 @@ class Bridge:
  def __init__(self,cfg,audit):
   self.cfg=cfg;self.audit=audit;self.root=pathlib.Path(cfg['BridgeDirectory']).expanduser().absolute() if cfg['BridgeDirectory'] else None
   self.lock=threading.RLock();self.data=None;self.error='Noch keine verifizierten Serverdaten.';self.key=None;self.signature=None
-  self.logs=collections.deque(maxlen=1000);self.seen_logs=set();self.seen_order=collections.deque();self.metrics={k:collections.deque(maxlen=2048) for k in ('captureMs','nativeScanMs','reconcileMs','logicalPrepareMs','logicalReleaseMs','logicalTerrainMs','generationQueueMs','generationPersistMs','nativeTerrainMs','nativeSaveRequestMs','nativeChunksProduced','terrainHeightReads','terrainBiomeReads','terrainDensityWrites','terrainErrors','terrainCacheHits','terrainCacheMisses','terrainActiveJobs','terrainGeneratedChunks','terrainTouchedRegions','lodTileRequests','lodCacheTiles','lodCacheHits','lodCacheMisses','lodCacheEvictions','lodLastBuildMs','nativeChunks','cpuPercent','ramBytes')};self.commands=collections.OrderedDict();self.stop_event=threading.Event();self.thread=None;self.last_system_sample=0;self.player_terrain={}
+  self.logs=collections.deque(maxlen=1000);self.seen_logs=set();self.seen_order=collections.deque();self.metrics={k:collections.deque(maxlen=2048) for k in ('captureMs','nativeScanMs','reconcileMs','logicalPrepareMs','logicalReleaseMs','logicalTerrainMs','generationQueueMs','generationPersistMs','nativeTerrainMs','nativeSaveRequestMs','nativeChunksProduced','terrainHeightReads','terrainBiomeReads','terrainDensityWrites','terrainErrors','terrainCacheHits','terrainCacheMisses','terrainActiveJobs','terrainGeneratedChunks','terrainTouchedRegions','lodTileRequests','lodCacheTiles','lodCacheHits','lodCacheMisses','lodCacheEvictions','lodLastBuildMs','nativeChunks','cpuPercent','ramBytes','playableNativeReady','playableRequired','playableGrantedChunks','playableActive','playableRequests','playableDenied','playableBoundaryOverrides','playableRadiationOverrides','region4ReadyChunks','regionRequiredChunks','m6Desired','m6Ready','m6Pending','m6Requests','m6BoundaryQueries','m6WaitingQueries','m6RadiationQueries')};self.commands=collections.OrderedDict();self.stop_event=threading.Event();self.thread=None;self.last_system_sample=0;self.player_terrain={};self.playable_state=None
  def start(self):
   self.thread=threading.Thread(target=self._loop,name='iwe-admin-snapshot-reader',daemon=True);self.thread.start()
  def close(self):
@@ -173,7 +173,7 @@ class Bridge:
  def _accept(self,s):
   previous=self.data
   if previous and previous['instance']!=s['instance']:
-   self.logs.clear();self.seen_logs.clear();self.seen_order.clear();self.player_terrain.clear()
+   self.logs.clear();self.seen_logs.clear();self.seen_order.clear();self.player_terrain.clear();self.playable_state=None
    for series in self.metrics.values():series.clear()
   self.data=s
   active_ids={p['entityId'] for p in s['players']}
@@ -187,6 +187,8 @@ class Bridge:
    if outside:self.player_terrain.pop(int(outside[1]),None)
    biome=re.search(r'COHERENT_PLAYER_BIOME entity=(\d+) biome=(Forest|Desert|Snow|Burnt) surface=([A-Za-z0-9_]+) landscape=([A-Za-z]+)',row['message'])
    if biome and int(biome[1]) in active_ids:self.player_terrain[int(biome[1])]={'biome':biome[2],'surface':biome[3],'landscape':biome[4],'utcMs':row['utcMs']}
+   state=re.search(r'PLAYABLE_(?:STATE|METRIC).*?state=(Unknown|Planned|Preparing|Ready|Playable|Releasing)\b',row['message'])
+   if state:self.playable_state={'state':state[1],'utcMs':row['utcMs']}
    safe=row.copy();safe['message']=redact_text(safe['message']);self.logs.append(safe)
    for name,value in METRIC.findall(row['message']):self.metrics[name].append((row['utcMs'],float(value)))
   if s['utcMs']-self.last_system_sample>=2000:
@@ -213,6 +215,8 @@ class Bridge:
    data['observedOutsideBootstrapChunks']=len(outer) if outer is not None else None
    data['outsideChunkCountIsLowerBound']=bool(s.get('chunkMapTruncated'))
    data['playableExpansionVerified']=False
+   data['playableCorridorState']=self.playable_state['state'] if self.playable_state and online and now_ms()-self.playable_state['utcMs']<5000 else None
+   data['playersOutsideBootstrap']=sum(1 for p in s['players'] if p.get('connected') and isinstance(p.get('globalX'),str) and isinstance(p.get('globalZ'),str) and isinstance(size,int) and not (-size//2<=int(p['globalX'])<size//2 and -size//2<=int(p['globalZ'])<size//2)) if isinstance(size,int) else None
    metrics={}
    for name,series in self.metrics.items():
     values=[p[1] for p in series];ordered=sorted(values)

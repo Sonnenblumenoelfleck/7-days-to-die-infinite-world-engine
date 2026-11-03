@@ -56,6 +56,7 @@ namespace InfiniteWorld.Bridge.Client
                 GameLog.Info("NEGATIVE_HANDSHAKE_TEST_REPLY version="+local.ModVersion);
 #endif
                 ConnectionManager.Instance.SendToServer(NetPackageManager.GetPackage<IweHelloPackage>().Setup(local,true),false);
+                IweHelloPackage.MarkValidated(null,peer.WorldId);
                 GameLog.Info("HANDSHAKE_SERVER_VALIDATED mod="+peer.ModVersion+" world="+peer.WorldId+" replySent=true");
             }
             catch(Exception ex){log.Error("HANDSHAKE_REJECTED",ex);ConnectionManager.Instance.Disconnect();}

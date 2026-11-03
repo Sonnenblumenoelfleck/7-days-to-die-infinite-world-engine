@@ -1,0 +1,8 @@
+#!/usr/bin/env python3
+"""Live log prerequisites only; no inference of Survival, collision, or block persistence from control messages."""
+import json,pathlib,re,sys
+server,client=(pathlib.Path(p).read_text(errors='replace') for p in sys.argv[1:3])
+checks={'server_b10':'Version: V 3.4.0 (b10)' in server,'client_b10':'Version: V 3.4.0 (b10)' in client,'server_handshake':'HANDSHAKE_ACCEPTED' in server,'client_handshake':'HANDSHAKE_SERVER_VALIDATED' in client,'server_armed':'PLAYABLE_ARMED' in server,'client_armed':'PLAYABLE_ARMED' in client,'server_ready':bool(re.search(r'PLAYABLE_STATE state=(Ready|Playable) readyChunks=160',server)),'server_client_acknowledged':'PLAYABLE_STATE state=Playable' in server,'client_grant_correlated':'PLAYABLE_CLIENT_CONFIRMED' in client,'client_pushback_gate_executed':'PLAYABLE_BOUNDARY_REPLACED' in client,'client_border_radiation_gate_executed':'PLAYABLE_RADIATION_REPLACED' in client,'no_iwe_failure':not any('[IWE]' in l and ('FAILED' in l or 'HANDSHAKE_REJECTED' in l) for l in (server+'\n'+client).splitlines())}
+builds=[set(re.findall(r'PROFILE_ACCEPTED[^\n]*modBuild=([a-f0-9]{24})',text)) for text in (server,client)];checks['matching_builds']=len(builds[0])==1 and builds[0]==builds[1]
+result={'checks':checks,'control_path_evidence':all(checks.values()),'M5BComplete':False,'manualAcceptanceRequired':['Godmode and Flymode off','No artificial radiation damage','Walk across X=2048 and return','Stand, jump, land with collision','Mine and place blocks beyond X=2048','Reconnect','Save and full process restart; placed blocks restored','Second player and disconnect during crossing']}
+print(json.dumps(result,indent=2));sys.exit(0 if result['control_path_evidence'] else 1)

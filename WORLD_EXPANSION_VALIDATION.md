@@ -68,3 +68,10 @@ In dieser Sandbox: Socket-Erzeugung schlägt mit `PermissionError: Operation not
 ## Grenzen der Aussage
 
 Getestete Außen-Höhendaten bedeuten keine sichtbare Außen-LOD. Zwei native Außenchunks beweisen keine vollständig erzeugte 512×512-Region. Es gibt keinen neuen automatischen Spielerscheduler, keine belegte Performanceverbesserung, keine unbegrenzte native Welt und keine Freigabe beliebiger Int64-Adressen. Die b9-Installation und Originalassemblies bleiben unverändert.
+
+
+## M5B – serverautorisierter Testkorridor (2026-11-03)
+
+Die gezielte Grenz-/Strahlungsanbindung ist jetzt implementiert, aber im Survival-Multiplayer noch nicht abgenommen. Sie verlangt einen ausdrücklich aktivierten, separat gesperrten Korridormodus und echte native Bereitschaft plus individuelle Clientbestätigung. Ready ist keine Freigabe einer ganzen 512er-Region. Frühere Aussagen über unveränderte Grenzprüfungen gelten weiter für den normalen M5-Modus ohne `.iwe-playable`.
+
+Details: [Ursachenanalyse](M5B_BOUNDARY_ANALYSIS.md), [Zulassungsarchitektur](M5B_PLAYABLE_AREAS.md), [Installation, Nachweise und Live-Abnahme](M5B_VALIDATION.md). Neue Dashboardwerte stammen aus signierten nativen Logs; `playableExpansionVerified` bleibt bis zur realen Abnahme false.

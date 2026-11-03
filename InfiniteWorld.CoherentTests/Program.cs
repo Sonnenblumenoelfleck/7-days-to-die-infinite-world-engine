@@ -37,6 +37,7 @@ class Program
   var innerEdge=outerCache.Get(3,0,forbidden);var outerEdge=outerCache.Get(4,0,forbidden);for(int z=0;z<=256;z++)A(innerEdge[z,256]==outerEdge[z,0],"bootstrap expansion seamless edge");
   Parallel.For(0,24,i=>outerCache.Get(i%2==0?4:-5,0,forbidden));A(outerCache.Count<=2,"outer concurrent cache bounded");
   A(new CoherentTerrainProvider(CoherentProfile.Parse(outerProfile.Canonical)).Sample(2049,1).Height==outerSource.Sample(2049,1).Height,"outside restart deterministic");
+  var globalCache=new LodTileCache(outerSource,512,257,256,2,global:true);foreach(int tx in new[]{12,-12}){var tile=globalCache.Get(tx,6,forbidden);A(tile[0,0]*256==outerSource.Sample(tx*512,3072).Height,"M6 global LOD source has no bootstrap fallback");}Bad(()=>globalCache.Get(long.MaxValue,0,forbidden),"M6 LOD overflow rejected");var worldSource=new CoherentWorldSource(outerSource);var infinite=new IweInfiniteWorld("terrain",outerProfile.Seed,outerProfile.Fingerprint,terrain:worldSource);A(infinite.Terrain.Sample(new WorldPosition(6145,3073)).Height==outerSource.Sample(6145,3073).Height,"authoritative terrain service shares coherent source");
   Console.WriteLine("PASS coherent terrain/biomes/LOD/cache/identity: "+count+" assertions; biomes="+biomes.Count+" landscapeForms="+forms.Count+" heightRange="+min.ToString("F2",CultureInfo.InvariantCulture)+".."+max.ToString("F2",CultureInfo.InvariantCulture)+" (pure data; no GPU proof)");
  }
 }

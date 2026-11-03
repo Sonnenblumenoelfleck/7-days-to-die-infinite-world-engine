@@ -21,7 +21,9 @@ if mode=='offline':
   if el.get('name')=='TelnetEnabled':el.set('value','false')
 tree.write(runtime/'test-serverconfig.xml',encoding='utf-8',xml_declaration=True)
 modded=(runtime/'Mods/InfiniteWorldEngine/ModInfo.xml').is_file()
-env=os.environ.copy();env.update(HOME=str(root/'home'),XDG_CONFIG_HOME=str(root/'home/.config'),XDG_DATA_HOME=str(root/'home/.local/share'),LD_LIBRARY_PATH=str(runtime),IWE_TEST_ROOT=str(root),IWE_TEST_SHUTDOWN_SECONDS='10')
+seconds=int(os.environ.get('IWE_TEST_RUN_SECONDS','10'))
+if not 10<=seconds<=120:sys.exit('Test duration must be 10..120 seconds.')
+env=os.environ.copy();env.update(HOME=str(root/'home'),XDG_CONFIG_HOME=str(root/'home/.config'),XDG_DATA_HOME=str(root/'home/.local/share'),LD_LIBRARY_PATH=str(runtime),IWE_TEST_ROOT=str(root),IWE_TEST_SHUTDOWN_SECONDS=str(seconds))
 args=[str(runtime/'7DaysToDieServer.x86_64'),'-logfile',str(log),'-quit','-batchmode','-nographics','-dedicated','-configfile='+str(runtime/'test-serverconfig.xml'),'-UserDataFolder='+str(root/'userdata')]
 print('Starting real dedicated server; mode='+mode+' modded='+str(modded),flush=True)
 forced=False;started=time.monotonic()

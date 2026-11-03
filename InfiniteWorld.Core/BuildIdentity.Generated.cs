@@ -1,1 +1,1 @@
-namespace InfiniteWorld.Core { public static class BuildIdentity { public const string Id="beaa361a823e7ae9f1ce9fdf"; public const string TerrainAlgorithmId="69ad2de612ba8cc0f10d3c86f5aa0787538224b31e33f1499ecb1390f4d2f98f"; } }
+namespace InfiniteWorld.Core { public static class BuildIdentity { public const string Id="70fdbacad1a9131a54ae7506"; public const string TerrainAlgorithmId="69ad2de612ba8cc0f10d3c86f5aa0787538224b31e33f1499ecb1390f4d2f98f"; } }

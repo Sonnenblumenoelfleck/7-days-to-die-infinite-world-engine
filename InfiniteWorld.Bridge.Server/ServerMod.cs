@@ -48,7 +48,7 @@ namespace InfiniteWorld.Bridge.Server
             try
             {
                 if(session!=null)throw new InvalidOperationException("Previous world session has not shut down.");
-                worldEnding=false;
+                worldEnding=false;StandaloneWorldIntegration.ServerSessionReady=false;StandaloneWorldIntegration.ServerSessionFailed=false;
                 World world=GameManager.Instance.World;
                 if(world==null)throw new InvalidOperationException("GameStartDone has no native World.");
                 string name=GamePrefs.GetString(EnumGamePrefs.GameWorld)+"/"+GamePrefs.GetString(EnumGamePrefs.GameName);
@@ -75,10 +75,10 @@ namespace InfiniteWorld.Bridge.Server
                     testStopAt=DateTime.UtcNow.AddSeconds(seconds);GameLog.Info("TEST_AUTOSHUTDOWN_ARMED seconds="+seconds);
                 }
             }
-            catch(Exception ex){log.Error("WORLD_START_FAILED",ex);}
+            catch(Exception ex){StandaloneWorldIntegration.ServerSessionFailed=true;StandaloneWorldIntegration.ServerSessionReady=false;log.Error("WORLD_START_FAILED",ex);}
         }
         private async void ObserveFailure(Task operation)
-        {try{await operation.ConfigureAwait(false);}catch(Exception ex){log.Error("SESSION_START_FAILED",ex);}}
+        {try{await operation.ConfigureAwait(false);if(session!=null&&session.NativeRegions!=null&&!worldEnding&&!StandaloneWorldIntegration.ServerSessionFailed)StandaloneWorldIntegration.ServerSessionReady=true;}catch(Exception ex){StandaloneWorldIntegration.ServerSessionFailed=true;StandaloneWorldIntegration.ServerSessionReady=false;log.Error("SESSION_START_FAILED",ex);}}
         private void Update(ref ModEvents.SGameUpdateData data)
         {
             if(!enabled)return;
@@ -108,14 +108,14 @@ namespace InfiniteWorld.Bridge.Server
             catch(Exception ex){log.Error("HANDSHAKE_SEND_FAILED",ex);}
         }
         private void PlayerLeft(ref ModEvents.SPlayerDisconnectedData data)
-        {if(admin!=null)admin.Left(data.ClientInfo);if(data.ClientInfo!=null)awaiting.Remove(data.ClientInfo);nextSample=DateTime.MinValue;}
+        {if(admin!=null)admin.Left(data.ClientInfo);if(data.ClientInfo!=null){awaiting.Remove(data.ClientInfo);IweHelloPackage.ForgetValidated(data.ClientInfo);}nextSample=DateTime.MinValue;}
         private void Receive(CompatibilityIdentity peer,bool response,ClientInfo sender)
         {
             if(!enabled || sender==null || identity==null)return;
             try
             {
                 if(!response || !awaiting.ContainsKey(sender))throw new InvalidOperationException("Unexpected IWE handshake response.");
-                identity.RequireCompatible(peer);awaiting.Remove(sender);GameLog.Info("HANDSHAKE_ACCEPTED client="+sender.ClientNumber+" mod="+peer.ModVersion);
+                identity.RequireCompatible(peer);awaiting.Remove(sender);IweHelloPackage.MarkValidated(sender);GameLog.Info("HANDSHAKE_ACCEPTED client="+sender.ClientNumber+" mod="+peer.ModVersion);
             }
             catch(Exception ex){awaiting.Remove(sender);log.Error("HANDSHAKE_REJECTED",ex);ConnectionManager.Instance.DisconnectClient(sender,false,false);}
         }
@@ -123,7 +123,7 @@ namespace InfiniteWorld.Bridge.Server
         {worldEnding=true;GameLog.Info("WORLD_END");StopSession();if(admin!=null)try{admin.Pulse(null,null,true);}catch(Exception ex){log.Error("ADMIN_FINAL_CAPTURE_FAILED",ex);}}
         private void StopSession()
         {
-            observer=null;identity=null;awaiting.Clear();IweHelloPackage.ClearReceipts();
+            worldEnding=true;StandaloneWorldIntegration.ServerSessionReady=false;observer=null;identity=null;awaiting.Clear();IweHelloPackage.ClearReceipts();
             var current=session;if(current==null)return;
             try{current.StopAsync().GetAwaiter().GetResult();session=null;GameLog.Info("WORLD_MANAGER_STOPPED");}
             catch(Exception ex){log.Error("SHUTDOWN_SAVE_FAILED: SQLite closed; inspect persisted IWE data before restart.",ex);}

@@ -1,0 +1,8 @@
+# Extracted from iwe-m6-ready-client/logs/manual-client-20261103-021850.log; not a synthetic multiplayer success.
+2026-11-03T02:19:01 10.394 INF [IWE] M6_ARMED bootstrapAuthoritative=false mapping=identity-int16 finiteCorridor=false
+2026-11-03T02:19:34 43.477 INF StartAsClient
+2026-11-03T02:19:34 43.496 INF [IWE] CLIENT_WORLD_START
+2026-11-03T02:19:34 43.497 INF [IWE] COHERENT_WORLD_READY terrainProviders=0 biomeProviders=0
+2026-11-03T02:19:34 43.551 INF [IWE] HANDSHAKE_SERVER_VALIDATED mod=0.1.0 world=03db6179-d30c-43dc-8d9d-dde0cb7d50a5 replySent=true
+2026-11-03T02:20:03 71.732 INF createWorld: IWE_World_001, IWE_World_001 (src: GameData, DeviceLocal), IWE_697d79102e092905, GameModeSurvival
+2026-11-03T02:20:13 82.259 INF createWorld() done

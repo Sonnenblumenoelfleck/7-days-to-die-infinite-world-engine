@@ -99,6 +99,13 @@ class TestDashboard(unittest.TestCase):
   self.s['bootstrapSize']=4096;self.s['chunks']=[{'x':str(x),'z':str(z)} for x,z in [(127,0),(128,0),(-128,0),(-129,0),(0,128),(0,-129)]];self.s['chunkMapTruncated']=True;self.write();d=self.bridge.status()['data']
   self.assertEqual(d['observedOutsideBootstrapChunks'],4);self.assertTrue(d['outsideChunkCountIsLowerBound']);self.assertFalse(d['playableExpansionVerified'])
   self.s['bootstrapSize']=None;self.write();self.assertIsNone(self.bridge.status()['data']['observedOutsideBootstrapChunks'])
+ def test_playable_metrics_are_not_survival_acceptance(self):
+  self.s['logs']=[{'id':'ready','utcMs':now_ms(),'message':'PLAYABLE_METRIC playableNativeReady=160 playableRequired=160 playableGrantedChunks=0 playableActive=0 playableDenied=4 playableBoundaryOverrides=0 playableRadiationOverrides=0 region4ReadyChunks=25 regionRequiredChunks=1024 state=Ready','level':'INFO','component':'PLAYABLE_METRIC'}];self.write();d=self.bridge.status();self.assertEqual(d['data']['playableCorridorState'],'Ready');self.assertEqual(d['metrics']['playableNativeReady']['current'],160);self.assertEqual(d['metrics']['playableGrantedChunks']['current'],0);self.assertEqual(d['metrics']['region4ReadyChunks']['current'],25);self.assertEqual(d['metrics']['regionRequiredChunks']['current'],1024);self.assertFalse(d['data']['playableExpansionVerified'])
+  self.s['instance']='new-playable-instance';self.s['logs']=[];self.write();self.assertIsNone(self.bridge.status()['data']['playableCorridorState'])
+ def test_player_bootstrap_half_open_boundary(self):
+  self.s['bootstrapSize']=4096;p=self.s['players'][0];self.s['players']=[p];p['globalX']='-2048';p['globalZ']='0';self.write();self.assertEqual(self.bridge.status()['data']['playersOutsideBootstrap'],0);p['globalX']='2048';self.write();self.assertEqual(self.bridge.status()['data']['playersOutsideBootstrap'],1)
+ def test_m6_metrics_are_measured_and_not_graphics_proof(self):
+  self.s['logs']=[{'id':'m6','utcMs':now_ms(),'message':'M6_METRIC m6Desired=49 m6Ready=25 m6Pending=24 m6Requests=30 m6BoundaryQueries=3 m6WaitingQueries=0 m6RadiationQueries=2 bootstrapUsedForValidity=false','level':'INFO','component':'M6_METRIC'}];self.write();d=self.bridge.status();self.assertEqual(d['metrics']['m6Desired']['current'],49);self.assertEqual(d['metrics']['m6Ready']['current'],25);self.assertEqual(d['metrics']['m6Pending']['current'],24);self.assertFalse(d['data']['playableExpansionVerified'])
  def test_static_and_no_arbitrary_path(self):
   self.assertEqual(self.request('/')[0],200);self.assertEqual(self.request('/../core.py')[0],401)
 if __name__=='__main__':unittest.main()

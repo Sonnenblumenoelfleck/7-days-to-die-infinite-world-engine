@@ -1,5 +1,7 @@
 # M7 – Abnahme, Stand 2026-11-03
 
+> Neuer Nutzer-Livebefund als Ausgangspunkt für M8: Rejoinposition außerhalb der alten Bounds, prozedurale Fernsicht, normale Außenbewegung/Kollision, Blockpersistenz und Zombieverfolgung funktionieren. Die folgenden Offline-Belege bleiben historisch getrennt; dies ersetzt keine Abnahme neuer M8-Materialien oder unbekannter entfernter Änderungen.
+
 Ziel ausschließlich 7 Days to Die V3.4.0 b10 unter Linux. M7A-Rejoin und M7B-Vulkanrenderer sind **noch nicht im echten Multiplayer abgenommen**.
 
 ## Übernommener Livebefund

@@ -47,8 +47,12 @@ sys.path.insert(0,'tools');from inspect_integration import inspect
 build=inspect('server',runtime)['profile']['build']
 required=['Version: V 3.4.0 (b'+str(build)+')','StartGame done']
 if modded:required+=['[IWE] PROFILE_ACCEPTED role=server','[IWE] MOD_INITIALIZED server','[IWE] WORLD_START','[IWE] WORLD_MANAGER_INITIALIZED','[IWE] SESSION_READY','[IWE] WORLD_END','[IWE] SESSION_SAVED','residentRegions=0','[IWE] SHUTDOWN_COMPLETE sessionClosed=True']
+if modded and env.get('IWE_NATIVE_TERRAIN')=='coherent-v2':required+=['[IWE] COHERENT_ARMED','[IWE] COHERENT_WORLD_READY']
+if modded and env.get('IWE_INFINITE_WORLD')=='1':required+=['[IWE] M6_ARMED','[IWE] M6_WORLD_START']
+if modded and env.get('IWE_ADVANCED_WORLD')=='1':required+=['[IWE] M8_ARMED']
 missing=[s for s in required if s not in text]
-errors=[line for line in text.splitlines() if '[IWE]' in line and (' ERR ' in line or 'FAILED' in line or 'REJECTED' in line)]
+from native_log_validation import iwe_errors
+errors=iwe_errors(text)
 result={'mode':mode,'modded':modded,'exit_code':code,'interrupted':forced,'startup_observed':'StartGame done' in text,'missing_markers':missing,'iwe_errors':errors,'network_tested':False,'duration_seconds':round(time.monotonic()-started,2),'log':str(log)}
 (root/'logs'/(label+'-result.json')).write_text(json.dumps(result,indent=2)+'\n')
 print(json.dumps(result,indent=2))

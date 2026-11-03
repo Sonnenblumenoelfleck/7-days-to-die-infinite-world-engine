@@ -1,0 +1,2 @@
+using System;using InfiniteWorld.Generation;
+class QueryM8{static void Main(string[] args){var source=new AdvancedWorldGenerator(new CoherentTerrainProvider(new CoherentProfile(414141)));for(int i=0;i<args.Length;i+=2){long x=long.Parse(args[i]),z=long.Parse(args[i+1]);var c=source.Column(x,z);Console.WriteLine(c.Biome+","+x+","+(c.Height+2)+","+z+","+AdvancedWorldGenerator.BlockNames[(int)c.Surface]);}}}

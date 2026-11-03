@@ -1,5 +1,7 @@
 # Infinite World Engine (IWE)
 
+> M8A/b10: separat aktivierte, versionierte Material-/Biompolitik am bestehenden verifizierten Terrain-Dichtefüllpfad. Keine neuen ungeprüften Patchziele, keine Migration von M7-Saves. M8B–E bleiben offen. [M8-Abnahme](M8_VALIDATION.md).
+
 > M7-Teststand für b10: gezielte Rejoin-Clamp-Korrektur und optionaler prozeduraler Mesh-LOD-Renderer. Frische vorbereitete Roots `iwe-m7-20261103-{server,client}`. Native Datei-/Mesh-API-Prüfungen bestanden; echter Rejoin und Vulkan-Fernsicht noch offen. [Start und Abnahme](M7_VALIDATION.md).
 
 > Kritischer M6-Grenzfehler (2026-11-03): echter Client feuert `GameStartDone` vor `createWorld`; die frühe M6-Weltbindung blieb dadurch ungültig. Verzögerte, handshakengesicherte Bindung und begrenzte Laufzeitdiagnostik implementiert. Survival-Reparatur noch nicht live bestätigt. Siehe [Root-Cause und Diagnoseabnahme](M6_BOUNDARY_ROOT_CAUSE.md).

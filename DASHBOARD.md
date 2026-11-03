@@ -1,5 +1,7 @@
 # Infinite World Engine Server Dashboard
 
+> M8A: Die bestehende Logansicht kann nach `M8_ARMED`, `M8_MATERIAL_METRIC` und `M8_NATIVE_PROBE` gefiltert werden. Die Entwicklungsansicht `artifacts/analysis/m8/world-preview.svg` wird aus demselben Materialkern erzeugt und separat geöffnet; sie zeigt keine simulierten nativen Zustände. Ein eigener Dashboard-Kartenendpunkt für M8 ist nicht implementiert.
+
 > Meilenstein 4B: Eigenständige, selbst erzeugte `IWE_World_001` unter b10; nativer Offline-Weltstart, Coherent-Chunks/Rebuild/Persistenz und Dashboardmetadaten geprüft. Grafischer Multiplayer/Spawn/Kollision/LOD noch offen. Siehe [Bootstrap](IWE_WORLD_BOOTSTRAP.md), [Weltformat](IWE_WORLD_FORMAT.md) und [Abnahme](IWE_WORLD_GENERATION_VALIDATION.md).
 
 

@@ -34,11 +34,11 @@ namespace InfiniteWorld.Generation
  public sealed class ProceduralLodData
  {
   public readonly ProceduralTile Tile;public readonly float[] Heights;public readonly byte[] Biomes;public const int Cells=16;
-  public ProceduralLodData(CoherentTerrainProvider source,ProceduralTile tile,CancellationToken token,Func<long,long,float?> edits=null)
+  public ProceduralLodData(CoherentTerrainProvider source,ProceduralTile tile,CancellationToken token,Func<long,long,float?> edits=null,Func<long,long,byte> biomeSample=null)
   {
    Tile=tile;Heights=new float[289];Biomes=new byte[256];long ox=tile.OriginX,oz=tile.OriginZ;int step=tile.Size/Cells;
    for(int z=0;z<=Cells;z++){token.ThrowIfCancellationRequested();for(int x=0;x<=Cells;x++){long bx=checked(ox+x*step),bz=checked(oz+z*step);Heights[z*17+x]=(edits==null?null:edits(bx,bz))??source.Sample(bx,bz).Height;}}
-   for(int z=0;z<Cells;z++)for(int x=0;x<Cells;x++)Biomes[z*Cells+x]=(byte)source.Sample(checked(ox+x*step+step/2),checked(oz+z*step+step/2)).Biome;
+   for(int z=0;z<Cells;z++)for(int x=0;x<Cells;x++)Biomes[z*Cells+x]=biomeSample==null?(byte)source.Sample(checked(ox+x*step+step/2),checked(oz+z*step+step/2)).Biome:biomeSample(checked(ox+x*step+step/2),checked(oz+z*step+step/2));
   }
  }
  /// <summary>CPU-only LRU. Derived meshes have no gameplay authority and contain no native block arrays.</summary>

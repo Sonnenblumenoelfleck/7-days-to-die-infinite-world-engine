@@ -62,6 +62,9 @@ def validate(root,pre_native=False):
  result=subprocess.run(['mono',str(oracle),str(w)],capture_output=True,text=True)
  if result.returncode:raise ValueError('Authoritative terrain oracle failed: '+result.stderr.strip())
  palette=[bytes([0,64,0,255]),bytes([255,228,119,255]),bytes([255,255,255,255]),bytes([186,0,255,255])]
+ if (w/'.iwe-advanced-profile').exists():
+  if not (root/'.iwe-advanced-profile').is_file() or (w/'.iwe-advanced-profile').read_bytes()!=(root/'.iwe-advanced-profile').read_bytes():raise ValueError('M8 root/world profile differs')
+  palette[3]=bytes([255,168,0,255])
  for row in result.stdout.splitlines():
   x,z,biome=map(int,row.split(','));offset=(size-1-z)*(size*4+1)+1+x*4
   if biome_pixels[offset:offset+4]!=palette[biome]:raise ValueError('Biome PNG/coordinate orientation differs from authoritative sampler')

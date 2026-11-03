@@ -1,5 +1,7 @@
 # Abnahmeprotokoll – IWE / b10-Portierung
 
+> M8 (b10): versionierter Material-/Klimakern `advanced-materials-v1` für neue, explizit markierte Welten; echter Sand, Schichten und korrelierte Erzcluster. M8B–E sind nicht fertig. Nutzer bestätigt M7-Rejoin, Zombies und prozedurale Fernsicht; neue M8-Grafik-/Gameplayabnahme getrennt. [Architektur](M8_WORLD_GENERATION.md), [Materialien](M8_BIOME_MATERIALS.md), [Abnahme](M8_VALIDATION.md).
+
 > M7 (b10): Nutzer bestätigt M6-Außenwelt und Blockpersistenz. Rejoinclip in `PlayerMoveController.updateRespawn → World.ClampToValidWorldPos` identifiziert und gezielt ersetzt; optionaler prozeduraler Quadtree-Meshrenderer sowie lokale native Höhensummaries implementiert. Echter Rejoin-/Vulkan-Nachweis bleibt offen. Siehe [M7-Abnahme](M7_VALIDATION.md), [Spielerpersistenz](M7_PLAYER_PERSISTENCE.md), [LOD-Architektur](M7_LOD_ARCHITECTURE.md).
 
 > Kritischer M6-Grenzfehler (2026-11-03): echter Client feuert `GameStartDone` vor `createWorld`; die frühe M6-Weltbindung blieb dadurch ungültig. Verzögerte, handshakengesicherte Bindung und begrenzte Laufzeitdiagnostik implementiert. Survival-Reparatur noch nicht live bestätigt. Siehe [Root-Cause und Diagnoseabnahme](M6_BOUNDARY_ROOT_CAUSE.md).

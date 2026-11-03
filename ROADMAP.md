@@ -1,5 +1,7 @@
 # Roadmap – Ziel V3.4.0 b9
 
+> M8 (b10): versionierter Material-/Klimakern `advanced-materials-v1` für neue, explizit markierte Welten; echter Sand, Schichten und korrelierte Erzcluster. M8B–E sind nicht fertig. Nutzer bestätigt M7-Rejoin, Zombies und prozedurale Fernsicht; neue M8-Grafik-/Gameplayabnahme getrennt. [Architektur](M8_WORLD_GENERATION.md), [Materialien](M8_BIOME_MATERIALS.md), [Abnahme](M8_VALIDATION.md).
+
 > M7 (b10): Nutzer bestätigt M6-Außenwelt und Blockpersistenz. Rejoinclip in `PlayerMoveController.updateRespawn → World.ClampToValidWorldPos` identifiziert und gezielt ersetzt; optionaler prozeduraler Quadtree-Meshrenderer sowie lokale native Höhensummaries implementiert. Echter Rejoin-/Vulkan-Nachweis bleibt offen. Siehe [M7-Abnahme](M7_VALIDATION.md), [Spielerpersistenz](M7_PLAYER_PERSISTENCE.md), [LOD-Architektur](M7_LOD_ARCHITECTURE.md).
 
 > Aktueller b10-M6-Grenzfehler: Lifecycleursache nachgewiesen, verzögerte Clientbindung korrigiert; echte Survivalabnahme weiterhin offen. [Methoden, Patchdiagnosen und Live-Schritte](M6_BOUNDARY_ROOT_CAUSE.md).

@@ -15,7 +15,8 @@ mono artifacts/InfiniteWorld.Bootstrap.exe "$server/runtime/Data/Worlds/IWE_Worl
 python3 - "$server" <<'PY'
 import pathlib,sys,json,xml.etree.ElementTree as E
 r=pathlib.Path(sys.argv[1]);w=r/'runtime/Data/Worlds/IWE_World_001'
-for file in ('.iwe-world','.iwe-coherent-profile'):(r/file).write_bytes((w/file).read_bytes())
+for file in ('.iwe-world','.iwe-coherent-profile','.iwe-advanced-profile'):
+ if (w/file).exists():(r/file).write_bytes((w/file).read_bytes())
 fields=dict(line.split('=',1) for line in (r/'.iwe-world').read_text().splitlines()[1:]);tree=E.parse(r/'runtime/serverconfig.xml')
 for key,value in {'GameWorld':'IWE_World_001','GameName':'IWE_'+fields['profile'][:16],'WorldGenSeed':fields['seed']}.items():
  n=next((n for n in tree.getroot() if n.get('name')==key),None)
@@ -46,7 +47,8 @@ cp -a artifacts/mods/experiment-client/ZZ_InfiniteWorldTerrain "$client/runtime/
 python3 - "$server" "$client" <<'PY'
 import pathlib,sys,shutil,json
 s,c=map(pathlib.Path,sys.argv[1:]);shutil.copytree(s/'runtime/Data/Worlds/IWE_World_001',c/'runtime/Data/Worlds/IWE_World_001')
-for file in ('.iwe-world','.iwe-coherent-profile'):(c/file).write_bytes((s/file).read_bytes())
+for file in ('.iwe-world','.iwe-coherent-profile','.iwe-advanced-profile'):
+ if (s/file).exists():(c/file).write_bytes((s/file).read_bytes())
 for marker in ('.iwe-expansion','.iwe-playable','.iwe-infinite'):
  if (s/marker).exists():(c/marker).write_bytes((s/marker).read_bytes())
 cfg=json.loads((s/'coherent-test.json').read_text());cfg['role']='client';(c/'coherent-test.json').write_text(json.dumps(cfg,indent=2)+'\n')

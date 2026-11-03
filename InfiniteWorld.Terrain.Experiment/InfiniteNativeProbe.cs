@@ -8,10 +8,11 @@ namespace InfiniteWorld.Terrain.Experiment
  public sealed class InfiniteNativeProbe
  {
   private readonly ChunkCoordinate[] sites={new ChunkCoordinate(0,0),new ChunkCoordinate(128,0),new ChunkCoordinate(384,192),new ChunkCoordinate(-384,-192)};
-  private int index;private bool announced;
+  private int index;private bool announced,playerProbed;
   public void Before(IweInfiniteWorld model){if(index>=sites.Length)return;var c=sites[index];model.SetActor("offline-probe",new WorldPosition(c.X*16,c.Z*16));}
   public void After(IweInfiniteWorld model,World world,ChunkProviderGenerateWorldFromRaw provider)
   {
+   if(!playerProbed){PlayerPositionDiagnostics.Probe(world);playerProbed=true;}
    if(index>=sites.Length)return;var c=sites[index];if(!model.NeighborhoodReady(c,2))return;int x=checked((int)c.X),z=checked((int)c.Z);var chunk=world.ChunkCache.GetChunkSync(WorldChunkCache.MakeChunkKey(x,z));if(chunk==null||chunk.NeedsDecoration||chunk.X!=x||chunk.Z!=z)throw new InvalidOperationException("M6 native identity/readiness mismatch.");
    int bx=x*16+1,bz=z*16+1;var sample=CoherentTerrainMod.Source.Sample(bx,bz);if(chunk.GetTerrainHeight(1,1)!=sample.HeightByte||chunk.GetBiomeId(1,1)!=provider.m_BiomeProvider.GetBiomeAt(bx,bz).m_Id||chunk.GetBlock(2,20,1).isair)throw new InvalidOperationException("M6 native terrain/biome mismatch.");
    if(!world.IsPositionInBounds(new UnityEngine.Vector3(bx,20,bz)))throw new InvalidOperationException("Bootstrap still defines logical position validity.");

@@ -41,6 +41,7 @@ namespace InfiniteWorld.Terrain.Experiment
   // Headless integration probe exercises the real game interface without allocating GPU Terrain/GameObjects.
   public static void Probe()
   {
+   if(Environment.GetEnvironmentVariable("IWE_M7_LOD_PROBE")=="1")ProceduralDistantRenderer.Probe();
    var cfg=new UnityDistantTerrain.Config{DataTileSize=512,DataSteps=2,MaxHeight=256};var input=new ProbeTiles();var adapter=new CoherentDistantAdapter(input,cfg);var tile=adapter[0,0];
    for(int z=0;z<=256;z+=16)for(int x=0;x<=256;x+=16)if(tile[z,x]*256!=CoherentTerrainMod.Source.Sample(x*2,z*2).Height)throw new InvalidOperationException("Native LOD source differs from central height.");
    if(CoherentTerrainMod.Expansion!=null){var outside=adapter[4,0];for(int z=0;z<=256;z+=16)for(int x=0;x<=256;x+=16)if(outside[z,x]*256!=CoherentTerrainMod.Source.Sample(2048+x*2,z*2).Height)throw new InvalidOperationException("Outside LOD mismatch.");GameLog.Info("EXPANSION_LOD_PROBE samples=289 outsideBootstrap=true gpuTested=false");}

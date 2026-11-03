@@ -1,5 +1,7 @@
 # Infinite World Engine (IWE)
 
+> M7-Teststand für b10: gezielte Rejoin-Clamp-Korrektur und optionaler prozeduraler Mesh-LOD-Renderer. Frische vorbereitete Roots `iwe-m7-20261103-{server,client}`. Native Datei-/Mesh-API-Prüfungen bestanden; echter Rejoin und Vulkan-Fernsicht noch offen. [Start und Abnahme](M7_VALIDATION.md).
+
 > Kritischer M6-Grenzfehler (2026-11-03): echter Client feuert `GameStartDone` vor `createWorld`; die frühe M6-Weltbindung blieb dadurch ungültig. Verzögerte, handshakengesicherte Bindung und begrenzte Laufzeitdiagnostik implementiert. Survival-Reparatur noch nicht live bestätigt. Siehe [Root-Cause und Diagnoseabnahme](M6_BOUNDARY_ROOT_CAUSE.md).
 
 > Meilenstein 4B: Eigenständige, selbst erzeugte `IWE_World_001` unter b10; nativer Offline-Weltstart, Coherent-Chunks/Rebuild/Persistenz und Dashboardmetadaten geprüft. Grafischer Multiplayer/Spawn/Kollision/LOD noch offen. Siehe [Bootstrap](IWE_WORLD_BOOTSTRAP.md), [Weltformat](IWE_WORLD_FORMAT.md) und [Abnahme](IWE_WORLD_GENERATION_VALIDATION.md).

@@ -43,6 +43,8 @@ namespace InfiniteWorld.Terrain.Experiment
 #if IWE_TERRAIN_CLIENT
    Patch(harmony,typeof(EntityPlayerLocal),"WorldBoundsUpdate",Type.EmptyTypes,"BoundsUpdate",true);Patch(harmony,typeof(EntityPlayerLocal),"canEntityMove",Type.EmptyTypes,"CanMove",false);
 #endif
+   Patch(harmony,typeof(World),"ClampToValidWorldPos",new[]{typeof(Vector3)},"SpawnPosition",true);
+   PlayerPositionDiagnostics.Install(harmony);
    BoundaryDiagnostics.Install(root,definition,harmony);
    if(!File.Exists(saved))File.WriteAllText(saved,IweInfiniteWorld.Configuration);StandaloneWorldIntegration.InfiniteWorldEnabled=true;GameLog.Info("M6_ARMED build="+BuildIdentity.Id+" bootstrapAuthoritative=false mapping=identity-int16 finiteCorridor=false");
   }
@@ -123,6 +125,8 @@ namespace InfiniteWorld.Terrain.Experiment
    return lease.Allows(pos.X,pos.Z,now)&&Neighbors(owner,x,z,true)&&owner.IsChunkAreaCollidersLoaded((int)pos.X,(int)pos.Z);
 #endif
   }
+  public static string BoundWorldId{get{var c=Current;return c==null||c.owner==null?null:c.definition.Id;}}
+  public static bool SpawnPosition(World __instance,Vector3 __0,ref Vector3 __result){var c=Current;WorldPosition p;if(c==null||!c.Owned(__instance)||!c.Position(__0,out p))return true;__result=__0;PlayerPositionDiagnostics.Note("spawn-clamp-replaced",__0);return false;}
   internal string DiagnosticState(){var current=GameManager.Instance.World;return "owner="+(owner!=null)+" current="+(current!=null)+" same="+ReferenceEquals(owner,current)+" cache="+(current!=null&&current.ChunkCache!=null)+" terrainBound="+CoherentTerrainMod.HasTargetBindings+" validated="+IweHelloPackage.IsValidated(null)+" worldMatch="+(IweHelloPackage.ValidatedServerWorld==definition.Id)+" owned="+Owned(owner)+" failed="+failed+" offer="+(lease.Token!=Guid.Empty)+" "+IwePlayablePackage.Diagnostics;}
   internal static bool DiagnosticWorldIdentity{get{var c=Current;if(c==null)return false;
 #if IWE_TERRAIN_SERVER

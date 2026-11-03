@@ -1,5 +1,7 @@
 # Roadmap – Ziel V3.4.0 b9
 
+> M7 (b10): Nutzer bestätigt M6-Außenwelt und Blockpersistenz. Rejoinclip in `PlayerMoveController.updateRespawn → World.ClampToValidWorldPos` identifiziert und gezielt ersetzt; optionaler prozeduraler Quadtree-Meshrenderer sowie lokale native Höhensummaries implementiert. Echter Rejoin-/Vulkan-Nachweis bleibt offen. Siehe [M7-Abnahme](M7_VALIDATION.md), [Spielerpersistenz](M7_PLAYER_PERSISTENCE.md), [LOD-Architektur](M7_LOD_ARCHITECTURE.md).
+
 > Aktueller b10-M6-Grenzfehler: Lifecycleursache nachgewiesen, verzögerte Clientbindung korrigiert; echte Survivalabnahme weiterhin offen. [Methoden, Patchdiagnosen und Live-Schritte](M6_BOUNDARY_ROOT_CAUSE.md).
 
 > Meilenstein 4B: Eigenständige, selbst erzeugte `IWE_World_001` unter b10; nativer Offline-Weltstart, Coherent-Chunks/Rebuild/Persistenz und Dashboardmetadaten geprüft. Grafischer Multiplayer/Spawn/Kollision/LOD noch offen. Siehe [Bootstrap](IWE_WORLD_BOOTSTRAP.md), [Weltformat](IWE_WORLD_FORMAT.md) und [Abnahme](IWE_WORLD_GENERATION_VALIDATION.md).

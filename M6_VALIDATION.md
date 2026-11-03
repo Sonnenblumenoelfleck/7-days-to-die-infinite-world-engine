@@ -1,5 +1,7 @@
 # M6 – Validierung und Linux-Liveabnahme
 
+> Neuer Nutzer-Livebefund für M7: Außenterrain wird dargestellt, künstliche Randstrahlung entfällt und Außenblockänderungen persistieren. Der weiterhin vorhandene Rejoinclip ist separat in [M7-Spielerpersistenz](M7_PLAYER_PERSISTENCE.md) aufgeklärt. Historische Offline-/Livegrenzen dieses Dokuments bleiben zeitlich eingeordnet.
+
 > Kritischer M6-Grenzfehler (2026-11-03): echter Client feuert `GameStartDone` vor `createWorld`; die frühe M6-Weltbindung blieb dadurch ungültig. Verzögerte, handshakengesicherte Bindung und begrenzte Laufzeitdiagnostik implementiert. Survival-Reparatur noch nicht live bestätigt. Siehe [Root-Cause und Diagnoseabnahme](M6_BOUNDARY_ROOT_CAUSE.md).
 
 Zielversion 7 Days to Die V3.4.0 b10. **M6 ist nicht als grenzenlose native Welt abgeschlossen.** Der Stand trennt allgemeines Coremodell, native Offlinefunktion, grafischen Multiplayer und noch offene Virtualisierung.

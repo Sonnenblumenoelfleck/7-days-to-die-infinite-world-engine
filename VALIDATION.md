@@ -1,5 +1,7 @@
 # Abnahmeprotokoll – IWE / b10-Portierung
 
+> M7 (b10): Nutzer bestätigt M6-Außenwelt und Blockpersistenz. Rejoinclip in `PlayerMoveController.updateRespawn → World.ClampToValidWorldPos` identifiziert und gezielt ersetzt; optionaler prozeduraler Quadtree-Meshrenderer sowie lokale native Höhensummaries implementiert. Echter Rejoin-/Vulkan-Nachweis bleibt offen. Siehe [M7-Abnahme](M7_VALIDATION.md), [Spielerpersistenz](M7_PLAYER_PERSISTENCE.md), [LOD-Architektur](M7_LOD_ARCHITECTURE.md).
+
 > Kritischer M6-Grenzfehler (2026-11-03): echter Client feuert `GameStartDone` vor `createWorld`; die frühe M6-Weltbindung blieb dadurch ungültig. Verzögerte, handshakengesicherte Bindung und begrenzte Laufzeitdiagnostik implementiert. Survival-Reparatur noch nicht live bestätigt. Siehe [Root-Cause und Diagnoseabnahme](M6_BOUNDARY_ROOT_CAUSE.md).
 
 > Meilenstein 4B: Eigenständige, selbst erzeugte `IWE_World_001` unter b10; nativer Offline-Weltstart, Coherent-Chunks/Rebuild/Persistenz und Dashboardmetadaten geprüft. Grafischer Multiplayer/Spawn/Kollision/LOD noch offen. Siehe [Bootstrap](IWE_WORLD_BOOTSTRAP.md), [Weltformat](IWE_WORLD_FORMAT.md) und [Abnahme](IWE_WORLD_GENERATION_VALIDATION.md).

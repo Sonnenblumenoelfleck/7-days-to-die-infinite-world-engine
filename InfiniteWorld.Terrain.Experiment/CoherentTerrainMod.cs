@@ -81,6 +81,7 @@ namespace InfiniteWorld.Terrain.Experiment
    if(!InfiniteNativeWorldAdapter.Enabled)PlayableCorridorAdapter.Install(root,definition,harmony);
 #if IWE_TERRAIN_CLIENT
    CoherentDistantAdapter.Install(harmony);
+   ProceduralDistantRenderer.Install(harmony);
    if(Environment.GetEnvironmentVariable("IWE_COHERENT_PROBE")=="1")CoherentDistantAdapter.Probe();
 #endif
    #if !IWE_TERRAIN_CLIENT
@@ -131,6 +132,9 @@ namespace InfiniteWorld.Terrain.Experiment
   {bool original=Biome(__instance,__0,__1,ref __result);if(!original)__2=1;return original;}
   public static bool Surface(WorldBiomeProviderFromImage __instance,int __0,int __1,ref BlockValue __result)
   {NativeScope scope;if(Source==null||!Covered(__0,__1)||!biomes.TryGetValue(__instance,out scope))return true;__result=scope.Surfaces[(int)Sample(__0,__1).Biome];return false;}
+#if IWE_TERRAIN_CLIENT
+  private ProceduralDistantRenderer proceduralLod;private bool lodFailed;
+#endif
   private void Update(ref ModEvents.SUnityUpdateData data)
   {
    if(Source==null)return;
@@ -141,6 +145,12 @@ namespace InfiniteWorld.Terrain.Experiment
     if(worldReady&&Expansion!=null)expansionProbe.Update();
 #endif
     if(worldReady&&InfiniteNativeWorldAdapter.Current!=null)InfiniteNativeWorldAdapter.Current.Update(Interlocked.Read(ref failures)>0);
+#if IWE_TERRAIN_CLIENT
+    if(worldReady&&!lodFailed&&InfiniteNativeWorldAdapter.DiagnosticScope&&Environment.GetEnvironmentVariable("IWE_PROCEDURAL_LOD")=="1"){
+     try{var player=GameManager.Instance.World.GetPrimaryPlayer();if(player!=null)PlayerPositionDiagnostics.Note("client-final",player.position);if(proceduralLod==null)proceduralLod=new ProceduralDistantRenderer();proceduralLod.Update(GameManager.Instance.World);}
+     catch(Exception error){lodFailed=true;if(proceduralLod!=null){proceduralLod.Stop();proceduralLod=null;}new GameLog().Error("M7_LOD_RENDERER_DISABLED",error);}
+    }
+#endif
     if(worldReady&&PlayableCorridorAdapter.Current!=null)PlayableCorridorAdapter.Current.Update(Interlocked.Read(ref failures)>0);
     if(DateTime.UtcNow>=nextMetric){
 #if IWE_TERRAIN_CLIENT
@@ -183,6 +193,7 @@ nextMetric=DateTime.UtcNow.AddSeconds(2);
   private void Stop(ref ModEvents.SWorldShuttingDownData data){if(InfiniteNativeWorldAdapter.Current!=null)InfiniteNativeWorldAdapter.Current.Stop();if(PlayableCorridorAdapter.Current!=null)PlayableCorridorAdapter.Current.Stop();worldReady=false;targetBound=false;terrainProviders=0;biomeProviders=0;
    // Weak provider bindings remain valid for already-running native jobs until those providers are collected.
 #if IWE_TERRAIN_CLIENT
+   if(proceduralLod!=null){proceduralLod.Stop();proceduralLod=null;}lodFailed=false;
    CoherentDistantAdapter.ClearCaches();
 #endif
 }

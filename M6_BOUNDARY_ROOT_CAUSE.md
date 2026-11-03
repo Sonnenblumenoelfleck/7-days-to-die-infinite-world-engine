@@ -1,5 +1,7 @@
 # M6-Grenzfehler: Clientwelt zu früh gebunden
 
+> Neuer Nutzer-Livebefund für M7: Außenterrain wird dargestellt, künstliche Randstrahlung entfällt und Außenblockänderungen persistieren. Der weiterhin vorhandene Rejoinclip ist separat in [M7-Spielerpersistenz](M7_PLAYER_PERSISTENCE.md) aufgeklärt. Historische Offline-/Livegrenzen dieses Dokuments bleiben zeitlich eingeordnet.
+
 Ziel: **7 Days to Die V3.4.0 b10**, Linux. Stand 2026-11-03.
 Die Ursache der wirkungslosen Clientadapter ist anhand echter Logs und b10-IL aufgeklärt und im Code korrigiert. Ein erfolgreicher Survivalübergang mit dieser Korrektur ist **noch nicht nachgewiesen**. Keine neuen Weltfeatures.
 

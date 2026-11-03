@@ -44,6 +44,11 @@ new VerifiedMethod(100679057,"NetPackageSetBlock","ProcessPackage",2,"e179238057
 new VerifiedMethod(100700494,"GameManager","ChangeBlocks",2,"6660b05db51ddb55a7a790ebd83c3487c53d0c3002c71133cc97263a510d6c6a","System.Void GameManager::ChangeBlocks(PlatformUserIdentifierAbs,System.Collections.Generic.List`1<BlockChangeInfo>)"),
 new VerifiedMethod(100673224,"EntityPlayer","CheckPosition",0,"08f2ecb4d99df30a364125e35306ac9abbfa15373cc0fdbdbc4c059c8bed89fa","System.Void EntityPlayer::CheckPosition()"),
 new VerifiedMethod(100678544,"NetPackageEntityPosAndRot","ProcessPackage",2,"fbd8ba96e762eed660d5375b8d7a62a45d4c9b95908b425287752f0f5df043f9","System.Void NetPackageEntityPosAndRot::ProcessPackage(World,GameManager)"),
+new VerifiedMethod(100687029,"World","ClampToValidWorldPos",1,"bfc2800c89e108b4b0d05bb8d16deaa744ac2f4b3e4f3b7eaeb018b276ea8a46","UnityEngine.Vector3 World::ClampToValidWorldPos(UnityEngine.Vector3)"),
+new VerifiedMethod(100702297,"PlayerDataFile","ToPlayer",2,"4dc099e7c836e17ab445a37bef7218e57e1d72cb723b6935c2f00c2c7907fbc2","System.Void PlayerDataFile::ToPlayer(EntityPlayer,StreamModeRead)"),
+new VerifiedMethod(100702299,"PlayerDataFile","FromPlayer",2,"50c07295b78fc68967d26852a3f3c305dee2ff4a94390edadfac05e9cbcca79b","System.Void PlayerDataFile::FromPlayer(EntityPlayer,StreamModeWrite)"),
+new VerifiedMethod(100702301,"PlayerDataFile","Load",2,"219c4f3bef24a80156271ec39aaa87ef80f3c0adf69a4b91a956a8e0765c654f","System.Void PlayerDataFile::Load(System.String,System.String)"),
+new VerifiedMethod(100702304,"PlayerDataFile","Save",2,"1f1f378ea3d4912065cf19ca20c811ea229a027d8124d0f36a0f2822ece2984f","System.Void PlayerDataFile::Save(System.String,System.String)"),
 }),
 new GameBuildProfile("client",10,"749676b925e515bf79734715ecc76e68cb9fe52092fe4e154e67612a2b7de8e2","2022.3.62f2", new VerifiedMethod[] {
 new VerifiedMethod(100685497,"ChunkProviderGenerateWorld","generateTerrain",3,"eb33a9c2a2779bb7db42a6615b7751b9977a0711328e46c84fd76324e0705693","System.Void ChunkProviderGenerateWorld::generateTerrain(World,Chunk,GameRandom)"),
@@ -78,5 +83,10 @@ new VerifiedMethod(100666694,"BlockToolSelection","ExecuteUseAction",3,"6cf23144
 new VerifiedMethod(100666695,"BlockToolSelection","PlaceBlock",5,"95f44c23ae024209ec98dbb9d188403f578cc8d2ab4a29de0a629542f5e607d3","System.Boolean BlockToolSelection::PlaceBlock(ItemInventoryData,BlockPlacement/Result,ItemInventoryData,Block,BlockValue)"),
 new VerifiedMethod(100675554,"ItemActionPlaceAsBlock","ExecuteAction",2,"82329eb285f613e439366d0c2d45459949525f6b30b580d5839675faf140352d","System.Void ItemActionPlaceAsBlock::ExecuteAction(ItemActionData,System.Boolean)"),
 new VerifiedMethod(100708434,"vp_FPController","AddForce",3,"70bf4c128ae0bd2928a366ec81356cb41f9faa8636c71e45c9e058c575453c7f","System.Void vp_FPController::AddForce(System.Single,System.Single,System.Single)"),
+new VerifiedMethod(100687029,"World","ClampToValidWorldPos",1,"8dcd211fcef5b24e28e60de048701a4f5c6a5b33dcfc7534b25bf9178ca2ad88","UnityEngine.Vector3 World::ClampToValidWorldPos(UnityEngine.Vector3)"),
+new VerifiedMethod(100702297,"PlayerDataFile","ToPlayer",2,"3ab599f6161030976d5acc2d17def32626593019c4d027d8e158032d6b3a73e7","System.Void PlayerDataFile::ToPlayer(EntityPlayer,StreamModeRead)"),
+new VerifiedMethod(100702299,"PlayerDataFile","FromPlayer",2,"8c806faa1d31f0d306ceec58e3fe8f353698dacccee00f22be3510f0097e08e5","System.Void PlayerDataFile::FromPlayer(EntityPlayer,StreamModeWrite)"),
+new VerifiedMethod(100702301,"PlayerDataFile","Load",2,"2ff57aea7b465ec302c3e74a78121a43b12940b35ae2071f24338bab53859b68","System.Void PlayerDataFile::Load(System.String,System.String)"),
+new VerifiedMethod(100702304,"PlayerDataFile","Save",2,"c57c26345fdf3492025851a71b9fb07255efb0438c0ff0126d431b9ca1ca707c","System.Void PlayerDataFile::Save(System.String,System.String)"),
 }),
 }; }}

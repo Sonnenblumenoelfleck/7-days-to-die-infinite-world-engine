@@ -204,6 +204,46 @@
       "token": 100678544,
       "il_sha256": "fbd8ba96e762eed660d5375b8d7a62a45d4c9b95908b425287752f0f5df043f9",
       "parameter_count": 2
+    },
+    {
+      "type": "World",
+      "name": "ClampToValidWorldPos",
+      "signature": "UnityEngine.Vector3 World::ClampToValidWorldPos(UnityEngine.Vector3)",
+      "token": 100687029,
+      "il_sha256": "bfc2800c89e108b4b0d05bb8d16deaa744ac2f4b3e4f3b7eaeb018b276ea8a46",
+      "parameter_count": 1
+    },
+    {
+      "type": "PlayerDataFile",
+      "name": "ToPlayer",
+      "signature": "System.Void PlayerDataFile::ToPlayer(EntityPlayer,StreamModeRead)",
+      "token": 100702297,
+      "il_sha256": "4dc099e7c836e17ab445a37bef7218e57e1d72cb723b6935c2f00c2c7907fbc2",
+      "parameter_count": 2
+    },
+    {
+      "type": "PlayerDataFile",
+      "name": "FromPlayer",
+      "signature": "System.Void PlayerDataFile::FromPlayer(EntityPlayer,StreamModeWrite)",
+      "token": 100702299,
+      "il_sha256": "50c07295b78fc68967d26852a3f3c305dee2ff4a94390edadfac05e9cbcca79b",
+      "parameter_count": 2
+    },
+    {
+      "type": "PlayerDataFile",
+      "name": "Load",
+      "signature": "System.Void PlayerDataFile::Load(System.String,System.String)",
+      "token": 100702301,
+      "il_sha256": "219c4f3bef24a80156271ec39aaa87ef80f3c0adf69a4b91a956a8e0765c654f",
+      "parameter_count": 2
+    },
+    {
+      "type": "PlayerDataFile",
+      "name": "Save",
+      "signature": "System.Void PlayerDataFile::Save(System.String,System.String)",
+      "token": 100702304,
+      "il_sha256": "1f1f378ea3d4912065cf19ca20c811ea229a027d8124d0f36a0f2822ece2984f",
+      "parameter_count": 2
     }
   ]
 }

@@ -103,3 +103,40 @@ M6C: spielerabhängige, priorisierte und deduplizierte Chunkinteressen/Requests 
 M6D: exakte Koordinatenfenster und globale Persistenzidentitäten als isolierte Komponenten implementiert; keine tatsächliche Unity-/Netz-/Entity-/Dateivirtualisierung. Native LOD-Renderfenster, Wasser, AI-/Spawn-/Map-/Fahrzeuggrenzen und korrupte native Dateien bleiben technische Blocker. Keine grenzenlose native Welt behaupten.
 
 Siehe M6_WORLD_VIRTUALIZATION.md, M6_NATIVE_WORLD_AUDIT.md, M6_BLOCK_INTERACTIONS.md, M6_STREAMING_ARCHITECTURE.md und M6_VALIDATION.md.
+
+## Übernahme Thomas / neuer Teilmeilenstein (2026-11-03)
+
+- Lokale b10-Clientassembly bestätigt, isolierte Build-/Regression-Snapshots und
+  portable Installationstests eingerichtet; historische Artefakte bleiben erhalten.
+- M8-Cachefehler beim Wechsel der Generatorinstanz behoben. Die beobachtete
+  großflächige Forest/Schnee-Abweichung ist noch nicht abschließend aufgeklärt.
+- Globaler Vegetations-Ankerplaner implementiert und offline geprüft. Native
+  Platzierung, Footprints, Persistenz und synchronisierte DecoMap bleiben offen.
+- Experimentelles LOD V2 implementiert: variable Raster, projizierte
+  Fehlerabschätzung, Oberflächenklassen, 16-km-Planung und Qualitätsprofile.
+  Vulkan-/Übergangs-/GPU-Abnahme und vollständige Featureintegration fehlen.
+- M8C/M8D/M8E bleiben offen; keine Gewässer, Straßen oder Städte behauptet.
+
+Nächster kritischer Schritt: separat installierten Dedicated Server exakt prüfen,
+neue native 256-Säulen-/LOD-Probe ausführen und Spieleranzeige/gespeicherte
+Biomdaten am Fehlerstandort abgleichen. Keine Bestandswelt regenerieren.
+Details: `M8_FULL_VALIDATION.md`, `DEVELOPMENT_SETUP_THOMAS.md`.
+
+## Release-/Optionsmeilenstein (2026-11-04)
+
+Implementiert: reproduzierbares Linux-Client-ZIP, strenge Release-Allowlist und
+Source-Build-Prüfungen, öffentlicher Profil-Export, isolierter Client-Launcher,
+IWE-Tab in den nativen Grafikeinstellungen, lokale Persistenz und Laufzeitrevisionen.
+Native Controllerprüfungen sind von der noch fehlenden grafischen Vulkan-Abnahme
+getrennt. Die grundsätzliche V2-Verbesserung ist ein neuer positiver Nutzer-Livebefund.
+
+Die erweiterte native M8-Probe besteht auf diesem Rechner auch nach Neustart:
+256 finale Säulen je Standort, fünf Standorte, Native-/LOD-/Biomkonsistenz und
+Blockmarker. Der konkrete Forest/Schnee-Livefehler ist noch nicht lokalisiert.
+Native Vegetation, Hydrologie, Straßen, Brücken, Städte und Gameplay-POIs bleiben
+folgende eigenständige Meilensteine; keine Aktivierung durch diesen Release.
+
+
+## Playable Preview 1 – 2026-11-04
+
+Playable Preview 1 implementiert den Join-/Runtime-Streamingfix, gemeinsame finale Oberflächen, native Vegetation sowie erste Asphalt-/Feldwege und Blockhütten. Vulkan-/Fahrzeug-/Multiplayerabnahme, vollständige Original-POIs, Brücken und Hydrologie bleiben eigene offene Schritte. Detailstand und Abnahmebefehle: [M8_PLAYABLE_PREVIEW.md](M8_PLAYABLE_PREVIEW.md).

@@ -245,3 +245,26 @@ Endgültiger M5B-Build `894f04912e0e362adec57d00`: aktivierte Offlineumgebung `i
 M6 behandelt den Bootstrap nicht mehr als globale Weltgrenze und verwendet im eigenen Modus keinen M5B-Korridor. Globale Int64-Identitäten, dynamische chunkweise Interessen und native Datenbereitschaft sind getrennt. Native Regeln/RPC/TileEntities und Neustart wurden innen, unmittelbar außen und an entfernten positiven/negativen Teststellen geprüft. Echte Spielerplatzierung, vollständige native LOD-Grafik und globale Enginevirtualisierung bleiben offen.
 
 Details: [Weltmodell](M6_WORLD_VIRTUALIZATION.md), [b10-Audit](M6_NATIVE_WORLD_AUDIT.md), [Blockinteraktionen](M6_BLOCK_INTERACTIONS.md), [Streaming](M6_STREAMING_ARCHITECTURE.md), [Nachweise und Start](M6_VALIDATION.md). Keine vollständig grenzenlose native Welt behauptet.
+
+## Neue Übernahmeprüfungen auf Thomas-PC (2026-11-03)
+
+Die neue, von allen älteren Nachweisen getrennte Testmatrix steht in
+`M8_FULL_VALIDATION.md`. Logs und Inventur liegen unter
+`artifacts/local/thomas-takeover-20261103/`. Build und Clientmod wurden gegen die
+tatsächlich bestätigten b10-Assemblies ausgeführt. Fehlende Serverinstallationen
+werden ausdrücklich übersprungen; keine neue native Server-, Multiplayer- oder
+Vulkan-Abnahme. Neue Funktionen und Grenzen: `M8B_VEGETATION.md`, `M7_LOD_V2.md`.
+
+## Neue Release- und Optionsprüfung (2026-11-04)
+
+Zusätzliche Ergebnisse und präzise Build-/Testroots stehen im neuen Abschnitt
+von `M8_FULL_VALIDATION.md`. Geprüft wurden ZIP-Allowlist, eingebettete Assembly-
+Versionen/Buildstempel, Manipulation/Stale-DLL, Konfigurationspersistenz/Budgets
+sowie native b10-Menücontroller im Headless-Modus. Der echte Dedicated Server
+bestätigt finale Material-/Biom-/LOD-Daten und Marker über einen Neustart.
+Keine neue Vulkan- oder echte Multiplayerabnahme des veröffentlichten ZIP.
+
+
+## Playable Preview 1 – 2026-11-04
+
+Für Playable Preview 1 siehe [M8_PLAYABLE_PREVIEW.md](M8_PLAYABLE_PREVIEW.md) und den neuen Abschnitt in [M8_FULL_VALIDATION.md](M8_FULL_VALIDATION.md). Native Featureprüfungen laufen ausschließlich mit `IWE_FEATURE_PROBE=1`; `tools/validate-playable-preview.py` verlangt vollständige erste und Neustartläufe. Headless-Ergebnisse bleiben von Vulkan-/Multiplayerabnahme getrennt.

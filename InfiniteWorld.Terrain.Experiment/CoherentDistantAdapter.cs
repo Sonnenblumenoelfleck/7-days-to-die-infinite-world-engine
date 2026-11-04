@@ -16,8 +16,9 @@ namespace InfiniteWorld.Terrain.Experiment
   {
    this.original=original??throw new ArgumentNullException("original");
    if(config.DataSteps<=0||config.DataTileSize<=0||config.DataTileSize%config.DataSteps!=0||config.ChunkWorldSize!=config.DataTileSize)throw new InvalidOperationException("Unsupported native LOD layout.");
-   cache=new LodTileCache(CoherentTerrainMod.Source,config.ChunkWorldSize,config.DataTileSize/config.DataSteps+1,config.MaxHeight,CoherentTerrainMod.Source.Profile.CacheTiles,CoherentTerrainMod.Expansion,InfiniteNativeWorldAdapter.Enabled);
+   cache=new LodTileCache(CoherentTerrainMod.Source,config.ChunkWorldSize,config.DataTileSize/config.DataSteps+1,config.MaxHeight,CoherentTerrainMod.Source.Profile.CacheTiles,CoherentTerrainMod.Expansion,InfiniteNativeWorldAdapter.Enabled,(x,z)=>FinalHeight(x,z));
   }
+  private static float FinalHeight(long x,long z){return AdvancedWorldAdapter.Enabled?AdvancedWorldAdapter.Source.Sample(x,z).Height:CoherentTerrainMod.Source.Sample(x,z).Height;}
   public TileAreaConfig Config{get{return original.Config;}}
   public float[,] this[int x,int z]{get{Interlocked.Increment(ref requests);return cache.Get(x,z,()=>original[x,z]);}}
   public float[,] this[uint key]{get{return this[TileAreaUtils.GetTileXPos(key),TileAreaUtils.GetTileZPos(key)];}}
@@ -43,9 +44,9 @@ namespace InfiniteWorld.Terrain.Experiment
   {
    if(Environment.GetEnvironmentVariable("IWE_M7_LOD_PROBE")=="1")ProceduralDistantRenderer.Probe();
    var cfg=new UnityDistantTerrain.Config{DataTileSize=512,DataSteps=2,MaxHeight=256};var input=new ProbeTiles();var adapter=new CoherentDistantAdapter(input,cfg);var tile=adapter[0,0];
-   for(int z=0;z<=256;z+=16)for(int x=0;x<=256;x+=16)if(tile[z,x]*256!=CoherentTerrainMod.Source.Sample(x*2,z*2).Height)throw new InvalidOperationException("Native LOD source differs from central height.");
-   if(CoherentTerrainMod.Expansion!=null){var outside=adapter[4,0];for(int z=0;z<=256;z+=16)for(int x=0;x<=256;x+=16)if(outside[z,x]*256!=CoherentTerrainMod.Source.Sample(2048+x*2,z*2).Height)throw new InvalidOperationException("Outside LOD mismatch.");GameLog.Info("EXPANSION_LOD_PROBE samples=289 outsideBootstrap=true gpuTested=false");}
-   if(InfiniteNativeWorldAdapter.Enabled){foreach(int tx in new[]{12,-12}){var outside=adapter[tx,tx/2];for(int z=0;z<=256;z+=16)for(int x=0;x<=256;x+=16)if(outside[z,x]*256!=CoherentTerrainMod.Source.Sample(tx*512+x*2,tx/2*512+z*2).Height)throw new InvalidOperationException("M6 global LOD data mismatch.");}GameLog.Info("M6_LOD_DATA_PROBE samples=578 outsideBootstrap=true nativeGraphics=false");}
+   for(int z=0;z<=256;z+=16)for(int x=0;x<=256;x+=16)if(tile[z,x]*256!=FinalHeight(x*2,z*2))throw new InvalidOperationException("Native LOD source differs from central height.");
+   if(CoherentTerrainMod.Expansion!=null){var outside=adapter[4,0];for(int z=0;z<=256;z+=16)for(int x=0;x<=256;x+=16)if(outside[z,x]*256!=FinalHeight(2048+x*2,z*2))throw new InvalidOperationException("Outside LOD mismatch.");GameLog.Info("EXPANSION_LOD_PROBE samples=289 outsideBootstrap=true gpuTested=false");}
+   if(InfiniteNativeWorldAdapter.Enabled){foreach(int tx in new[]{12,-12}){var outside=adapter[tx,tx/2];for(int z=0;z<=256;z+=16)for(int x=0;x<=256;x+=16)if(outside[z,x]*256!=FinalHeight(tx*512+x*2,tx/2*512+z*2))throw new InvalidOperationException("M6 global LOD data mismatch.");}GameLog.Info("M6_LOD_DATA_PROBE samples=578 outsideBootstrap=true nativeGraphics=false");}
    if(input.Reads!=0)throw new InvalidOperationException("Interior LOD sampled vanilla source.");adapter.Cleanup();GameLog.Info("COHERENT_LOD_PROBE samples=289 vanillaInteriorReads=0 dataOnly=true renderingTested=false");
   }
   private sealed class ProbeTiles:ITileArea<float[,]>

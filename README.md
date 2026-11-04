@@ -99,3 +99,11 @@ Details: [Ursachenanalyse](M5B_BOUNDARY_ANALYSIS.md), [Zulassungsarchitektur](M5
 M6 behandelt den Bootstrap nicht mehr als globale Weltgrenze und verwendet im eigenen Modus keinen M5B-Korridor. Globale Int64-Identitäten, dynamische chunkweise Interessen und native Datenbereitschaft sind getrennt. Native Regeln/RPC/TileEntities und Neustart wurden innen, unmittelbar außen und an entfernten positiven/negativen Teststellen geprüft. Echte Spielerplatzierung, vollständige native LOD-Grafik und globale Enginevirtualisierung bleiben offen.
 
 Details: [Weltmodell](M6_WORLD_VIRTUALIZATION.md), [b10-Audit](M6_NATIVE_WORLD_AUDIT.md), [Blockinteraktionen](M6_BLOCK_INTERACTIONS.md), [Streaming](M6_STREAMING_ARCHITECTURE.md), [Nachweise und Start](M6_VALIDATION.md). Keine vollständig grenzenlose native Welt behauptet.
+
+## Aktueller lokaler Einstieg: Thomas-PC
+
+Für die neue Linux-Umgebung zuerst `DEVELOPMENT_SETUP_THOMAS.md` lesen. Der
+sichere Einstieg ist `tools/local-regression.py` mit einem neuen Verzeichnis
+außerhalb des Repositorys. Aktuelle Ergebnisse und offene Abnahmen stehen in
+`M8_FULL_VALIDATION.md`; frühere absolute Startpfade in historischen Abschnitten
+sind keine lokale Konfiguration.

@@ -130,3 +130,36 @@ Details: [Ursachenanalyse](M5B_BOUNDARY_ANALYSIS.md), [Zulassungsarchitektur](M5
 M6 behandelt den Bootstrap nicht mehr als globale Weltgrenze und verwendet im eigenen Modus keinen M5B-Korridor. Globale Int64-Identitäten, dynamische chunkweise Interessen und native Datenbereitschaft sind getrennt. Native Regeln/RPC/TileEntities und Neustart wurden innen, unmittelbar außen und an entfernten positiven/negativen Teststellen geprüft. Echte Spielerplatzierung, vollständige native LOD-Grafik und globale Enginevirtualisierung bleiben offen.
 
 Details: [Weltmodell](M6_WORLD_VIRTUALIZATION.md), [b10-Audit](M6_NATIVE_WORLD_AUDIT.md), [Blockinteraktionen](M6_BLOCK_INTERACTIONS.md), [Streaming](M6_STREAMING_ARCHITECTURE.md), [Nachweise und Start](M6_VALIDATION.md). Keine vollständig grenzenlose native Welt behauptet.
+
+## Übernahme auf Thomas-PC / experimentelles LOD V2 (2026-11-03)
+
+Der aktuelle lokale Aufbau und die tatsächlich neu geprüften Komponenten stehen
+in `DEVELOPMENT_SETUP_THOMAS.md` und `M8_FULL_VALIDATION.md`. Neue Quellmodule:
+`DecorationPlanning.cs` (reiner globaler Ankerplaner, noch keine native Deko) und
+`LodQuality.cs` (clientseitige Detail-/Bildfehlersteuerung). Der optionale V2-Renderer
+verwendet variable Gitter und tatsächliche M8-Oberflächenklassen. Siehe
+`M8_WORLD_GENERATION_ARCHITECTURE.md`, `M8B_VEGETATION.md`, `M7_LOD_V2.md`.
+
+Der native M8-Säulencache trennt jetzt Generatorinstanzen. Neue native Proben
+vergleichen vollständige Chunkoberflächen mit LOD-Daten; diese Proben wurden
+hier nur kompiliert, nicht im Dedicated Server ausgeführt. Frühere native
+Abnahmen oben bleiben historische Nachweise.
+
+## Client-Releases und Grafikoptionen (2026-11-04)
+
+`tools/build-client-release.sh` verwendet die vorhandenen Compilerpipelines in
+einem frischen Snapshot und veröffentlicht ausschließlich allowgelistete Dateien.
+Versions-/Source-Build-Attribute, rekursive Manifeste und ZIP-Manipulationstests
+sichern die Paketprovenienz. Öffentliche Weltprofile und ein isolierter Launcher
+erhalten die bestehenden RuntimeGuard-/Handshake-/Weltprofilregeln.
+
+`LodGraphicsSettings` kapselt lokale, atomar gespeicherte Renderoptionen; der
+XUi-Controller ergänzt einen Tab der normalen Grafikseite. Der Renderer übernimmt
+Revisionen ohne Terrainregenerierung. Eigene Kamera-/Material-/Meshänderungen
+bleiben auf dem Hauptthread; Planung und Geometriedaten sind CPU-Arbeit.
+Details: `CLIENT_RELEASE_BUILD.md`, `LOD_GRAPHICS_SETTINGS.md`.
+
+
+## Playable Preview 1 – 2026-11-04
+
+`AdvancedWorldGenerator.Sample/Column` liefern die finale gemeinsame Oberfläche für native Ausgabe, Bootstrap, World Manager und beide LOD-Höhenpfade. Optionaler `IweInfrastructurePlanner`: 64 gecachte, deterministische Korridorabschnitte; `NativeFeatureDecorator`: einmalige Platzierung auf frisch erzeugten Chunks im vorhandenen IWorldDecorator-Vertrag. Ein exakt geprüfter b10-Biomintensitätshook hält die Atmosphäre bei der gespeicherten Säulenbiom-ID. Siehe [M8_PLAYABLE_PREVIEW.md](M8_PLAYABLE_PREVIEW.md).

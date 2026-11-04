@@ -1,0 +1,48 @@
+#if IWE_TERRAIN_CLIENT
+using System;
+using InfiniteWorld.Generation;
+using InfiniteWorld.Terrain.Experiment;
+
+// Resolved through b10 ReflectionHelpers.GetTypeWithPrefix and assembly qualification.
+public sealed class XUiC_IweLodSettings : XUiController
+{
+ private string statusKey="iweLodNote";private bool loading;private LodGraphicsSettings draft;
+ private XUiC_ComboBoxList<string> profile,radius,geometry,material,workers,uploads,cache,tiles;
+ private XUiC_ComboBoxBool enabled;
+ public override void Init()
+ {
+  base.Init();enabled=(XUiC_ComboBoxBool)GetChildById("iweEnabled");
+  profile=Combo("iweProfile");radius=Combo("iweRadius");geometry=Combo("iweGeometry");material=Combo("iweMaterial");workers=Combo("iweWorkers");uploads=Combo("iweUploads");cache=Combo("iweCache");tiles=Combo("iweTiles");
+  profile.OnValueChanged+=(sender,oldValue,newValue)=>{if(loading)return;if(newValue!="Custom"){bool on=enabled.Value;draft=LodGraphicsSettings.Preset(newValue);draft.Enabled=on;Populate();}};
+  foreach(var combo in new[]{radius,geometry,material,workers,uploads,cache,tiles})combo.OnValueChanged+=(sender,oldValue,newValue)=>{if(!loading){loading=true;profile.SelectedIndex=4;loading=false;}};
+  ((XUiC_SimpleButton)GetChildById("iweApply")).OnPressed+=(sender,button)=>{
+   try{Read();LodClientSettings.Apply(draft);statusKey="iweLodSaved";IsDirty=true;Populate();}
+   catch(Exception error){statusKey="iweLodSaveFailed";IsDirty=true;new InfiniteWorld.Bridge.GameLog().Error("IWE_LOD_SETTINGS_SAVE_FAILED",error);}
+  };
+ }
+ private XUiC_ComboBoxList<string> Combo(string id){return (XUiC_ComboBoxList<string>)GetChildById(id);}
+ public override void OnOpen(){base.OnOpen();draft=LodClientSettings.Current;Populate();}
+ private void Populate()
+ {
+  loading=true;try{
+   enabled.Value=draft.Enabled;profile.SelectedIndex=Array.IndexOf(new[]{"Performance","Balanced","Quality","Ultra","Custom"},draft.Profile);
+   radius.SelectedIndex=Array.IndexOf(new[]{1024,2048,4096,8192,16384},draft.Radius);
+   geometry.SelectedIndex=draft.Geometry;material.SelectedIndex=draft.Material;
+   workers.SelectedIndex=draft.Workers-1;uploads.SelectedIndex=draft.Uploads-1;
+   cache.SelectedIndex=Array.IndexOf(new[]{32,64,128,192,256,512},draft.CacheTiles);
+   tiles.SelectedIndex=draft.TileBudget==128?0:1;
+  }finally{loading=false;}
+ }
+ public override bool GetBindingValueInternal(ref string value,string bindingName)
+ {
+  if(bindingName=="iweStatus"){value=Localization.Get(LodClientSettings.DebugOverrides?"iweLodDebug":statusKey);return true;}
+  return base.GetBindingValueInternal(ref value,bindingName);
+ }
+ private void Read()
+ {
+  draft=new LodGraphicsSettings{Enabled=enabled.Value,Profile=profile.Value,
+   Radius=new[]{1024,2048,4096,8192,16384}[radius.SelectedIndex],Geometry=geometry.SelectedIndex,Material=material.SelectedIndex,
+   Workers=workers.SelectedIndex+1,Uploads=uploads.SelectedIndex+1,CacheTiles=new[]{32,64,128,192,256,512}[cache.SelectedIndex],TileBudget=tiles.SelectedIndex==0?128:256};draft.Validate();
+ }
+}
+#endif

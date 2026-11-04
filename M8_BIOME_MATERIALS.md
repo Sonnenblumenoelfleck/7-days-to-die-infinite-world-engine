@@ -34,3 +34,33 @@ Teil-Reset respektiert die vom Originalgenerator bearbeiteten Koordinaten. Ein e
 ## LOD und Grenzen
 
 M7-Geometrie und native Chunks verwenden weiterhin dieselben Höhen. M8 injiziert dieselbe Biomentscheidung in die LOD-Datenklasse; es gibt keine zweite Klimakarte. Die einfachen vier M7-Farbmaterialien bilden jedoch nicht jede Fels-/Kiesschicht oder native Terraintextur ab. Grafische Materialübergänge, Harvest und Survival müssen im Vulkanclient abgenommen werden.
+
+## Neue Diagnose auf Thomas-PC
+
+Die installierte Clientassembly entspricht exakt dem oben genannten b10-Hash.
+Der ThreadLocal-Säulencache wurde um die Generatorinstanz als Schlüssel ergänzt;
+der kompilierte Adaptertest reproduziert den notwendigen Cachewechsel. Das
+beweist noch nicht die Ursache der großflächigen Live-Beobachtung.
+
+Native Proben prüfen jetzt alle 256 finalen Chunkoberflächen gegen Biomnamen-IDs
+und unabhängig erzeugte 1-Meter-LOD-Daten und protokollieren zusätzlich native
+Atmosphären-Biomintensitäten. Diese erweiterten Proben sind auf diesem PC mangels
+Dedicated Server noch nicht ausgeführt. Kein kosmetischer UI-Biompatch wurde
+eingeführt; alte gespeicherte Chunks wurden nicht verändert.
+
+
+## Playable Preview 1 – Atmosphären- und Weltmodell-Konsistenz
+
+Die übernommenen nativen Auditlogs zeigten z.B. Schnee-ID 1 bei
+Atmosphären-ID 0. Die neue IWE-spezifische Intensitätsabfrage folgt der
+gespeicherten Säulenbiom-ID. Im neuen nativen Audit ergeben sich entsprechend
+Schnee 1/1, Ödland 8/8, Wald 3/3 und Wüste 5/5 für Chunk/Atmosphäre.
+Native Materialien und unabhängig aufgebaute LOD-Arrays werden zusätzlich
+gegen finale Chunkblöcke geprüft. Die Blockgenerierung erzeugt weiterhin nur
+im ausgewählten Schneebiom Schneematerial; alte gespeicherte Blöcke werden
+nicht nachträglich übermalt. Der World Manager und die Spielerdiagnose lesen
+jetzt Advanced-Biome und finale Materialien statt des Basisklimasamplers.
+
+Siehe `M8_PLAYABLE_PREVIEW.md` und die gesonderten Nachweise in
+`M8_FULL_VALIDATION.md`. Eine verbleibende konkrete Live-Inkonsistenz ist mit
+`IWE_NATIVE_BIOME_AUDIT` am betroffenen Standort zu prüfen.

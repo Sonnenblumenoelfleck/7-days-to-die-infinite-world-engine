@@ -27,7 +27,7 @@ namespace InfiniteWorld.Terrain.Experiment
 #if IWE_TERRAIN_SERVER
   private sealed class Peer{public string Id;public Guid Token,Validation;public long LastOffer;public ChunkCoordinate Previous;}
   private readonly Dictionary<ClientInfo,Peer> peers=new Dictionary<ClientInfo,Peer>();
-  private readonly Dictionary<ChunkCoordinate,long> requested=new Dictionary<ChunkCoordinate,long>();private InfiniteNativeProbe probe;private AdvancedNativeProbe advancedProbe;
+  private readonly Dictionary<ChunkCoordinate,long> requested=new Dictionary<ChunkCoordinate,long>();private InfiniteNativeProbe probe;private AdvancedNativeProbe advancedProbe;private PlayableNativeProbe playableProbe;
 #endif
   private InfiniteNativeWorldAdapter(IweWorldDefinition value){definition=value;}
   private static readonly NativeCoordinateWindow identityMapping=new NativeCoordinateWindow(new ChunkCoordinate(0,0),1);
@@ -63,16 +63,17 @@ namespace InfiniteWorld.Terrain.Experiment
    // b10 GameStartDone precedes asynchronous client createWorld. Never retain that early reference.
    owner=null;
 #endif
-   Model=new IweInfiniteWorld(definition.Id,definition.Seed,definition.ProfileFingerprint,terrain:new CoherentWorldSource(CoherentTerrainMod.Source));StandaloneWorldIntegration.InfiniteWorld=Model;clock.Restart();nextPulse=nextLog=0;failed=false;
+   var terrainSource=new CoherentWorldSource(CoherentTerrainMod.Source,AdvancedWorldAdapter.Source);Model=new IweInfiniteWorld(definition.Id,definition.Seed,terrainSource.Fingerprint,terrain:terrainSource);StandaloneWorldIntegration.InfiniteWorld=Model;clock.Restart();nextPulse=nextLog=0;failed=false;
    GameLog.Info("M6_WORLD_START role="+RuntimeGuard.Current.Role+" eventWorldPresent="+(world!=null)+" binding="+(owner==null?"deferred":"bound"));
 #if IWE_TERRAIN_SERVER
    if(Environment.GetEnvironmentVariable("IWE_M6_PROBE")=="1")probe=new InfiniteNativeProbe();
    if(AdvancedWorldAdapter.Enabled&&Environment.GetEnvironmentVariable("IWE_M8_PROBE")=="1")advancedProbe=new AdvancedNativeProbe();
+   if(AdvancedWorldAdapter.Enabled&&AdvancedWorldAdapter.Source.Features&&Environment.GetEnvironmentVariable("IWE_FEATURE_PROBE")=="1")playableProbe=new PlayableNativeProbe();
 #endif
   }
   public void Stop(){if(Model!=null)Model.Stop();StandaloneWorldIntegration.InfiniteWorld=null;owner=null;lease.Clear();IwePlayablePackage.Clear();
 #if IWE_TERRAIN_SERVER
-   peers.Clear();requested.Clear();probe=null;advancedProbe=null;
+   peers.Clear();requested.Clear();probe=null;advancedProbe=null;playableProbe=null;
 #endif
   }
   public void Fail(){failed=true;lease.Revoke();if(Model!=null)Model.Fail();}
@@ -90,7 +91,7 @@ namespace InfiniteWorld.Terrain.Experiment
    if(!Owned(owner)||Model==null)return;if(generationFailed)Fail();IwePlayablePackage.Pump();long now=clock.ElapsedMilliseconds;if(now<nextPulse)return;nextPulse=now+250;
 #if IWE_TERRAIN_SERVER
    if(StandaloneWorldIntegration.ServerSessionFailed)Fail();if(!StandaloneWorldIntegration.ServerSessionReady)return;
-   if(probe!=null)probe.Before(Model);if(advancedProbe!=null)advancedProbe.Before(Model);
+   if(probe!=null)probe.Before(Model);if(advancedProbe!=null)advancedProbe.Before(Model);if(playableProbe!=null)playableProbe.Before(Model);
    var present=new HashSet<ClientInfo>();foreach(var c in ConnectionManager.Instance.Clients.list){if(!IweHelloPackage.IsValidated(c))continue;var player=owner.GetEntity(c.entityId) as EntityPlayer;if(player==null)continue;present.Add(c);Peer peer;
     if(peers.TryGetValue(c,out peer)&&peer.Validation!=IweHelloPackage.ValidationEpoch(c)){Model.RemoveActor(peer.Id);peers.Remove(c);}
     var p=player.GetBlockPosition();if(!peers.TryGetValue(c,out peer)){if(peers.Count>=16)continue;peer=new Peer{Id=Guid.NewGuid().ToString("N"),Validation=IweHelloPackage.ValidationEpoch(c)};Model.SetActor(peer.Id,new WorldPosition(p.x,p.z));peer.Token=Model.Connect(peer.Id,definition.Id,definition.ProfileFingerprint);peers.Add(c,peer);}
@@ -101,7 +102,7 @@ namespace InfiniteWorld.Terrain.Experiment
    var desired=Model.Desired();var wanted=new HashSet<ChunkCoordinate>(desired);foreach(var c in new List<ChunkCoordinate>(requested.Keys))if(!wanted.Contains(c))requested.Remove(c);
    int dispatched=0;var raw=(ChunkProviderGenerateWorldFromRaw)owner.ChunkCache.ChunkProvider;
    foreach(var c in desired){int x,z;if(!Model.NativeWindow.TryProject(c,out x,out z))continue;bool ready=NativeReady(owner,x,z,false);Model.Observe(c,ready);if(ready){requested.Remove(c);continue;}long last;if(failed||dispatched>=8||requested.TryGetValue(c,out last)&&now-last<5000)continue;lock(((System.Collections.ICollection)raw.m_ChunkQueue.list).SyncRoot){if(raw.m_ChunkQueue.list.Count>=128)continue;raw.RequestChunk(x,z);}requested[c]=now;requests++;dispatched++;}
-   if(probe!=null)probe.After(Model,owner,raw);if(advancedProbe!=null)advancedProbe.After(Model,owner,raw);
+   if(probe!=null)probe.After(Model,owner,raw);if(advancedProbe!=null)advancedProbe.After(Model,owner,raw);if(playableProbe!=null)playableProbe.After(Model,owner,raw);
    if(now>=nextLog){nextLog=now+2000;GameLog.Info("M6_METRIC m6Desired="+Model.DesiredCount+" m6Ready="+Model.ReadyCount+" m6Pending="+requested.Count+" m6Requests="+requests+" m6BoundaryQueries="+boundaryQueries+" m6WaitingQueries="+waitingQueries+" m6RadiationQueries="+radiationQueries+" bootstrapUsedForValidity=false");}
 #else
    if(!ConnectionManager.Instance.IsConnected){lease.Clear();return;}var player=owner.GetPrimaryPlayer();if(player==null||lease.Token==Guid.Empty)return;var p=player.GetBlockPosition();var c=IweInfiniteWorld.ChunkAt(new WorldPosition(p.x,p.z));int x,z;

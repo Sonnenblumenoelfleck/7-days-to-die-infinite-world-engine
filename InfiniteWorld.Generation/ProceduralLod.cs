@@ -8,15 +8,30 @@ namespace InfiniteWorld.Generation
  public struct ProceduralTile : IEquatable<ProceduralTile>
  {
   public readonly long X,Z; public readonly int Level;
-  public ProceduralTile(long x,long z,int level){if(level<0||level>6)throw new ArgumentOutOfRangeException("level");X=x;Z=z;Level=level;}
+  public ProceduralTile(long x,long z,int level){if(level<0||level>7)throw new ArgumentOutOfRangeException("level");X=x;Z=z;Level=level;}
   public int Size{get{return 128<<Level;}} public long OriginX{get{return checked(X*Size);}} public long OriginZ{get{return checked(Z*Size);}}
   public bool Equals(ProceduralTile t){return X==t.X&&Z==t.Z&&Level==t.Level;}public override bool Equals(object o){return o is ProceduralTile&&Equals((ProceduralTile)o);}public override int GetHashCode(){unchecked{return X.GetHashCode()*397^Z.GetHashCode()*31^Level;}}
  }
  public static class ProceduralLodPlanner
  {
+  public static ProceduralTile[] PlanBudgeted(long x,long z,int distance,int budget,CancellationToken token=default(CancellationToken))
+  {
+   if(budget<128||budget>256)throw new ArgumentOutOfRangeException("budget");
+   token.ThrowIfCancellationRequested();var leaves=Plan(x,z,distance,256).ToList();
+   while(leaves.Count>budget){token.ThrowIfCancellationRequested();
+    var candidates=leaves.Where(t=>t.Level<7).Select(t=>new ProceduralTile(CoordinateConverter.FloorDivide(t.X,2),CoordinateConverter.FloorDivide(t.Z,2),t.Level+1)).Distinct()
+     .Select(parent=>new{Parent=parent,Count=leaves.Count(t=>Contains(parent,t))}).Where(p=>p.Count>1)
+     .OrderByDescending(p=>Distance(p.Parent,x,z)).ThenBy(p=>p.Parent.Level).ThenBy(p=>p.Parent.X).ThenBy(p=>p.Parent.Z).ToArray();
+    if(candidates.Length==0)throw new InvalidOperationException("Cannot coarsen complete LOD plan within budget");
+    var chosen=candidates[0].Parent;leaves.RemoveAll(t=>Contains(chosen,t));leaves.Add(chosen);
+   }
+   return leaves.OrderBy(t=>Distance(t,x,z)).ToArray();
+  }
+  private static bool Contains(ProceduralTile parent,ProceduralTile tile)
+  {return tile.OriginX>=parent.OriginX&&tile.OriginZ>=parent.OriginZ&&(decimal)tile.OriginX+tile.Size<=(decimal)parent.OriginX+parent.Size&&(decimal)tile.OriginZ+tile.Size<=(decimal)parent.OriginZ+parent.Size;}
   public static ProceduralTile[] Plan(long x,long z,int distance,int budget=256)
   {
-   if(distance<256||distance>8192||budget<16||budget>1024)throw new ArgumentOutOfRangeException("LOD budget/radius");
+   if(distance<256||distance>16384||budget<16||budget>1024)throw new ArgumentOutOfRangeException("LOD budget/radius");
    var tiles=new List<ProceduralTile>();int level=0;while((128<<level)<distance)level++;
    int size=128<<level;long cx=CoordinateConverter.FloorDivide(x,size),cz=CoordinateConverter.FloorDivide(z,size);
    for(int dz=-2;dz<=2;dz++)for(int dx=-2;dx<=2;dx++)Visit(new ProceduralTile(checked(cx+dx),checked(cz+dz),level),x,z,distance,tiles,budget);
@@ -33,12 +48,17 @@ namespace InfiniteWorld.Generation
  }
  public sealed class ProceduralLodData
  {
-  public readonly ProceduralTile Tile;public readonly float[] Heights;public readonly byte[] Biomes;public const int Cells=16;
-  public ProceduralLodData(CoherentTerrainProvider source,ProceduralTile tile,CancellationToken token,Func<long,long,float?> edits=null,Func<long,long,byte> biomeSample=null)
+  public readonly ProceduralTile Tile;public readonly float[] Heights;public readonly byte[] Biomes,SurfaceMaterials;public const int Cells=16;public readonly int Resolution;
+  public ProceduralLodData(CoherentTerrainProvider source,ProceduralTile tile,CancellationToken token,Func<long,long,float?> edits=null,Func<long,long,byte> biomeSample=null,int resolution=Cells,Func<long,long,byte> materialSample=null,Func<long,long,float> heightSample=null)
   {
-   Tile=tile;Heights=new float[289];Biomes=new byte[256];long ox=tile.OriginX,oz=tile.OriginZ;int step=tile.Size/Cells;
-   for(int z=0;z<=Cells;z++){token.ThrowIfCancellationRequested();for(int x=0;x<=Cells;x++){long bx=checked(ox+x*step),bz=checked(oz+z*step);Heights[z*17+x]=(edits==null?null:edits(bx,bz))??source.Sample(bx,bz).Height;}}
-   for(int z=0;z<Cells;z++)for(int x=0;x<Cells;x++)Biomes[z*Cells+x]=biomeSample==null?(byte)source.Sample(checked(ox+x*step+step/2),checked(oz+z*step+step/2)).Biome:biomeSample(checked(ox+x*step+step/2),checked(oz+z*step+step/2));
+   if(resolution!=16&&resolution!=32&&resolution!=64&&resolution!=128)throw new ArgumentOutOfRangeException("resolution");
+   Resolution=resolution;Tile=tile;Heights=new float[(resolution+1)*(resolution+1)];Biomes=new byte[resolution*resolution];SurfaceMaterials=materialSample==null?null:new byte[resolution*resolution];long ox=tile.OriginX,oz=tile.OriginZ;int step=tile.Size/resolution;
+   for(int z=0;z<=resolution;z++){token.ThrowIfCancellationRequested();for(int x=0;x<=resolution;x++){long bx=checked(ox+x*step),bz=checked(oz+z*step);Heights[z*(resolution+1)+x]=(edits==null?null:edits(bx,bz))??(heightSample==null?source.Sample(bx,bz).Height:heightSample(bx,bz));}}
+   for(int z=0;z<resolution;z++){token.ThrowIfCancellationRequested();for(int x=0;x<resolution;x++){
+    long bx=checked(ox+x*step+step/2),bz=checked(oz+z*step+step/2);
+    Biomes[z*resolution+x]=biomeSample==null?(byte)source.Sample(bx,bz).Biome:biomeSample(bx,bz);
+    if(materialSample!=null){byte material=materialSample(bx,bz);if(material>=AdvancedWorldGenerator.BlockNames.Length)throw new InvalidOperationException("Invalid LOD surface material");SurfaceMaterials[z*resolution+x]=material;}
+   }}
   }
  }
  /// <summary>CPU-only LRU. Derived meshes have no gameplay authority and contain no native block arrays.</summary>
@@ -50,6 +70,15 @@ namespace InfiniteWorld.Generation
   public ProceduralLodCache(int capacity){if(capacity<1||capacity>1024)throw new ArgumentOutOfRangeException("capacity");this.capacity=capacity;}
   public bool TryGet(ProceduralTile tile,out ProceduralLodData data){lock(gate){LinkedListNode<ProceduralLodData> n;if(!map.TryGetValue(tile,out n)){Misses++;data=null;return false;}Hits++;lru.Remove(n);lru.AddFirst(n);data=n.Value;return true;}}
   public void Put(ProceduralLodData data){lock(gate){LinkedListNode<ProceduralLodData> old;if(map.TryGetValue(data.Tile,out old)){lru.Remove(old);map.Remove(data.Tile);}map.Add(data.Tile,lru.AddFirst(data));if(map.Count>capacity){map.Remove(lru.Last.Value.Tile);lru.RemoveLast();Evictions++;}}}
+  public void Invalidate(ChunkCoordinate chunk){lock(gate){var keys=new List<ProceduralTile>();foreach(var pair in map)if(LodStreamingPolicy.Touches(pair.Key,chunk))keys.Add(pair.Key);foreach(var key in keys){lru.Remove(map[key]);map.Remove(key);}}}
   public void Clear(){lock(gate){map.Clear();lru.Clear();}}
  }
+ /// <summary>Shared CPU-only rules for local edits and progressive presentation.</summary>
+ public static class LodStreamingPolicy
+ {
+  // Include shared boundary vertices; an edit may affect both adjacent tiles.
+  public static bool Touches(ProceduralTile t,ChunkCoordinate c){return (decimal)c.X*16<=t.OriginX+t.Size&&(decimal)c.X*16+16>=t.OriginX&&(decimal)c.Z*16<=t.OriginZ+t.Size&&(decimal)c.Z*16+16>=t.OriginZ;}
+  public static bool Overlaps(ProceduralTile a,ProceduralTile b){return (decimal)a.OriginX<b.OriginX+b.Size&&(decimal)b.OriginX<a.OriginX+a.Size&&(decimal)a.OriginZ<b.OriginZ+b.Size&&(decimal)b.OriginZ<a.OriginZ+a.Size;}
+ }
+
 }

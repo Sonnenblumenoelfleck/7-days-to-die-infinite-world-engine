@@ -13,6 +13,22 @@ namespace InfiniteWorld.Terrain.Experiment
    var site=sites[index];if(!model.NeighborhoodReady(site,2))return;var chunk=world.ChunkCache.GetChunkSync(WorldChunkCache.MakeChunkKey((int)site.X,(int)site.Z));int bx=chunk.X*16+8,bz=chunk.Z*16+8;var column=AdvancedWorldAdapter.Source.Column(bx,bz);
    for(int y=0;y<=column.Height;y++){string expected=AdvancedWorldGenerator.BlockNames[(int)column.At(y)],actual=chunk.GetBlock(8,y,8).Block.GetBlockName();if(actual!=expected)throw new InvalidOperationException("M8 layer mismatch y="+y+" expected="+expected+" actual="+actual);}
    if(chunk.GetBiomeId(8,8)!=provider.m_BiomeProvider.GetBiomeAt(bx,bz).m_Id)throw new InvalidOperationException("M8 metadata mismatch");
+   // Final chunk data is authoritative here, not a second provider-only assertion.
+   string[] biomeNames={"pine_forest","desert","snow","wasteland"};
+   var lodTile=new ProceduralTile(CoordinateConverter.FloorDivide((long)chunk.X*16,128),CoordinateConverter.FloorDivide((long)chunk.Z*16,128),0);
+   var lod=new ProceduralLodData(AdvancedWorldAdapter.Source.Terrain,lodTile,System.Threading.CancellationToken.None,null,null,128,(x,z)=>(byte)AdvancedWorldAdapter.Source.Column(x,z).Surface,(x,z)=>AdvancedWorldAdapter.Source.Sample(x,z).Height);
+
+   for(int z=0;z<16;z++)for(int x=0;x<16;x++){
+    long gx=(long)chunk.X*16+x,gz=(long)chunk.Z*16+z;var planned=AdvancedWorldAdapter.Source.Column(gx,gz);
+    byte expectedId=BiomeDefinition.nameToId[biomeNames[(int)planned.Biome]],actualId=chunk.GetBiomeId(x,z);
+    string actualSurface=chunk.GetBlock(x,planned.Height,z).Block.GetBlockName(),expectedSurface=AdvancedWorldGenerator.BlockNames[(int)planned.Surface];
+    int lx=checked((int)(gx-lodTile.OriginX)),lz=checked((int)(gz-lodTile.OriginZ));
+    string lodSurface=AdvancedWorldGenerator.BlockNames[lod.SurfaceMaterials[lz*128+lx]];
+    if(actualSurface!=lodSurface||chunk.GetTerrainHeight(x,z)!=(byte)(lod.Heights[lz*129+lx]+.5f))throw new InvalidOperationException("M8 finalized native/LOD mismatch x="+gx+" z="+gz+" native="+actualSurface+" lod="+lodSurface);
+    if(actualId!=expectedId||actualSurface!=expectedSurface)throw new InvalidOperationException("M8 finalized chunk mismatch x="+gx+" z="+gz+" expectedBiome="+expectedId+" actualBiome="+actualId+" expectedSurface="+expectedSurface+" actualSurface="+actualSurface);
+   }
+   var intensity=chunk.GetBiomeIntensity(8,8);if(intensity.biomeId0!=chunk.GetBiomeId(8,8)||intensity.intensity0!=1)throw new InvalidOperationException("Native atmosphere biome does not match actual terrain metadata");
+   GameLog.Info("M8_FINAL_CHUNK_AUDIT columns=256 nativeLodCompared=true chunk="+site.X+","+site.Z+" biomeId="+chunk.GetBiomeId(8,8)+" atmosphereBiome0="+intensity.biomeId0+" atmosphereBiome1="+intensity.biomeId1+" atmosphereWeights="+intensity.intensity0and1+" savedChunksRewritten=false");
    bool restored=chunk.GetBlock(1,20,1).isair;world.SetBlocksRPC(new List<BlockChangeInfo>{new BlockChangeInfo(new BlockValueRef(new Vector3i(chunk.X*16+1,20,chunk.Z*16+1)),BlockValue.Air,MarchingCubes.DensityAir)});
    var random=Utils.RandomFromSeedOnPos(chunk.X,chunk.Z,world.Seed);try{provider.generateTerrain(world,chunk,random,new Vector3i(bx,0,bz),new Vector3i(1,256,1),false,true);}finally{GameRandomManager.Instance.FreeGameRandom(random);}
    for(int y=0;y<=column.Height;y++)if(chunk.GetBlock(8,y,8).Block.GetBlockName()!=AdvancedWorldGenerator.BlockNames[(int)column.At(y)])throw new InvalidOperationException("M8 partial rebuild material mismatch");if(!chunk.GetBlock(1,20,1).isair)throw new InvalidOperationException("Partial rebuild overwrote another column's player marker");provider.SaveAll();

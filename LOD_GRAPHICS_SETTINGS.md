@@ -1,0 +1,84 @@
+# IWE-LOD in den Grafikeinstellungen
+
+Die normalen b10-Grafikfenster `optionsVideo` und `optionsVideoSimplified`
+erhalten einen zusätzlichen Tab **IWE – Fernlandschaft / IWE – Distant Terrain**.
+Das Menü verwendet native TabSelector-, ComboBox- und Button-Controller.
+Die Mod ergänzt XML unter `Config/XUi_Menu/windows.xml`; keine Originaldatei
+wird bearbeitet. Deutsch und Englisch sind in `Config/Localization.txt` enthalten.
+
+Die tatsächlichen b10-Signaturen und die Typauflösung wurden aus der installierten
+Assembly gelesen. Der eigene Controller wird assemblyqualifiziert durch
+`ReflectionHelpers.GetTypeWithPrefix` geladen. Es werden keine neuen Harmony-
+Patches für das Menü und keine zusätzlichen Vanilla-GamePrefs-Enumwerte erfunden.
+
+## Verfügbare, wirksame Optionen
+
+| Option | Verhalten |
+|---|---|
+| Prozedurales LOD ein/aus | Zusätzliche Meshes/Jobs freigeben; native Chunks bleiben unverändert |
+| Performance / Balanced / Quality / Ultra / Benutzerdefiniert | Reale Geometrie-, Material- und Streamingparameter |
+| 1 / 2 / 4 / 8 / 16 km | Bewegliches Planungsfenster; 16 km experimentell |
+| Geometrie niedrig/mittel/hoch | Basisraster 33/65/129, unterschiedliche Fehlergrenzen |
+| Material niedrig/mittel/hoch | Biomfarben / tatsächliche Oberflächen / zusätzliche Detailtextur |
+| Parallele CPU-Meshjobs | 1–4 begrenzte Meshjobs |
+| Mesh-Uploads pro Frame | 1–4; zusätzlich ein Zeitansatz entsprechend Geometriequalität |
+| CPU-Cache | 32–512 Tiles |
+| Budget aktiver Tiles | 128 oder 256; komplette Fernabdeckung durch gröbere Tiles erhalten |
+
+Bei individuellen Änderungen wird „Benutzerdefiniert“ gewählt. Der Button
+**IWE-Einstellungen anwenden** speichert und aktiviert den Entwurf. Fehler beim
+Speichern werden im Menü angezeigt; die bisherige Konfiguration bleibt aktiv.
+Der normale Vanilla-Anwenden-Button ist davon unabhängig.
+
+Vegetations-LOD und ein Übergangsqualitätsregler werden nicht angeboten, weil
+hierfür noch keine vollständig implementierte Darstellung existiert. Bestehende
+Skirts und Planwechsel werden verwendet; es wird kein Geomorphing vorgetäuscht.
+
+## Speicherung und Priorität
+
+Die Datei liegt unter `GameIO.GetUserGameDataDir()/IWE/client-lod.ini`, nicht in
+einem gemeinsam gespeicherten Weltverzeichnis. Pro isoliertem Clientroot gibt
+es eine eigene lokale Konfiguration. Schema `IWE-LOD-1` enthält keine Seeds,
+Generatorflags oder Serverparameter.
+
+Schreiben erfolgt über eine eindeutige temporäre Datei, Flush und atomaren
+Replace/Move. Fehlende Werte verwenden Defaults beziehungsweise Presetwerte.
+Unbekannte Schemas, beschädigte oder zu große Dateien führen zu Defaults und
+einer Diagnose; die beschädigte Datei wird beim Laden nicht überschrieben.
+
+Priorität:
+
+1. Entwickler-Overrides nur bei **`IWE_LOD_DEBUG_OVERRIDES=1`**.
+2. Gespeicherte Spieleroptionen.
+3. Balanced-Defaults.
+
+Alte `IWE_LOD_RADIUS`, `IWE_LOD_QUALITY` oder `IWE_LOD_V2`-Exports überschreiben
+Spielerwerte ohne diesen expliziten Debugschalter nicht. Im Debugbetrieb weist
+das Menü auf die abweichende Priorität hin. Der Release-Launcher entfernt alte
+IWE-Test-/Probevariablen und erhält ausschließlich bewusst aktivierte LOD-Debug-
+Overrides. Die Weltaktivierung stammt weiterhin vom geprüften öffentlichen Profil.
+
+## Laufzeit
+
+Eine Konfigurationsrevision ersetzt Renderparameter, cancelt alte CPU-Jobs und
+plant neu. Unveränderte Geometriecaches bleiben bei reinen Radius-/Budgetwechseln
+möglichst erhalten. Geometrie-/Materialwechsel invalidieren die betroffenen
+Renderdaten; der vorherige Plan bleibt bis zum vollständigen GPU-Ersatz sichtbar.
+Asynchrone Planungsarbeit bleibt auf einen Planjob begrenzt. Unity-Mesh-/Material-
+Aufrufe erfolgen im vorhandenen Hauptthreadpfad.
+
+Ein Budgetwechsel kann während der Umstellung alten und neuen Plan gleichzeitig
+halten; insgesamt bleiben höchstens 512 Meshslots vorgesehen. Ein harter VRAM-
+Bytehaushalt fehlt noch. Einzelne Meshaufbauten sind nicht präemptierbar und
+können das Uploadzeitziel überschreiten. Keine nativen Chunks werden dafür
+generiert oder verändert; Spielerposition und Generatorfingerprint bleiben gleich.
+
+Die grundlegende LOD-V2-Verbesserung im Vulkanclient ist ein übernommener positiver
+Livebefund. Die neue Menügestaltung und Änderungen während tatsächlichen Renderns
+benötigen zusätzlich eine eigene Vulkan-Abnahme. CPU-, XML- und native Headless-
+Controllerprüfungen sind davon zu unterscheiden; Stand siehe `M8_FULL_VALIDATION.md`.
+
+
+## Playable Preview 1 – 2026-11-04
+
+Runtime-Korrektur: identische Werte erzeugen keine Settingsrevision. Geometriewechsel verwerfen alte Worker/Cache-Daten und erzwingen Meshuploads. Niedrig/Mittel/Hoch verwenden adaptive 16–32 / 32–64 / 64–128 Zellen. Reine Grafikänderungen verändern weiterhin keinen Weltfingerprint. Die grafische Join-/Umschaltabnahme dieses Fixes steht separat aus.

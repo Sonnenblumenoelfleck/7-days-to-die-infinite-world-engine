@@ -5,3 +5,4 @@ artifacts/
 *.db*
 *.user
 __pycache__/
+config/local.env

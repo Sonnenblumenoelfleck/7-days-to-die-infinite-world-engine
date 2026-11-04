@@ -185,7 +185,7 @@ class Bridge:
    while len(self.seen_order)>4096:self.seen_logs.discard(self.seen_order.popleft())
    outside=re.search(r'COHERENT_PLAYER_OUTSIDE entity=(\d+)',row['message'])
    if outside:self.player_terrain.pop(int(outside[1]),None)
-   biome=re.search(r'COHERENT_PLAYER_BIOME entity=(\d+) biome=(Forest|Desert|Snow|Burnt) surface=([A-Za-z0-9_]+) landscape=([A-Za-z]+)',row['message'])
+   biome=re.search(r'COHERENT_PLAYER_BIOME entity=(\d+) biome=(Forest|Desert|Snow|Burnt|Wasteland) surface=([A-Za-z0-9_]+) landscape=([A-Za-z]+)',row['message'])
    if biome and int(biome[1]) in active_ids:self.player_terrain[int(biome[1])]={'biome':biome[2],'surface':biome[3],'landscape':biome[4],'utcMs':row['utcMs']}
    state=re.search(r'PLAYABLE_(?:STATE|METRIC).*?state=(Unknown|Planned|Preparing|Ready|Playable|Releasing)\b',row['message'])
    if state:self.playable_state={'state':state[1],'utcMs':row['utcMs']}

@@ -2,7 +2,7 @@
   "Dashboard": {
     "Enabled": true,
     "BindAddress": "127.0.0.1",
-    "Port": 8080,
+    "Port": 8081,
     "PlayerUpdateIntervalMs": 500,
     "WorldUpdateIntervalMs": 2000,
     "MetricsHistorySeconds": 600,

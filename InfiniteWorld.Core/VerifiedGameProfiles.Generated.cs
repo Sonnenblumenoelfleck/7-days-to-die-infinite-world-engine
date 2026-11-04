@@ -49,6 +49,7 @@ new VerifiedMethod(100702297,"PlayerDataFile","ToPlayer",2,"4dc099e7c836e17ab445
 new VerifiedMethod(100702299,"PlayerDataFile","FromPlayer",2,"50c07295b78fc68967d26852a3f3c305dee2ff4a94390edadfac05e9cbcca79b","System.Void PlayerDataFile::FromPlayer(EntityPlayer,StreamModeWrite)"),
 new VerifiedMethod(100702301,"PlayerDataFile","Load",2,"219c4f3bef24a80156271ec39aaa87ef80f3c0adf69a4b91a956a8e0765c654f","System.Void PlayerDataFile::Load(System.String,System.String)"),
 new VerifiedMethod(100702304,"PlayerDataFile","Save",2,"1f1f378ea3d4912065cf19ca20c811ea229a027d8124d0f36a0f2822ece2984f","System.Void PlayerDataFile::Save(System.String,System.String)"),
+new VerifiedMethod(100684877,"Chunk","GetBiomeIntensity",2,"9741232e517f0d89d310a024601354ec15681ceda1211e95f2ada9709a23c7bf","BiomeIntensity Chunk::GetBiomeIntensity(System.Int32,System.Int32)"),
 }),
 new GameBuildProfile("client",10,"749676b925e515bf79734715ecc76e68cb9fe52092fe4e154e67612a2b7de8e2","2022.3.62f2", new VerifiedMethod[] {
 new VerifiedMethod(100685497,"ChunkProviderGenerateWorld","generateTerrain",3,"eb33a9c2a2779bb7db42a6615b7751b9977a0711328e46c84fd76324e0705693","System.Void ChunkProviderGenerateWorld::generateTerrain(World,Chunk,GameRandom)"),
@@ -88,5 +89,6 @@ new VerifiedMethod(100702297,"PlayerDataFile","ToPlayer",2,"3ab599f6161030976d5a
 new VerifiedMethod(100702299,"PlayerDataFile","FromPlayer",2,"8c806faa1d31f0d306ceec58e3fe8f353698dacccee00f22be3510f0097e08e5","System.Void PlayerDataFile::FromPlayer(EntityPlayer,StreamModeWrite)"),
 new VerifiedMethod(100702301,"PlayerDataFile","Load",2,"2ff57aea7b465ec302c3e74a78121a43b12940b35ae2071f24338bab53859b68","System.Void PlayerDataFile::Load(System.String,System.String)"),
 new VerifiedMethod(100702304,"PlayerDataFile","Save",2,"c57c26345fdf3492025851a71b9fb07255efb0438c0ff0126d431b9ca1ca707c","System.Void PlayerDataFile::Save(System.String,System.String)"),
+new VerifiedMethod(100684877,"Chunk","GetBiomeIntensity",2,"9741232e517f0d89d310a024601354ec15681ceda1211e95f2ada9709a23c7bf","BiomeIntensity Chunk::GetBiomeIntensity(System.Int32,System.Int32)"),
 }),
 }; }}

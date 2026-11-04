@@ -5,6 +5,7 @@ source tools/compiler-env.sh
 game="${CLIENT_DIR:-$HOME/.steam/debian-installation/steamapps/common/7 Days To Die}"
 python3 tools/inspect_integration.py client "$game"
 "${compiler[@]}" "${common[@]}" -r:artifacts/InfiniteWorld.Core.dll -r:artifacts/InfiniteWorld.Generation.dll -out:artifacts/TestM7Coverage.exe tools/TestM7Coverage.cs
+"${compiler[@]}" "${common[@]}" -r:artifacts/InfiniteWorld.Core.dll -r:artifacts/InfiniteWorld.Generation.dll -out:artifacts/TestAdvancedColumnCache.exe tools/TestAdvancedColumnCache.cs
 python3 - "$game" <<'PY'
 from pathlib import Path
 import sys
@@ -18,3 +19,5 @@ for p in source.glob('*.dll'):
 PY
 MONO_PATH="$PWD/artifacts/mods/client/InfiniteWorldEngine:$PWD/artifacts/mods/experiment-client/ZZ_InfiniteWorldTerrain:$PWD/artifacts/analysis/m7/managed-test-refs:$game/Mods/0_TFP_Harmony" \
  mono artifacts/TestM7Coverage.exe artifacts/mods/experiment-client/ZZ_InfiniteWorldTerrain/InfiniteWorld.Terrain.Experiment.dll
+MONO_PATH="$PWD/artifacts/mods/client/InfiniteWorldEngine:$PWD/artifacts/mods/experiment-client/ZZ_InfiniteWorldTerrain:$PWD/artifacts/analysis/m7/managed-test-refs:$game/Mods/0_TFP_Harmony" \
+ mono artifacts/TestAdvancedColumnCache.exe artifacts/mods/experiment-client/ZZ_InfiniteWorldTerrain/InfiniteWorld.Terrain.Experiment.dll

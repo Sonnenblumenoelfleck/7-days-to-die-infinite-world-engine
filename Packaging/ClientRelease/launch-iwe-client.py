@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+"""Linux isolated IWE client launcher. Requires Python 3 and Mono."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+
+RELEASE=Path(__file__).resolve().parent
+parser=argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--game',required=True,type=Path)
+parser.add_argument('--world-profile',required=True,type=Path)
+parser.add_argument('--root',required=True,type=Path)
+parser.add_argument('--prepare-only',action='store_true')
+args=parser.parse_args()
+if not sys.platform.startswith('linux'):parser.error('Only Linux is supported by this launcher')
+game=args.game.resolve();root=args.root.resolve()
+if args.world_profile.stat().st_size>32768:parser.error('Public world profile is too large')
+metadata=json.loads((RELEASE/'RELEASE.json').read_text());profile=json.loads(args.world_profile.read_text())
+if profile.get('schema')!=1 or profile.get('target_game')!='3.4.0 b10' or profile.get('source_build')!=metadata['source_build']:parser.error('Server profile and release build differ; obtain a matching release')
+markers=profile.get('markers',{})
+if set(markers)!={'.iwe-world','.iwe-coherent-profile','.iwe-advanced-profile','.iwe-infinite'} or any(not isinstance(v,str) or len(v)>4096 for v in markers.values()):parser.error('Invalid bounded public world profile')
+for line in (RELEASE/'FILE_SHA256SUMS').read_text().splitlines():
+ sha,name=line.split('  ',1)
+ if name.startswith('/') or '..' in Path(name).parts or hashlib.sha256((RELEASE/name).read_bytes()).hexdigest()!=sha:parser.error('Release integrity check failed')
+actual=hashlib.sha256((game/'7DaysToDie_Data/Managed/Assembly-CSharp.dll').read_bytes()).hexdigest()
+if actual!=metadata['client_profile']['sha256']:parser.error('Client assembly differs from reviewed b10 profile')
+if root==game or game in root.parents or root==RELEASE or RELEASE in root.parents:parser.error('Choose an independent client data directory')
+if not shutil.which('mono'):parser.error('Mono is required for deterministic client bootstrap')
+if root.exists():
+ if not (root/'.iwe-release-profile.json').is_file() or json.loads((root/'.iwe-release-profile.json').read_text())!=profile:parser.error('Existing directory does not belong to this release/world; never overwrite it')
+else:
+ root.mkdir(parents=True);runtime=root/'runtime';runtime.mkdir()
+ for path in game.iterdir():
+  if path.name in ('Mods','Data','7DaysToDie_Data'):continue
+  if path.is_file():shutil.copy2(path,runtime/path.name)
+ (runtime/'7DaysToDie_Data').mkdir()
+ for path in (game/'7DaysToDie_Data').iterdir():(runtime/'7DaysToDie_Data'/path.name).symlink_to(path,target_is_directory=path.is_dir())
+ (runtime/'Data').mkdir();(runtime/'Data/Worlds').mkdir()
+ for path in (game/'Data').iterdir():
+  if path.name!='Worlds':(runtime/'Data'/path.name).symlink_to(path,target_is_directory=path.is_dir())
+ shutil.copytree(RELEASE/'Mods',runtime/'Mods')
+ shutil.copytree(game/'Mods/0_TFP_Harmony',runtime/'Mods/0_TFP_Harmony')
+ for name in ('userdata','logs','home'):(root/name).mkdir()
+ (root/'.iwe-test-environment').write_text(str(game)+'\n')
+ for name,text in markers.items():(root/name).write_text(text)
+ fields=dict(line.split('=',1) for line in markers['.iwe-world'].splitlines()[1:] if line)
+ world_name=fields.get('name','')
+ if not world_name.startswith('IWE_') or not all(c.isalnum() or c=='_' for c in world_name):parser.error('Invalid world name')
+ env=os.environ.copy();env['MONO_PATH']=str(runtime/'Mods/InfiniteWorldEngine')+os.pathsep+str(runtime/'Mods/ZZ_InfiniteWorldTerrain')
+ subprocess.run(['mono',str(RELEASE/'Tools/IWE.ClientSetup.exe'),str(root),str(runtime/'Data/Worlds'/world_name)],env=env,check=True)
+ (root/'.iwe-release-profile.json').write_text(json.dumps(profile,sort_keys=True)+'\n')
+for line in (RELEASE/'FILE_SHA256SUMS').read_text().splitlines():
+ sha,name=line.split('  ',1)
+ if name.startswith('Mods/') and (not (root/'runtime'/name).is_file() or hashlib.sha256((root/'runtime'/name).read_bytes()).hexdigest()!=sha):parser.error('Isolated mod files differ from this release; use a fresh root')
+if args.prepare_only:
+ print('Prepared isolated client:',root);raise SystemExit(0)
+env=os.environ.copy()
+debug={key:env[key] for key in ('IWE_LOD_DEBUG_OVERRIDES','IWE_LOD_QUALITY','IWE_LOD_RADIUS','IWE_LOD_V2','IWE_PROCEDURAL_LOD') if key in env} if env.get('IWE_LOD_DEBUG_OVERRIDES')=='1' else {}
+for key in tuple(env):
+ if key.startswith('IWE_'):env.pop(key)
+env.update(IWE_TEST_ROOT=str(root),IWE_NATIVE_TERRAIN='coherent-v2',IWE_INFINITE_WORLD='1',IWE_ADVANCED_WORLD='1',IWE_PROCEDURAL_LOD='1',IWE_LOD_V2='1')
+env["IWE_WORLD_FEATURES"]="1" if "\nfeatures=roads-huts-native-deco-preview-v1\n" in markers[".iwe-advanced-profile"] else "0"
+env.update(debug)
+subprocess.run([str(root/'runtime/7DaysToDie.x86_64'),'-force-vulkan','-EACEnabled=false','-UserDataFolder='+str(root/'userdata'),'-logfile',str(root/'logs/client.log')],cwd=root/'runtime',env=env,check=True)

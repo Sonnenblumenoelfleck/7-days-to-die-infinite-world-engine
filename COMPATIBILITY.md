@@ -61,3 +61,19 @@ Weiterhin ausschließlich **V3.4.0 b9**. Normale Server-/Clientpakete bleiben pa
 Exakt V3.4.0 b9 und die bekannten jeweiligen Assemblyhashes bleiben Pflicht. Neue optionale Clientrolle mit originaler UnityDistantTerrain-Tile-Signatur; normale Pakete sind weiterhin patchfrei. Ein Profilhash im vorhandenen GeneratorVersion-Feld erfordert denselben Algorithmus/Seed/Parameter auf beiden Seiten, ohne neuen Pakettyp oder IDs. Bestehende Welten behalten ihre bisherige Identität. Aktuelle Standardpakete und passende optionale Pakete gemeinsam installieren; ältere gleich benannte 0.1.0-Bridges besitzen die neue Registrierungsfunktion noch nicht.
 
 Linux-/Offline-/Datenprüfung bedeutet keine Freigabe für grafisches v2-Multiplayer, Windows, EAC, fremde Harmony-Patches oder native Außenkoordinaten. Diese bleiben offen. Aktivierung und Nachweise in MILESTONE_4A.md.
+
+
+## Playable Preview 1 – zusätzlicher geprüfter b10-Biompfeil
+
+Neues Harmony-Ziel für beide geprüften b10-Rollen:
+`BiomeIntensity Chunk::GetBiomeIntensity(System.Int32,System.Int32)`,
+Token `0x0600544d`, IL-SHA256
+`9741232e517f0d89d310a024601354ec15681ceda1211e95f2ada9709a23c7bf`.
+Signatur und IL wurden direkt aus den vorhandenen Client-/Serverassemblies
+gelesen; Einträge liegen in den jeweiligen geprüften Compatibility-Manifesten.
+RuntimeGuard prüft das Ziel weiterhin vor der Patchinstallation. Der Hook
+gilt nur für Advanced-IWE, die gebundene Welt und dieselbe native Chunkinstanz
+im Weltcache. Andere Welten bleiben im Originalpfad.
+
+Die b10-IWorldDecorator-Anbindung verwendet einen bestehenden öffentlichen
+Vertrag und fügt dafür keinen ungeprüften Harmony-Patch hinzu.

@@ -7,13 +7,14 @@ using InfiniteWorld.Core;
 namespace InfiniteWorld.Generation
 {
  public enum AdvancedBiome:byte { Forest,Desert,Snow,Wasteland }
- public enum GroundMaterial:byte { ForestGround,Dirt,Stone,Sand,SandStone,Snow,Gravel,DestroyedStone,DestroyedGrass,Bedrock,Iron,Lead,Coal,Nitrate,Oil }
+ public enum GroundMaterial:byte { ForestGround,Dirt,Stone,Sand,SandStone,Snow,Gravel,DestroyedStone,DestroyedGrass,Bedrock,Iron,Lead,Coal,Nitrate,Oil,Asphalt }
  public static class AdvancedWorldProfile
  {
   public const string Version="advanced-materials-v1";
-  public static string Canonical(CoherentProfile profile){return "IWE-ADVANCED-1\nversion="+Version+"\nseed="+profile.Seed.ToString(CultureInfo.InvariantCulture)+"\nbase="+profile.Fingerprint+"\nimplementation="+BuildIdentity.AdvancedGenerationId+"\nplanFormat=1\nhydrology=disabled\nroads=disabled\npois=disabled\nvegetation=native-unverified\n";}
-  public static string HandshakeIdentity(CoherentProfile profile){return "m8a1:"+Fingerprint(profile)+":"+IweInfiniteWorld.GeneratorIdentity;}
-  public static string Fingerprint(CoherentProfile profile){using(var h=SHA256.Create())return BitConverter.ToString(h.ComputeHash(Encoding.UTF8.GetBytes(Canonical(profile)))).Replace("-","").ToLowerInvariant();}
+  public static bool HasFeatures(string canonical){return canonical.Contains("\nfeatures="+IweInfrastructurePlanner.Version+"\n");}
+  public static string Canonical(CoherentProfile profile,bool features=false){return "IWE-ADVANCED-1\nversion="+Version+"\nseed="+profile.Seed.ToString(CultureInfo.InvariantCulture)+"\nbase="+profile.Fingerprint+"\nimplementation="+BuildIdentity.AdvancedGenerationId+"\nplanFormat=1\nhydrology=disabled\nroads="+(features?"corridors-v1":"disabled")+"\npois="+(features?"block-huts-v1":"disabled")+"\nvegetation="+(features?"native-models-v1":"native-unverified")+"\n"+(features?"features="+IweInfrastructurePlanner.Version+"\n":"");}
+  public static string HandshakeIdentity(CoherentProfile profile,bool features=false){return "m8a1:"+Fingerprint(profile,features)+":"+IweInfiniteWorld.GeneratorIdentity;}
+  public static string Fingerprint(CoherentProfile profile,bool features=false){using(var h=SHA256.Create())return BitConverter.ToString(h.ComputeHash(Encoding.UTF8.GetBytes(Canonical(profile,features)))).Replace("-","").ToLowerInvariant();}
  }
  public struct OreInterval{public int Low,High;public GroundMaterial Material;}
  public sealed class AdvancedColumn
@@ -25,9 +26,10 @@ namespace InfiniteWorld.Generation
  /// <summary>Versioned material/biome policy. Does not change coherent-v2 height geometry or saved chunks.</summary>
  public sealed class AdvancedWorldGenerator
  {
-  public readonly CoherentTerrainProvider Terrain;
-  public static readonly string[] BlockNames={"terrForestGround","terrDirt","terrStone","terrSand","terrSandStone","terrSnow","terrGravel","terrDestroyedStone","terrDestroyedGrass","terrBedrock","terrOreIron","terrOreLead","terrOreCoal","terrOrePotassiumNitrate","terrOreOilDeposit"};
-  public AdvancedWorldGenerator(CoherentTerrainProvider terrain){Terrain=terrain??throw new ArgumentNullException("terrain");}
+  public readonly CoherentTerrainProvider Terrain;public readonly IweInfrastructurePlanner Infrastructure;public bool Features{get{return Infrastructure!=null;}}
+  public static readonly string[] BlockNames={"terrForestGround","terrDirt","terrStone","terrSand","terrSandStone","terrSnow","terrGravel","terrDestroyedStone","terrDestroyedGrass","terrBedrock","terrOreIron","terrOreLead","terrOreCoal","terrOrePotassiumNitrate","terrOreOilDeposit","terrAsphalt"};
+  public AdvancedWorldGenerator(CoherentTerrainProvider terrain,bool features=false){Terrain=terrain??throw new ArgumentNullException("terrain");if(features)Infrastructure=new IweInfrastructurePlanner(terrain);}
+  public TerrainSample Sample(long x,long z){var s=Terrain.Sample(x,z);if(Infrastructure==null)return s;var road=Infrastructure.Sample(x,z);return new TerrainSample((float)(s.Height+(road.Height-s.Height)*road.Weight),s.Temperature,s.Humidity,s.Biome,s.Landscape);}
   private static double Smooth(double lo,double hi,double v){double a=Math.Max(0,Math.Min(1,(v-lo)/(hi-lo)));return a*a*(3-2*a);}
   public AdvancedBiome Biome(long x,long z)
   {
@@ -36,12 +38,13 @@ namespace InfiniteWorld.Generation
   }
   public AdvancedColumn Column(long x,long z)
   {
-   var s=Terrain.Sample(x,z);var biome=Biome(x,z);double dx=(Terrain.Sample(checked(x+2),z).Height-Terrain.Sample(checked(x-2),z).Height)/4,dz=(Terrain.Sample(x,checked(z+2)).Height-Terrain.Sample(x,checked(z-2)).Height)/4,slope=Math.Sqrt(dx*dx+dz*dz);
+   var s=Sample(x,z);var biome=Biome(x,z);double dx=(Terrain.Sample(checked(x+2),z).Height-Terrain.Sample(checked(x-2),z).Height)/4,dz=(Terrain.Sample(x,checked(z+2)).Height-Terrain.Sample(x,checked(z-2)).Height)/4,slope=Math.Sqrt(dx*dx+dz*dz);
    double geology=Terrain.Noise(x,z,96,101);int cover=1,soil=3+(int)(s.Humidity*4);GroundMaterial surface=GroundMaterial.ForestGround,subsoil=GroundMaterial.Dirt,rock=GroundMaterial.Stone;
    switch(biome){case AdvancedBiome.Desert:surface=GroundMaterial.Sand;subsoil=GroundMaterial.SandStone;rock=GroundMaterial.SandStone;cover=4+(int)(Terrain.Noise(x,z,64,102)*6);soil=8;break;
     case AdvancedBiome.Snow:surface=GroundMaterial.Snow;cover=1+(int)(Terrain.Noise(x,z,96,103)*3);break;
     case AdvancedBiome.Wasteland:surface=Terrain.Noise(x,z,32,104)<.5?GroundMaterial.DestroyedStone:GroundMaterial.DestroyedGrass;cover=2;soil=2;break;}
    if(slope>1.1){surface=biome==AdvancedBiome.Desert?GroundMaterial.SandStone:GroundMaterial.Stone;cover=1;soil=0;}else if(biome==AdvancedBiome.Forest&&s.Landscape==LandscapeKind.Valley&&geology>.64){surface=GroundMaterial.Gravel;cover=2;}
+   if(Infrastructure!=null){var road=Infrastructure.Sample(x,z);if(road.Kind!=IweRoadKind.None){surface=road.Kind==IweRoadKind.Asphalt?GroundMaterial.Asphalt:GroundMaterial.Dirt;subsoil=GroundMaterial.Gravel;cover=2;soil=3;}}
    var intervals=new List<OreInterval>();long cx=CoordinateConverter.FloorDivide(x,128),cz=CoordinateConverter.FloorDivide(z,128);
    for(int az=-1;az<=1;az++)for(int ax=-1;ax<=1;ax++)for(int k=0;k<3;k++){
     long cellX=checked(cx+ax),cellZ=checked(cz+az);ulong hash=Hash(cellX,cellZ,Terrain.Profile.Seed,k);long ox=checked(cellX*128+(long)(hash%128)),oz=checked(cellZ*128+(long)((hash>>8)%128));
@@ -52,6 +55,8 @@ namespace InfiniteWorld.Generation
   }
   public static ulong Hash(long x,long z,long seed,int stream){unchecked{ulong n=(ulong)x*0x9e3779b97f4a7c15UL^(ulong)z*0xbf58476d1ce4e5b9UL^(ulong)seed^(ulong)stream*0x94d049bb133111ebUL;n=(n^(n>>30))*0xbf58476d1ce4e5b9UL;n=(n^(n>>27))*0x94d049bb133111ebUL;return n^(n>>31);}}
  }
+ public sealed class AdvancedHeightGenerator:ITerrainGenerator
+ {private readonly AdvancedWorldGenerator source;public AdvancedHeightGenerator(AdvancedWorldGenerator source){this.source=source;}public string Version{get{return "advanced-height/"+AdvancedWorldProfile.Fingerprint(source.Terrain.Profile,source.Features);}}public byte Height(long x,long z,long seed){if(seed!=source.Terrain.Profile.Seed)throw new ArgumentException("Seed mismatch");return source.Sample(x,z).HeightByte;}}
  public sealed class AdvancedBiomeGenerator:IBiomeGenerator
- {private readonly AdvancedWorldGenerator source;public AdvancedBiomeGenerator(AdvancedWorldGenerator source){this.source=source;}public string Version{get{return AdvancedWorldProfile.Version+"/"+AdvancedWorldProfile.Fingerprint(source.Terrain.Profile);}}public byte Biome(long x,long z,long seed){if(seed!=source.Terrain.Profile.Seed)throw new ArgumentException("Seed mismatch");return(byte)source.Biome(x,z);}}
+ {private readonly AdvancedWorldGenerator source;public AdvancedBiomeGenerator(AdvancedWorldGenerator source){this.source=source;}public string Version{get{return AdvancedWorldProfile.Version+"/"+AdvancedWorldProfile.Fingerprint(source.Terrain.Profile,source.Features);}}public byte Biome(long x,long z,long seed){if(seed!=source.Terrain.Profile.Seed)throw new ArgumentException("Seed mismatch");return(byte)source.Biome(x,z);}}
 }

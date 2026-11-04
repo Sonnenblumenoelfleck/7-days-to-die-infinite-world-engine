@@ -11,18 +11,21 @@ namespace InfiniteWorld.Generation
  {
   private readonly string root,identity;private readonly object gate=new object();private readonly int capacity;
   private readonly Dictionary<ChunkCoordinate,float[]> cache=new Dictionary<ChunkCoordinate,float[]>();private readonly Queue<ChunkCoordinate> order=new Queue<ChunkCoordinate>();
+  private readonly HashSet<ChunkCoordinate> changes=new HashSet<ChunkCoordinate>();
+  public ChunkCoordinate[] DrainChanges(){lock(gate){var result=new ChunkCoordinate[changes.Count];changes.CopyTo(result);changes.Clear();return result;}}
   private long revision;public long Revision{get{lock(gate)return revision;}}
   public int Count{get{lock(gate)return cache.Count;}}
   public LodSurfaceStore(string root,string world,string profile,int capacity=128){if(string.IsNullOrEmpty(world)||string.IsNullOrEmpty(profile)||capacity<1||capacity>1024)throw new ArgumentException("Summary identity/capacity");this.root=root;this.capacity=capacity;identity=world+"/"+profile;Directory.CreateDirectory(root);}
   private string PathFor(ChunkCoordinate c){return Path.Combine(root,c.X+"_"+c.Z+".lod1");}
   private void Remember(ChunkCoordinate c,float[] heights){if(cache.ContainsKey(c)){cache[c]=heights;return;}if(cache.Count==capacity)cache.Remove(order.Dequeue());cache.Add(c,heights);order.Enqueue(c);}
-  public void Remove(ChunkCoordinate c){lock(gate){if(!File.Exists(PathFor(c)))return;File.Delete(PathFor(c));cache.Clear();order.Clear();revision++;}}
+  public void Remove(ChunkCoordinate c){lock(gate){if(!File.Exists(PathFor(c)))return;File.Delete(PathFor(c));cache.Clear();order.Clear();changes.Add(c);revision++;}}
   public void Save(ChunkCoordinate c,float[] heights)
   {
    if(heights==null||heights.Length!=256)throw new ArgumentException("Exactly 256 native column tops required.");foreach(float h in heights)if(float.IsNaN(h)||float.IsInfinity(h)||h<0||h>256)throw new ArgumentException("Invalid native column top.");
    lock(gate){byte[] payload;using(var ms=new MemoryStream()){using(var w=new BinaryWriter(ms,Encoding.UTF8,true)){w.Write("IWE-LOD-SURFACE-1");w.Write(identity);w.Write(c.X);w.Write(c.Z);foreach(float h in heights)w.Write(h);}payload=ms.ToArray();}
-    string path=PathFor(c),temp=path+"."+Guid.NewGuid().ToString("N")+".tmp";
-    try{using(var f=new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None)){f.Write(payload,0,payload.Length);using(var sha=SHA256.Create()){var sum=sha.ComputeHash(payload);f.Write(sum,0,sum.Length);}f.Flush(true);}if(File.Exists(path))File.Replace(temp,path,null);else File.Move(temp,path);Remember(c,(float[])heights.Clone());revision++;}finally{if(File.Exists(temp))File.Delete(temp);}
+    string path=PathFor(c);if(File.Exists(path)){var existing=Height(c.X*16,c.Z*16);float[] old;if(existing.HasValue&&cache.TryGetValue(c,out old)){bool same=true;for(int i=0;i<256;i++)if(old[i]!=heights[i]){same=false;break;}if(same)return;}}
+    string temp=path+"."+Guid.NewGuid().ToString("N")+".tmp";
+    try{using(var f=new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None)){f.Write(payload,0,payload.Length);using(var sha=SHA256.Create()){var sum=sha.ComputeHash(payload);f.Write(sum,0,sum.Length);}f.Flush(true);}if(File.Exists(path))File.Replace(temp,path,null);else File.Move(temp,path);Remember(c,(float[])heights.Clone());changes.Add(c);revision++;}finally{if(File.Exists(temp))File.Delete(temp);}
    }
   }
   // Called by CPU workers only: at most one small 1KB summary file, never a .7rg region or native chunk.

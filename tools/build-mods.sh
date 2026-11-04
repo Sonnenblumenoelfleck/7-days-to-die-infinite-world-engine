@@ -33,7 +33,7 @@ if [[ -d "$framework_reference_dir" ]]; then serialization="$framework_reference
 for role in "${roles[@]}"; do
     if [[ "$role" == server ]]; then game_dir="$server_dir/7DaysToDieServer_Data/Managed"; else game_dir="$client_dir/7DaysToDie_Data/Managed"; fi
     package="artifacts/mods/$role/InfiniteWorldEngine"
-    game_common=(-langversion:7.2 -warnaserror+ -debug -nostdlib "-r:$game_dir/mscorlib.dll" "-r:$game_dir/System.dll" "-r:$game_dir/System.Core.dll" "-r:$game_dir/System.Data.dll")
+    game_common=(-langversion:7.2 -warnaserror+ "${version_args[@]}" -nostdlib "-r:$game_dir/mscorlib.dll" "-r:$game_dir/System.dll" "-r:$game_dir/System.Core.dll" "-r:$game_dir/System.Data.dll")
     refs=("-r:$game_dir/netstandard.dll" "-r:$game_dir/Assembly-CSharp.dll" "-r:$game_dir/UnityEngine.CoreModule.dll" "-r:$game_dir/LogLibrary.dll" "-r:$game_dir/System.Xml.dll" "-r:$game_dir/System.Runtime.Serialization.dll")
     "${compiler[@]}" "${game_common[@]}" -target:library "${refs[@]}" -r:artifacts/InfiniteWorld.Core.dll -r:artifacts/InfiniteWorld.Protocol.dll -out:"$package/InfiniteWorld.Bridge.dll" InfiniteWorld.Bridge/*.cs
     cp artifacts/InfiniteWorld.Core.dll artifacts/InfiniteWorld.Protocol.dll "$package/"

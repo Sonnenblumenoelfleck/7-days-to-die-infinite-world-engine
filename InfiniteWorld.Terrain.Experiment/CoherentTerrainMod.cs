@@ -27,7 +27,7 @@ namespace InfiniteWorld.Terrain.Experiment
   private static readonly object regionGate=new object();private static readonly HashSet<RegionCoordinate> touchedRegions=new HashSet<RegionCoordinate>();private static long generatedChunks;
   private static bool standalone;private static volatile bool targetBound;private static int terrainProviders,biomeProviders;
   private static long activeGenerations;private static long sampleHits,sampleMisses;
-  private static TerrainSample Sample(int x,int z){var source=Source;if(object.ReferenceEquals(cachedSource,source)&&cachedX==x&&cachedZ==z){Interlocked.Increment(ref sampleHits);return cachedSample;}var value=source.Sample(x,z);cachedSource=source;cachedX=x;cachedZ=z;cachedSample=value;Interlocked.Increment(ref sampleMisses);return value;}
+  private static TerrainSample Sample(int x,int z){var source=Source;if(object.ReferenceEquals(cachedSource,source)&&cachedX==x&&cachedZ==z){Interlocked.Increment(ref sampleHits);return cachedSample;}var value=AdvancedWorldAdapter.Enabled?AdvancedWorldAdapter.Source.Sample(x,z):source.Sample(x,z);cachedSource=source;cachedX=x;cachedZ=z;cachedSample=value;Interlocked.Increment(ref sampleMisses);return value;}
   private static long heightReads,biomeReads,densityWrites,failures;private DateTime nextMetric;private bool requested,verified,worldReady;
   public void InitMod(Mod mod)
   {
@@ -64,7 +64,7 @@ namespace InfiniteWorld.Terrain.Experiment
    string identity="coherent-v2:"+spec.Fingerprint+(Environment.GetEnvironmentVariable("IWE_INFINITE_WORLD")=="1"?":"+IweInfiniteWorld.GeneratorIdentity:Expansion==null?"":":"+(Environment.GetEnvironmentVariable("IWE_PLAYABLE_CORRIDOR")=="1"?PlayableAreaAuthority.Identity:WorldExpansionWindow.Identity));
    if(definition!=null){StandaloneWorldIntegration.GeneratorFactory=config=>Source.CreatePlanGenerator(config);}
    AdvancedWorldAdapter.Install(root,definition,Source);
-   if(AdvancedWorldAdapter.Enabled)identity=AdvancedWorldProfile.HandshakeIdentity(spec);
+   if(AdvancedWorldAdapter.Enabled)identity=AdvancedWorldProfile.HandshakeIdentity(spec,AdvancedWorldAdapter.Source.Features);
    if(definition!=null)IweHelloPackage.RegisterGeneratorIdentity(definition.Id,identity);
    IweHelloPackage.RegisterGeneratorIdentity(WorldIdentity,identity);
    var harmony=new Harmony("iwe.coherent.v2");
@@ -81,6 +81,7 @@ namespace InfiniteWorld.Terrain.Experiment
    Patch(harmony,typeof(WorldBiomeProviderFromImage),"GetBiomeOrSubAt",new[]{typeof(int),typeof(int)},"Biome",true);
    Patch(harmony,typeof(WorldBiomeProviderFromImage),"GetTopmostBlockValue",new[]{typeof(int),typeof(int)},"Surface",true);
    InfiniteNativeWorldAdapter.Install(root,definition,harmony);
+   NativeBiomeConsistency.Install(harmony);
    if(!InfiniteNativeWorldAdapter.Enabled)PlayableCorridorAdapter.Install(root,definition,harmony);
 #if IWE_TERRAIN_CLIENT
    CoherentDistantAdapter.Install(harmony);
@@ -102,7 +103,11 @@ namespace InfiniteWorld.Terrain.Experiment
    harmony.Patch(method,prefix:prefix?hook:null,postfix:prefix?null:hook);
   }
   public static void GenerationBegin(ChunkProviderGenerateWorld __instance,Chunk __1,ref long __state)
-  {var raw=__instance.m_TerrainGenerator as TerrainFromRaw;if(raw!=null&&!__instance.bClientMode&&Active(raw,__1.X*16,__1.Z*16)){__state=Stopwatch.GetTimestamp();Interlocked.Increment(ref activeGenerations);}}
+  {var raw=__instance.m_TerrainGenerator as TerrainFromRaw;if(raw!=null&&!__instance.bClientMode&&Active(raw,__1.X*16,__1.Z*16)){
+#if IWE_TERRAIN_SERVER
+   NativeFeatureDecorator.Prepare(__instance,__1);
+#endif
+   __state=Stopwatch.GetTimestamp();Interlocked.Increment(ref activeGenerations);}}
   public static void GenerationEnd(Chunk __1,long __state)
   {if(__state==0)return;double ms=(Stopwatch.GetTimestamp()-__state)*1000.0/Stopwatch.Frequency;Interlocked.Increment(ref generatedChunks);int count;lock(regionGate){touchedRegions.Add(new RegionCoordinate(CoordinateConverter.FloorDivide(__1.X,32),CoordinateConverter.FloorDivide(__1.Z,32)));count=touchedRegions.Count;}GameLog.Info("COHERENT_GENERATION nativeTerrainMs="+ms.ToString("F3",System.Globalization.CultureInfo.InvariantCulture)+" nativeChunksProduced=1 terrainGeneratedChunks="+Interlocked.Read(ref generatedChunks)+" terrainTouchedRegions="+count);}
   public static Exception GenerationFinalize(Exception __exception,long __state)
@@ -170,7 +175,7 @@ nextMetric=DateTime.UtcNow.AddSeconds(2);AdvancedWorldAdapter.Report();
   private void ReportPlayers()
   {
    if(!worldReady||GameManager.Instance.World==null||ConnectionManager.Instance==null)return;
-   foreach(var client in ConnectionManager.Instance.Clients.list){var player=GameManager.Instance.World.GetEntity(client.entityId) as EntityPlayer;if(player==null)continue;var p=player.GetBlockPosition();if(!Covered(p.x,p.z)){GameLog.Info("COHERENT_PLAYER_OUTSIDE entity="+client.entityId);continue;}var sample=Sample(p.x,p.z);GameLog.Info("COHERENT_PLAYER_BIOME entity="+client.entityId+" biome="+sample.Biome+" surface="+sample.SurfaceBlock+" landscape="+sample.Landscape);}
+   foreach(var client in ConnectionManager.Instance.Clients.list){var player=GameManager.Instance.World.GetEntity(client.entityId) as EntityPlayer;if(player==null)continue;var p=player.GetBlockPosition();if(!Covered(p.x,p.z)){GameLog.Info("COHERENT_PLAYER_OUTSIDE entity="+client.entityId);continue;}var sample=Sample(p.x,p.z);var column=AdvancedWorldAdapter.Enabled?AdvancedWorldAdapter.Column(p.x,p.z):null;GameLog.Info("COHERENT_PLAYER_BIOME entity="+client.entityId+" biome="+(column==null?sample.Biome.ToString():column.Biome.ToString())+" surface="+(column==null?sample.SurfaceBlock:AdvancedWorldGenerator.BlockNames[(int)column.Surface])+" landscape="+sample.Landscape);}
   }
   private void Start(ref ModEvents.SGameStartDoneData data)
   {worldReady=true;if(InfiniteNativeWorldAdapter.Current!=null)InfiniteNativeWorldAdapter.Current.Start(GameManager.Instance.World);if(PlayableCorridorAdapter.Current!=null)PlayableCorridorAdapter.Current.Start(GameManager.Instance.World);GameLog.Info("COHERENT_WORLD_READY terrainProviders="+terrainProviders+" biomeProviders="+biomeProviders);

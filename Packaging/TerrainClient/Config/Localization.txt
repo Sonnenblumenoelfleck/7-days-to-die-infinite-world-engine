@@ -1,0 +1,33 @@
+Key,File,Type,UsedInMainMenu,NoTranslate,english,german
+iweLodTitle,UI,,true,false,IWE – Distant Terrain,IWE – Fernlandschaft
+iweLodEnabled,UI,,true,false,Procedural LOD,Prozedurales LOD
+iweLodProfile,UI,,true,false,LOD quality profile,LOD-Qualitätsprofil
+iweLodRadius,UI,,true,false,View distance (meters),Sichtweite (Meter)
+iweLodGeometry,UI,,true,false,Geometry quality,Geometriequalität
+iweLodMaterial,UI,,true,false,Material quality,Materialqualität
+iweLodWorkers,UI,,true,false,Parallel CPU mesh jobs,Parallele CPU-Meshjobs
+iweLodUploads,UI,,true,false,Mesh uploads per frame,Mesh-Uploads pro Frame
+iweLodCache,UI,,true,false,CPU cache (tiles),CPU-Cache (Tiles)
+iweLodTiles,UI,,true,false,Active tile budget,Budget aktiver Tiles
+iweLodApply,UI,,true,false,Apply IWE settings,IWE-Einstellungen anwenden
+iweLodNote,UI,,true,false,Applies while playing. Developer overrides require IWE_LOD_DEBUG_OVERRIDES=1.,Während des Spiels anwendbar. Entwickler-Overrides benötigen IWE_LOD_DEBUG_OVERRIDES=1.
+iweLevelLow,UI,,true,false,Low,Niedrig
+iweLevelMedium,UI,,true,false,Medium,Mittel
+iweLevelHigh,UI,,true,false,High,Hoch
+iwePresetPerformance,UI,,true,false,Performance,Performance
+iwePresetBalanced,UI,,true,false,Balanced,Ausgewogen
+iwePresetQuality,UI,,true,false,Quality,Qualität
+iwePresetUltra,UI,,true,false,Ultra,Ultra
+iwePresetCustom,UI,,true,false,Custom,Benutzerdefiniert
+iweLodEnabledTip,UI,,true,false,Controls distant render meshes only.,Betrifft nur die zusätzliche Fernlandschaft.
+iweLodProfileTip,UI,,true,false,Loads real geometry and streaming budgets.,Setzt Geometrie- und Streamingbudgets.
+iweLodRadiusTip,UI,,true,false,16 km is experimental; GPU cost increases.,16 km sind experimentell; höhere GPU-Kosten.
+iweLodGeometryTip,UI,,true,false,Changes vertex spacing and screen-space error.,Ändert Vertexabstand und projizierten Bildfehler.
+iweLodMaterialTip,UI,,true,false,Low: biome colors. Medium: real surfaces. High: surface detail texture.,Niedrig: Biomfarben. Mittel: echte Oberflächen. Hoch: Detailtextur.
+iweLodWorkersTip,UI,,true,false,Bounded CPU jobs; no native chunks are created for LOD.,Begrenzte CPU-Jobs; LOD erzeugt keine nativen Chunks.
+iweLodUploadsTip,UI,,true,false,Maximum uploads per frame; each mesh may exceed the time target.,Maximale Uploadanzahl; ein Mesh kann das Zeitziel überschreiten.
+iweLodCacheTip,UI,,true,false,Maximum cached CPU surface tiles.,Maximale Anzahl zwischengespeicherter CPU-Tiles.
+iweLodTilesTip,UI,,true,false,Coarsens distant tiles to preserve complete coverage within the budget.,Vergröbert ferne Tiles für vollständige Abdeckung im Budget.
+iweLodSaved,UI,,true,false,IWE settings saved and applied.,IWE-Einstellungen gespeichert und angewendet.
+iweLodSaveFailed,UI,,true,false,Could not save IWE settings. Previous settings remain active.,Speichern fehlgeschlagen. Bisherige Einstellungen bleiben aktiv.
+iweLodDebug,UI,,true,false,Developer overrides are active; saved settings may be overridden.,Entwickler-Overrides sind aktiv und können gespeicherte Werte übersteuern.

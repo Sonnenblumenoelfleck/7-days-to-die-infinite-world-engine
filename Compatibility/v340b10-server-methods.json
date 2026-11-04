@@ -244,6 +244,14 @@
       "token": 100702304,
       "il_sha256": "1f1f378ea3d4912065cf19ca20c811ea229a027d8124d0f36a0f2822ece2984f",
       "parameter_count": 2
+    },
+    {
+      "type": "Chunk",
+      "name": "GetBiomeIntensity",
+      "signature": "BiomeIntensity Chunk::GetBiomeIntensity(System.Int32,System.Int32)",
+      "token": 100684877,
+      "il_sha256": "9741232e517f0d89d310a024601354ec15681ceda1211e95f2ada9709a23c7bf",
+      "parameter_count": 2
     }
   ]
 }

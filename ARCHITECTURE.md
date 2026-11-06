@@ -188,3 +188,13 @@ native rotations replace the previous unmapped catalog. Native rendering uses
 scoped per-column halo masks and a private b10 shader bundle that neutralizes the
 negative-coordinate sentinel. Original arrays, game assemblies and saved chunks
 remain authoritative; no LOD or debug query generates native chunks.
+
+## Playable Preview 6
+
+PP6 extends the existing planners with a canonical metadata catalog, five
+settlement classes, weighted zoning and bounded rural access planning.
+`RuralPlanning.cs` shares the final height/material sampler with native chunks
+and LOD. Runtime POI metadata uses a revisioned nearby window with upserts and
+removals; the native teleporter list is refreshed on opening and while visible.
+See [M8_PLAYABLE_PREVIEW_6.md](M8_PLAYABLE_PREVIEW_6.md) for compatibility states,
+cache budgets, validation evidence and remaining limitations.

@@ -340,6 +340,22 @@
       "token": 100685336,
       "il_sha256": "8950c90fefb0ec2322c6a2cc624b267e0e2a4ed3fcf2044c924c846df245368e",
       "parameter_count": 1
+    },
+    {
+      "type": "XUiC_PoiList",
+      "name": "OnOpen",
+      "signature": "System.Void XUiC_PoiList::OnOpen()",
+      "token": 100695758,
+      "il_sha256": "689d43f51e79f481b607c54af2a7ea6548f36117a9b823a7a30e85be7e3a1dd3",
+      "parameter_count": 0
+    },
+    {
+      "type": "XUiC_PoiTeleportMenu",
+      "name": "EntryPressed",
+      "signature": "System.Void XUiC_PoiTeleportMenu::EntryPressed(XUiC_PoiList/PoiListEntry)",
+      "token": 100695771,
+      "il_sha256": "a638d1e0d13378a89d13f91f2f3941b685f6cdaf029f797e9849cdc3790dec0c",
+      "parameter_count": 1
     }
   ]
 }

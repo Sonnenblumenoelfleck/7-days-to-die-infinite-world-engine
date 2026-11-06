@@ -8,7 +8,8 @@ namespace InfiniteWorld.Terrain.Experiment
   private static readonly Dictionary<string,PrefabInstance> active=new Dictionary<string,PrefabInstance>();
   private static readonly Dictionary<string,Prefab> templates=new Dictionary<string,Prefab>();
   private static readonly Dictionary<ChunkCoordinate,Dictionary<string,PoiMetadataFrame>> regions=new Dictionary<ChunkCoordinate,Dictionary<string,PoiMetadataFrame>>();
-  private static readonly Queue<string> order=new Queue<string>();private static readonly Dictionary<ChunkCoordinate,ChunkCoordinate> pending=new Dictionary<ChunkCoordinate,ChunkCoordinate>();private static bool worker;private static Task running;private static int epoch;private static readonly HashSet<ChunkCoordinate> requested=new HashSet<ChunkCoordinate>();private static readonly Queue<ChunkCoordinate> requestOrder=new Queue<ChunkCoordinate>();private static volatile PoiMetadataFrame[] publicSnapshot=new PoiMetadataFrame[0];
+  private static readonly Queue<string> order=new Queue<string>();private static readonly Dictionary<ChunkCoordinate,ChunkCoordinate> pending=new Dictionary<ChunkCoordinate,ChunkCoordinate>();private static bool worker;private static Task running;private static int epoch;private static readonly Dictionary<ChunkCoordinate,long> requested=new Dictionary<ChunkCoordinate,long>();private static readonly Queue<ChunkCoordinate> requestOrder=new Queue<ChunkCoordinate>();private static volatile PoiMetadataFrame[] publicSnapshot=new PoiMetadataFrame[0];
+  public static long Version{get;private set;}
   public static int ActiveCount{get{lock(gate)return active.Count;}}
   public static PrefabInstance Find(string id){lock(gate){PrefabInstance p;return active.TryGetValue(id,out p)?p:null;}}
   private static ChunkCoordinate Region(long x,long z){return new ChunkCoordinate(CoordinateConverter.FloorDivide(x,1024),CoordinateConverter.FloorDivide(z,1024));}
@@ -20,9 +21,9 @@ namespace InfiniteWorld.Terrain.Experiment
   private static Prefab Template(VanillaPrefabDescriptor descriptor)
   {
    string key=descriptor.Name+":"+descriptor.Rotation;Prefab p;if(templates.TryGetValue(key,out p))return p;p=new Prefab();if(!p.Load(descriptor.Name,true,true,false,false))throw new InvalidOperationException("Missing original city prefab "+descriptor.Name);if(descriptor.Rotation!=0)p.RotateY(false,descriptor.Rotation);
-   if(p.size!=new Vector3i(descriptor.Width,descriptor.Height,descriptor.Depth)||p.DifficultyTier!=descriptor.Tier||p.yOffset!=-1||!p.Tags.Equals(NativePoiSync.PoiTagsForMetadata(descriptor.Tags))||!p.questTags.Equals(NativePoiSync.QuestTagsForMetadata(descriptor.QuestTags))||p.bTraderArea)throw new InvalidDataException("Original city prefab metadata differs: "+descriptor.Name+" size="+p.size+" tier="+p.DifficultyTier+" offset="+p.yOffset+" tags="+p.tags+" quests="+p.questTags+" expected="+descriptor.Tags+"/"+descriptor.QuestTags+" trader="+p.bTraderArea);
+   if(p.size!=new Vector3i(descriptor.Width,descriptor.Height,descriptor.Depth)||p.DifficultyTier!=descriptor.Tier||p.yOffset!=descriptor.YOffset||!p.Tags.Equals(NativePoiSync.PoiTagsForMetadata(descriptor.Tags))||!p.questTags.Equals(NativePoiSync.QuestTagsForMetadata(descriptor.QuestTags))||p.bTraderArea)throw new InvalidDataException("Original city prefab metadata differs: "+descriptor.Name+" size="+p.size+" tier="+p.DifficultyTier+" offset="+p.yOffset+" tags="+p.tags+" quests="+p.questTags+" expected="+descriptor.Tags+"/"+descriptor.QuestTags+" trader="+p.bTraderArea);
    for(int z=0;z<p.size.z;z++)for(int x=0;x<p.size.x;x++){int top=-1;string material="terrainFiller";for(int y=0;y<p.size.y;y++){var block=p.GetBlock(x,y,z);if(block.isTerrain){top=y;material=block.Block.GetBlockName();}}var expected=descriptor.Surface(x,z);if(top!=descriptor.TerrainOffset(x,z)||material!=(expected.HasValue?AdvancedWorldGenerator.BlockNames[(int)expected.Value]:"terrainFiller"))throw new InvalidDataException("Original city prefab terrain summary changed");}
-   templates.Add(key,p);GameLog.Info("PP4_PREFAB_TEMPLATE name="+descriptor.Name+" rotation="+descriptor.Rotation+" tier="+descriptor.Tier+" tileBlocks="+descriptor.TileBlocks+" sleepers="+descriptor.SleeperVolumes+" originalTags="+p.tags);return p;
+   if(templates.Count>=24)templates.Remove(templates.Keys.OrderBy(k=>k,StringComparer.Ordinal).First());templates.Add(key,p);GameLog.Info("PP4_PREFAB_TEMPLATE name="+descriptor.Name+" rotation="+descriptor.Rotation+" tier="+descriptor.Tier+" savedTileEntities="+p.tileEntities.Count+" sleepers="+descriptor.SleeperVolumes+" originalTags="+p.tags);return p;
   }
   private static PrefabInstance Register(string id,long x,int y,long z,Prefab prefab,byte rotation)
   {
@@ -36,24 +37,24 @@ namespace InfiniteWorld.Terrain.Experiment
    record=new GlobalPoiRecord{Id=id,Prefab=prefab.location.Name,Tags=prefab.tags.ToString(),QuestTags=prefab.questTags.ToString(),X=x,Z=z,Y=y,Width=prefab.size.x,Height=prefab.size.y,Depth=prefab.size.z,NativeId=nativeId,Tier=prefab.DifficultyTier,Rotation=rotation};index.Put(record);
    if(active.Count>=1024){string evict=order.Dequeue();var old=active[evict];owner.RemoveWorldPrefab(old);active.Remove(evict);var key=Region(old.boundingBoxPosition.x,old.boundingBoxPosition.z);regions[key].Remove(evict);if(regions[key].Count==0)regions.Remove(key);}
    active.Add(id,instance);order.Enqueue(id);var region=Region(x,z);Dictionary<string,PoiMetadataFrame> entries;if(!regions.TryGetValue(region,out entries)){entries=new Dictionary<string,PoiMetadataFrame>();regions.Add(region,entries);}entries.Add(id,new PoiMetadataFrame{Id=id,Prefab=record.Prefab,Tags=record.Tags,QuestTags=record.QuestTags,X=x,Z=z,Y=y,Width=record.Width,Height=record.Height,Depth=record.Depth,Tier=record.Tier,Rotation=rotation});
-   publicSnapshot=regions.Values.SelectMany(r=>r.Values).ToArray();
+   Version++;publicSnapshot=regions.Values.SelectMany(r=>r.Values).ToArray();
    GameLog.Info("PP4_POI_REGISTERED id="+id+" nativeId="+nativeId+" prefab="+prefab.location.Name+" tier="+prefab.DifficultyTier+" rotation="+rotation+" position="+instance.boundingBoxPosition+" questCandidates=false metadataPersisted=true");return instance;
   }
   public static void Prepare(ChunkProviderGenerateWorld provider,long blockX,long blockZ)
   {
-   var source=AdvancedWorldAdapter.Source;if(source==null||!source.Features)return;lock(gate){Bind(provider);var road=source.Infrastructure.Segment(CoordinateConverter.FloorDivide(blockX,1024),CoordinateConverter.FloorDivide(checked(blockZ+1024),2048));if(road.HasHut&&source.Settlements.Sample(road.HutX,road.HutZ).Weight==0&&source.RegionalRoads.Sample(road.HutX,road.HutZ).Weight==0){var legacy=IweVanillaPoiPlan.From(road);if(!active.ContainsKey(legacy.Id))Register(legacy.Id,legacy.X,legacy.Y,legacy.Z,NativeVanillaPoi.LoadOriginal(),0);}
+   var source=AdvancedWorldAdapter.Source;if(source==null||!source.Features)return;lock(gate){Bind(provider);foreach(var rural in source.RuralPois.Nearby(blockX,blockZ)){var lot=rural.Lot;var descriptor=VanillaPrefabCatalog.Choose(lot,source.Terrain.Profile.Seed);if(!active.ContainsKey(lot.Id))Register(lot.Id,lot.X-descriptor.Width/2,lot.GroundY+descriptor.YOffset+1,lot.Z-descriptor.Depth/2,Template(descriptor),(byte)descriptor.Rotation);}
     var city=source.Settlements.Plan(CoordinateConverter.FloorDivide(blockX,IweSettlementPlanner.CellSize),CoordinateConverter.FloorDivide(blockZ,IweSettlementPlanner.CellSize));if(!city.Accepted)return;
     foreach(var lot in city.Lots.Where(l=>l.Occupied)){var descriptor=VanillaPrefabCatalog.Choose(lot,source.Terrain.Profile.Seed);long x=lot.X-descriptor.Width/2,z=lot.Z-descriptor.Depth/2;
      // Register the whole city's public identity once it is discovered, without
      // generating any remote blocks/chunks. Native copying remains chunk-clipped.
-     if(!active.ContainsKey(lot.Id))Register(lot.Id,x,lot.GroundY,z,Template(descriptor),(byte)descriptor.Rotation);
+     if(!active.ContainsKey(lot.Id))Register(lot.Id,x,lot.GroundY+descriptor.YOffset+1,z,Template(descriptor),(byte)descriptor.Rotation);
     }
    }
   }
   public static void Stop(){Task task;lock(pendingGate){epoch++;pending.Clear();requested.Clear();requestOrder.Clear();task=running;}if(task!=null)task.GetAwaiter().GetResult();lock(pendingGate){worker=false;running=null;}lock(gate){owner=null;index=null;active.Clear();templates.Clear();regions.Clear();order.Clear();publicSnapshot=new PoiMetadataFrame[0];}}
   public static void Request(ChunkProviderGenerateWorld provider,ChunkCoordinate center)
   {
-   int generation;lock(pendingGate){var key=Region(checked(center.X*16),checked(center.Z*16));if(requested.Contains(key))return;if(pending.Count>=16)return;if(requested.Count==64)requested.Remove(requestOrder.Dequeue());requested.Add(key);requestOrder.Enqueue(key);pending[key]=center;if(worker)return;worker=true;generation=epoch;
+   int generation;lock(pendingGate){var key=Region(checked(center.X*16),checked(center.Z*16));long stamp=System.Diagnostics.Stopwatch.GetTimestamp(),previous;if(requested.TryGetValue(key,out previous)&&(stamp-previous)<System.Diagnostics.Stopwatch.Frequency*5)return;if(pending.Count>=16)return;if(!requested.ContainsKey(key)){if(requested.Count==64)requested.Remove(requestOrder.Dequeue());requestOrder.Enqueue(key);}requested[key]=stamp;pending[key]=center;if(worker)return;worker=true;generation=epoch;
     running=Task.Run(()=>{try{while(true){ChunkCoordinate item;lock(pendingGate){if(generation!=epoch||pending.Count==0){worker=false;return;}var first=pending.First();item=first.Value;pending.Remove(first.Key);}Prepare(provider,checked(item.X*16),checked(item.Z*16));}}catch(Exception e){lock(pendingGate){worker=false;pending.Clear();}new GameLog().Error("PP4_POI_REGISTRY_FAILED",e);}});
    }
   }

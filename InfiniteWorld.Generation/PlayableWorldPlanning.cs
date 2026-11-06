@@ -28,7 +28,7 @@ namespace InfiniteWorld.Generation
  /// <summary>Bounded deterministic corridor routing. No world-size array, native chunks or Unity access.</summary>
  public sealed class IweInfrastructurePlanner
  {
-  public const string Version="cities-native-pois-preview-v5";
+  public const string Version="cities-native-pois-preview-v6";
   private readonly RegionalWorldSettings settings;private readonly CoherentTerrainProvider terrain;private readonly object gate=new object();
   private readonly Dictionary<ChunkCoordinate,IweRoadSegment> cache=new Dictionary<ChunkCoordinate,IweRoadSegment>();private readonly Queue<ChunkCoordinate> order=new Queue<ChunkCoordinate>();
   public IweInfrastructurePlanner(CoherentTerrainProvider terrain,RegionalWorldSettings settings=null){this.settings=settings??RegionalWorldSettings.Default;this.terrain=terrain;}

@@ -125,3 +125,11 @@ and LZ4; this workstation currently uses the pre-existing
 unchanged. `bash tools/build-client-release.sh` and fresh matching-pair preparation
 remain the supported release workflow. PP5 acceptance is recorded in
 `M8_PLAYABLE_PREVIEW_5.md`.
+
+## PP6 release pinning
+
+`tools/run-client-release-test.sh` accepts `IWE_RELEASE_ZIP=/absolute/path/to/release.zip`.
+Set this before starting an older prepared pair after another release has moved
+`latest.json`. The launcher checks both prepared source builds against that ZIP.
+Preparation still targets the current `latest.json` and refuses existing roots.
+PP6 catalog generation and native audit are described in [M8_PLAYABLE_PREVIEW_6.md](M8_PLAYABLE_PREVIEW_6.md).

@@ -13,7 +13,7 @@ namespace InfiniteWorld.Generation
   public const string Version="advanced-materials-v1";
   public static bool HasFeatures(string canonical){return canonical.Contains("\nfeatures="+IweInfrastructurePlanner.Version+"\n");}
   public static int CityDensity(string canonical){foreach(string line in canonical.Split('\n'))if(line.StartsWith("cityDensity=")){int n;if(!int.TryParse(line.Substring(12),out n)||n<0||n>100)throw new ArgumentException("Invalid persisted city density");return n;}return 65;}
-  public static string Canonical(CoherentProfile profile,bool features=false,int cityDensity=65,RegionalWorldSettings settings=null){return "IWE-ADVANCED-1\nversion="+Version+"\nseed="+profile.Seed.ToString(CultureInfo.InvariantCulture)+"\nbase="+profile.Fingerprint+"\nimplementation="+BuildIdentity.AdvancedGenerationId+"\nplanFormat=1\nhydrology=disabled\nroads="+(features?"regional-backbone-v1":"disabled")+"\npois="+(features?"native-mapped-catalog-v3":"disabled")+"\ncityDensity="+cityDensity+"\nregionalSettings="+(settings??RegionalWorldSettings.Default).Canonical+"\nsettlements="+(features?IweSettlementPlanner.Version:"disabled")+"\nvegetation="+(features?"native-models-v1":"native-unverified")+"\n"+(features?"features="+IweInfrastructurePlanner.Version+"\n":"");}
+  public static string Canonical(CoherentProfile profile,bool features=false,int cityDensity=65,RegionalWorldSettings settings=null){return "IWE-ADVANCED-1\nversion="+Version+"\nseed="+profile.Seed.ToString(CultureInfo.InvariantCulture)+"\nbase="+profile.Fingerprint+"\nimplementation="+BuildIdentity.AdvancedGenerationId+"\nplanFormat=1\nhydrology=disabled\nroads="+(features?"regional-backbone-v1":"disabled")+"\npois="+(features?"native-full-catalog-v4":"disabled")+"\ncatalog="+VanillaPrefabCatalog.CatalogFingerprint+"\ncityDensity="+cityDensity+"\nregionalSettings="+(settings??RegionalWorldSettings.Default).Canonical+"\nsettlements="+(features?IweSettlementPlanner.Version:"disabled")+"\nvegetation="+(features?"native-models-v1":"native-unverified")+"\n"+(features?"features="+IweInfrastructurePlanner.Version+"\n":"");}
   public static string HandshakeIdentity(CoherentProfile profile,bool features=false,int cityDensity=65,RegionalWorldSettings settings=null){return "m8a1:"+Fingerprint(profile,features,cityDensity,settings)+":"+IweInfiniteWorld.GeneratorIdentity;}
   public static string Fingerprint(CoherentProfile profile,bool features=false,int cityDensity=65,RegionalWorldSettings settings=null){using(var h=SHA256.Create())return BitConverter.ToString(h.ComputeHash(Encoding.UTF8.GetBytes(Canonical(profile,features,cityDensity,settings)))).Replace("-","").ToLowerInvariant();}
  }
@@ -27,23 +27,25 @@ namespace InfiniteWorld.Generation
  /// <summary>Versioned material/biome policy. Does not change coherent-v2 height geometry or saved chunks.</summary>
  public sealed class AdvancedWorldGenerator
  {
-  public readonly RegionalWorldSettings Settings;public readonly int CityDensity;public readonly CoherentTerrainProvider Terrain;public readonly IweInfrastructurePlanner Infrastructure;public readonly IweSettlementPlanner Settlements;public readonly RegionalRoadPlanner RegionalRoads;public bool Features{get{return Infrastructure!=null;}}
+  public readonly RegionalWorldSettings Settings;public readonly int CityDensity;public readonly CoherentTerrainProvider Terrain;public readonly IweInfrastructurePlanner Infrastructure;public readonly IweSettlementPlanner Settlements;public readonly RuralPoiPlanner RuralPois;public readonly RegionalRoadPlanner RegionalRoads;public bool Features{get{return Infrastructure!=null;}}
   public static readonly string[] BlockNames={"terrForestGround","terrDirt","terrStone","terrSand","terrSandStone","terrSnow","terrGravel","terrDestroyedStone","terrDestroyedGrass","terrBedrock","terrOreIron","terrOreLead","terrOreCoal","terrOrePotassiumNitrate","terrOreOilDeposit","terrAsphalt"};
-  public AdvancedWorldGenerator(CoherentTerrainProvider terrain,bool features=false,int cityDensity=65,RegionalWorldSettings settings=null){if(cityDensity<0||cityDensity>100)throw new ArgumentOutOfRangeException("cityDensity");Settings=settings??RegionalWorldSettings.Default;CityDensity=cityDensity;Terrain=terrain??throw new ArgumentNullException("terrain");if(features){Infrastructure=new IweInfrastructurePlanner(terrain,Settings);Settlements=new IweSettlementPlanner(terrain,cityDensity,Settings);RegionalRoads=new RegionalRoadPlanner(terrain,Settlements,Settings);}}
+  public AdvancedWorldGenerator(CoherentTerrainProvider terrain,bool features=false,int cityDensity=65,RegionalWorldSettings settings=null){if(cityDensity<0||cityDensity>100)throw new ArgumentOutOfRangeException("cityDensity");Settings=settings??RegionalWorldSettings.Default;CityDensity=cityDensity;Terrain=terrain??throw new ArgumentNullException("terrain");if(features){Infrastructure=new IweInfrastructurePlanner(terrain,Settings);Settlements=new IweSettlementPlanner(terrain,cityDensity,Settings);RegionalRoads=new RegionalRoadPlanner(terrain,Settlements,Settings);RuralPois=new RuralPoiPlanner(terrain,Settlements,RegionalRoads,Settings);}}
   public static GroundMaterial PlotGround(AdvancedBiome biome){return biome==AdvancedBiome.Desert?GroundMaterial.Sand:biome==AdvancedBiome.Snow?GroundMaterial.Snow:biome==AdvancedBiome.Wasteland?GroundMaterial.DestroyedGrass:GroundMaterial.ForestGround;}
   public TerrainSample Sample(long x,long z)
   {
    var s=Terrain.Sample(x,z);if(Infrastructure==null)return s;
-   var rural=Infrastructure.Sample(x,z);double height=s.Height+(rural.Height-s.Height)*rural.Weight;
+   double height=s.Height;
    var city=Settlements.Sample(x,z);if(city.Weight>0)height+=city.Weight*(city.Height-height);
    // The physical arterial deck owns its surface after broad city smoothing.
    // Original lot foundations remain authoritative within their footprints.
    var regional=RegionalRoads.Sample(x,z);height+=(regional.Height-height)*regional.Weight;
+   var rural=RuralPois.Sample(x,z);height+=(rural.Height-height)*rural.Weight;if(rural.Lot!=null)city.Lot=rural.Lot;
    if(city.Lot!=null&&city.Lot.Occupied){var prefab=VanillaPrefabCatalog.Choose(city.Lot,Terrain.Profile.Seed);int offset;GroundMaterial? material;if(prefab.At(city.Lot,x,z,out offset,out material))height=city.Lot.GroundY+offset;}
    return new TerrainSample((float)height,s.Temperature,s.Humidity,s.Biome,s.Landscape);
   }
   private static double Smooth(double lo,double hi,double v){double a=Math.Max(0,Math.Min(1,(v-lo)/(hi-lo)));return a*a*(3-2*a);}
-  public AdvancedBiome Biome(long x,long z)
+  public AdvancedBiome Biome(long x,long z){return SampleBiome(Terrain,x,z);}
+  public static AdvancedBiome SampleBiome(CoherentTerrainProvider Terrain,long x,long z)
   {
    var s=Terrain.Sample(x,z);double snow=Math.Max(1-Smooth(.28,.38,s.Temperature),Smooth(168,184,s.Height));double desert=Smooth(.51,.61,s.Temperature)*(1-Smooth(.43,.52,s.Humidity));double waste=Smooth(.36,.46,s.Temperature)*(1-Smooth(.34,.42,s.Humidity));
    double pick=Terrain.Noise(x,z,64,100);if(pick<snow)return AdvancedBiome.Snow;pick=(pick-snow)/Math.Max(.000001,1-snow);if(pick<desert)return AdvancedBiome.Desert;pick=(pick-desert)/Math.Max(.000001,1-desert);return pick<waste?AdvancedBiome.Wasteland:AdvancedBiome.Forest;
@@ -57,9 +59,9 @@ namespace InfiniteWorld.Generation
     case AdvancedBiome.Wasteland:surface=Terrain.Noise(x,z,32,104)<.5?GroundMaterial.DestroyedStone:GroundMaterial.DestroyedGrass;cover=2;soil=2;break;}
    if(slope>1.1){surface=biome==AdvancedBiome.Desert?GroundMaterial.SandStone:GroundMaterial.Stone;cover=1;soil=0;}else if(biome==AdvancedBiome.Forest&&s.Landscape==LandscapeKind.Valley&&geology>.64){surface=GroundMaterial.Gravel;cover=2;}
    GroundMaterial? prefabSurface=null;
-   if(Infrastructure!=null){var road=Infrastructure.Sample(x,z);if(road.Kind!=IweRoadKind.None){surface=GroundMaterial.Dirt;subsoil=GroundMaterial.Gravel;cover=2;soil=3;}if(road.Kind==IweRoadKind.Dirt){var segment=Infrastructure.Segment(CoordinateConverter.FloorDivide(x,1024),CoordinateConverter.FloorDivide(checked(z+1024),2048));var poi=IweVanillaPoiPlan.From(segment);if(poi!=null&&poi.GravelAt(x,z))prefabSurface=GroundMaterial.Gravel;}}
    if(RegionalRoads!=null&&RegionalRoads.Sample(x,z).Asphalt){surface=GroundMaterial.Asphalt;subsoil=GroundMaterial.Gravel;cover=2;soil=3;prefabSurface=null;}
    if(Settlements!=null){var city=Settlements.Sample(x,z);if(city.Road){surface=city.DirtRoad?GroundMaterial.Dirt:GroundMaterial.Asphalt;subsoil=GroundMaterial.Gravel;cover=2;soil=3;prefabSurface=null;}if(city.Lot!=null&&city.Lot.Occupied){surface=PlotGround(biome);subsoil=GroundMaterial.Gravel;cover=2;soil=3;var prefab=VanillaPrefabCatalog.Choose(city.Lot,Terrain.Profile.Seed);int offset;GroundMaterial? material;prefabSurface=null;if(prefab.At(city.Lot,x,z,out offset,out material))prefabSurface=material;}}
+   if(RuralPois!=null){var rural=RuralPois.Sample(x,z);if(rural.Road&&!RegionalRoads.Sample(x,z).Asphalt){surface=GroundMaterial.Dirt;subsoil=GroundMaterial.Gravel;cover=2;soil=3;prefabSurface=null;}if(rural.Lot!=null){if(!rural.Road)surface=PlotGround(biome);var prefab=VanillaPrefabCatalog.Choose(rural.Lot,Terrain.Profile.Seed);int offset;GroundMaterial? material;if(prefab.At(rural.Lot,x,z,out offset,out material)){surface=PlotGround(biome);prefabSurface=material;}}}
    var intervals=new List<OreInterval>();long cx=CoordinateConverter.FloorDivide(x,128),cz=CoordinateConverter.FloorDivide(z,128);
    for(int az=-1;az<=1;az++)for(int ax=-1;ax<=1;ax++)for(int k=0;k<3;k++){
     long cellX=checked(cx+ax),cellZ=checked(cz+az);ulong hash=Hash(cellX,cellZ,Terrain.Profile.Seed,k);long ox=checked(cellX*128+(long)(hash%128)),oz=checked(cellZ*128+(long)((hash>>8)%128));

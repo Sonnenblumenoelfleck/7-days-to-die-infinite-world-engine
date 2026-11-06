@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "counts": {
+    "Excluded": 1601,
+    "Supported": 170,
+    "NotYetValidated": 216,
+    "SupportedWithRestrictions": 357,
+    "RequiresSpecialPlacement": 37
+  },
+  "fingerprint": "3ee9900748029e84e3485c49361052cb63f2ee785148a8da93ba93e9ac3178b3",
+  "xml_prefabs": 2381,
+  "poi_prefabs": 1575,
+  "eligible_categories": {
+    "Residential": 109,
+    "Commercial": 97,
+    "Downtown": 60,
+    "Industrial": 88,
+    "Farm": 57,
+    "Wilderness": 87,
+    "Cabin": 14,
+    "Civic": 15
+  },
+  "excluded_reasons": {
+    "No standalone POI/zoning metadata": 20,
+    "InvalidDataException:Unsupported native terrain material": 216,
+    "No native block blueprint": 470,
+    "Deep basement or elevated placement": 30,
+    "Original navigation/development-only zoning": 20,
+    "Part, test, decoration or sub-POI footprint": 285,
+    "Oversize/landmark/tall or underground structure": 2,
+    "Trader lifecycle/quests not validated": 5,
+    "Non-standalone Parts": 644,
+    "Non-standalone RWGTiles": 68,
+    "Non-standalone Test": 94
+  }
+}

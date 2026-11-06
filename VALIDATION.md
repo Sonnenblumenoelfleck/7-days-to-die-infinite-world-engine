@@ -300,3 +300,11 @@ Actual native finder and Tier-1/Tier-2 UI screenshots are separate multiplayer
 evidence. Exhaustive Snow/Pine mesh lifecycle visuals, vehicle driving, Vulkan,
 sleepers and quests remain explicitly unaccepted. Earlier failed candidate logs
 are preserved rather than counted as passes.
+
+## PP6
+
+Run `bash tools/test-m8.sh` for catalog ordering, selection restrictions,
+settlement zoning, rural road eligibility and POI delta wire checks. Native
+placement/restart and client UI evidence are separate; see
+[M8_PLAYABLE_PREVIEW_6.md](M8_PLAYABLE_PREVIEW_6.md). The negative-coordinate
+terrain color shift is explicitly deferred and is not an accepted PP6 fix.

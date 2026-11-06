@@ -31,3 +31,4 @@ iweLodTilesTip,UI,,true,false,Coarsens distant tiles to preserve complete covera
 iweLodSaved,UI,,true,false,IWE settings saved and applied.,IWE-Einstellungen gespeichert und angewendet.
 iweLodSaveFailed,UI,,true,false,Could not save IWE settings. Previous settings remain active.,Speichern fehlgeschlagen. Bisherige Einstellungen bleiben aktiv.
 iweLodDebug,UI,,true,false,Developer overrides are active; saved settings may be overridden.,Entwickler-Overrides sind aktiv und können gespeicherte Werte übersteuern.
+iweLodRegenerate,UI,,true,false,Regenerate Loaded LOD,Geladenes LOD neu erstellen

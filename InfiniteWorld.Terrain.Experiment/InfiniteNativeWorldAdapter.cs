@@ -79,7 +79,7 @@ namespace InfiniteWorld.Terrain.Experiment
 #endif
   }
   public void Fail(){failed=true;lease.Revoke();if(Model!=null)Model.Fail();}
-  private static bool NativeReady(World w,int x,int z,bool client){var c=w.ChunkCache.GetChunkSync(WorldChunkCache.MakeChunkKey(x,z));return c!=null&&c.X==x&&c.Z==z&&!c.InProgressUnloading&&!c.InProgressRegeneration&&!c.InProgressDecorating&&!c.NeedsDecoration&&(!client||c.IsCollisionMeshGenerated);}
+  private static bool NativeReady(World w,int x,int z,bool client){var c=w.ChunkCache.GetChunkSync(WorldChunkCache.MakeChunkKey(x,z));bool ready=c!=null&&c.X==x&&c.Z==z&&!c.InProgressUnloading&&!c.InProgressRegeneration&&!c.InProgressDecorating&&!c.NeedsDecoration&&(!client||c.IsCollisionMeshGenerated);if(ready&&!client)StaticBlockLodService.Observe(new ChunkCoordinate(x,z));return ready;}
   private static bool Neighbors(World w,int x,int z,bool client,int radius=1){for(int dz=-radius;dz<=radius;dz++)for(int dx=-radius;dx<=radius;dx++)if(!NativeReady(w,x+dx,z+dz,client))return false;return true;}
   public void Update(bool generationFailed)
   {

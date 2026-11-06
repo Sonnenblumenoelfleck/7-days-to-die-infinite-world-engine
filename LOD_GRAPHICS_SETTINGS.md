@@ -1,5 +1,8 @@
 # IWE-LOD in den Grafikeinstellungen
 
+PP7 adds **Regenerate Loaded LOD** to both IWE settings layouts. It refreshes derived LOD only; it never regenerates native world blocks. Progress is exposed in the settings status and HUD. See [PP7 report](M8_PLAYABLE_PREVIEW_7.md) for validation status.
+
+
 Die normalen b10-Grafikfenster `optionsVideo` und `optionsVideoSimplified`
 erhalten einen zusätzlichen Tab **IWE – Fernlandschaft / IWE – Distant Terrain**.
 Das Menü verwendet native TabSelector-, ComboBox- und Button-Controller.

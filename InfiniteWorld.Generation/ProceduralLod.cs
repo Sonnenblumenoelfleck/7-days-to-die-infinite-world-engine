@@ -71,6 +71,7 @@ namespace InfiniteWorld.Generation
   public bool TryGet(ProceduralTile tile,out ProceduralLodData data){lock(gate){LinkedListNode<ProceduralLodData> n;if(!map.TryGetValue(tile,out n)){Misses++;data=null;return false;}Hits++;lru.Remove(n);lru.AddFirst(n);data=n.Value;return true;}}
   public void Put(ProceduralLodData data){lock(gate){LinkedListNode<ProceduralLodData> old;if(map.TryGetValue(data.Tile,out old)){lru.Remove(old);map.Remove(data.Tile);}map.Add(data.Tile,lru.AddFirst(data));if(map.Count>capacity){map.Remove(lru.Last.Value.Tile);lru.RemoveLast();Evictions++;}}}
   public void Invalidate(ChunkCoordinate chunk){lock(gate){var keys=new List<ProceduralTile>();foreach(var pair in map)if(LodStreamingPolicy.Touches(pair.Key,chunk))keys.Add(pair.Key);foreach(var key in keys){lru.Remove(map[key]);map.Remove(key);}}}
+  public void Remove(ProceduralTile tile){lock(gate){LinkedListNode<ProceduralLodData> node;if(map.TryGetValue(tile,out node)){lru.Remove(node);map.Remove(tile);}}}
   public void Clear(){lock(gate){map.Clear();lru.Clear();}}
  }
  /// <summary>Shared CPU-only rules for local edits and progressive presentation.</summary>

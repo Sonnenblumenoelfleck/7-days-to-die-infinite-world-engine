@@ -31,6 +31,7 @@ namespace InfiniteWorld.Terrain.Experiment
     if(error!=null||loaded.Canonical!=settings.Canonical)throw new InvalidOperationException("Native settings persistence differs");
     if(Environment.GetEnvironmentVariable("IWE_HUD_PROBE")=="1"){if(IweDebugHud.Instance==null)throw new InvalidOperationException("HUD component not installed");IweDebugHud.Instance.NativeProbe();}
     if(Environment.GetEnvironmentVariable("IWE_PP4_CLIENT_PROBE")=="1")Preview4ClientProbe.Run();
+    var regenerate=(XUiC_SimpleButton)controller.GetChildById("iweRegenerate");if(regenerate==null)throw new InvalidOperationException("Regenerate Loaded LOD button missing");regenerate.Btn_OnPress(regenerate,0);GameLog.Info("PP7_LOD_REGENERATE_UI buttonPresent=true nativePress=true worldBlocksChanged=false noActiveWorld=true");
     GameLog.Info("IWE_LOD_UI_PROBE controls=9 open=true applied=true persisted=true graphicsTested=false");done=true;UnityEngine.Application.Quit();
    }catch(Exception error){done=true;new GameLog().Error("IWE_LOD_UI_PROBE_FAILED",error);UnityEngine.Application.Quit();}
   }

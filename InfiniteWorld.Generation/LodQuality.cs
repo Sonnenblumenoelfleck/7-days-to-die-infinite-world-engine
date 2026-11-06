@@ -61,7 +61,7 @@ namespace InfiniteWorld.Generation
   }
   public static ProceduralLodData Build(CoherentTerrainProvider source,ProceduralTile tile,CancellationToken token,
    LodQualitySettings quality,long playerX,long playerZ,int viewportHeight,double verticalFov,
-   Func<long,long,float?> edits=null,AdvancedWorldGenerator advanced=null,bool surfaceMaterials=true)
+   Func<long,long,float?> edits=null,AdvancedWorldGenerator advanced=null,bool surfaceMaterials=true,Func<long,long,byte?> materialEdits=null)
   {
    int resolution=quality.BaseResolution(tile);double distance=Math.Max(32,LodQualitySettings.Distance(tile,playerX,playerZ));
    Func<long,long,float> height=(x,z)=>(edits==null?null:edits(x,z))??(advanced==null?source.Sample(x,z).Height:advanced.Sample(x,z).Height);
@@ -69,7 +69,7 @@ namespace InfiniteWorld.Generation
     token.ThrowIfCancellationRequested();
     var data=new ProceduralLodData(source,tile,token,edits,
      advanced==null?null:(Func<long,long,byte>)((x,z)=>(byte)advanced.Biome(x,z)),resolution,
-     advanced==null||!surfaceMaterials?null:(Func<long,long,byte>)((x,z)=>(byte)advanced.Column(x,z).Surface),advanced==null?null:(Func<long,long,float>)((x,z)=>advanced.Sample(x,z).Height));
+     advanced==null||!surfaceMaterials?null:(Func<long,long,byte>)((x,z)=>(materialEdits==null?null:materialEdits(x,z))??(byte)advanced.Column(x,z).Surface),advanced==null?null:(Func<long,long,float>)((x,z)=>advanced.Sample(x,z).Height));
     if(resolution>=quality.MaxCells||LodQualitySettings.ProjectedError(EstimateError(data,height),distance,viewportHeight,verticalFov)<=quality.ErrorPixels)return data;
     resolution*=2;
    }

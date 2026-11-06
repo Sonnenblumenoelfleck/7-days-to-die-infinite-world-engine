@@ -1,5 +1,8 @@
 # M7 – Prozedurale LOD-Architektur
 
+PP7 adds authoritative static block snapshots, revision manifests, native-shape structure proxies and renderer-ready coverage. The quadtree remains a hybrid surface pipeline; see [PP7 report](M8_PLAYABLE_PREVIEW_7.md) for implementation limits and current validation.
+
+
 Zielversion b10, Unity 2022.3.62f2. M7 ist eine optionale Erweiterung der markierten, eigenständigen M6-IWE-Welten. Keine neue spielbare Chunkart.
 
 ## Datenfluss

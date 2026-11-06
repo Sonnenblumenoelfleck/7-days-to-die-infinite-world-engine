@@ -35,6 +35,7 @@ static class LodV2Tests
   var performance=LodQualitySettings.Parse("Performance");var roughTile=new ProceduralTile(0,0,0);
   var near=AdaptiveLodBuilder.Build(source,roughTile,CancellationToken.None,performance,0,0,1080,60,rough);
   var far=AdaptiveLodBuilder.Build(source,roughTile,CancellationToken.None,performance,100000,100000,1080,60,rough);
+  var changedMaterial=AdaptiveLodBuilder.Build(source,roughTile,CancellationToken.None,performance,100000,100000,1080,60,(x,z)=>5f,advanced,true,(x,z)=>(byte)GroundMaterial.Asphalt);Check(changedMaterial.SurfaceMaterials.All(m=>m==(byte)GroundMaterial.Asphalt),"authoritative surface block overrides procedural biome material");
   var flat=AdaptiveLodBuilder.Build(source,roughTile,CancellationToken.None,performance,0,0,1080,60,(x,z)=>5f);
   Check(near.Resolution>far.Resolution&&near.Resolution>flat.Resolution,"screen error/terrain variation controls refinement");
   foreach(int radius in new[]{2048,4096,8192,16384}){

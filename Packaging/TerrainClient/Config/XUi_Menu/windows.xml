@@ -44,6 +44,7 @@
         <button name="iweApply" controller="SimpleButton" pos="495,-465" width="320" height="45" style="hover,press" sprite="menu_empty" defaultcolor="40,40,40,255" hovercolor="80,80,80,255" type="sliced" gamepad_selectable="true">
           <label name="label" text_key="iweLodApply" width="320" height="45" font_size="28" justify="center" />
         </button>
+        <button name="iweRegenerate" controller="SimpleButton" pos="8,-465" width="460" height="45" style="hover,press" sprite="menu_empty" defaultcolor="40,40,40,255" hovercolor="80,80,80,255" type="sliced" gamepad_selectable="true"><label text_key="iweLodRegenerate" width="460" height="45" font_size="28" justify="center" /></button>
         <label pos="8,-530" width="1000" height="60" text="{iweStatus}" font_size="22" />
       </rect>
     </rect>
@@ -92,6 +93,7 @@
         <button name="iweApply" controller="SimpleButton" pos="495,-465" width="320" height="45" style="hover,press" sprite="menu_empty" defaultcolor="40,40,40,255" hovercolor="80,80,80,255" type="sliced" gamepad_selectable="true">
           <label name="label" text_key="iweLodApply" width="320" height="45" font_size="28" justify="center" />
         </button>
+        <button name="iweRegenerate" controller="SimpleButton" pos="8,-465" width="460" height="45" style="hover,press" sprite="menu_empty" defaultcolor="40,40,40,255" hovercolor="80,80,80,255" type="sliced" gamepad_selectable="true"><label text_key="iweLodRegenerate" width="460" height="45" font_size="28" justify="center" /></button>
         <label pos="8,-530" width="1000" height="60" text="{iweStatus}" font_size="22" />
       </rect>
     </rect>

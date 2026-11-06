@@ -15,12 +15,14 @@ public sealed class XUiC_IweLodSettings : XUiController
   profile=Combo("iweProfile");radius=Combo("iweRadius");geometry=Combo("iweGeometry");material=Combo("iweMaterial");workers=Combo("iweWorkers");uploads=Combo("iweUploads");cache=Combo("iweCache");tiles=Combo("iweTiles");
   profile.OnValueChanged+=(sender,oldValue,newValue)=>{if(loading)return;if(newValue!="Custom"){bool on=enabled.Value;draft=LodGraphicsSettings.Preset(newValue);draft.Enabled=on;Populate();}};
   foreach(var combo in new[]{radius,geometry,material,workers,uploads,cache,tiles})combo.OnValueChanged+=(sender,oldValue,newValue)=>{if(!loading){loading=true;profile.SelectedIndex=4;loading=false;}};
+  ((XUiC_SimpleButton)GetChildById("iweRegenerate")).OnPressed+=(sender,button)=>{ProceduralDistantRenderer.RegenerateLoaded();IsDirty=true;};
   ((XUiC_SimpleButton)GetChildById("iweApply")).OnPressed+=(sender,button)=>{
    try{Read();LodClientSettings.Apply(draft);statusKey="iweLodSaved";IsDirty=true;Populate();}
    catch(Exception error){statusKey="iweLodSaveFailed";IsDirty=true;new InfiniteWorld.Bridge.GameLog().Error("IWE_LOD_SETTINGS_SAVE_FAILED",error);}
   };
  }
  private XUiC_ComboBoxList<string> Combo(string id){return (XUiC_ComboBoxList<string>)GetChildById(id);}
+ public override void Update(float dt){base.Update(dt);IsDirty=true;}
  public override void OnOpen(){base.OnOpen();draft=LodClientSettings.Current;Populate();}
  private void Populate()
  {
@@ -35,7 +37,7 @@ public sealed class XUiC_IweLodSettings : XUiController
  }
  public override bool GetBindingValueInternal(ref string value,string bindingName)
  {
-  if(bindingName=="iweStatus"){value=Localization.Get(LodClientSettings.DebugOverrides?"iweLodDebug":statusKey);return true;}
+  if(bindingName=="iweStatus"){value=ProceduralDistantRenderer.RegenerationStatus+" | "+Localization.Get(LodClientSettings.DebugOverrides?"iweLodDebug":statusKey);return true;}
   return base.GetBindingValueInternal(ref value,bindingName);
  }
  private void Read()

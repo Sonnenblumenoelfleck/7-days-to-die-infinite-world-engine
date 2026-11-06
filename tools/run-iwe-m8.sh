@@ -11,4 +11,4 @@ if [[ "$role" == offline ]];then
  exec python3 tools/validate-m8.py "artifacts/integration/$prefix-server" "artifacts/integration/$prefix-client"
 fi
 if [[ "$role" == validate ]];then exec python3 tools/validate-m8.py "artifacts/integration/$prefix-server" "artifacts/integration/$prefix-client";fi
-exec bash tools/run-iwe-m7.sh "$role" "$prefix"
+exec bash tools/run-iwe-m7.sh "$role" "$prefix" "${3:-vulkan}"

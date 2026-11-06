@@ -22,6 +22,9 @@ namespace InfiniteWorld.Terrain.Experiment
    world.SetBlocksRPC(new List<BlockChangeInfo>{new BlockChangeInfo(new BlockValueRef(position),BlockValue.Air,MarchingCubes.DensityAir)});if(!chunk.GetBlock(1,20,1).isair)throw new InvalidOperationException("Native block RPC did not remove the block.");var chest=Block.GetBlockValue("cntWoodWritableCrateInsecure",false);if(chest.isair)throw new InvalidOperationException("Verified b10 container definition unavailable.");var chestPosition=new Vector3i(x*16+4,20,z*16+1);bool chestRestored=chunk.GetBlock(4,20,1).type==chest.type;if(chestRestored&&world.GetTileEntity(chestPosition)==null)throw new InvalidOperationException("Persisted container lost its tile entity.");
    if(!chestRestored){world.SetBlocksRPC(new List<BlockChangeInfo>{new BlockChangeInfo(new BlockValueRef(chestPosition),BlockValue.Air,MarchingCubes.DensityAir)});if(!chest.Block.CanPlaceBlockAt(world,chestPosition,chest,false))throw new InvalidOperationException("Native container placement rule rejected a cleared cell.");world.SetBlocksRPC(new List<BlockChangeInfo>{new BlockChangeInfo(new BlockValueRef(chestPosition),chest,MarchingCubes.DensityAir)});}
    if(world.GetTileEntity(chestPosition)==null)throw new InvalidOperationException("Native container tile entity not created.");provider.SaveAll();
+#if IWE_TERRAIN_SERVER
+   DamageNativeProbe.Run(world,chunk,provider);
+#endif
    GameLog.Info("M6_NATIVE_PROBE site="+index+" chunk="+x+","+z+" marker="+(restored?"restored":"created")+" identity=true heights=true biomes=true logicalValid=true geometryReady=true nativeBlockRpc=true tileEntity="+(chestRestored?"restored":"created")+" renderingTested=false playerPlacementTested=false");index++;
    if(index==sites.Length&&!announced){announced=true;model.RemoveActor("offline-probe");GameLog.Info("M6_NATIVE_COMPLETE sites=4 persistedByNative=true realClient=false");}
   }

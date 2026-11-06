@@ -48,3 +48,36 @@ gesondert erfolgen; ein Codec-/Manifesttest ist kein echter Netzwerkbeweis.
 ## Playable Preview 1 – 2026-11-04
 
 Optionale Vorschauwelten transportieren ihre Featurekennung im öffentlichen Weltprofil. Der beigepackte Launcher aktiviert sie automatisch. Client und Server müssen weiterhin denselben Source-Build und Weltgeneratorfingerprint besitzen. Einzelne DLLs aus unterschiedlichen Releases dürfen nicht gemischt werden.
+
+## Playable Preview 2
+
+Ziel bleibt V3.4.0 b10 mit deaktiviertem EAC und passendem Server-Source-Build.
+Der eigenständige Launcher unterstützt `--renderer opengl` (Standard) und
+`--renderer vulkan`. Die neue Weltkennung wird aus dem öffentlichen Profil gelesen.
+
+Debug-HUD: **Ctrl+F8** ein/aus, **Ctrl+F10** Detailstufe, **Ctrl+F11** Overlays,
+**Ctrl+F9** JSON-Snapshot. Einstellungen: `userdata/IWE/client-debug-hud.ini`.
+Snapshots: `userdata/IWE/Diagnostics`. Serverentscheidungen ohne zuverlässige
+Übertragung werden als N/A angezeigt. Keine Admin-Zugangsdaten sind enthalten.
+
+Die frische isolierte Installation kann deinen persönlichen EULA-Dialog zeigen.
+Bitte selbst lesen/bestätigen; der Launcher umgeht ihn nicht. OpenGL-Start und
+native/API-Prüfungen sind belegt, eine vollständige Spielwelt-/Multiplayerabnahme
+wird dadurch nicht behauptet. Die Straßen-/Gebäudeplanung ist noch sehr sparsam.
+
+
+## Playable Preview 3
+
+Neue PP3-Profile benötigen einen passenden frischen Source-Build und eine neue
+Testwelt. Bestehende PP2-Saves nicht durch Ändern der Profillocks migrieren.
+Die erste originale Prefab-Anbindung verwendet `remnant_oldwest_03`, ein kleines
+Remnant mit Original-Tags; vollständige Häuser-, Quest- und Sleeperintegration
+sind noch nicht abgenommen. Die native Materialauswahl wurde korrigiert; die
+sichtbare OpenGL-/Vulkan-Farbabnahme dieses konkreten Builds steht noch aus.
+Die HUD-Hotkeys und beide Rendereroptionen bleiben erhalten.
+
+## Preview 4 test worlds
+
+Use the server's matching client source build and exact b10 game version. Original POI assets are loaded from the installed game; the ZIP does not redistribute those assets. PP4 has a new world-generator fingerprint, so use the prepared fresh test world. Headless release validation does not certify visible color correction or difficulty UI. See [PP4 live-test instructions](M8_PLAYABLE_PREVIEW_4.md).
+
+Preview 4 Linux acceptance: an actual OpenGL multiplayer client displayed the native POI finder and Tier-1/Tier-2 entry difficulty. Original container persistence was tested through native server APIs. Vulkan visual acceptance, full color comparisons, sleeper activation and quests remain open. The test-only screenshot/UI observers are not included in this package.

@@ -13,7 +13,7 @@ case "$role" in
   [[ -f "$IWE_WORLD_SERVER/.iwe-infinite" && -f "$IWE_WORLD_CLIENT/.iwe-infinite" ]] || exit 1
   cmp "$IWE_WORLD_SERVER/.iwe-infinite" "$IWE_WORLD_CLIENT/.iwe-infinite"
   unset IWE_M6_PROBE
-  exec bash tools/run-iwe-world.sh "$role" live vulkan;;
+  exec bash tools/run-iwe-world.sh "$role" live "${3:-vulkan}";;
  offline)
   export IWE_NATIVE_TERRAIN=coherent-v2 IWE_M6_PROBE=1
   IWE_TEST_RUN_SECONDS=45 bash tools/run-server-test.sh "$IWE_WORLD_SERVER" m6-first offline

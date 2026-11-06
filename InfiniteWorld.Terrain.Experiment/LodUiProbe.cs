@@ -29,6 +29,8 @@ namespace InfiniteWorld.Terrain.Experiment
     var settings=LodClientSettings.Current;if(settings.Profile!="Custom"||settings.Radius!=2048||settings.Geometry!=2)throw new InvalidOperationException("Native options controls did not apply configuration");
     string error;var loaded=LodGraphicsSettings.Load(Path.Combine(GameIO.GetUserGameDataDir(),"IWE/client-lod.ini"),out error);
     if(error!=null||loaded.Canonical!=settings.Canonical)throw new InvalidOperationException("Native settings persistence differs");
+    if(Environment.GetEnvironmentVariable("IWE_HUD_PROBE")=="1"){if(IweDebugHud.Instance==null)throw new InvalidOperationException("HUD component not installed");IweDebugHud.Instance.NativeProbe();}
+    if(Environment.GetEnvironmentVariable("IWE_PP4_CLIENT_PROBE")=="1")Preview4ClientProbe.Run();
     GameLog.Info("IWE_LOD_UI_PROBE controls=9 open=true applied=true persisted=true graphicsTested=false");done=true;UnityEngine.Application.Quit();
    }catch(Exception error){done=true;new GameLog().Error("IWE_LOD_UI_PROBE_FAILED",error);UnityEngine.Application.Quit();}
   }

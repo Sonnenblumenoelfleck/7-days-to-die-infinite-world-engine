@@ -98,3 +98,19 @@ Die Originalinstallation und produktive Saves bleiben unverändert.
 ## Playable Preview 1 – 2026-11-04
 
 Das Client-Allowlist-Paket enthält jetzt zusätzlich `Config/blocks.xml` mit acht mod-eigenen nativen Vegetationsmodellen. `bash tools/run-client-release-test.sh ROLE PREFIX` startet ein vorbereitetes passendes Releasepaar; der öffentliche Weltprofil-Launcher übernimmt die Vorschaukennung. Siehe [M8_PLAYABLE_PREVIEW.md](M8_PLAYABLE_PREVIEW.md).
+
+
+## Playable Preview 2 – 2026-11-04
+
+Preview 2 erhält den Quellbuild- und RuntimeGuard-Pfad. Der Launcher akzeptiert OpenGL/Vulkan; das ZIP enthält HUD und neue Diagnostik. `tools/refresh-client-release-docs.py` erstellt bei Bedarf eine **zusätzliche** Dokumentationsrevision aus unveränderten Binärdateien und erhält das ursprüngliche ZIP. Siehe M8_PLAYABLE_PREVIEW_2.md.
+
+
+## Playable Preview 3
+
+PP3 keeps build-client-release.sh and the isolated renderer-selectable launcher. Use IWE_WORLD_FEATURES=1 with prepare-client-release-test.sh and a new prefix; show-preview3-plans.sh emits actual original-POI coordinates. The original prefab is supplied by the installed b10 game, not distributed in the ZIP. See M8_PLAYABLE_PREVIEW_3.md.
+
+## Preview 4 development pairing
+
+The release command remains `bash tools/build-client-release.sh`. A new immutable source build must be paired with its own server using `IWE_WORLD_FEATURES=1 IWE_CITY_DENSITY=100 bash tools/prepare-client-release-test.sh NEW_PREFIX`. This explicitly enables the PP4 development city profile; never reuse an older world. Use `bash tools/show-preview4-plans.sh NEW_PREFIX` for actual town/POI coordinates. Detailed limitations and evidence: [M8_PLAYABLE_PREVIEW_4.md](M8_PLAYABLE_PREVIEW_4.md).
+
+Final PP4 prepared pair: `pp4-live-04`; source `eecd174626c021365c33abc4`. The current ZIP is identified by `artifacts/releases/client/latest.json`; its source folder also contains the matching server build and `pp4-live-04-public-world.json`. Actual OpenGL finder and tier-1/tier-2 entry UI were verified. Documentation-only ZIP revisions retain the same binary identity and prepared roots.

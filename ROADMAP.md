@@ -140,3 +140,21 @@ folgende eigenständige Meilensteine; keine Aktivierung durch diesen Release.
 ## Playable Preview 1 – 2026-11-04
 
 Playable Preview 1 implementiert den Join-/Runtime-Streamingfix, gemeinsame finale Oberflächen, native Vegetation sowie erste Asphalt-/Feldwege und Blockhütten. Vulkan-/Fahrzeug-/Multiplayerabnahme, vollständige Original-POIs, Brücken und Hydrologie bleiben eigene offene Schritte. Detailstand und Abnahmebefehle: [M8_PLAYABLE_PREVIEW.md](M8_PLAYABLE_PREVIEW.md).
+
+
+## Playable Preview 2 – 2026-11-04
+
+Playable Preview 2: Profilfehler der nativen Spieleranmeldung und Actor-Leak korrigiert; Native-Damage-Beobachtung, optionales HUD, stabilisierte LOD-Auswahl/Nahtgeometrie, stark gefilterte Straßen und echte Würfelhütten implementiert. Vollständige Spieler-/Netzwerk-/Spielweltabnahme ist offen; die frische Clientroot verlangt persönliche EULA-Bestätigung. Siehe M8_PLAYABLE_PREVIEW_2.md.
+
+
+## Playable Preview 3
+
+PP3: native rendering input repair and first registered original remnant are under native validation. Full prefab catalog selection, populated loot validation, client POI metadata replication, sleepers/quests, configurable density and paged native registry remain open. See M8_PLAYABLE_PREVIEW_3.md.
+
+PP3 native milestone passed: 21 regression commands, b10 generation/restart, native original-POI position finder and POI/tree DamageBlock API persistence. Matching headless UI/mesh tests passed. Clean live pair `pp3-live-01` is prepared. No pixel or multiplayer acceptance; loot-bearing POIs and extended registry integration remain open. Evidence: `artifacts/validation/playable-preview-3-20261105T223424Z/SUMMARY.json`.
+
+## Playable Preview 4 status
+
+Implemented: deterministic hamlets/villages/small towns, blended terrain plane and lot preparation, arterial/residential orthogonal grids, grade-checked rural exits, six audited original prefab types and tier/tag-preserving client metadata delivery. Scoped native shader-input correction replaces finite biome masks for IWE terrain. See [PP4 evidence and limitations](M8_PLAYABLE_PREVIEW_4.md). Mandatory visual color comparisons, native difficulty/finder UI acceptance, live loot/sleeper behavior and quest resets require separate evidence. Future work includes active-player-aware registration eviction, arbitrary grid orientations and complete inter-city routing.
+
+PP4 final dated evidence: `artifacts/validation/playable-preview-4-20261106-f4d3d199/`. Final build `eecd174626c021365c33abc4`: visible native finder with 36 POIs and native tier 1/2 entry UI verified in an actual OpenGL multiplayer client. See `M8_PLAYABLE_PREVIEW_4.md` for source-build distinctions, successful native persistence tests and remaining color/Vulkan/loot-interaction/sleeper/quest limitations. This is a partial acceptance.

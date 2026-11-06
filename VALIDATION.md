@@ -268,3 +268,21 @@ Keine neue Vulkan- oder echte Multiplayerabnahme des veröffentlichten ZIP.
 ## Playable Preview 1 – 2026-11-04
 
 Für Playable Preview 1 siehe [M8_PLAYABLE_PREVIEW.md](M8_PLAYABLE_PREVIEW.md) und den neuen Abschnitt in [M8_FULL_VALIDATION.md](M8_FULL_VALIDATION.md). Native Featureprüfungen laufen ausschließlich mit `IWE_FEATURE_PROBE=1`; `tools/validate-playable-preview.py` verlangt vollständige erste und Neustartläufe. Headless-Ergebnisse bleiben von Vulkan-/Multiplayerabnahme getrennt.
+
+
+## Playable Preview 2 – 2026-11-04
+
+Preview-2-Nachweise: M8_PLAYABLE_PREVIEW_2.md und artifacts/validation/playable-preview-2-20261104/. Die Schadensproben unterscheiden ausdrücklich Native-DamageBlock-API von normalem Mausangriff/Serverautorisierung. Native/API-Erfolg ist keine vollständige Gameplay-Abnahme.
+
+
+## Playable Preview 3
+
+PP3 evidence must distinguish native shader material encoding and persistent column flags from rendered pixels. Original-POI finder and DamageBlock API/restart fixtures are checked by tools/validate-preview3.py; real mouse gameplay and visible OpenGL/Vulkan still require acceptance. See M8_PLAYABLE_PREVIEW_3.md.
+
+PP3 native milestone passed: 21 regression commands, b10 generation/restart, native original-POI position finder and POI/tree DamageBlock API persistence. Matching headless UI/mesh tests passed. Clean live pair `pp3-live-01` is prepared. No pixel or multiplayer acceptance; loot-bearing POIs and extended registry integration remain open. Evidence: `artifacts/validation/playable-preview-3-20261105T223424Z/SUMMARY.json`.
+
+## Playable Preview 4
+
+The authoritative status and exact evidence are recorded in [M8_PLAYABLE_PREVIEW_4.md](M8_PLAYABLE_PREVIEW_4.md). `tools/test-preview4.sh PREFIX` uses a fresh density-100 development pair and validates native original-prefab API behavior, restart persistence and headless UI/render inputs. It explicitly does not certify mouse attacks, pixels, client finder UI, entry difficulty, sleepers or quests. Earlier failed native runs are retained, not counted as passes.
+
+PP4 final dated evidence: `artifacts/validation/playable-preview-4-20261106-f4d3d199/`. Final build `eecd174626c021365c33abc4`: visible native finder with 36 POIs and native tier 1/2 entry UI verified in an actual OpenGL multiplayer client. See `M8_PLAYABLE_PREVIEW_4.md` for source-build distinctions, successful native persistence tests and remaining color/Vulkan/loot-interaction/sleeper/quest limitations. This is a partial acceptance.

@@ -2,7 +2,7 @@ using System;using System.Collections.Generic;using System.Linq;using System.Thr
 class M7Tests
 {
  static int n;static void Check(bool c,string m){n++;if(!c)throw new Exception(m);}static void Throws<T>(Action a)where T:Exception{try{a();}catch(T){n++;return;}throw new Exception("Expected "+typeof(T).Name);}
- static int Main(){try{Run();n+=LodV2Tests.Run();n+=LodGraphicsTests.Run();n+=LodStreamingTests.Run();Console.WriteLine("PASS M7 procedural LOD/summary contracts: "+n+" assertions (CPU data only; no Vulkan/rejoin claim)");return 0;}catch(Exception e){Console.Error.WriteLine(e);return 1;}}
+ static int Main(){try{Run();n+=LodV2Tests.Run();n+=LodGraphicsTests.Run();n+=LodStreamingTests.Run();n+=Preview2Tests.Run();Console.WriteLine("PASS M7 procedural LOD/summary contracts: "+n+" assertions (CPU data only; no Vulkan/rejoin claim)");return 0;}catch(Exception e){Console.Error.WriteLine(e);return 1;}}
  static void Run(){var source=new CoherentTerrainProvider(new CoherentProfile(414141));
  foreach(long center in new[]{0L,2050L,3000L,6144L,-6144L,1L<<54}){
   var plan=ProceduralLodPlanner.Plan(center,0,2048);Check(plan.Length<=256,"bounded plan");Check(plan.Select(t=>t.Level).Distinct().Count()>1,"multi-level");

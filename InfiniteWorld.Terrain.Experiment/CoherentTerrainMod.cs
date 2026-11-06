@@ -64,7 +64,7 @@ namespace InfiniteWorld.Terrain.Experiment
    string identity="coherent-v2:"+spec.Fingerprint+(Environment.GetEnvironmentVariable("IWE_INFINITE_WORLD")=="1"?":"+IweInfiniteWorld.GeneratorIdentity:Expansion==null?"":":"+(Environment.GetEnvironmentVariable("IWE_PLAYABLE_CORRIDOR")=="1"?PlayableAreaAuthority.Identity:WorldExpansionWindow.Identity));
    if(definition!=null){StandaloneWorldIntegration.GeneratorFactory=config=>Source.CreatePlanGenerator(config);}
    AdvancedWorldAdapter.Install(root,definition,Source);
-   if(AdvancedWorldAdapter.Enabled)identity=AdvancedWorldProfile.HandshakeIdentity(spec,AdvancedWorldAdapter.Source.Features);
+   if(AdvancedWorldAdapter.Enabled)identity=AdvancedWorldProfile.HandshakeIdentity(spec,AdvancedWorldAdapter.Source.Features,AdvancedWorldAdapter.Source.CityDensity);
    if(definition!=null)IweHelloPackage.RegisterGeneratorIdentity(definition.Id,identity);
    IweHelloPackage.RegisterGeneratorIdentity(WorldIdentity,identity);
    var harmony=new Harmony("iwe.coherent.v2");
@@ -82,6 +82,11 @@ namespace InfiniteWorld.Terrain.Experiment
    Patch(harmony,typeof(WorldBiomeProviderFromImage),"GetTopmostBlockValue",new[]{typeof(int),typeof(int)},"Surface",true);
    InfiniteNativeWorldAdapter.Install(root,definition,harmony);
    NativeBiomeConsistency.Install(harmony);
+   NativePoiSync.Install();
+#if IWE_TERRAIN_CLIENT
+   NativeTerrainRendering.Install(harmony);
+#endif
+   DamageDiagnostics.Install(harmony);
    if(!InfiniteNativeWorldAdapter.Enabled)PlayableCorridorAdapter.Install(root,definition,harmony);
 #if IWE_TERRAIN_CLIENT
    CoherentDistantAdapter.Install(harmony);
@@ -119,7 +124,11 @@ namespace InfiniteWorld.Terrain.Experiment
    GameLog.Info("COHERENT_BIOMES_BOUND names=pine_forest,desert,snow,burnt_forest");
   }
   public static void BindTerrain(TerrainFromRaw __instance,IBiomeProvider __1)
-  {var p=__1 as WorldBiomeProviderFromImage;NativeScope scope;if(p!=null&&biomes.TryGetValue(p,out scope)){NativeScope existing;if(!terrains.TryGetValue(__instance,out existing)){if(++terrainProviders>4)throw new InvalidOperationException("Unexpected terrain provider count.");terrains.GetValue(__instance,key=>scope);}targetBound=true;GameLog.Info("COHERENT_HEIGHT_BOUND source=TerrainFromRaw");}}
+  {var p=__1 as WorldBiomeProviderFromImage;NativeScope scope;if(p!=null&&biomes.TryGetValue(p,out scope)){NativeScope existing;if(!terrains.TryGetValue(__instance,out existing)){if(++terrainProviders>4)throw new InvalidOperationException("Unexpected terrain provider count.");terrains.GetValue(__instance,key=>scope);}targetBound=true;
+#if IWE_TERRAIN_CLIENT
+   NativeTerrainRendering.Active=AdvancedWorldAdapter.Enabled&&IweHelloPackage.IsValidated(null);
+#endif
+   GameLog.Info("COHERENT_HEIGHT_BOUND source=TerrainFromRaw");}}
   public static bool HasTargetBindings{get{return targetBound;}}
   internal static bool IsBoundBiome(WorldBiomeProviderFromImage provider){NativeScope scope;return biomes.TryGetValue(provider,out scope);}
   private static bool Active(TerrainFromRaw provider,int x,int z){NativeScope scope;return Source!=null&&Covered(x,z)&&terrains.TryGetValue(provider,out scope);}
@@ -146,6 +155,9 @@ namespace InfiniteWorld.Terrain.Experiment
 #endif
   private void Update(ref ModEvents.SUnityUpdateData data)
   {
+#if IWE_TERRAIN_CLIENT
+   NativeTerrainRendering.Active=AdvancedWorldAdapter.Enabled&&HasTargetBindings&&IweHelloPackage.IsValidated(null);
+#endif
    if(Source==null)return;
    try
    {
@@ -202,7 +214,7 @@ nextMetric=DateTime.UtcNow.AddSeconds(2);AdvancedWorldAdapter.Report();
   private void Stop(ref ModEvents.SWorldShuttingDownData data){if(InfiniteNativeWorldAdapter.Current!=null)InfiniteNativeWorldAdapter.Current.Stop();if(PlayableCorridorAdapter.Current!=null)PlayableCorridorAdapter.Current.Stop();worldReady=false;targetBound=false;terrainProviders=0;biomeProviders=0;
    // Weak provider bindings remain valid for already-running native jobs until those providers are collected.
 #if IWE_TERRAIN_CLIENT
-   if(proceduralLod!=null){proceduralLod.Stop();proceduralLod=null;}lodFailed=false;
+   NativeTerrainRendering.Active=false;if(proceduralLod!=null){proceduralLod.Stop();proceduralLod=null;}lodFailed=false;
    CoherentDistantAdapter.ClearCaches();
 #endif
 }

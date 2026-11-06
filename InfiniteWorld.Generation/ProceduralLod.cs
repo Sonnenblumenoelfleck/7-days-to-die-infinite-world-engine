@@ -48,12 +48,12 @@ namespace InfiniteWorld.Generation
  }
  public sealed class ProceduralLodData
  {
-  public readonly ProceduralTile Tile;public readonly float[] Heights;public readonly byte[] Biomes,SurfaceMaterials;public const int Cells=16;public readonly int Resolution;
+  public readonly ProceduralTile Tile;public readonly float[] Heights,SlopeX,SlopeZ;public readonly byte[] Biomes,SurfaceMaterials;public const int Cells=16;public readonly int Resolution;
   public ProceduralLodData(CoherentTerrainProvider source,ProceduralTile tile,CancellationToken token,Func<long,long,float?> edits=null,Func<long,long,byte> biomeSample=null,int resolution=Cells,Func<long,long,byte> materialSample=null,Func<long,long,float> heightSample=null)
   {
    if(resolution!=16&&resolution!=32&&resolution!=64&&resolution!=128)throw new ArgumentOutOfRangeException("resolution");
-   Resolution=resolution;Tile=tile;Heights=new float[(resolution+1)*(resolution+1)];Biomes=new byte[resolution*resolution];SurfaceMaterials=materialSample==null?null:new byte[resolution*resolution];long ox=tile.OriginX,oz=tile.OriginZ;int step=tile.Size/resolution;
-   for(int z=0;z<=resolution;z++){token.ThrowIfCancellationRequested();for(int x=0;x<=resolution;x++){long bx=checked(ox+x*step),bz=checked(oz+z*step);Heights[z*(resolution+1)+x]=(edits==null?null:edits(bx,bz))??(heightSample==null?source.Sample(bx,bz).Height:heightSample(bx,bz));}}
+   Resolution=resolution;Tile=tile;Heights=new float[(resolution+1)*(resolution+1)];SlopeX=new float[Heights.Length];SlopeZ=new float[Heights.Length];Biomes=new byte[resolution*resolution];SurfaceMaterials=materialSample==null?null:new byte[resolution*resolution];long ox=tile.OriginX,oz=tile.OriginZ;int step=tile.Size/resolution;
+   for(int z=0;z<=resolution;z++){token.ThrowIfCancellationRequested();for(int x=0;x<=resolution;x++){long bx=checked(ox+x*step),bz=checked(oz+z*step);int index=z*(resolution+1)+x;Func<long,long,float> h=(px,pz)=>(edits==null?null:edits(px,pz))??(heightSample==null?source.Sample(px,pz).Height:heightSample(px,pz));Heights[index]=h(bx,bz);SlopeX[index]=(h(checked(bx+1),bz)-h(checked(bx-1),bz))*.5f;SlopeZ[index]=(h(bx,checked(bz+1))-h(bx,checked(bz-1)))*.5f;}}
    for(int z=0;z<resolution;z++){token.ThrowIfCancellationRequested();for(int x=0;x<resolution;x++){
     long bx=checked(ox+x*step+step/2),bz=checked(oz+z*step+step/2);
     Biomes[z*resolution+x]=biomeSample==null?(byte)source.Sample(bx,bz).Biome:biomeSample(bx,bz);
@@ -76,6 +76,7 @@ namespace InfiniteWorld.Generation
  /// <summary>Shared CPU-only rules for local edits and progressive presentation.</summary>
  public static class LodStreamingPolicy
  {
+  public static ProceduralTile[] Visible(ProceduralTile[] active,ProceduralTile[] pending,Func<ProceduralTile,bool> ready){var selected=new List<ProceduralTile>();foreach(var t in active)if(ready(t))selected.Add(t);foreach(var t in pending??new ProceduralTile[0])if(ready(t)&&!selected.Exists(a=>Overlaps(a,t)))selected.Add(t);return selected.ToArray();}
   // Include shared boundary vertices; an edit may affect both adjacent tiles.
   public static bool Touches(ProceduralTile t,ChunkCoordinate c){return (decimal)c.X*16<=t.OriginX+t.Size&&(decimal)c.X*16+16>=t.OriginX&&(decimal)c.Z*16<=t.OriginZ+t.Size&&(decimal)c.Z*16+16>=t.OriginZ;}
   public static bool Overlaps(ProceduralTile a,ProceduralTile b){return (decimal)a.OriginX<b.OriginX+b.Size&&(decimal)b.OriginX<a.OriginX+a.Size&&(decimal)a.OriginZ<b.OriginZ+b.Size&&(decimal)b.OriginZ<a.OriginZ+a.Size;}

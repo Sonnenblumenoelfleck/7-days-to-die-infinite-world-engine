@@ -15,13 +15,19 @@ namespace InfiniteWorld.Generation
    }
    throw new InvalidOperationException("No safe spawn candidate; refuse unsafe fallback.");
   }
-  public static void Create(string directory,IweWorldDefinition world,CoherentProfile profile,Action<int> progress=null,bool advanced=false,bool features=false)
+  public static BootstrapSpawn FindDevelopmentSpawn(AdvancedWorldGenerator source)
+  {
+   if(!source.Features||source.CityDensity!=100)throw new ArgumentException("Explicit development density=100 required");SettlementPlan selected=null;decimal best=decimal.MaxValue;
+   for(int cz=-4;cz<=4;cz++)for(int cx=-4;cx<=4;cx++){var city=source.Settlements.Plan(cx,cz);if(!city.Accepted||city.Kind!=SettlementKind.SmallTown)continue;decimal distance=(decimal)city.X*city.X+(decimal)city.Z*city.Z;if(distance<best){best=distance;selected=city;}}
+   if(selected==null)throw new InvalidOperationException("No valid development town in bounded search");int x=checked((int)selected.X),z=checked((int)selected.Z);return new BootstrapSpawn{X=x,Z=z,Y=(int)Math.Ceiling(source.Sample(x,z).Height)+2,Slope=(float)Math.Sqrt(selected.SlopeX*selected.SlopeX+selected.SlopeZ*selected.SlopeZ)};
+  }
+  public static void Create(string directory,IweWorldDefinition world,CoherentProfile profile,Action<int> progress=null,bool advanced=false,bool features=false,int cityDensity=65)
   {
    if(world.ProfileFingerprint!=profile.Fingerprint||world.Seed!=profile.Seed||profile.MinX!= -world.Size/2||profile.MinZ!= -world.Size/2||profile.MaxX!=world.Size/2||profile.MaxZ!=world.Size/2)throw new ArgumentException("World/profile extent mismatch.");
    if(Directory.Exists(directory)||File.Exists(directory))throw new IOException("Refusing existing world.");string temporary=directory+".building-"+Guid.NewGuid().ToString("N");Directory.CreateDirectory(temporary);
    try
    {
-    var watch=System.Diagnostics.Stopwatch.StartNew();var source=new CoherentTerrainProvider(profile);var advancedSource=advanced?new AdvancedWorldGenerator(source,features):null;var spawn=FindSpawn(source);if(features)spawn.Y=(int)Math.Ceiling(advancedSource.Sample(spawn.X,spawn.Z).Height)+2;int size=world.Size;var distribution=new long[4];var landscapes=new long[6];
+    var watch=System.Diagnostics.Stopwatch.StartNew();var source=new CoherentTerrainProvider(profile);var advancedSource=advanced?new AdvancedWorldGenerator(source,features,cityDensity):null;var spawn=features&&cityDensity==100?FindDevelopmentSpawn(advancedSource):FindSpawn(source);if(features)spawn.Y=(int)Math.Ceiling(advancedSource.Sample(spawn.X,spawn.Z).Height)+2;int size=world.Size;var distribution=new long[4];var landscapes=new long[6];
     using(var raw=new BinaryWriter(new BufferedStream(File.Create(Path.Combine(temporary,"dtm.raw")))))
     using(var biome=new BinaryWriter(new BufferedStream(File.Create(Path.Combine(temporary,"biomes.rgba")))))
     {
@@ -39,7 +45,7 @@ namespace InfiniteWorld.Generation
     File.WriteAllText(Path.Combine(temporary,"prefabs.xml"),"<prefabs/>\n");File.WriteAllText(Path.Combine(temporary,"water_info.xml"),"<WaterSources/>\n");
     File.WriteAllText(Path.Combine(temporary,"spawnpoints.xml"),string.Format(CultureInfo.InvariantCulture,"<spawnpoints><spawnpoint position=\"{0},{1},{2}\" rotation=\"0,0,0\"/></spawnpoints>\n",spawn.X,spawn.Y,spawn.Z));
     File.WriteAllText(Path.Combine(temporary,".iwe-world"),world.Canonical);File.WriteAllText(Path.Combine(temporary,".iwe-coherent-profile"),profile.Canonical);
-    if(advanced)File.WriteAllText(Path.Combine(temporary,".iwe-advanced-profile"),AdvancedWorldProfile.Canonical(profile,features));
+    if(advanced)File.WriteAllText(Path.Combine(temporary,".iwe-advanced-profile"),AdvancedWorldProfile.Canonical(profile,features,cityDensity));
     File.WriteAllText(Path.Combine(temporary,"distribution.txt"),"biomes="+string.Join(",",distribution)+"\nlandscapes="+string.Join(",",landscapes)+"\n");
     File.WriteAllText(Path.Combine(temporary,"bootstrap-stats.txt"),"generationMs="+watch.Elapsed.TotalMilliseconds.ToString("F3",CultureInfo.InvariantCulture)+"\npixels="+((long)size*size).ToString(CultureInfo.InvariantCulture)+"\n");
     using(var hashes=new StreamWriter(Path.Combine(temporary,"IWE-SOURCE-SHA256")))foreach(string file in Directory.GetFiles(temporary)){if(Path.GetFileName(file)=="IWE-SOURCE-SHA256")continue;using(var sha=SHA256.Create())using(var stream=File.OpenRead(file))hashes.WriteLine(BitConverter.ToString(sha.ComputeHash(stream)).Replace("-","").ToLowerInvariant()+"  "+Path.GetFileName(file));}

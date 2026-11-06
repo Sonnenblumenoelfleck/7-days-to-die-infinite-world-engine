@@ -163,3 +163,17 @@ Details: `CLIENT_RELEASE_BUILD.md`, `LOD_GRAPHICS_SETTINGS.md`.
 ## Playable Preview 1 – 2026-11-04
 
 `AdvancedWorldGenerator.Sample/Column` liefern die finale gemeinsame Oberfläche für native Ausgabe, Bootstrap, World Manager und beide LOD-Höhenpfade. Optionaler `IweInfrastructurePlanner`: 64 gecachte, deterministische Korridorabschnitte; `NativeFeatureDecorator`: einmalige Platzierung auf frisch erzeugten Chunks im vorhandenen IWorldDecorator-Vertrag. Ein exakt geprüfter b10-Biomintensitätshook hält die Atmosphäre bei der gespeicherten Säulenbiom-ID. Siehe [M8_PLAYABLE_PREVIEW.md](M8_PLAYABLE_PREVIEW.md).
+
+
+## Playable Preview 2 – 2026-11-04
+
+Preview 2 ergänzt atomare ConnectActor-Anmeldung mit dem Modellprofil, reine Damage-Beobachter ohne Berechtigungsbypass, gemeinsame LOD-Coverage-/Seamregeln und ein zustandsarmes Client-HUD. Ein CPU-Task fragt begrenzte deterministische Pläne ab; Debugging lädt keine nativen Chunks oder SQLite-Daten. Straßenroute und Höhenzustand werden gemeinsam gesucht; Gebäude verwenden woodShapes:cube. Siehe M8_PLAYABLE_PREVIEW_2.md.
+
+
+## Playable Preview 3
+
+PP3 uses the native persistent TopSoil bit to select original block material encoding before the first terrain mesh. Original prefab discovery/registration is separated from fresh-chunk copying; a global descriptor and verified original base-layer summary feed native terrain and LOD. See M8_PLAYABLE_PREVIEW_3.md for limits.
+
+## Playable Preview 4 additions
+
+See [M8_PLAYABLE_PREVIEW_4.md](M8_PLAYABLE_PREVIEW_4.md) for the scoped native terrain mask bindings, verified shader-weight encoding, lazy settlement/parcel planning and original prefab catalog. `AdvancedWorldGenerator` supplies final city and original-prefab terrain heights to native chunks and LOD. `PoiSpatialIndex` persists partitioned Int64 metadata; native registrations and client metadata replication remain bounded. The new handshake-authorized public POI package does not expose server secrets or grant block authority. Quest candidate publication is withheld pending reset validation.

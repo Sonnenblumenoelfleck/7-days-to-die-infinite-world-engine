@@ -9,9 +9,10 @@ class ClientWorldSetup
   if(File.ReadAllText(Path.Combine(args[0],".iwe-infinite"))!=IweInfiniteWorld.Configuration)throw new InvalidDataException("Unsupported infinite world mapping");
   var definition=IweWorldDefinition.FromRoot(args[0]);
   var profile=CoherentProfile.Parse(File.ReadAllText(Path.Combine(args[0],".iwe-coherent-profile")));
+  int density=AdvancedWorldProfile.CityDensity(File.ReadAllText(Path.Combine(args[0],".iwe-advanced-profile")));
   bool features=AdvancedWorldProfile.HasFeatures(File.ReadAllText(Path.Combine(args[0],".iwe-advanced-profile")));
-  if(File.ReadAllText(Path.Combine(args[0],".iwe-advanced-profile"))!=AdvancedWorldProfile.Canonical(profile,features))throw new InvalidDataException("World profile implementation differs from this release");
-  IweWorldBootstrapper.Create(args[1],definition,profile,p=>Console.WriteLine("IWE client bootstrap "+p+"%"),true,features);
+  if(File.ReadAllText(Path.Combine(args[0],".iwe-advanced-profile"))!=AdvancedWorldProfile.Canonical(profile,features,density))throw new InvalidDataException("World profile implementation differs from this release");
+  IweWorldBootstrapper.Create(args[1],definition,profile,p=>Console.WriteLine("IWE client bootstrap "+p+"%"),true,features,density);
   return 0;
  }catch(Exception error){Console.Error.WriteLine(error.Message);return 1;}}
 }

@@ -19,7 +19,7 @@ if len(files)!=1:sys.exit('Exactly one native test-profile fixture required')
 (target/'fixtures').mkdir();shutil.copyfile(files[0],target/'fixtures/player.ttp')
 PY
   fi;;
- server|client|dashboard) exec bash tools/run-iwe-infinite.sh "$role" "$prefix";;
+ server|client|dashboard) exec bash tools/run-iwe-infinite.sh "$role" "$prefix" "${3:-vulkan}";;
  offline) [[ -f "artifacts/integration/$prefix-server/fixtures/player.ttp" ]] && export IWE_M7_PLAYER_PROBE=1
   exec bash tools/run-iwe-infinite.sh offline "$prefix";;
  validate) exec python3 tools/validate-m7.py "artifacts/integration/$prefix-server" "artifacts/integration/$prefix-client";;

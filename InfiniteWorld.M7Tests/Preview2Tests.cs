@@ -1,0 +1,8 @@
+using System;using System.Linq;using System.Threading;using InfiniteWorld.Core;using InfiniteWorld.Generation;
+static class Preview2Tests
+{
+ public static int Run(){int n=0;Action<bool,string> check=(ok,m)=>{n++;if(!ok)throw new Exception(m);};var cfg=new DebugHudSettings();check(!cfg.Enabled&&cfg.RefreshMs==500,"HUD defaults off");cfg.Enabled=true;cfg.Detail=2;check(DebugHudSettings.Parse(cfg.Canonical).Canonical==cfg.Canonical,"HUD persistence roundtrip");
+ var parent=new ProceduralTile(0,0,1);var children=new[]{new ProceduralTile(0,0,0),new ProceduralTile(1,0,0),new ProceduralTile(0,1,0),new ProceduralTile(1,1,0)};var visible=LodStreamingPolicy.Visible(new[]{parent},children,t=>true);check(visible.Length==1,"parent remains sole coverage before atomic commit");visible=LodStreamingPolicy.Visible(children,null,t=>true);check(visible.Length==4,"children replace parent");for(int i=0;i<visible.Length;i++)for(int j=i+1;j<visible.Length;j++)check(!LodStreamingPolicy.Overlaps(visible[i],visible[j]),"no stable overlap");
+ var source=new CoherentTerrainProvider(new CoherentProfile(414141));var fine=new ProceduralLodData(source,new ProceduralTile(0,0,0),CancellationToken.None,null,null,128);var coarse=new ProceduralLodData(source,new ProceduralTile(1,0,0),CancellationToken.None,null,null,16);for(int z=0;z<=128;z++){float stitched=LodSeams.Height(fine,128,z,new[]{coarse});double v=z/8.0;int k=Math.Min(15,(int)v);float expected=(float)(coarse.Heights[k*17]*(1-(v-k))+coarse.Heights[(k+1)*17]*(v-k));check(Math.Abs(stitched-expected)<.0001,"mixed resolution edge follows actual coarse edge");if(z%8==0)check(fine.SlopeX[z*129+128]==coarse.SlopeX[z/8*17],"shared analytic normals independent of tile resolution");}return n;
+ }
+}

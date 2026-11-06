@@ -100,3 +100,8 @@ Siehe `LOD_GRAPHICS_SETTINGS.md`; grafische Runtime-Abnahme steht noch aus.
 ## Playable Preview 1 – 2026-11-04
 
 Join-Streaming und Runtime-Apply wurden überarbeitet: lokale Summaryinvalidierung, idempotente Speicherung, unmittelbare Präsentation erster fertiger Tiles und geometriestufenabhängige Refinementobergrenzen. Native Maskierung verlangt angezeigte native Meshes. Gemeinsame finale Straßenhöhen und Asphaltmaterialien sind im Vorschauprofil angebunden. Siehe [M8_PLAYABLE_PREVIEW.md](M8_PLAYABLE_PREVIEW.md).
+
+
+## Playable Preview 2 – 2026-11-04
+
+Preview 2 vereinheitlicht die ausgewählte Überdeckung, reduziert Skirttiefe, ersetzt tilelokale Normalen durch gemeinsame Höhengradienten und stimmt feinere Randvertices auf gröbere Nachbarn ab. Native finalisierte Meshvertices werden separat geprüft. Die vollständige visuelle Abnahme bleibt offen. Siehe M8_PLAYABLE_PREVIEW_2.md.

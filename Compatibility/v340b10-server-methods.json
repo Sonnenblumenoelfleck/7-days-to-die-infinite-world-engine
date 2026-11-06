@@ -252,6 +252,22 @@
       "token": 100684877,
       "il_sha256": "9741232e517f0d89d310a024601354ec15681ceda1211e95f2ada9709a23c7bf",
       "parameter_count": 2
+    },
+    {
+      "type": "Block",
+      "name": "OnBlockDamaged",
+      "signature": "System.Int32 Block::OnBlockDamaged(WorldBase,BlockValueRef,BlockValue,System.Int32,System.Int32,ItemActionAttack/AttackHitInfo,System.Boolean,System.Boolean,System.Int32)",
+      "token": 100664938,
+      "il_sha256": "d9debb8a5d4c63ec2a7c25dea87b077ef17a73a06c2b13de562774e623a881d4",
+      "parameter_count": 9
+    },
+    {
+      "type": "ItemActionAttack",
+      "name": "Hit",
+      "signature": "System.Void ItemActionAttack::Hit(WorldRayHitInfo,System.Int32,EnumDamageTypes,System.Single,System.Single,System.Single,System.Single,System.Single,System.Single,System.String,DamageMultiplier,System.Collections.Generic.List`1<System.String>,ItemActionAttack/AttackHitInfo,System.Int32,System.Int32,System.Single,ItemActionAttack,System.Collections.Generic.Dictionary`2<System.String,ItemActionAttack/Bonuses>,ItemActionAttack/EnumAttackMode,System.Collections.Generic.Dictionary`2<System.String,System.String>,System.Int32,ItemValue,System.Boolean,System.Boolean,System.Boolean,System.Collections.Generic.Dictionary`2<System.String,System.Single>)",
+      "token": 100675327,
+      "il_sha256": "c85c233220187b755fbf91f974ae4e2740f7972be0369a025e6aa934175cb5fe",
+      "parameter_count": 26
     }
   ]
 }

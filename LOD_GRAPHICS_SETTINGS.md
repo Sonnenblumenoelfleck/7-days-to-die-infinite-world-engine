@@ -82,3 +82,8 @@ Controllerprüfungen sind davon zu unterscheiden; Stand siehe `M8_FULL_VALIDATIO
 ## Playable Preview 1 – 2026-11-04
 
 Runtime-Korrektur: identische Werte erzeugen keine Settingsrevision. Geometriewechsel verwerfen alte Worker/Cache-Daten und erzwingen Meshuploads. Niedrig/Mittel/Hoch verwenden adaptive 16–32 / 32–64 / 64–128 Zellen. Reine Grafikänderungen verändern weiterhin keinen Weltfingerprint. Die grafische Join-/Umschaltabnahme dieses Fixes steht separat aus.
+
+
+## Playable Preview 2 – 2026-11-04
+
+Preview 2 instrumentiert tatsächlich aktive Meshzellzahlen und Übergangszustände. Ctrl+F8 aktiviert das separate persistente HUD, Ctrl+F10 Details, Ctrl+F11 Debugdarstellung, Ctrl+F9 JSON. Es gibt keinen wirkungslosen neuen Grafikmenüeintrag für unimplementierte Funktionen. Siehe M8_PLAYABLE_PREVIEW_2.md.

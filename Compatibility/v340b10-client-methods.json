@@ -308,6 +308,38 @@
       "token": 100684877,
       "il_sha256": "9741232e517f0d89d310a024601354ec15681ceda1211e95f2ada9709a23c7bf",
       "parameter_count": 2
+    },
+    {
+      "type": "Block",
+      "name": "OnBlockDamaged",
+      "signature": "System.Int32 Block::OnBlockDamaged(WorldBase,BlockValueRef,BlockValue,System.Int32,System.Int32,ItemActionAttack/AttackHitInfo,System.Boolean,System.Boolean,System.Int32)",
+      "token": 100664938,
+      "il_sha256": "c6632464e652a32ec0a28a5b1d7fe1ef2dfa780fee8aa2ddfd3a3979662004e6",
+      "parameter_count": 9
+    },
+    {
+      "type": "ItemActionAttack",
+      "name": "Hit",
+      "signature": "System.Void ItemActionAttack::Hit(WorldRayHitInfo,System.Int32,EnumDamageTypes,System.Single,System.Single,System.Single,System.Single,System.Single,System.Single,System.String,DamageMultiplier,System.Collections.Generic.List`1<System.String>,ItemActionAttack/AttackHitInfo,System.Int32,System.Int32,System.Single,ItemActionAttack,System.Collections.Generic.Dictionary`2<System.String,ItemActionAttack/Bonuses>,ItemActionAttack/EnumAttackMode,System.Collections.Generic.Dictionary`2<System.String,System.String>,System.Int32,ItemValue,System.Boolean,System.Boolean,System.Boolean,System.Collections.Generic.Dictionary`2<System.String,System.Single>)",
+      "token": 100675327,
+      "il_sha256": "b2734926921268d444fdf9b38aad544dcf2ff335b88c3277fe936c713f14f20a",
+      "parameter_count": 26
+    },
+    {
+      "type": "VoxelMeshTerrain",
+      "name": "GetColorForTexId",
+      "signature": "System.Void VoxelMeshTerrain::GetColorForTexId(Transvoxel/BuildVertex&)",
+      "token": 100686806,
+      "il_sha256": "adf729246e55173a15c5e3fae7b3b2b1dff7846273bd4133a33f218e62061078",
+      "parameter_count": 1
+    },
+    {
+      "type": "ChunkGameObject",
+      "name": "copyToMesh",
+      "signature": "System.Int32 ChunkGameObject::copyToMesh(System.Int32)",
+      "token": 100685336,
+      "il_sha256": "8950c90fefb0ec2322c6a2cc624b267e0e2a4ed3fcf2044c924c846df245368e",
+      "parameter_count": 1
     }
   ]
 }

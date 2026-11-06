@@ -11,7 +11,7 @@ base=repo/'artifacts/releases/client';latest=json.loads((base/'latest.json').rea
 if base.resolve() not in archive.parents:sys.exit('Invalid release pointer')
 source=archive.parent/'source';server=source/'artifacts/integration'/(prefix+'-server');client=source/'artifacts/integration'/(prefix+'-client')
 for root in (server,client):
- if not (root/'.iwe-test-environment').is_file() or '\nfeatures=roads-huts-native-deco-preview-v1\n' not in (root/'.iwe-advanced-profile').read_text():sys.exit('Fresh prepared preview release pair required')
+ if not (root/'.iwe-test-environment').is_file() or '\nfeatures=roads-vanilla-pois-native-deco-preview-v3\n' not in (root/'.iwe-advanced-profile').read_text():sys.exit('Fresh prepared preview release pair required')
 for root,label in ((server,'preview-first'),(server,'regressions-first'),(server,'regressions-restart'),(client,'ui-first'),(client,'ui-restart')):
  if (root/'logs'/(label+'.log')).exists():sys.exit('Existing evidence preserved; use a fresh prefix')
 if list((server/'userdata/IWE').glob('preview-felled-*')):sys.exit('Previously modified fixture; use a fresh prefix')

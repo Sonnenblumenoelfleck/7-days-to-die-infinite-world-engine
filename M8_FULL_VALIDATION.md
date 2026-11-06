@@ -355,3 +355,21 @@ Start- und Abnahmebefehle: [M8_PLAYABLE_PREVIEW.md](M8_PLAYABLE_PREVIEW.md).
 Der Validator `tools/validate-playable-preview.py` verlangt erste und
 Neustartnachweise samt sauberem Shutdown, vier wiederhergestellte native
 M6-Container und die unabhängige Kindblockprüfung.
+
+
+## Playable Preview 2 – 2026-11-04
+
+Preview 2 wird gesondert in M8_PLAYABLE_PREVIEW_2.md dokumentiert: 21 Regressionsteilaufrufe; native DamageBlock-HP-, Reparatur-, Zerstörungs- und Neustarttests an vier Standorten; vier Baumtypen über DamageBlock; echte Unity-Nahtvertices; HUD-Konfigurations-/Hotkey-/JSON-Proben und bestätigter OpenGL-Prozess. Kein erfolgreicher Multiplayer-Handshake oder normaler Mausangriff belegt: Die persönliche EULA-Bestätigung ist in der frischen Clientroot noch offen.
+
+
+## Playable Preview 3
+
+PP3 adds original prefab terrain-summary and pad-priority regressions, native original-prefab registration/finder checks, render-input diagnostics and an explicit original-POI DamageBlock/restart probe. Failed native rounds are preserved; see M8_PLAYABLE_PREVIEW_3.md for actual final results.
+
+PP3 native milestone passed: 21 regression commands, b10 generation/restart, native original-POI position finder and POI/tree DamageBlock API persistence. Matching headless UI/mesh tests passed. Clean live pair `pp3-live-01` is prepared. No pixel or multiplayer acceptance; loot-bearing POIs and extended registry integration remain open. Evidence: `artifacts/validation/playable-preview-3-20261105T223424Z/SUMMARY.json`.
+
+## PP4 acceptance categories
+
+See [M8_PLAYABLE_PREVIEW_4.md](M8_PLAYABLE_PREVIEW_4.md). Distinguish pure planner/wire/index tests, actual native asset audits, native server block/storage API tests, synthetic client shader-input tests, visible renderer checks and true multiplayer. New scripts never infer visible acceptance from `World.GetPOIAtPosition` or a server-only finder result.
+
+PP4 final dated evidence: `artifacts/validation/playable-preview-4-20261106-f4d3d199/`. Final build `eecd174626c021365c33abc4`: visible native finder with 36 POIs and native tier 1/2 entry UI verified in an actual OpenGL multiplayer client. See `M8_PLAYABLE_PREVIEW_4.md` for source-build distinctions, successful native persistence tests and remaining color/Vulkan/loot-interaction/sleeper/quest limitations. This is a partial acceptance.

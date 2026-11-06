@@ -12,7 +12,15 @@ try:
  if data[0]['modBuild']!=data[1]['modBuild']:raise ValueError('IWE source builds differ')
  profiles=[(r/'.iwe-coherent-profile').read_bytes() for r in roots]
  if profiles[0]!=profiles[1]:raise ValueError('Coherent profiles differ')
- worlds=[r/'runtime/Data/Worlds/IWE_CoherentLab' for r in roots]
+ import xml.etree.ElementTree as ET
+ worlds=[]
+ for r in roots:
+  tree=ET.parse(r/'runtime/serverconfig.xml') if (r/'runtime/serverconfig.xml').is_file() else None
+  # The standalone descriptor is copied identically to both roles.
+  definitions=list((r/'runtime/Data/Worlds').glob('*/IWE.World.json'))
+  if len(definitions)==1:worlds.append(definitions[0].parent)
+  elif (r/'runtime/Data/Worlds/IWE_World_001').is_dir():worlds.append(r/'runtime/Data/Worlds/IWE_World_001')
+  else:worlds.append(r/'runtime/Data/Worlds/IWE_CoherentLab')
  files=[{p.relative_to(w).as_posix():p for p in w.rglob('*') if p.is_file()} for w in worlds]
  if not files[0] or set(files[0])!=set(files[1]):raise ValueError('Finite Coherent test-world assets missing or file sets differ')
  for name in files[0]:

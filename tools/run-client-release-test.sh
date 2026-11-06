@@ -13,7 +13,7 @@ if base not in archive.parents:sys.exit('Invalid release pointer')
 source=archive.parent/'source';server=source/'artifacts/integration'/(prefix+'-server');client=source/'artifacts/integration'/(prefix+'-client')
 for root in (server,client):
  if not (root/'.iwe-test-environment').is_file():sys.exit('Matching release test roots missing; prepare a fresh prefix first')
-mode='1' if '\nfeatures=cities-native-pois-preview-v4\n' in (server/'.iwe-advanced-profile').read_text() else '0'
+mode='1' if any('\nfeatures='+v+'\n' in (server/'.iwe-advanced-profile').read_text() for v in ('cities-native-pois-preview-v4','cities-native-pois-preview-v5')) else '0'
 env=os.environ.copy()
 for flag in ("IWE_FEATURE_PROBE","IWE_DAMAGE_PROBE","IWE_FEATURE_CHILD_AUDIT","IWE_M6_PROBE","IWE_M8_PROBE","IWE_PP4_NATIVE_PROBE","IWE_PP4_CLIENT_PROBE","IWE_PP4_CATALOG_PROBE"):env.pop(flag,None)
 env.update(IWE_WORLD_FEATURES=mode,IWE_ADVANCED_WORLD='1',IWE_INFINITE_WORLD='1',IWE_WORLD_SERVER=str(server),IWE_WORLD_CLIENT=str(client))

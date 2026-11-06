@@ -26,7 +26,7 @@ ALLOWED = {CORE+n for n in ('ModInfo.xml','InfiniteWorld.Core.dll','InfiniteWorl
 ALLOWED |= {TERRAIN+n for n in ('ModInfo.xml','InfiniteWorld.Generation.dll',
  'InfiniteWorld.Terrain.Experiment.dll','IWE.Package.json','SHA256SUMS')}
 ALLOWED |= {'RELEASE.json','INSTALLATION.md','FILE_SHA256SUMS','launch-iwe-client.py','Tools/IWE.ClientSetup.exe'}
-RESOURCE_FILES = ('Config/XUi_Menu/windows.xml','Config/Localization.txt','Config/blocks.xml')
+RESOURCE_FILES = ('Rendering/terrain.bundle','Rendering/terrain.json','Config/XUi_Menu/windows.xml','Config/Localization.txt','Config/blocks.xml')
 ALLOWED |= {TERRAIN+name for name in RESOURCE_FILES}
 
 def digest(raw): return hashlib.sha256(raw).hexdigest()
@@ -111,7 +111,7 @@ def build(args):
       built_utc=stamp.isoformat(),target_game='3.4.0 b10',platform='linux',source_build=build_id,
       protocol_version=int(re.search(r'CurrentProtocolVersion = (\d+)',contract)[1]),
       generator='advanced-materials-v1/coherent-v2; public world profile required',lod_renderer='procedural-lod-v2',
-      preview='Playable Preview 4',feature_generator=re.search(r'public const string Version="([^"]+)"',(source/'InfiniteWorld.Generation/PlayableWorldPlanning.cs').read_text())[1],
+      preview='Playable Preview 5',feature_generator=re.search(r'public const string Version="([^"]+)"',(source/'InfiniteWorld.Generation/PlayableWorldPlanning.cs').read_text())[1],
       client_profile=profile,network_tested=False,vulkan_ui_tested=False)
     (stage/'RELEASE.json').write_text(json.dumps(metadata,indent=2)+'\n')
     shutil.copy2(ROOT/'CLIENT_INSTALLATION.md',stage/'INSTALLATION.md')

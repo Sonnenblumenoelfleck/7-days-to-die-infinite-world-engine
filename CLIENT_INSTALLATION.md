@@ -81,3 +81,11 @@ Die HUD-Hotkeys und beide Rendereroptionen bleiben erhalten.
 Use the server's matching client source build and exact b10 game version. Original POI assets are loaded from the installed game; the ZIP does not redistribute those assets. PP4 has a new world-generator fingerprint, so use the prepared fresh test world. Headless release validation does not certify visible color correction or difficulty UI. See [PP4 live-test instructions](M8_PLAYABLE_PREVIEW_4.md).
 
 Preview 4 Linux acceptance: an actual OpenGL multiplayer client displayed the native POI finder and Tier-1/Tier-2 entry difficulty. Original container persistence was tested through native server APIs. Vulkan visual acceptance, full color comparisons, sleeper activation and quests remain open. The test-only screenshot/UI observers are not included in this package.
+
+## Playable Preview 5
+
+PP5 verwendet `cities-native-pois-preview-v5` und benötigt eine neue passende Welt.
+PP4-Saves und Profillocks bleiben unverändert. Das ZIP enthält einen privaten,
+auf die geprüften b10-Shader abgestimmten Terrain-Fix; Originaldateien bleiben
+unverändert. OpenGL bleibt der bevorzugte Test-Renderer. Native Tests und sichtbare
+Abnahme sind in `M8_PLAYABLE_PREVIEW_5.md` getrennt dokumentiert.

@@ -18,9 +18,9 @@ namespace InfiniteWorld.Generation
   public string Id{get{return "pp3:"+CellX.ToString(System.Globalization.CultureInfo.InvariantCulture)+":"+Row.ToString(System.Globalization.CultureInfo.InvariantCulture);}}
   // Derived from the original b10 prefab's y=0 terrain cells by the native
   // catalog probe. Native loading verifies all 64 cells against this summary.
-  private static readonly byte[] asphaltRows={132,106,80,39,2,92,2,20};
-  public static bool OriginalAsphalt(int x,int z){if(x<0||x>=Width||z<0||z>=Depth)throw new ArgumentOutOfRangeException();return (asphaltRows[z]&(1<<x))!=0;}
-  public bool AsphaltAt(long x,long z){long dx=checked(x-X),dz=checked(z-Z);return dx>=0&&dx<Width&&dz>=0&&dz<Depth&&OriginalAsphalt((int)dx,(int)dz);}
+  private static readonly byte[] gravelRows={132,106,80,39,2,92,2,20};
+  public static bool OriginalGravel(int x,int z){if(x<0||x>=Width||z<0||z>=Depth)throw new ArgumentOutOfRangeException();return (gravelRows[z]&(1<<x))!=0;}
+  public bool GravelAt(long x,long z){long dx=checked(x-X),dz=checked(z-Z);return dx>=0&&dx<Width&&dz>=0&&dz<Depth&&OriginalGravel((int)dx,(int)dz);}
   public IweVanillaPoiPlan(long cellX,long row,long centerX,long centerZ,float ground){CellX=cellX;Row=row;X=checked(centerX-4);Z=checked(centerZ-4);Y=checked((int)Math.Round(ground,MidpointRounding.AwayFromZero));}
   public static IweVanillaPoiPlan From(IweRoadSegment s){return s.HasHut?new IweVanillaPoiPlan(s.CellX,s.Row,s.HutX,s.HutZ,s.HutHeight):null;}
   public bool TryNativeOrigin(out int x,out int z){x=z=0;if(X<NativeCoordinateWindow.MinimumNativeBlock||Z<NativeCoordinateWindow.MinimumNativeBlock||X>NativeCoordinateWindow.NativeBlockLimit-Width||Z>NativeCoordinateWindow.NativeBlockLimit-Depth)return false;x=checked((int)X);z=checked((int)Z);return true;}
@@ -28,10 +28,10 @@ namespace InfiniteWorld.Generation
  /// <summary>Bounded deterministic corridor routing. No world-size array, native chunks or Unity access.</summary>
  public sealed class IweInfrastructurePlanner
  {
-  public const string Version="cities-native-pois-preview-v4";
-  private readonly CoherentTerrainProvider terrain;private readonly object gate=new object();
+  public const string Version="cities-native-pois-preview-v5";
+  private readonly RegionalWorldSettings settings;private readonly CoherentTerrainProvider terrain;private readonly object gate=new object();
   private readonly Dictionary<ChunkCoordinate,IweRoadSegment> cache=new Dictionary<ChunkCoordinate,IweRoadSegment>();private readonly Queue<ChunkCoordinate> order=new Queue<ChunkCoordinate>();
-  public IweInfrastructurePlanner(CoherentTerrainProvider terrain){this.terrain=terrain;}
+  public IweInfrastructurePlanner(CoherentTerrainProvider terrain,RegionalWorldSettings settings=null){this.settings=settings??RegionalWorldSettings.Default;this.terrain=terrain;}
   private int Anchor(long x,long row){int best=16;double cost=double.MaxValue;for(int k=12;k<=20;k++){long z=checked(row*2048+(k-16)*32);double h=terrain.Sample(x,z).Height;double c=h+Math.Abs(k-16)*1.5;if(c<cost){cost=c;best=k;}}return best;}
   public IweRoadSegment Segment(long cellX,long row){var key=new ChunkCoordinate(cellX,row);lock(gate){IweRoadSegment found;if(cache.TryGetValue(key,out found))return found;found=Build(cellX,row);if(cache.Count==64)cache.Remove(order.Dequeue());cache.Add(key,found);order.Enqueue(key);return found;}}
   private IweRoadSegment Build(long cx,long row)
@@ -47,7 +47,7 @@ namespace InfiniteWorld.Generation
    else for(int i=0;i<33;i++){int k=(int)Math.Round(start+(end-start)*i/32.0);z[i]=checked(baseZ+(k-16)*32);h[i]=ground[i,k];}
    if(usable)for(int i=0;i<32;i++)for(int part=0;part<8;part++){float t=part/8f;long gx=origin+i*32+part*4,gz=(long)Math.Round(z[i]+(z[i+1]-z[i])*t);float deck=h[i]+(h[i+1]-h[i])*t;foreach(int lateral in new[]{-5,0,5})if(Math.Abs(terrain.Sample(gx,gz+lateral).Height-deck)>6)usable=false;}
    bool hut=false;long hx=checked(origin+512),hz=z[16];float hy=h[16];
-   if(usable&&(AdvancedWorldGenerator.Hash(cx,row,terrain.Profile.Seed,311)&3)==0){double best=double.MaxValue;foreach(int side in new[]{-1,1})foreach(int length in new[]{96,128,160,192,224,256}){long candidate=checked(z[16]+side*length);float target=terrain.Sample(hx,candidate).Height;if(Math.Abs(target-h[16])>length*.12)continue;double cost=0;bool valid=true;for(int d=0;d<=length;d+=8){float desired=h[16]+(target-h[16])*d/length;double cut=Math.Abs(terrain.Sample(hx,z[16]+side*d).Height-desired);cost+=cut;if(cut>6)valid=false;}for(int dz=-8;dz<=8;dz+=4)for(int dx=-8;dx<=8;dx+=4)if(Math.Abs(terrain.Sample(hx+dx,candidate+dz).Height-target)>2.5)valid=false;if(valid&&cost<best){best=cost;hut=true;hz=candidate;hy=target;}}}
+   if(usable&&AdvancedWorldGenerator.Hash(cx,row,terrain.Profile.Seed,311)%100<(ulong)settings.WildernessPoiDensity){double best=double.MaxValue;foreach(int side in new[]{-1,1})foreach(int length in new[]{96,128,160,192,224,256}){long candidate=checked(z[16]+side*length);float target=terrain.Sample(hx,candidate).Height;if(Math.Abs(target-h[16])>length*.12)continue;double cost=0;bool valid=true;for(int d=0;d<=length;d+=8){float desired=h[16]+(target-h[16])*d/length;double cut=Math.Abs(terrain.Sample(hx,z[16]+side*d).Height-desired);cost+=cut;if(cut>6)valid=false;}for(int dz=-8;dz<=8;dz+=4)for(int dx=-8;dx<=8;dx+=4)if(Math.Abs(terrain.Sample(hx+dx,candidate+dz).Height-target)>2.5)valid=false;if(valid&&cost<best){best=cost;hut=true;hz=candidate;hy=target;}}}
    return new IweRoadSegment(cx,row,z,h,hut,hx,hz,hy,usable);
   }
   public IweRoadSegment[] Nearby(long x,long z,int radius=2){if(radius<0||radius>4)throw new ArgumentOutOfRangeException("radius");var result=new List<IweRoadSegment>();long cx=CoordinateConverter.FloorDivide(x,1024),row=CoordinateConverter.FloorDivide(z+1024,2048);for(int dz=-1;dz<=1;dz++)for(int dx=-radius;dx<=radius;dx++)result.Add(Segment(cx+dx,row+dz));return result.ToArray();}

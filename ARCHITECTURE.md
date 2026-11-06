@@ -177,3 +177,14 @@ PP3 uses the native persistent TopSoil bit to select original block material enc
 ## Playable Preview 4 additions
 
 See [M8_PLAYABLE_PREVIEW_4.md](M8_PLAYABLE_PREVIEW_4.md) for the scoped native terrain mask bindings, verified shader-weight encoding, lazy settlement/parcel planning and original prefab catalog. `AdvancedWorldGenerator` supplies final city and original-prefab terrain heights to native chunks and LOD. `PoiSpatialIndex` persists partitioned Int64 metadata; native registrations and client metadata replication remain bounded. The new handshake-authorized public POI package does not expose server secrets or grant block authority. Quest candidate publication is withheld pending reset validation.
+
+## PP5 regional planning and native rendering
+
+See `M8_PLAYABLE_PREVIEW_5.md`. `RegionalWorldSettings` persists generation controls;
+`RegionalRoadPlanner` builds canonical bounded east/north regional edges and a
+spatial segment index. Cities retain a shared fitted terrain surface with variable
+street spacing and a radial outer blend. Mapped original prefab loading and four
+native rotations replace the previous unmapped catalog. Native rendering uses
+scoped per-column halo masks and a private b10 shader bundle that neutralizes the
+negative-coordinate sentinel. Original arrays, game assemblies and saved chunks
+remain authoritative; no LOD or debug query generates native chunks.

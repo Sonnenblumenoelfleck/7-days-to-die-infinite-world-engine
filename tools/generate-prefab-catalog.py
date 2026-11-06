@@ -5,7 +5,7 @@ p=argparse.ArgumentParser();p.add_argument('audit',type=pathlib.Path);p.add_argu
 data=json.loads(a.audit.read_text());materials=['terrForestGround','terrDirt','terrStone','terrSand','terrSandStone','terrSnow','terrGravel','terrDestroyedStone','terrDestroyedGrass','terrBedrock','terrOreIron','terrOreLead','terrOreCoal','terrOrePotassiumNitrate','terrOreOilDeposit','terrAsphalt']
 lines=['// Generated from actual b10 Prefab.Load/RotateY data; contains metadata only.','using System; namespace InfiniteWorld.Generation { public static class VanillaPrefabCatalog {',' public static readonly VanillaPrefabDescriptor[] Entries=new[]{']
 for item in data['prefabs']:
- assert re.fullmatch('[a-z0-9_]+',item['name']) and item['rotation'] in (0,2) and item['yOffset']==-1
+ assert re.fullmatch('[a-z0-9_]+',item['name']) and item['rotation'] in (0,1,2,3) and item['yOffset']==-1
  raw=bytearray()
  for h,s in zip(item['heights'],item['surfaces']):
   assert -1<=h<255 and (s=='terrainFiller' or s in materials)
@@ -15,5 +15,5 @@ for item in data['prefabs']:
  strings=[json.dumps(item[k]) for k in ['name','tags','questTags']]
  lines.append(' new VanillaPrefabDescriptor('+','.join(strings)+','+dims+','+str(item['tier'])+','+str(item['rotation'])+','+str(item['north'])+','+str(item['tileBlocks'])+','+str(item['sleeperVolumes'])+','+json.dumps(base64.b64encode(raw).decode())+'),')
 lines.extend([' };',' private static readonly int[] Commercial={3},Industrial={4},Outskirts={5},Residential={0,1,2};',
-' public static VanillaPrefabDescriptor Choose(SettlementLot lot,long seed){int[] choices=lot.Zone==SettlementZone.Commercial?Commercial:lot.Zone==SettlementZone.Industrial?Industrial:lot.Zone==SettlementZone.Outskirts?Outskirts:Residential;int pick=choices[(int)(AdvancedWorldGenerator.Hash(lot.X,lot.Z,seed,441)%(ulong)choices.Length)];return Entries[pick*2+(lot.Rotation==2?1:0)];}','} }'])
+' public static VanillaPrefabDescriptor Choose(SettlementLot lot,long seed){int[] choices=lot.Zone==SettlementZone.Commercial?Commercial:lot.Zone==SettlementZone.Industrial?Industrial:lot.Zone==SettlementZone.Outskirts?Outskirts:Residential;int pick=choices[(int)(AdvancedWorldGenerator.Hash(lot.X,lot.Z,seed,441)%(ulong)choices.Length)];return Entries[pick*4+lot.Rotation];}','} }'])
 a.output.write_text('\n'.join(lines)+'\n');print('Generated',len(data['prefabs']),'verified rotated prefab summaries')

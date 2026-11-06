@@ -64,7 +64,7 @@ namespace InfiniteWorld.Terrain.Experiment
    string identity="coherent-v2:"+spec.Fingerprint+(Environment.GetEnvironmentVariable("IWE_INFINITE_WORLD")=="1"?":"+IweInfiniteWorld.GeneratorIdentity:Expansion==null?"":":"+(Environment.GetEnvironmentVariable("IWE_PLAYABLE_CORRIDOR")=="1"?PlayableAreaAuthority.Identity:WorldExpansionWindow.Identity));
    if(definition!=null){StandaloneWorldIntegration.GeneratorFactory=config=>Source.CreatePlanGenerator(config);}
    AdvancedWorldAdapter.Install(root,definition,Source);
-   if(AdvancedWorldAdapter.Enabled)identity=AdvancedWorldProfile.HandshakeIdentity(spec,AdvancedWorldAdapter.Source.Features,AdvancedWorldAdapter.Source.CityDensity);
+   if(AdvancedWorldAdapter.Enabled)identity=AdvancedWorldProfile.HandshakeIdentity(spec,AdvancedWorldAdapter.Source.Features,AdvancedWorldAdapter.Source.CityDensity,AdvancedWorldAdapter.Source.Settings);
    if(definition!=null)IweHelloPackage.RegisterGeneratorIdentity(definition.Id,identity);
    IweHelloPackage.RegisterGeneratorIdentity(WorldIdentity,identity);
    var harmony=new Harmony("iwe.coherent.v2");

@@ -158,3 +158,12 @@ PP3 native milestone passed: 21 regression commands, b10 generation/restart, nat
 Implemented: deterministic hamlets/villages/small towns, blended terrain plane and lot preparation, arterial/residential orthogonal grids, grade-checked rural exits, six audited original prefab types and tier/tag-preserving client metadata delivery. Scoped native shader-input correction replaces finite biome masks for IWE terrain. See [PP4 evidence and limitations](M8_PLAYABLE_PREVIEW_4.md). Mandatory visual color comparisons, native difficulty/finder UI acceptance, live loot/sleeper behavior and quest resets require separate evidence. Future work includes active-player-aware registration eviction, arbitrary grid orientations and complete inter-city routing.
 
 PP4 final dated evidence: `artifacts/validation/playable-preview-4-20261106-f4d3d199/`. Final build `eecd174626c021365c33abc4`: visible native finder with 36 POIs and native tier 1/2 entry UI verified in an actual OpenGL multiplayer client. See `M8_PLAYABLE_PREVIEW_4.md` for source-build distinctions, successful native persistence tests and remaining color/Vulkan/loot-interaction/sleeper/quest limitations. This is a partial acceptance.
+
+### PP5 implementation
+
+Mapped native prefab loading and four rotations, coordinate-sentinel terrain
+shader correction, per-column biome halo masks, persisted regional settings,
+four settlement sizes, variable street spacing, radial city blending and a
+canonical connected regional road backbone are implemented. See
+`M8_PLAYABLE_PREVIEW_5.md` for measured acceptance and remaining road-earthwork,
+biome lifecycle, asset-diversity, vehicle, Vulkan and quest work.

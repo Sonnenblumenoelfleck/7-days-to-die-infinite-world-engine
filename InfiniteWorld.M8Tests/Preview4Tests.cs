@@ -6,17 +6,17 @@ static class Preview4Tests
   int count=0;Action<bool,string> check=(ok,message)=>{count++;if(!ok)throw new Exception("PP4: "+message);};
   var terrain=new CoherentTerrainProvider(new CoherentProfile(414141));var planner=new IweSettlementPlanner(terrain);var plans=new List<SettlementPlan>();
   for(int z=-6;z<=6;z++)for(int x=-6;x<=6;x++){var p=planner.Plan(x,z);if(p.Accepted)plans.Add(p);check(planner.CachedPlans<=32,"bounded settlement cache");}
-  check(plans.Count>0,"real terrain admits settlements");check(plans.Select(p=>p.Kind).Distinct().Count()==3,"three real settlement sizes");
+  check(plans.Count>0,"real terrain admits settlements");check(plans.Select(p=>p.Kind).Distinct().Count()==4,"four real settlement sizes");
   check(AdvancedWorldProfile.Fingerprint(terrain.Profile,true,100)!=AdvancedWorldProfile.Fingerprint(terrain.Profile,true,65),"explicit development density versions world fingerprint");check(AdvancedWorldProfile.CityDensity(AdvancedWorldProfile.Canonical(terrain.Profile,true,100))==100,"density survives public profile serialization");
   var source=new AdvancedWorldGenerator(terrain,true);
   foreach(var p in plans.Take(12)){
    var repeat=new IweSettlementPlanner(terrain).Plan(p.CellX,p.CellZ);check(repeat.X==p.X&&repeat.Z==p.Z&&repeat.Lots.Length==p.Lots.Length&&repeat.ReferenceHeight==p.ReferenceHeight,"deterministic lazy region layout");
    check(Math.Abs(p.SlopeX)<=.025&&Math.Abs(p.SlopeZ)<=.025,"bounded shared road plane grades");
-   for(int i=-p.HalfSize;i<=p.HalfSize;i+=96){var a=source.Settlements.Sample(p.X+i,p.Z);check(a.Road&&a.Reserved,"arterial intersection is asphalt and reserved");check(Math.Abs(source.Sample(p.X+i,p.Z).Height-p.Plane(p.X+i,p.Z))<.001,"native/LOD shared final road plane");}
+   for(int i=-p.HalfSize;i<=p.HalfSize;i+=p.Spacing){var a=source.Settlements.Sample(p.X+i,p.Z);check(a.Road&&a.Reserved,"arterial intersection is asphalt and reserved");check(Math.Abs(source.Sample(p.X+i,p.Z).Height-p.Plane(p.X+i,p.Z))<.001,"native/LOD shared final road plane");}
    foreach(var lot in p.Lots){var d=VanillaPrefabCatalog.Choose(lot,terrain.Profile.Seed);check(d.Width<=lot.Width&&d.Depth<=lot.Depth,"original prefab fits reserved lot");check(lot.Rotation==d.Rotation,"entrance-facing descriptor uses native audited rotation");long x=lot.X-d.Width/2,z=lot.Z-d.Depth/2;
     for(int zi=0;zi<d.Depth;zi+=Math.Max(1,d.Depth/5))for(int xi=0;xi<d.Width;xi+=Math.Max(1,d.Width/5)){var c=source.Column(x+xi,z+zi);check(c.Height==lot.GroundY+d.TerrainOffset(xi,zi),"original prefab terrain height participates in sampler");check(c.Surface==(d.Surface(xi,zi)??AdvancedWorldGenerator.PlotGround(c.Biome)),"original prefab material participates in sampler");check(source.Settlements.Sample(x+xi,z+zi).Reserved,"no vegetation in original footprint");}
    }
-   long edge=p.X+p.HalfSize+IweSettlementPlanner.BlendWidth;long offAxis=p.Z+p.HalfSize/2;float outside=source.Sample(edge,offAxis).Height;check(outside==terrain.Sample(edge,offAxis).Height||source.Infrastructure.Sample(edge,offAxis).Weight>0,"blend reaches unchanged natural terrain continuously");
+   long edge=p.X+(long)Math.Ceiling(p.HalfSize*1.415)+IweSettlementPlanner.BlendWidth;long offAxis=p.Z+p.HalfSize/2;float outside=source.Sample(edge,offAxis).Height;check(outside==terrain.Sample(edge,offAxis).Height||source.Infrastructure.Sample(edge,offAxis).Weight>0||source.RegionalRoads.Sample(edge,offAxis).Weight>0,"blend reaches unchanged natural terrain continuously");
   }
   var far=planner.Plan(1L<<30,-(1L<<30));check(far.CellX==1L<<30&&far.CellZ==-(1L<<30),"global Int64 settlement identity");
   string root=Path.Combine(Path.GetTempPath(),"iwe-pp4-poi-index-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(root);

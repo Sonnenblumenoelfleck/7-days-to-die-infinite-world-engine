@@ -64,6 +64,6 @@ debug={key:env[key] for key in ('IWE_LOD_DEBUG_OVERRIDES','IWE_LOD_QUALITY','IWE
 for key in tuple(env):
  if key.startswith('IWE_'):env.pop(key)
 env.update(IWE_TEST_ROOT=str(root),IWE_NATIVE_TERRAIN='coherent-v2',IWE_INFINITE_WORLD='1',IWE_ADVANCED_WORLD='1',IWE_PROCEDURAL_LOD='1',IWE_LOD_V2='1')
-env["IWE_WORLD_FEATURES"]="1" if "\nfeatures=cities-native-pois-preview-v4\n" in markers[".iwe-advanced-profile"] else "0"
+env["IWE_WORLD_FEATURES"]="1" if "\nfeatures=cities-native-pois-preview-v5\n" in markers[".iwe-advanced-profile"] else "0"
 env.update(debug)
 subprocess.run([str(root/'runtime/7DaysToDie.x86_64'),('-force-glcore' if args.renderer=='opengl' else '-force-vulkan'),'-EACEnabled=false','-UserDataFolder='+str(root/'userdata'),'-logfile',str(root/'logs/client.log')],cwd=root/'runtime',env=env,check=True)

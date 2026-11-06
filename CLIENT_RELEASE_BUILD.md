@@ -114,3 +114,14 @@ PP3 keeps build-client-release.sh and the isolated renderer-selectable launcher.
 The release command remains `bash tools/build-client-release.sh`. A new immutable source build must be paired with its own server using `IWE_WORLD_FEATURES=1 IWE_CITY_DENSITY=100 bash tools/prepare-client-release-test.sh NEW_PREFIX`. This explicitly enables the PP4 development city profile; never reuse an older world. Use `bash tools/show-preview4-plans.sh NEW_PREFIX` for actual town/POI coordinates. Detailed limitations and evidence: [M8_PLAYABLE_PREVIEW_4.md](M8_PLAYABLE_PREVIEW_4.md).
 
 Final PP4 prepared pair: `pp4-live-04`; source `eecd174626c021365c33abc4`. The current ZIP is identified by `artifacts/releases/client/latest.json`; its source folder also contains the matching server build and `pp4-live-04-public-world.json`. Actual OpenGL finder and tier-1/tier-2 entry UI were verified. Documentation-only ZIP revisions retain the same binary identity and prepared roots.
+
+### PP5 shader build prerequisite
+
+The existing Mono/Bash build now creates a small private b10 terrain shader bundle
+from the verified installed client bundle. It ships shader objects only, not
+original texture arrays. Set `IWE_ASSET_PYTHON` to a Python executable with UnityPy
+and LZ4; this workstation currently uses the pre-existing
+`/tmp/iwe-pp4-assets-env/bin/python` environment. Original game assets remain
+unchanged. `bash tools/build-client-release.sh` and fresh matching-pair preparation
+remain the supported release workflow. PP5 acceptance is recorded in
+`M8_PLAYABLE_PREVIEW_5.md`.

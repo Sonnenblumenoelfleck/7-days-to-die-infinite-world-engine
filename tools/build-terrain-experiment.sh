@@ -16,10 +16,10 @@ for role in "${roles[@]}"; do
  python3 tools/inspect_integration.py "$role" "$game"
  mkdir -p "$out"
  if [[ "$role" == client ]]; then
-  "${compiler[@]}" "${common[@]}" -target:library -r:artifacts/InfiniteWorld.Core.dll -out:"$out/InfiniteWorld.Generation.dll" InfiniteWorld.Generation/BoundaryHeightFixture.cs InfiniteWorld.Generation/TerrainPlanning.cs InfiniteWorld.Generation/CoherentTerrain.cs InfiniteWorld.Generation/LodTileCache.cs InfiniteWorld.Generation/WorldExpansionWindow.cs InfiniteWorld.Generation/CoherentWorldSource.cs InfiniteWorld.Generation/ProceduralLod.cs InfiniteWorld.Generation/LodSurfaceStore.cs InfiniteWorld.Generation/AdvancedWorld.cs InfiniteWorld.Generation/PlayableWorldPlanning.cs InfiniteWorld.Generation/DecorationPlanning.cs InfiniteWorld.Generation/LodQuality.cs InfiniteWorld.Generation/DebugHudSettings.cs InfiniteWorld.Generation/LodSeams.cs InfiniteWorld.Generation/SettlementPlanning.cs InfiniteWorld.Generation/PoiSpatialIndex.cs InfiniteWorld.Generation/VanillaPrefabDescriptor.cs InfiniteWorld.Generation/VanillaPrefabCatalog.Generated.cs InfiniteWorld.Generation/LodGraphicsSettings.cs InfiniteWorld.Generation/IweWorldBootstrapper.cs
+  "${compiler[@]}" "${common[@]}" -target:library -r:artifacts/InfiniteWorld.Core.dll -out:"$out/InfiniteWorld.Generation.dll" InfiniteWorld.Generation/BoundaryHeightFixture.cs InfiniteWorld.Generation/TerrainPlanning.cs InfiniteWorld.Generation/CoherentTerrain.cs InfiniteWorld.Generation/LodTileCache.cs InfiniteWorld.Generation/WorldExpansionWindow.cs InfiniteWorld.Generation/CoherentWorldSource.cs InfiniteWorld.Generation/ProceduralLod.cs InfiniteWorld.Generation/LodSurfaceStore.cs InfiniteWorld.Generation/AdvancedWorld.cs InfiniteWorld.Generation/PlayableWorldPlanning.cs InfiniteWorld.Generation/DecorationPlanning.cs InfiniteWorld.Generation/LodQuality.cs InfiniteWorld.Generation/DebugHudSettings.cs InfiniteWorld.Generation/LodSeams.cs InfiniteWorld.Generation/RegionalWorldSettings.cs InfiniteWorld.Generation/RegionalRoads.cs InfiniteWorld.Generation/SettlementPlanning.cs InfiniteWorld.Generation/PoiSpatialIndex.cs InfiniteWorld.Generation/VanillaPrefabDescriptor.cs InfiniteWorld.Generation/VanillaPrefabCatalog.Generated.cs InfiniteWorld.Generation/LodGraphicsSettings.cs InfiniteWorld.Generation/IweWorldBootstrapper.cs
  else cp artifacts/InfiniteWorld.Generation.dll "$out/"; fi
  "${compiler[@]}" -langversion:7.2 -warnaserror+ "${version_args[@]}" -target:library -nostdlib "-define:$define" \
-  "-r:$managed/mscorlib.dll" "-r:$managed/System.dll" "-r:$managed/System.Core.dll" "-r:$managed/netstandard.dll" "-r:$managed/UnityEngine.CoreModule.dll" "-r:$managed/UnityEngine.TerrainModule.dll" "-r:$managed/UnityEngine.IMGUIModule.dll" "-r:$managed/UnityEngine.InputLegacyModule.dll" "-r:$managed/Assembly-CSharp.dll" \
+  "-r:$managed/mscorlib.dll" "-r:$managed/System.dll" "-r:$managed/System.Core.dll" "-r:$managed/netstandard.dll" "-r:$managed/UnityEngine.CoreModule.dll" "-r:$managed/UnityEngine.TerrainModule.dll" "-r:$managed/UnityEngine.AssetBundleModule.dll" "-r:$managed/UnityEngine.IMGUIModule.dll" "-r:$managed/UnityEngine.InputLegacyModule.dll" "-r:$managed/Assembly-CSharp.dll" \
   "-r:$game/Mods/0_TFP_Harmony/0Harmony.dll" -r:artifacts/InfiniteWorld.Core.dll "-r:$out/InfiniteWorld.Generation.dll" "-r:artifacts/mods/$role/InfiniteWorldEngine/InfiniteWorld.Bridge.dll" \
   -out:"$out/InfiniteWorld.Terrain.Experiment.dll" "${sources[@]}"
  cat > "$out/ModInfo.xml" <<'XML'
@@ -27,7 +27,10 @@ for role in "${roles[@]}"; do
 XML
  mkdir -p "$out/Config"
  cp Packaging/TerrainShared/Config/blocks.xml "$out/Config/blocks.xml"
- if [[ "$role" == client ]]; then cp -R Packaging/TerrainClient/Config "$out/"; fi
+ if [[ "$role" == client ]]; then
+  cp -R Packaging/TerrainClient/Config "$out/"
+  "${IWE_ASSET_PYTHON:-/tmp/iwe-pp4-assets-env/bin/python}" tools/build-preview5-shader.py "$game" "$out/Rendering/terrain.bundle"
+ fi
  python3 tools/package-profile.py write "$role" "$game" "$out"
  python3 tools/package_manifest.py write "$out"
 done

@@ -286,3 +286,17 @@ PP3 native milestone passed: 21 regression commands, b10 generation/restart, nat
 The authoritative status and exact evidence are recorded in [M8_PLAYABLE_PREVIEW_4.md](M8_PLAYABLE_PREVIEW_4.md). `tools/test-preview4.sh PREFIX` uses a fresh density-100 development pair and validates native original-prefab API behavior, restart persistence and headless UI/render inputs. It explicitly does not certify mouse attacks, pixels, client finder UI, entry difficulty, sleepers or quests. Earlier failed native runs are retained, not counted as passes.
 
 PP4 final dated evidence: `artifacts/validation/playable-preview-4-20261106-f4d3d199/`. Final build `eecd174626c021365c33abc4`: visible native finder with 36 POIs and native tier 1/2 entry UI verified in an actual OpenGL multiplayer client. See `M8_PLAYABLE_PREVIEW_4.md` for source-build distinctions, successful native persistence tests and remaining color/Vulkan/loot-interaction/sleeper/quest limitations. This is a partial acceptance.
+
+## Playable Preview 5
+
+See `M8_PLAYABLE_PREVIEW_5.md` for exact source builds and evidence distinctions.
+The PP5 generator/native run passed 24 mapped original prefab placements (83,284
+stable block comparisons), restart/container/destroyed-block checks, four native
+arterial sites and tree-child persistence. The M8 suite passed 505,375 assertions;
+21 local regression commands and eight release checks passed. A real OpenGL GPU
+matrix reproduced the original negative-X cyan / negative-Z yellow and passed all
+121 corrected cases; this used synthetic coordinates on a real native mesh.
+Actual native finder and Tier-1/Tier-2 UI screenshots are separate multiplayer
+evidence. Exhaustive Snow/Pine mesh lifecycle visuals, vehicle driving, Vulkan,
+sleepers and quests remain explicitly unaccepted. Earlier failed candidate logs
+are preserved rather than counted as passes.

@@ -70,6 +70,7 @@ namespace InfiniteWorld.Generation
     var column=source.Column(c.X,c.Z);
     if(column.Slope>(layer==DecorationLayer.Canopy?.65:1.0)||column.Surface==GroundMaterial.Stone||column.Surface==GroundMaterial.SandStone)continue;
     if(source.Infrastructure!=null&&source.Infrastructure.Sample(c.X,c.Z).Reserved)continue;
+    if(source.RegionalRoads!=null&&source.RegionalRoads.Sample(c.X,c.Z).Weight>0)continue;
     if(source.Settlements!=null&&source.Settlements.Sample(c.X,c.Z).Reserved)continue;
     // Correlated vegetation patches and clearings, rather than per-block coin flips.
     var terrain=source.Terrain.Sample(c.X,c.Z);

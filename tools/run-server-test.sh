@@ -22,7 +22,7 @@ if mode=='offline':
 tree.write(runtime/'test-serverconfig.xml',encoding='utf-8',xml_declaration=True)
 modded=(runtime/'Mods/InfiniteWorldEngine/ModInfo.xml').is_file()
 seconds=int(os.environ.get('IWE_TEST_RUN_SECONDS','10'))
-if not 10<=seconds<=120:sys.exit('Test duration must be 10..120 seconds.')
+if not 10<=seconds<=300:sys.exit('Test duration must be 10..300 seconds.')
 env=os.environ.copy();env.update(HOME=str(root/'home'),XDG_CONFIG_HOME=str(root/'home/.config'),XDG_DATA_HOME=str(root/'home/.local/share'),LD_LIBRARY_PATH=str(runtime),IWE_TEST_ROOT=str(root),IWE_TEST_SHUTDOWN_SECONDS=str(seconds))
 args=[str(runtime/'7DaysToDieServer.x86_64'),'-logfile',str(log),'-quit','-batchmode','-nographics','-dedicated','-configfile='+str(runtime/'test-serverconfig.xml'),'-UserDataFolder='+str(root/'userdata')]
 print('Starting real dedicated server; mode='+mode+' modded='+str(modded),flush=True)
@@ -35,7 +35,7 @@ with (root/'logs'/(label+'-stdout.log')).open('w') as output:
    if not modded and 'StartGame done' in text:
     # Baseline has no test mod/telnet in offline mode. Startup proof only; do not claim graceful shutdown.
     process.send_signal(signal.SIGINT);forced=True;break
-   if time.monotonic()-started>180:
+   if time.monotonic()-started>max(180,seconds+90):
     process.send_signal(signal.SIGINT);forced=True;break
    time.sleep(.5)
   try:code=process.wait(timeout=15)

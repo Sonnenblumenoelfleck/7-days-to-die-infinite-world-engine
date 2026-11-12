@@ -3,7 +3,7 @@
   <append xpath="/windows/window[@name=&quot;optionsVideo&quot;]//rect[@name=&quot;tabsContents&quot;]">
     <rect name="iweLodTab" controller="TabSelectorTab" tab_key="iweLodTitle">
       <rect name="iweLodSettings" controller="IweLodSettings, InfiniteWorld.Terrain.Experiment" width="1200" height="650">
-        <grid pos="8,-20" cols="1" cell_width="1000" cell_height="47" repeat_content="false" arrangement="horizontal">
+        <grid pos="8,-20" cols="1" cell_width="1000" cell_height="43" repeat_content="false" arrangement="horizontal">
           <rect width="1000" height="42">
             <label pos="0,0" width="485" height="40" text_key="iweLodEnabled" tooltip_key="iweLodEnabledTip" font_size="28" pivot="topleft" />
             <combobox name="iweEnabled" pos="495,0" width="320" height="40" type="ComboBoxBool" value_wrap="false" tooltip_key="iweLodEnabledTip" localization_prefix="xuiComboOnOff" />
@@ -43,6 +43,10 @@
           <rect width="1000" height="42">
             <label pos="0,0" width="485" height="40" text_key="iweLodObjects" font_size="28" pivot="topleft" />
             <combobox name="iweObjects" pos="495,0" width="320" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" values="Off,Performance,Balanced,Quality" localization_prefix="iweObject" />
+          </rect>
+          <rect width="1000" height="42">
+            <label pos="0,0" width="485" height="40" text="Native Chunk Render Distance" tooltip="Vanilla Low/Medium/High (5/6/7). Use the Vanilla Apply button; reload required. Server limits remain authoritative." font_size="28" pivot="topleft" />
+            <combobox name="iweNativeDistance" pos="495,0" width="320" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" values="Low,Medium,High" localization_prefix="iweLevel" />
           </rect>
         </grid>
         <button name="iweApply" controller="SimpleButton" pos="495,-515" width="320" height="45" style="hover,press" sprite="menu_empty" defaultcolor="40,40,40,255" hovercolor="80,80,80,255" type="sliced" gamepad_selectable="true">
@@ -56,7 +60,7 @@
   <append xpath="/windows/window[@name=&quot;optionsVideoSimplified&quot;]//rect[@name=&quot;tabsContents&quot;]">
     <rect name="iweLodTab" controller="TabSelectorTab" tab_key="iweLodTitle">
       <rect name="iweLodSettings" controller="IweLodSettings, InfiniteWorld.Terrain.Experiment" width="1200" height="650">
-        <grid pos="8,-20" cols="1" cell_width="1000" cell_height="47" repeat_content="false" arrangement="horizontal">
+        <grid pos="8,-20" cols="1" cell_width="1000" cell_height="43" repeat_content="false" arrangement="horizontal">
           <rect width="1000" height="42">
             <label pos="0,0" width="485" height="40" text_key="iweLodEnabled" tooltip_key="iweLodEnabledTip" font_size="28" pivot="topleft" />
             <combobox name="iweEnabled" pos="495,0" width="320" height="40" type="ComboBoxBool" value_wrap="false" tooltip_key="iweLodEnabledTip" localization_prefix="xuiComboOnOff" />
@@ -96,6 +100,10 @@
           <rect width="1000" height="42">
             <label pos="0,0" width="485" height="40" text_key="iweLodObjects" font_size="28" pivot="topleft" />
             <combobox name="iweObjects" pos="495,0" width="320" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" values="Off,Performance,Balanced,Quality" localization_prefix="iweObject" />
+          </rect>
+          <rect width="1000" height="42">
+            <label pos="0,0" width="485" height="40" text="Native Chunk Render Distance" tooltip="Vanilla Low/Medium/High (5/6/7). Use the Vanilla Apply button; reload required. Server limits remain authoritative." font_size="28" pivot="topleft" />
+            <combobox name="iweNativeDistance" pos="495,0" width="320" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" values="Low,Medium,High" localization_prefix="iweLevel" />
           </rect>
         </grid>
         <button name="iweApply" controller="SimpleButton" pos="495,-515" width="320" height="45" style="hover,press" sprite="menu_empty" defaultcolor="40,40,40,255" hovercolor="80,80,80,255" type="sliced" gamepad_selectable="true">

@@ -1,0 +1,24 @@
+{
+  "target": "ChunkSnapshotUtil.LoadChunk(string,long)",
+  "native_roles_reviewed": [
+    "v340b10-server",
+    "v340b10-client"
+  ],
+  "evidence": [
+    "/tmp/pp9-regionreader-il.txt",
+    "/tmp/pp9-region-inputstream-il.txt",
+    "/tmp/pp9-regionbackup-il.txt"
+  ],
+  "review": "Reusable decompressor and access input stream require complete-read serialization. Native LoadChunk error path calls WriteBackup and RegionFileAccessAbstract.Remove; LOD must not call that path. ReadDiskReadonly shares access-object monitor with verified native prefix/finalizer and parses into an isolated temporary Chunk.",
+  "compatibility_guard": "Exact assembly and IL hashes remain required.",
+  "concurrent_copied_region_test": {
+    "result": "pass",
+    "unsafe_shared_reader_failures": 79,
+    "guarded_loads": 96,
+    "voxel_values_compared": 6291456,
+    "workers": 3,
+    "original_and_copied_fixture_hashes_unchanged": true,
+    "live_world_chunks_used": false,
+    "evidence": "artifacts/releases/client/20261112T142306Z-000dedea/source/artifacts/integration/pp9-live-01-server/logs/manual-server-20261112-153304.log"
+  }
+}

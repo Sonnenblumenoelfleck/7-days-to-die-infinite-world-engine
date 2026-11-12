@@ -37,6 +37,16 @@ static class LodV2Tests
   var far=AdaptiveLodBuilder.Build(source,roughTile,CancellationToken.None,performance,100000,100000,1080,60,rough);
   var changedMaterial=AdaptiveLodBuilder.Build(source,roughTile,CancellationToken.None,performance,100000,100000,1080,60,(x,z)=>5f,advanced,true,(x,z)=>(byte)GroundMaterial.Asphalt);Check(changedMaterial.SurfaceMaterials.All(m=>m==(byte)GroundMaterial.Asphalt),"authoritative surface block overrides procedural biome material");
   var flat=AdaptiveLodBuilder.Build(source,roughTile,CancellationToken.None,performance,0,0,1080,60,(x,z)=>5f);
+  var roadBoundary=AdaptiveLodBuilder.Build(source,roughTile,CancellationToken.None,performance,100000,100000,1080,60,(x,z)=>5f,advanced,true,(x,z)=>(byte)(x==0?GroundMaterial.Asphalt:GroundMaterial.Snow));
+  Check(roadBoundary.Resolution==performance.MaxCells,"flat distant material boundary refines independently of screen-space height error");
+  var mixed=new ProceduralLodData(source,new ProceduralTile(-1,-1,0),CancellationToken.None,null,null,128,(x,z)=>(byte)(x==-128?GroundMaterial.Asphalt:GroundMaterial.Snow));
+  Check(mixed.SurfaceMaterials.Count(m=>m==(byte)GroundMaterial.Asphalt)==128,"one-block negative-coordinate road retains spatial column at block resolution");
+  AdaptiveLodBuilder.BuildMaterialMap(mixed,(x,z)=>(byte)(x==-128?GroundMaterial.Asphalt:GroundMaterial.Snow),512,CancellationToken.None);
+  Check(mixed.MaterialResolution==128&&mixed.DetailMaterials.Count(m=>m==(byte)GroundMaterial.Asphalt)==128,"material map preserves block-width road at negative coordinates");
+  var distantSurface=new ProceduralLodData(source,new ProceduralTile(-1,-1,5),CancellationToken.None);
+  AdaptiveLodBuilder.BuildMaterialMap(distantSurface,(x,z)=>(byte)(Math.Abs(z+2048)<=6?GroundMaterial.Asphalt:GroundMaterial.Snow),512,CancellationToken.None);
+  Check(distantSurface.Resolution==16&&distantSurface.MaterialResolution==512,"far material resolution is independent of geometry");
+  for(int x=0;x<512;x++)Check(distantSurface.DetailMaterials[255*512+x]==(byte)GroundMaterial.Asphalt&&distantSurface.DetailMaterials[256*512+x]==(byte)GroundMaterial.Asphalt,"four-kilometre road remains continuous within coarse tile");
   Check(near.Resolution>far.Resolution&&near.Resolution>flat.Resolution,"screen error/terrain variation controls refinement");
   foreach(int radius in new[]{2048,4096,8192,16384}){
    var plan=ProceduralLodPlanner.Plan(-15000,3000,radius);

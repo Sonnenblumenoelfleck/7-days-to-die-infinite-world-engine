@@ -152,3 +152,16 @@ The actual b10 graphics command syntax is `gfx pp ao 0`, not `gfx ao 0`; initial
 One earlier diagnostic failed because Unlit/Texture is absent in this installed player build. Its exception reached the existing fatal-renderer latch. This invalidated that comparison and temporarily stopped LOD; it was not a settings-regeneration success. Diagnostics now use the already verified Standard shader with emission and no specular/environment reflections. Optional shader absence no longer throws from that diagnostic. The manual regeneration action now requests explicit recovery from the renderer-failed latch through a prefix on IWE's own update method; there is no automatic failure hot loop and no native block regeneration. Freeze-selection diagnostics permit initial selection and are reset by a settings change.
 
 The candidate correction loads the installed `Legacy Shaders/VertexLit` shader from its already loaded native built-in-shader dependency if necessary. Native asset inspection verified Vertex, VertexLM and ShadowCaster passes and OpenGL/Vulkan programs, with no Deferred pass. Terrain/procedural terrain-volume materials use this forward vertex-lighting path; original block texture/mip mapping and global normal samples remain. Native AO preferences/components are not disabled by the production renderer. If the native forward shader cannot be resolved, Standard remains a logged fallback and the AO correction must be considered unavailable. Visible acceptance of this candidate follows below, not from shader metadata alone.
+
+### PP9 region-reader safety erratum
+
+The PP9 audit found the earlier persisted-region LOD reader called the native
+ChunkSnapshotUtil.LoadChunk concurrently with native streaming. Its reader/access
+instances reuse streams/decompressor state, and LoadChunk's native failure path can
+remove a stored chunk. Thus the earlier “read-only” description was incomplete for
+the disk path. Prior pending-save-buffer equality tests remain evidence for that
+buffer decoder, not for concurrent disk-reader safety. PP9 replaces the disk call
+with readIntoLoadStream + isolated temporary deserialization, without native
+backup/remove handling, and serializes it against reviewed native LoadChunk calls.
+Concurrent copied-region validation is documented in the PP9 report. Old worlds
+and historical evidence remain preserved.

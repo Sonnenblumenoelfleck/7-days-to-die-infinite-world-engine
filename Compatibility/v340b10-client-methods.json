@@ -460,6 +460,14 @@
       "token": 100695427,
       "il_sha256": "f47a0aa2433d1605c4046eb5e793c3117fb8b270fff500d8961d148f51f4d894",
       "parameter_count": 0
+    },
+    {
+      "type": "ChunkSnapshotUtil",
+      "name": "LoadChunk",
+      "signature": "Chunk ChunkSnapshotUtil::LoadChunk(System.String,System.Int64)",
+      "token": 100686243,
+      "il_sha256": "b424e017102f49ed58e8758495e7f5d2ac75c8438691c90b73ec17852598e9bf",
+      "parameter_count": 2
     }
   ]
 }

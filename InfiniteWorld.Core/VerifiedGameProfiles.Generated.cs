@@ -52,6 +52,7 @@ new VerifiedMethod(100702304,"PlayerDataFile","Save",2,"1f1f378ea3d4912065cf19ca
 new VerifiedMethod(100684877,"Chunk","GetBiomeIntensity",2,"9741232e517f0d89d310a024601354ec15681ceda1211e95f2ada9709a23c7bf","BiomeIntensity Chunk::GetBiomeIntensity(System.Int32,System.Int32)"),
 new VerifiedMethod(100664938,"Block","OnBlockDamaged",9,"d9debb8a5d4c63ec2a7c25dea87b077ef17a73a06c2b13de562774e623a881d4","System.Int32 Block::OnBlockDamaged(WorldBase,BlockValueRef,BlockValue,System.Int32,System.Int32,ItemActionAttack/AttackHitInfo,System.Boolean,System.Boolean,System.Int32)"),
 new VerifiedMethod(100675327,"ItemActionAttack","Hit",26,"c85c233220187b755fbf91f974ae4e2740f7972be0369a025e6aa934175cb5fe","System.Void ItemActionAttack::Hit(WorldRayHitInfo,System.Int32,EnumDamageTypes,System.Single,System.Single,System.Single,System.Single,System.Single,System.Single,System.String,DamageMultiplier,System.Collections.Generic.List`1<System.String>,ItemActionAttack/AttackHitInfo,System.Int32,System.Int32,System.Single,ItemActionAttack,System.Collections.Generic.Dictionary`2<System.String,ItemActionAttack/Bonuses>,ItemActionAttack/EnumAttackMode,System.Collections.Generic.Dictionary`2<System.String,System.String>,System.Int32,ItemValue,System.Boolean,System.Boolean,System.Boolean,System.Collections.Generic.Dictionary`2<System.String,System.Single>)"),
+new VerifiedMethod(100686243,"ChunkSnapshotUtil","LoadChunk",2,"7c11e82616da49e7c54954ffe49ebd92ded02d1138a5339eca105f1c9609546e","Chunk ChunkSnapshotUtil::LoadChunk(System.String,System.Int64)"),
 }),
 new GameBuildProfile("client",10,"749676b925e515bf79734715ecc76e68cb9fe52092fe4e154e67612a2b7de8e2","2022.3.62f2", new VerifiedMethod[] {
 new VerifiedMethod(100685497,"ChunkProviderGenerateWorld","generateTerrain",3,"eb33a9c2a2779bb7db42a6615b7751b9977a0711328e46c84fd76324e0705693","System.Void ChunkProviderGenerateWorld::generateTerrain(World,Chunk,GameRandom)"),
@@ -111,5 +112,6 @@ new VerifiedMethod(100695443,"XUiC_MapArea","Cleanup",0,"54132601ac16883ab6f049c
 new VerifiedMethod(100695420,"XUiC_MapArea","teleportPlayerOnMap",1,"199a995741558f3508c12b7a12c832b5d9e7356eee26ec82d50292335fc7d002","System.Void XUiC_MapArea::teleportPlayerOnMap(UnityEngine.Vector3)"),
 new VerifiedMethod(100695429,"XUiC_MapArea","OnWaypointCreated",1,"03edc5247fcb0256e09e803a4a71e3e52bfc2169ffa690bfa0974026895904e9","System.Void XUiC_MapArea::OnWaypointCreated(System.String)"),
 new VerifiedMethod(100695427,"XUiC_MapArea","OnSetWaypoint",0,"f47a0aa2433d1605c4046eb5e793c3117fb8b270fff500d8961d148f51f4d894","System.Void XUiC_MapArea::OnSetWaypoint()"),
+new VerifiedMethod(100686243,"ChunkSnapshotUtil","LoadChunk",2,"b424e017102f49ed58e8758495e7f5d2ac75c8438691c90b73ec17852598e9bf","Chunk ChunkSnapshotUtil::LoadChunk(System.String,System.Int64)"),
 }),
 }; }}

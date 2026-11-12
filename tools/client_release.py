@@ -26,7 +26,7 @@ ALLOWED = {CORE+n for n in ('ModInfo.xml','InfiniteWorld.Core.dll','InfiniteWorl
 ALLOWED |= {TERRAIN+n for n in ('ModInfo.xml','InfiniteWorld.Generation.dll',
  'InfiniteWorld.Terrain.Experiment.dll','IWE.Package.json','SHA256SUMS')}
 ALLOWED |= {'RELEASE.json','INSTALLATION.md','FILE_SHA256SUMS','launch-iwe-client.py','Tools/IWE.ClientSetup.exe'}
-RESOURCE_FILES = ('Rendering/terrain.bundle','Rendering/terrain.json','Config/XUi_Menu/windows.xml','Config/Localization.txt','Config/blocks.xml')
+RESOURCE_FILES = ('Rendering/lod-forward.bundle','Rendering/terrain.bundle','Rendering/terrain.json','Config/XUi_Menu/windows.xml','Config/Localization.txt','Config/blocks.xml')
 ALLOWED |= {TERRAIN+name for name in RESOURCE_FILES}
 
 def digest(raw): return hashlib.sha256(raw).hexdigest()

@@ -48,7 +48,10 @@ namespace InfiniteWorld.Generation
  }
  public sealed class ProceduralLodData
  {
-  public readonly ProceduralTile Tile;public readonly float[] Heights,SlopeX,SlopeZ;public readonly byte[] Biomes,SurfaceMaterials;public const int Cells=16;public readonly int Resolution;
+  public readonly ProceduralTile Tile;public readonly float[] Heights,SlopeX,SlopeZ;public readonly byte[] Biomes,SurfaceMaterials;public const int Cells=16;public readonly int Resolution;public byte[] DetailMaterials{get;private set;}public int MaterialResolution{get;private set;}
+  public void SetMaterialMap(int resolution,byte[] materials){if(resolution<16||resolution>512||(resolution&(resolution-1))!=0||materials==null||materials.Length!=resolution*resolution)throw new ArgumentException("Spatial material map");MaterialResolution=resolution;DetailMaterials=materials;}
+  private ProceduralLodData(ProceduralTile tile,int n,float[] heights,float[] sx,float[] sz,byte[] biomes,byte[] materials){Tile=tile;Resolution=n;Heights=heights;SlopeX=sx;SlopeZ=sz;Biomes=biomes;SurfaceMaterials=materials;}
+  internal static ProceduralLodData Restore(ProceduralTile tile,int n,float[] heights,float[] sx,float[] sz,byte[] biomes,byte[] materials){return new ProceduralLodData(tile,n,heights,sx,sz,biomes,materials);}
   public ProceduralLodData(CoherentTerrainProvider source,ProceduralTile tile,CancellationToken token,Func<long,long,float?> edits=null,Func<long,long,byte> biomeSample=null,int resolution=Cells,Func<long,long,byte> materialSample=null,Func<long,long,float> heightSample=null)
   {
    if(resolution!=16&&resolution!=32&&resolution!=64&&resolution!=128)throw new ArgumentOutOfRangeException("resolution");
@@ -78,6 +81,8 @@ namespace InfiniteWorld.Generation
  public static class LodStreamingPolicy
  {
   public static ProceduralTile[] Visible(ProceduralTile[] active,ProceduralTile[] pending,Func<ProceduralTile,bool> ready){var selected=new List<ProceduralTile>();foreach(var t in active)if(ready(t))selected.Add(t);foreach(var t in pending??new ProceduralTile[0])if(ready(t)&&!selected.Exists(a=>Overlaps(a,t)))selected.Add(t);return selected.ToArray();}
+  public static ProceduralTile[] Prioritize(IEnumerable<ProceduralTile> tiles,Func<ProceduralTile,bool> inView,Func<ProceduralTile,bool> hasMesh,long x,long z)
+  {return tiles.Distinct().OrderBy(t=>(hasMesh(t)?2:0)+(inView(t)?0:1)).ThenBy(t=>LodQualitySettings.Distance(t,x,z)).ThenBy(t=>t.Level).ThenBy(t=>t.X).ThenBy(t=>t.Z).ToArray();}
   // Selected leaves are disjoint. Measure their clipped area, including coarse fallbacks.
   public static ProceduralTile[] Uncovered(ProceduralTile[] desired,ProceduralTile[] visible){return desired.Where(t=>{decimal area=0;foreach(var v in visible){decimal x=Math.Max((decimal)t.OriginX,v.OriginX),z=Math.Max((decimal)t.OriginZ,v.OriginZ),right=Math.Min((decimal)t.OriginX+t.Size,(decimal)v.OriginX+v.Size),top=Math.Min((decimal)t.OriginZ+t.Size,(decimal)v.OriginZ+v.Size);if(right>x&&top>z)area+=(right-x)*(top-z);}return area<(decimal)t.Size*t.Size;}).ToArray();}
   // Include shared boundary vertices; an edit may affect both adjacent tiles.

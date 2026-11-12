@@ -130,7 +130,16 @@ namespace InfiniteWorld.Terrain.Experiment
 #endif
   }
   public static string BoundWorldId{get{var c=Current;return c==null||c.owner==null?null:c.definition.Id;}}
-  public static bool SpawnPosition(World __instance,Vector3 __0,ref Vector3 __result){var c=Current;WorldPosition p;if(c==null||!c.Owned(__instance)||!c.Position(__0,out p))return true;__result=__0;PlayerPositionDiagnostics.Note("spawn-clamp-replaced",__0);return false;}
+  public static bool SpawnPosition(World __instance,Vector3 __0,ref Vector3 __result)
+  {
+   var c=Current;if(c==null||!c.Owned(__instance))return true;
+   // A saved flight position can exceed the native vertical voxel range. Its
+   // horizontal location is still valid; do not hand it to Vanilla's finite-map clamp.
+   if(float.IsNaN(__0.y)||float.IsInfinity(__0.y))return true;
+   var horizontal=new Vector3(__0.x,128,__0.z);WorldPosition p;if(!c.Position(horizontal,out p))return true;
+   __result=new Vector3(__0.x,Mathf.Clamp(__0.y,1,254),__0.z);
+   PlayerPositionDiagnostics.Note(__result.y==__0.y?"spawn-clamp-replaced":"spawn-vertical-range-corrected",__result);return false;
+  }
   internal string DiagnosticState(){var current=GameManager.Instance.World;return "owner="+(owner!=null)+" current="+(current!=null)+" same="+ReferenceEquals(owner,current)+" cache="+(current!=null&&current.ChunkCache!=null)+" terrainBound="+CoherentTerrainMod.HasTargetBindings+" validated="+IweHelloPackage.IsValidated(null)+" worldMatch="+(IweHelloPackage.ValidatedServerWorld==definition.Id)+" owned="+Owned(owner)+" failed="+failed+" offer="+(lease.Token!=Guid.Empty)+" "+IwePlayablePackage.Diagnostics;}
   internal static bool DiagnosticWorldIdentity{get{var c=Current;if(c==null)return false;
 #if IWE_TERRAIN_SERVER

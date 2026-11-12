@@ -59,18 +59,43 @@ namespace InfiniteWorld.Generation
    }
    return error;
   }
+  // A flat heightfield can still contain a narrow road or a snow/rock boundary.
+  // Refinement must therefore consider material changes independently of height error.
+  public static bool HasMaterialDetail(ProceduralLodData data,Func<long,long,byte> material,CancellationToken token)
+  {
+   if(data.SurfaceMaterials==null)return false;
+   int n=data.Resolution,step=data.Tile.Size/n;if(step<=1)return false;
+   for(int z=0;z<n;z++){token.ThrowIfCancellationRequested();for(int x=0;x<n;x++){
+    byte center=data.SurfaceMaterials[z*n+x];long wx=checked(data.Tile.OriginX+x*step),wz=checked(data.Tile.OriginZ+z*step);
+    // Keep samples inside their own cell, including negative-coordinate cells.
+    foreach(int dz in new[]{0,step-1})foreach(int dx in new[]{0,step-1})
+     if(material(checked(wx+dx),checked(wz+dz))!=center)return true;
+   }}return false;
+  }
+  // Geometry and material density are independent. A coarse terrain triangle can
+  // retain spatially resolved native texture-layer identities instead of a dominant color.
+  public static void BuildMaterialMap(ProceduralLodData data,Func<long,long,byte> material,int maximumResolution,CancellationToken token)
+  {
+   if(maximumResolution!=128&&maximumResolution!=256&&maximumResolution!=512)throw new ArgumentOutOfRangeException("maximumResolution");
+   int n=16;while(n<maximumResolution&&data.Tile.Size/n>4)n*=2;
+   // Unit block detail for small tiles; bounded four-metre samples farther away.
+   n=Math.Max(n,Math.Min(128,data.Tile.Size));int step=data.Tile.Size/n;var map=new byte[n*n];
+   for(int z=0;z<n;z++){token.ThrowIfCancellationRequested();for(int x=0;x<n;x++)map[z*n+x]=material(checked(data.Tile.OriginX+x*step+step/2),checked(data.Tile.OriginZ+z*step+step/2));}
+   data.SetMaterialMap(n,map);
+  }
   public static ProceduralLodData Build(CoherentTerrainProvider source,ProceduralTile tile,CancellationToken token,
    LodQualitySettings quality,long playerX,long playerZ,int viewportHeight,double verticalFov,
    Func<long,long,float?> edits=null,AdvancedWorldGenerator advanced=null,bool surfaceMaterials=true,Func<long,long,byte?> materialEdits=null)
   {
+   Func<long,long,byte> material=advanced==null||!surfaceMaterials?null:(Func<long,long,byte>)((x,z)=>(materialEdits==null?null:materialEdits(x,z))??(byte)advanced.Column(x,z).Surface);
    int resolution=quality.BaseResolution(tile);double distance=Math.Max(32,LodQualitySettings.Distance(tile,playerX,playerZ));
    Func<long,long,float> height=(x,z)=>(edits==null?null:edits(x,z))??(advanced==null?source.Sample(x,z).Height:advanced.Sample(x,z).Height);
    while(true){
     token.ThrowIfCancellationRequested();
     var data=new ProceduralLodData(source,tile,token,edits,
      advanced==null?null:(Func<long,long,byte>)((x,z)=>(byte)advanced.Biome(x,z)),resolution,
-     advanced==null||!surfaceMaterials?null:(Func<long,long,byte>)((x,z)=>(materialEdits==null?null:materialEdits(x,z))??(byte)advanced.Column(x,z).Surface),advanced==null?null:(Func<long,long,float>)((x,z)=>advanced.Sample(x,z).Height));
-    if(resolution>=quality.MaxCells||LodQualitySettings.ProjectedError(EstimateError(data,height),distance,viewportHeight,verticalFov)<=quality.ErrorPixels)return data;
+     material,advanced==null?null:(Func<long,long,float>)((x,z)=>advanced.Sample(x,z).Height));
+    if(resolution>=quality.MaxCells||(!HasMaterialDetail(data,material,token)&&LodQualitySettings.ProjectedError(EstimateError(data,height),distance,viewportHeight,verticalFov)<=quality.ErrorPixels))return data;
     resolution*=2;
    }
   }

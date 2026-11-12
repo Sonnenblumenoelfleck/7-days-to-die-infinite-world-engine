@@ -308,3 +308,10 @@ settlement zoning, rural road eligibility and POI delta wire checks. Native
 placement/restart and client UI evidence are separate; see
 [M8_PLAYABLE_PREVIEW_6.md](M8_PLAYABLE_PREVIEW_6.md). The negative-coordinate
 terrain color shift is explicitly deferred and is not an accepted PP6 fix.
+
+
+## PP7 finalization candidate
+
+Run the existing M7 suite for whole-building shared-chunk ownership, negative/large global footprints, bounded manual rebuild retirement and Int64 logical map arithmetic. These CPU checks do not establish visible building fidelity. The native test driver `tools/Preview7FinalClientProbe.cs` is installed only into marked disposable roots: it checks actual radiation queries, native map/waypoint controls and repeated settings-button regeneration without writing world blocks. Keep failed/intermediate native logs. Test helpers are not release content.
+
+Current evidence and outstanding full Int64 waypoint transport, full-city coverage and visible transition requirements are recorded in `M8_PLAYABLE_PREVIEW_7.md`. The terrain-only `pp7-final-02` run passed 98/98 manual rebuild tiles but contains no buildings and must not count as a building-LOD test. A separate `IWE_WORLD_FEATURES=1` profile is required for that acceptance.

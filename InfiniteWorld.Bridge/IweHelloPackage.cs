@@ -36,7 +36,7 @@ namespace InfiniteWorld.Bridge
         {inbox.Drain((peer,reply,context)=>{var handler=Received;if(handler!=null)handler(peer,reply,(ClientInfo)context);});}
         public static void ClearReceipts(){inbox.Clear();lock(validationGate){validated.Clear();epochs.Clear();serverValidated=false;ValidatedServerWorld=null;}}
         public static CompatibilityIdentity Identity(string worldId)
-        {return new CompatibilityIdentity(RuntimeGuard.GameVersion,CompatibilityIdentity.CurrentModVersion,CompatibilityIdentity.CurrentProtocolVersion,generators.Resolve(worldId,"fixture-v1")+"~iwe:"+BuildIdentity.Id,worldId);}
+        {return new CompatibilityIdentity(RuntimeGuard.GameVersion,CompatibilityIdentity.CurrentModVersion,CompatibilityIdentity.CurrentProtocolVersion,(Environment.GetEnvironmentVariable("IWE_NATIVE_TERRAIN")=="coherent-v2"?generators.ResolveRequired(worldId):generators.Resolve(worldId,"fixture-v1"))+"~iwe:"+BuildIdentity.Id,worldId);}
         public static void RequireDiscovery()
         {
             Type discovered;

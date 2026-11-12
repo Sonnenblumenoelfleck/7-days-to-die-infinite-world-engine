@@ -198,3 +198,12 @@ and LOD. Runtime POI metadata uses a revisioned nearby window with upserts and
 removals; the native teleporter list is refreshed on opening and while visible.
 See [M8_PLAYABLE_PREVIEW_6.md](M8_PLAYABLE_PREVIEW_6.md) for compatibility states,
 cache budgets, validation evidence and remaining limitations.
+
+
+## PP7 finalization candidate: static coverage and map
+
+`BuildingLodCoverage` computes whole-POI ownership from global stable registry IDs and renderer-ready source chunks. POIs sharing a source chunk switch as a group. `BuildingLodOwnership` arbitrates resident native imposters against custom chunk meshes without deleting POI metadata. Known modified chunks forbid pristine fallback. This is a bounded transitional fallback architecture; full distant hierarchical city coverage remains incomplete.
+
+`GlobalMapViewport` separates an Int64-capable logical map center from small native UI offsets. `InfiniteMapAdapter` retains the native exploration database, marker metadata and map controls while replacing finite pan/recenter projection. Raster work and the additional tile-color cache are bounded; map panning never generates gameplay chunks. Native waypoint/teleport serialization remains Int32 and unsafe huge destinations are rejected. See `M8_PLAYABLE_PREVIEW_7.md` for exact validation limits.
+
+A coherent client publishes its generator identity only after required runtime patches and event handlers have initialized. The handshake rejects a missing ready identity; reviewed original game method hashes remain mandatory.

@@ -65,8 +65,6 @@ namespace InfiniteWorld.Terrain.Experiment
    if(definition!=null){StandaloneWorldIntegration.GeneratorFactory=config=>Source.CreatePlanGenerator(config);}
    AdvancedWorldAdapter.Install(root,definition,Source);
    if(AdvancedWorldAdapter.Enabled)identity=AdvancedWorldProfile.HandshakeIdentity(spec,AdvancedWorldAdapter.Source.Features,AdvancedWorldAdapter.Source.CityDensity,AdvancedWorldAdapter.Source.Settings);
-   if(definition!=null)IweHelloPackage.RegisterGeneratorIdentity(definition.Id,identity);
-   IweHelloPackage.RegisterGeneratorIdentity(WorldIdentity,identity);
    var harmony=new Harmony("iwe.coherent.v2");
    var biomeCtor=typeof(WorldBiomeProviderFromImage).GetConstructor(new[]{typeof(string),typeof(string),typeof(WorldBiomes),typeof(int)});RuntimeGuard.RequirePatchTarget(biomeCtor);harmony.Patch(biomeCtor,postfix:new HarmonyMethod(typeof(CoherentTerrainMod).GetMethod("BindBiome")));
    Patch(harmony,typeof(WorldBiomeProviderFromImage),"Init",new[]{typeof(int),typeof(string),typeof(WorldBiomes),typeof(string),typeof(string)},"BindBiome",false);
@@ -85,6 +83,8 @@ namespace InfiniteWorld.Terrain.Experiment
    NativePoiSync.Install();
 #if IWE_TERRAIN_CLIENT
    NativeTerrainRendering.Install(harmony);
+   BuildingLodOwnership.Install(harmony);
+   InfiniteMapAdapter.Install(harmony);
 #endif
    DamageDiagnostics.Install(harmony);
    if(!InfiniteNativeWorldAdapter.Enabled)PlayableCorridorAdapter.Install(root,definition,harmony);
@@ -97,6 +97,9 @@ namespace InfiniteWorld.Terrain.Experiment
    var generation=typeof(ChunkProviderGenerateWorld).GetMethod("generateTerrain",new[]{typeof(World),typeof(Chunk),typeof(GameRandom)});RuntimeGuard.RequirePatchTarget(generation);harmony.Patch(generation,prefix:new HarmonyMethod(typeof(CoherentTerrainMod).GetMethod("GenerationBegin")),postfix:new HarmonyMethod(typeof(CoherentTerrainMod).GetMethod("GenerationEnd")),finalizer:new HarmonyMethod(typeof(CoherentTerrainMod).GetMethod("GenerationFinalize")));
 #endif
    ModEvents.GameStartDone.RegisterHandler(Start);ModEvents.UnityUpdate.RegisterHandler(Update);ModEvents.WorldShuttingDown.RegisterHandler(Stop);
+   // Publish compatibility only after every required patch and lifecycle hook succeeded.
+   if(definition!=null)IweHelloPackage.RegisterGeneratorIdentity(definition.Id,identity);
+   IweHelloPackage.RegisterGeneratorIdentity(WorldIdentity,identity);
    GameLog.Info("COHERENT_ARMED role="+(dedicated?"server":"client")+" fingerprint="+spec.Fingerprint+" seed="+spec.Seed+" nativeBoundsUnchanged=true");
   }
   internal static void Patch(Harmony harmony,Type type,string name,Type[] args,string handler,bool prefix)
@@ -211,7 +214,11 @@ nextMetric=DateTime.UtcNow.AddSeconds(2);AdvancedWorldAdapter.Report();
    a.SetBlockRaw(1,20,1,BlockValue.Air);a.SetDensity(1,20,1,MarchingCubes.DensityAir);a.isModified=true;provider.SaveAll();verified=true;
    GameLog.Info("COHERENT_NATIVE_PROBE heights=true biomes=true marker="+(restored?"restored":"created")+" rebuild=true surface="+s.SurfaceBlock+" renderingTested=false");
   }
-  private void Stop(ref ModEvents.SWorldShuttingDownData data){if(InfiniteNativeWorldAdapter.Current!=null)InfiniteNativeWorldAdapter.Current.Stop();if(PlayableCorridorAdapter.Current!=null)PlayableCorridorAdapter.Current.Stop();worldReady=false;targetBound=false;terrainProviders=0;biomeProviders=0;
+  private void Stop(ref ModEvents.SWorldShuttingDownData data){
+#if IWE_TERRAIN_CLIENT
+InfiniteMapAdapter.Reset();
+#endif
+if(InfiniteNativeWorldAdapter.Current!=null)InfiniteNativeWorldAdapter.Current.Stop();if(PlayableCorridorAdapter.Current!=null)PlayableCorridorAdapter.Current.Stop();worldReady=false;targetBound=false;terrainProviders=0;biomeProviders=0;
    // Weak provider bindings remain valid for already-running native jobs until those providers are collected.
 #if IWE_TERRAIN_CLIENT
    NativeTerrainRendering.Active=false;if(proceduralLod!=null){proceduralLod.Stop();proceduralLod=null;}lodFailed=false;

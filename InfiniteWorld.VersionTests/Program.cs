@@ -16,7 +16,7 @@ class Program
  Reject(()=>Identity("3.4.0 b10").RequireCompatible(Identity("3.4.0 b10","coherent-v2:other~iwe:build")));
  Reject(()=>Identity("3.4.0 b10").RequireCompatible(Identity("3.4.0 b10","coherent-v2:profile~iwe:other")));
  Identity("3.4.0 b10").RequireCompatible(Identity("3.4.0 b10"));Check(true);
- var r=new GeneratorIdentityRegistry();r.RegisterWorld("World/Save","coherent-v2:test");string key;using(var sha=SHA256.Create())key=BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes("World/Save"))).Replace("-","").ToLowerInvariant();Check(r.Resolve(key,"fallback")=="coherent-v2:test");Check(r.Resolve("World/Save","fallback")=="coherent-v2:test");
+ var r=new GeneratorIdentityRegistry();bool unreadyRejected=false;try{r.ResolveRequired("World/Save");}catch(InvalidOperationException){unreadyRejected=true;}Check(unreadyRejected);r.RegisterWorld("World/Save","coherent-v2:test");string key;using(var sha=SHA256.Create())key=BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes("World/Save"))).Replace("-","").ToLowerInvariant();Check(r.Resolve(key,"fallback")=="coherent-v2:test");Check(r.Resolve("World/Save","fallback")=="coherent-v2:test");Check(r.ResolveRequired("World/Save")=="coherent-v2:test");
  Console.WriteLine("PASS version/profile/handshake: "+count+" assertions (offline)");
  }
 }

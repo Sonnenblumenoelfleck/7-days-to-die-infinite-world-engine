@@ -156,3 +156,91 @@ The mipmap correction was then visibly checked in OpenGL with native texture qua
 The implementation is a working PP7 candidate with a verified yellow-texture regression fix, **not full completion of every PP7 acceptance criterion**. In particular, distant city coverage is budget-limited, model/decorative shapes are omitted, Standard terrain shading differs from native MicroSplat, and legacy unindexed wilderness modifications require observation before indexing. Visible native/LOD transition quality still needs further work.
 
 After the final audit the client and dedicated server were shut down cleanly (`SESSION_SAVED`, `SHUTDOWN_COMPLETE sessionClosed=True`). The two client UI/observation test mods were archived outside `runtime/Mods`; the final ordinary launch has no automatic join or 15-minute test shutdown. The test dashboard was also stopped. All evidence and saves remain intact.
+
+
+## PP7 finalization recovery — 2026-11-12 (candidate, validation in progress)
+
+Recovered committed baseline `58e276c`. Existing saves, packages and artifacts were preserved. This section supersedes completion claims for the new changes only; historical tests above remain historical evidence.
+
+### Building LOD duplication and missing-model regression
+
+The renderer had two competing building paths: native `PrefabLODManager` imposters and the custom authoritative per-chunk block meshes. Their simultaneous presentation could produce overlapping models. A first attempted correction suppressed native IWE imposters indiscriminately. That was incorrect: the bounded custom chunk budget cannot immediately replace every whole building. The user reported missing distant buildings after that attempt. The intermediate `133b555dd97822f1629e6108` package is **not the final fix**.
+
+`BuildingLodOwnership` now keeps native model assets resident. `NativePoiSync` supplies the existing stable global POI IDs, including weak identity references to replaced native instances. `BuildingLodCoverage` groups POIs sharing source chunks and transfers whole footprint groups together. Complete coverage requires actual renderer-ready native chunks or committed custom chunk meshes. Where a complete replacement is unavailable, an available native model remains the fallback and competing custom structure fragments are suppressed. Known modified chunks prohibit a pristine procedural/native imposter fallback. Models with the same stable POI ID are deduplicated. No POI metadata, finder entry or tier is removed.
+
+Custom geometry remains spatially clipped to its source chunks rather than creating a complete building per terrain tile. Draws reject chunks outside the current selected set and duplicate mesh references. Owned proxy meshes are destroyed after detaching instead of being returned to a shared native pool. Floating-origin terrain offsets subtract global integer coordinates before float conversion.
+
+Diagnostics report actual native model IDs, duplicate registrations, hidden models, complete/fallback/pending building groups, ownership switches and custom mesh reference counts. These counters do not by themselves prove visual correctness. Custom distant-city coverage is still budget-limited; native imposters are a transitional fallback, not proof of authoritative edits at every arbitrary distance.
+
+### Radiation-border regression
+
+The new map/ownership patches initially targeted methods absent from the reviewed RuntimeGuard allowlist. RuntimeGuard correctly rejected initialization, but the generator identity had already been published, allowing a half-initialized client to join without its infinite native-world adapter. The finite radiation edge returned.
+
+Thirteen exact b10 client method signatures and original IL hashes were independently audited against the pinned client assembly and added to the reviewed profile; see `Compatibility/PP7_FINAL_PATCH_AUDIT.json`. Generator identity is now published only after required patching and event registration finish. The coherent-world handshake requires that ready identity. Other core fixture identities retain their existing behavior. No global radiation/hazard exemption or weakened patch guard was introduced.
+
+Native OpenGL multiplayer on the intermediate initialized package measured sixteen actual radiation queries around both finite edges and ±12000: zero radiation, player InWorldPercent=1, adapters bound. The intentional initialization-failure test initially ran too late because of helper mod ordering; that run is **not a passing negative test**. The isolated helper ordering was corrected. The final negative run below verifies the actual rejection.
+
+### Infinite map adapter
+
+The b10 finite pan/recenter path calls `World.ClampToValidWorldPosForMap`, based on the original world extent. Scoped patches replace map pan/recenter and projection while retaining the native map UI and exploration database. `GlobalMapViewport` stores an Int64-capable decimal logical center and a small render-relative anchor. Negative tile division uses floor semantics. Marker deltas are computed before float conversion; offscreen UI coordinates are bounded without limiting the logical map center.
+
+The native 2048-square map texture is filled cooperatively, at most 32 tiles or 2 ms per UI update. Visible enumeration is bounded to 16384 tile positions. An additional 512-entry color LRU uses at most 2 MiB of raw tile colors, with short expiry and database identity checks. This does not claim to bound every internal native exploration database allocation. No distant gameplay chunks or procedural exploration are generated by scrolling. Native `updateMapSection` retains actual fog masks and installed material colors. Unsupported native database addresses remain unknown rather than wrapping.
+
+Native marker lists and dynamic POI registration remain the source of metadata. Practical waypoints outside old WorldBounds use normal native persistence. **Native waypoint serialization and server teleport destinations are still Int32**: enormous logical map positions are browseable but unsafe native world actions are rejected. Full unrestricted Int64 waypoints/teleport transport remains an acceptance gap, not an implemented feature.
+
+Visible OpenGL tests on the intermediate package opened the native map outside old bounds, created a waypoint at (12000,63,-12000), browsed a logical center near (2^54,-2^54), preserved unknown fog, and used the native player-center control. A previously created waypoint at (12230,69,-12685) was restored on rejoin. Screenshots/logs remain in the `20261111T234802Z-fedc6023` isolated source tree. Restart persistence and all marker classes have not been fully revalidated on the latest candidate.
+
+### Manual derived-LOD rebuilding
+
+A real native settings-button test invoked Regenerate Loaded LOD twice without changing world blocks. It exposed progress stuck at 170/171 after the selected tile set moved. `LodRebuildTracker` now retires targets no longer relevant separately from completed uploads; repeated requests replace the bounded target set and duplicate completions do not advance it twice. The proxy tracker uses the same rule. CPU regression covers the obsolete-last-target case. Actual completion on the latest candidate still needs visible verification.
+
+### Automated evidence and release candidate
+
+`/tmp/iwe-pp7-handoff-regression-01`: all 21 regression commands passed, including 24124 M7 CPU assertions, 1185 LOD V2 checks and 1006 settings/budget checks. These tests do not establish visible fidelity. Earlier finalization suites are preserved. Role-specific builds and all eight release integrity checks passed.
+
+Current candidate source build: `1e8b39c4bb0f4ce034195429`.
+ZIP: `artifacts/releases/client/20261112T002528Z-a95a3878/IWE-Client-v0.1.0-b10-linux-1e8b39c4bb0f4ce034195429.zip`.
+Fresh matching terrain-only roots were prepared as `pp7-final-02`; their native OpenGL settings-button test completed 98/98 rebuilt tiles after two presses. Their actual radiation query test passed sixteen positions. This terrain-only run is not building evidence. A second fresh pair, `pp7-final-03`, was prepared with `IWE_WORLD_FEATURES=1` for native POIs, settlements and regional roads. Older same-prefix roots in other release snapshots were not reused or overwritten. Native dedicated bootstrap completed and shut down cleanly. Building validation is in progress.
+
+Pin the release when launching, especially after building another release:
+
+```bash
+export IWE_RELEASE_ZIP="$PWD/artifacts/releases/client/20261112T002528Z-a95a3878/IWE-Client-v0.1.0-b10-linux-1e8b39c4bb0f4ce034195429.zip"
+bash tools/run-client-release-test.sh server pp7-final-03
+bash tools/run-client-release-test.sh client pp7-final-03 opengl
+bash tools/run-client-release-test.sh dashboard pp7-final-03
+# Alternative renderer; not visibly validated in this finalization:
+bash tools/run-client-release-test.sh client pp7-final-03 vulkan
+```
+
+Server 26910; dashboard 8081. Test helper mods are isolated and must be archived outside Mods after automated live observations. They are not packaged in the client ZIP. `bash tools/build-client-release.sh` remains the release entry point; the wrapper now finds the persistent local asset Python environment when present. This environment currently contains UnityPy 1.25.4 and lz4 4.4.5.
+
+Deferred: the original negative-coordinate native terrain tint; unrestricted Int64 waypoint transport; full long-travel/performance and multiplayer marker coverage; native DynamicMeshManager interaction for claimed bases. No visible Vulkan result is claimed.
+
+
+For a future fresh matching city test pair (choose an unused prefix in that release snapshot):
+
+```bash
+bash tools/build-client-release.sh
+IWE_WORLD_FEATURES=1 bash tools/prepare-client-release-test.sh NEW_PREFIX
+```
+
+The current planner's unchanged seed 414141 locations are listed in the PP6 coordinate table: town frontage (10544,69,5255), large city (10387,84,-1864), rural cabin frontage (-9018,70,-5541), cabin road junction (-9018,72,-5672). These are existing actual deterministic planner outputs, not manually added content. A new destruction fixture has not been established in the fresh finalization save; the historical modified-building fixture is not claimed as a fresh test.
+
+
+### Latest candidate: visible city and teleport evidence
+
+`20261112T002528Z-a95a3878/source/artifacts/integration/pp7-final-03-client/logs/manual-client-20261112-014458.log` records actual OpenGL multiplayer on source build `1e8b39c4bb0f4ce034195429`, with native POIs and roads enabled. Server-authorized travel visited the actual town (10544,90,5255), the cabin approach (-9018,90,-5541), then the town again. Native-ready counts recovered (100–180 in sampled observations), tile selection advanced on both long transfers, and stale async results were rejected. Native/cached model counts returned correctly: 32 unique native POI models in the town, one in the rural window, then 32 after return. Duplicate native IDs and duplicate custom mesh references remained zero in the recorded observations. No ownership exceptions occurred. This sampled test is not an exhaustive guarantee for every prefab, quality setting or floating-origin magnitude.
+
+The city visibly contains buildings again. `userdata/IWE/Diagnostics/pp7-scene-20261112T004649.png` and `pp7-city-handoff-reviewed.png` were inspected. Whole-building fallback is measurable: initially 31 native fallback groups remained while one custom building took over; later 20–24 fallback groups remained as more complete block footprints became ready. Native models are hidden individually when replacement coverage is complete. The known small magenta native object/decorative-material artifact remains visible in one scene; the separate global negative-coordinate tint was not investigated.
+
+The actual native settings button was invoked in the city via the isolated UI driver (`PP7_LIVE_REGENERATE nativeButton=true`). Progress reached `Completed 223/223 (retired 29)`; the 29 retired targets were no longer relevant, not rebuilt world content. The independent terrain-only test completed 98/98 after two native button presses. Proxy source blocks were not regenerated/reset. During the city-to-rural transfer, the sampled custom visible mesh memory metric fell from about 97 MB to about 22 MB, then rebuilt on return; this is a tracked mesh measurement, not a total VRAM/memory endurance benchmark.
+
+The all-in-one map UI driver was interrupted in the city when the server teleport closed its map window, so its later city map phases are not counted as passing. The independent terrain-only native map/waypoint/huge-center tests and previous waypoint rejoin evidence remain separate. The visible city evidence does not complete unrestricted Int64 waypoint support or the entire PP7 acceptance matrix. Vulkan, every graphics quality transition, actual demolished-building restart rendering and long-duration memory stability were not newly established by this run.
+
+
+### Initialization rejection and delivery cleanup
+
+`pp7-final-03-client/logs/manual-client-20261112-015217.log`: the deliberately installed isolated failure fixture ran **before** terrain initialization, threw `Intentional isolated terrain initialization failure`, and the actual client transport reported `HANDSHAKE_REJECTED` with the required-adapters-not-initialized reason. No `COHERENT_ARMED` or admitted player followed. An authenticated native server `lp` query returned `Total of 0 in the game`. This is a passing negative native integration test; the earlier late-fixture run is still a test-harness failure, not retroactively a pass.
+
+All autojoin, observation, UI-driver and failure-injection helper folders were archived outside the new roots' Mods directories after the test clients exited. They are not active in normal launches. Original user game processes were not closed. The native server saved and logged `SHUTDOWN_COMPLETE sessionClosed=True` in `manual-server-20261112-014435.log`. The final launcher `check pp7-final-03` passed for both installed roles after test-helper archival; this static check is separate from the observed multiplayer handshake. The prepared city pair remains `pp7-final-03` in the pinned candidate source tree. No full PP7 completion is claimed: the explicit acceptance gaps above remain.

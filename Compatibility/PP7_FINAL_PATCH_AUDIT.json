@@ -1,0 +1,112 @@
+{
+  "game": "3.4.0 b10",
+  "role": "client",
+  "assembly_sha256": "749676b925e515bf79734715ecc76e68cb9fe52092fe4e154e67612a2b7de8e2",
+  "purpose": "Scoped IWE prefab-imposter ownership and relative Int64 native map viewport. No authority, authentication or damage methods replaced.",
+  "methods": [
+    {
+      "type": "PrefabLODManager",
+      "name": "UpdatePrefabsAround",
+      "signature": "System.Void PrefabLODManager::UpdatePrefabsAround(System.Collections.Generic.Dictionary`2<System.Int32,PrefabInstance>,System.Collections.Generic.Dictionary`2<System.Int32,PrefabInstance>)",
+      "token": 100681098,
+      "il_sha256": "e601828ca34a0f4cdce84815f815413e9ee7e64c0e6de1d66c05685dcb6609ba",
+      "parameter_count": 2
+    },
+    {
+      "type": "PrefabLODManager",
+      "name": "FrameUpdate",
+      "signature": "System.Void PrefabLODManager::FrameUpdate()",
+      "token": 100681096,
+      "il_sha256": "78fabb08c2cf47a72a488e41ee47990649ed364b3e01de2c98b3a77c6086ad6f",
+      "parameter_count": 0
+    },
+    {
+      "type": "XUiC_MapArea",
+      "name": "PositionMapAt",
+      "signature": "System.Void XUiC_MapArea::PositionMapAt(UnityEngine.Vector3)",
+      "token": 100695442,
+      "il_sha256": "e874810d062803f718e1ebe269a41c042c59852350cf83cb2027d250a80a0bae",
+      "parameter_count": 1
+    },
+    {
+      "type": "XUiC_MapArea",
+      "name": "DragMap",
+      "signature": "System.Void XUiC_MapArea::DragMap(UnityEngine.Vector2)",
+      "token": 100695409,
+      "il_sha256": "346e8c879b8c01b3952aeb4e05319bc03a53ab9597affddfb5bbed873752d870",
+      "parameter_count": 1
+    },
+    {
+      "type": "XUiC_MapArea",
+      "name": "updateFullMap",
+      "signature": "System.Void XUiC_MapArea::updateFullMap()",
+      "token": 100695402,
+      "il_sha256": "600e359d12d69403d9071d952e0f214af86ff7d08dc1128478092e87aff09e44",
+      "parameter_count": 0
+    },
+    {
+      "type": "XUiC_MapArea",
+      "name": "SendMapPositionToServer",
+      "signature": "System.Void XUiC_MapArea::SendMapPositionToServer()",
+      "token": 100695405,
+      "il_sha256": "c1e6732612c1b6a4e08c56ee4b201f72bec557fc267a2b4b8d4b148569386819",
+      "parameter_count": 0
+    },
+    {
+      "type": "XUiC_MapArea",
+      "name": "worldPosToScreenPos",
+      "signature": "UnityEngine.Vector3 XUiC_MapArea::worldPosToScreenPos(UnityEngine.Vector3)",
+      "token": 100695417,
+      "il_sha256": "028322eed7df8e811023ca4a735d457bcca9899e977c86c94209de6029511a94",
+      "parameter_count": 1
+    },
+    {
+      "type": "XUiC_MapArea",
+      "name": "screenPosToWorldPos",
+      "signature": "UnityEngine.Vector3 XUiC_MapArea::screenPosToWorldPos(UnityEngine.Vector3,System.Boolean)",
+      "token": 100695419,
+      "il_sha256": "0febb2c82a0abdfe646bc52dc8f517db3fc03f074545c27fd20e44fb21a4d109",
+      "parameter_count": 2
+    },
+    {
+      "type": "XUiC_MapArea",
+      "name": "Update",
+      "signature": "System.Void XUiC_MapArea::Update(System.Single)",
+      "token": 100695398,
+      "il_sha256": "25e08113b806cea1934c793dfd05cf2b772da6cd2218be1e08852dbac2d7ed59",
+      "parameter_count": 1
+    },
+    {
+      "type": "XUiC_MapArea",
+      "name": "Cleanup",
+      "signature": "System.Void XUiC_MapArea::Cleanup()",
+      "token": 100695443,
+      "il_sha256": "54132601ac16883ab6f049c1e5e66ee5b1b79ead0c421c1c906d2b0957e3fb4e",
+      "parameter_count": 0
+    },
+    {
+      "type": "XUiC_MapArea",
+      "name": "teleportPlayerOnMap",
+      "signature": "System.Void XUiC_MapArea::teleportPlayerOnMap(UnityEngine.Vector3)",
+      "token": 100695420,
+      "il_sha256": "199a995741558f3508c12b7a12c832b5d9e7356eee26ec82d50292335fc7d002",
+      "parameter_count": 1
+    },
+    {
+      "type": "XUiC_MapArea",
+      "name": "OnWaypointCreated",
+      "signature": "System.Void XUiC_MapArea::OnWaypointCreated(System.String)",
+      "token": 100695429,
+      "il_sha256": "03edc5247fcb0256e09e803a4a71e3e52bfc2169ffa690bfa0974026895904e9",
+      "parameter_count": 1
+    },
+    {
+      "type": "XUiC_MapArea",
+      "name": "OnSetWaypoint",
+      "signature": "System.Void XUiC_MapArea::OnSetWaypoint()",
+      "token": 100695427,
+      "il_sha256": "f47a0aa2433d1605c4046eb5e793c3117fb8b270fff500d8961d148f51f4d894",
+      "parameter_count": 0
+    }
+  ]
+}

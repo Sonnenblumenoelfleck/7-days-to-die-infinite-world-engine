@@ -18,6 +18,7 @@ namespace InfiniteWorld.Protocol
    using(var sha=System.Security.Cryptography.SHA256.Create())
     Register(BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(world))).Replace("-", "").ToLowerInvariant(),version);
   }
+  public string ResolveRequired(string world){string version=Resolve(world,null);if(version==null)throw new InvalidOperationException("IWE terrain runtime did not finish initialization; refusing a world without its required adapters.");return version;}
   public string Resolve(string world,string fallback){lock(gate){string version;return values.TryGetValue(world,out version)?version:fallback;}}
  }
 }

@@ -78,6 +78,8 @@ namespace InfiniteWorld.Generation
  public static class LodStreamingPolicy
  {
   public static ProceduralTile[] Visible(ProceduralTile[] active,ProceduralTile[] pending,Func<ProceduralTile,bool> ready){var selected=new List<ProceduralTile>();foreach(var t in active)if(ready(t))selected.Add(t);foreach(var t in pending??new ProceduralTile[0])if(ready(t)&&!selected.Exists(a=>Overlaps(a,t)))selected.Add(t);return selected.ToArray();}
+  // Selected leaves are disjoint. Measure their clipped area, including coarse fallbacks.
+  public static ProceduralTile[] Uncovered(ProceduralTile[] desired,ProceduralTile[] visible){return desired.Where(t=>{decimal area=0;foreach(var v in visible){decimal x=Math.Max((decimal)t.OriginX,v.OriginX),z=Math.Max((decimal)t.OriginZ,v.OriginZ),right=Math.Min((decimal)t.OriginX+t.Size,(decimal)v.OriginX+v.Size),top=Math.Min((decimal)t.OriginZ+t.Size,(decimal)v.OriginZ+v.Size);if(right>x&&top>z)area+=(right-x)*(top-z);}return area<(decimal)t.Size*t.Size;}).ToArray();}
   // Include shared boundary vertices; an edit may affect both adjacent tiles.
   public static bool Touches(ProceduralTile t,ChunkCoordinate c){return (decimal)c.X*16<=t.OriginX+t.Size&&(decimal)c.X*16+16>=t.OriginX&&(decimal)c.Z*16<=t.OriginZ+t.Size&&(decimal)c.Z*16+16>=t.OriginZ;}
   public static bool Overlaps(ProceduralTile a,ProceduralTile b){return (decimal)a.OriginX<b.OriginX+b.Size&&(decimal)b.OriginX<a.OriginX+a.Size&&(decimal)a.OriginZ<b.OriginZ+b.Size&&(decimal)b.OriginZ<a.OriginZ+a.Size;}

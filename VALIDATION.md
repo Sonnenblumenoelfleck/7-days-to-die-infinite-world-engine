@@ -315,3 +315,8 @@ terrain color shift is explicitly deferred and is not an accepted PP6 fix.
 Run the existing M7 suite for whole-building shared-chunk ownership, negative/large global footprints, bounded manual rebuild retirement and Int64 logical map arithmetic. These CPU checks do not establish visible building fidelity. The native test driver `tools/Preview7FinalClientProbe.cs` is installed only into marked disposable roots: it checks actual radiation queries, native map/waypoint controls and repeated settings-button regeneration without writing world blocks. Keep failed/intermediate native logs. Test helpers are not release content.
 
 Current evidence and outstanding full Int64 waypoint transport, full-city coverage and visible transition requirements are recorded in `M8_PLAYABLE_PREVIEW_7.md`. The terrain-only `pp7-final-02` run passed 98/98 manual rebuild tiles but contains no buildings and must not count as a building-LOD test. A separate `IWE_WORLD_FEATURES=1` profile is required for that acceptance.
+
+
+## PP8
+
+The existing M7 regression now includes inverse native-imposter rotation mapping, parent fallback coverage area and origin-only geometry reuse. `Preview8ClientProbe` is an isolated helper for actual model-yaw samples, source-root comparisons, native quality controls and renderer metrics. Its optional fault injection patches only IWE's texture-copy helper in a marked test root; it is not packaged. Native tree-felling fixtures invoke server DamageBlock and are explicitly not normal player-permission tests. Native source, OpenGL scenes, performance observations and remaining acceptance gaps are separated in M8_PLAYABLE_PREVIEW_8.md.

@@ -32,3 +32,8 @@ iweLodSaved,UI,,true,false,IWE settings saved and applied.,IWE-Einstellungen ges
 iweLodSaveFailed,UI,,true,false,Could not save IWE settings. Previous settings remain active.,Speichern fehlgeschlagen. Bisherige Einstellungen bleiben aktiv.
 iweLodDebug,UI,,true,false,Developer overrides are active; saved settings may be overridden.,Entwickler-Overrides sind aktiv und können gespeicherte Werte übersteuern.
 iweLodRegenerate,UI,,true,false,Regenerate Loaded LOD,Geladenes LOD neu erstellen
+iweLodObjects,UI,,true,false,Static objects and trees,Statische Objekte und Bäume
+iweObjectOff,UI,,true,false,Off,Aus
+iweObjectPerformance,UI,,true,false,Performance,Leistung
+iweObjectBalanced,UI,,true,false,Balanced,Ausgewogen
+iweObjectQuality,UI,,true,false,Quality,Qualität

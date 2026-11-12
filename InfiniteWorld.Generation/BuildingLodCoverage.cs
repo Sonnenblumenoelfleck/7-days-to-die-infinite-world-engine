@@ -1,6 +1,11 @@
 using System;using System.Collections.Generic;using InfiniteWorld.Core;
 namespace InfiniteWorld.Generation
 {
+ public static class PrefabLodTransform
+ {
+  public static int NativeVisualRotation(int rotation){if(rotation<0||rotation>3)throw new ArgumentOutOfRangeException("rotation");return (4-rotation)&3;}
+  public static int YawDegrees(int rotation){NativeVisualRotation(rotation);return rotation*90;}
+ }
  public sealed class BuildingFootprint
  {
   public readonly string Id;public readonly ChunkCoordinate[] Chunks;

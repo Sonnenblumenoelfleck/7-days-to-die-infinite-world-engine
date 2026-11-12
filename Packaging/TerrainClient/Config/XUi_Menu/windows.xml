@@ -40,12 +40,16 @@
             <label pos="0,0" width="485" height="40" text_key="iweLodTiles" tooltip_key="iweLodTilesTip" font_size="28" pivot="topleft" />
             <combobox name="iweTiles" pos="495,0" width="320" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" tooltip_key="iweLodTilesTip" values="128,256" />
           </rect>
+          <rect width="1000" height="42">
+            <label pos="0,0" width="485" height="40" text_key="iweLodObjects" font_size="28" pivot="topleft" />
+            <combobox name="iweObjects" pos="495,0" width="320" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" values="Off,Performance,Balanced,Quality" localization_prefix="iweObject" />
+          </rect>
         </grid>
-        <button name="iweApply" controller="SimpleButton" pos="495,-465" width="320" height="45" style="hover,press" sprite="menu_empty" defaultcolor="40,40,40,255" hovercolor="80,80,80,255" type="sliced" gamepad_selectable="true">
+        <button name="iweApply" controller="SimpleButton" pos="495,-515" width="320" height="45" style="hover,press" sprite="menu_empty" defaultcolor="40,40,40,255" hovercolor="80,80,80,255" type="sliced" gamepad_selectable="true">
           <label name="label" text_key="iweLodApply" width="320" height="45" font_size="28" justify="center" />
         </button>
-        <button name="iweRegenerate" controller="SimpleButton" pos="8,-465" width="460" height="45" style="hover,press" sprite="menu_empty" defaultcolor="40,40,40,255" hovercolor="80,80,80,255" type="sliced" gamepad_selectable="true"><label text_key="iweLodRegenerate" width="460" height="45" font_size="28" justify="center" /></button>
-        <label pos="8,-530" width="1000" height="60" text="{iweStatus}" font_size="22" />
+        <button name="iweRegenerate" controller="SimpleButton" pos="8,-515" width="460" height="45" style="hover,press" sprite="menu_empty" defaultcolor="40,40,40,255" hovercolor="80,80,80,255" type="sliced" gamepad_selectable="true"><label text_key="iweLodRegenerate" width="460" height="45" font_size="28" justify="center" /></button>
+        <label pos="8,-580" width="1000" height="60" text="{iweStatus}" font_size="22" />
       </rect>
     </rect>
   </append>
@@ -89,12 +93,16 @@
             <label pos="0,0" width="485" height="40" text_key="iweLodTiles" tooltip_key="iweLodTilesTip" font_size="28" pivot="topleft" />
             <combobox name="iweTiles" pos="495,0" width="320" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" tooltip_key="iweLodTilesTip" values="128,256" />
           </rect>
+          <rect width="1000" height="42">
+            <label pos="0,0" width="485" height="40" text_key="iweLodObjects" font_size="28" pivot="topleft" />
+            <combobox name="iweObjects" pos="495,0" width="320" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" values="Off,Performance,Balanced,Quality" localization_prefix="iweObject" />
+          </rect>
         </grid>
-        <button name="iweApply" controller="SimpleButton" pos="495,-465" width="320" height="45" style="hover,press" sprite="menu_empty" defaultcolor="40,40,40,255" hovercolor="80,80,80,255" type="sliced" gamepad_selectable="true">
+        <button name="iweApply" controller="SimpleButton" pos="495,-515" width="320" height="45" style="hover,press" sprite="menu_empty" defaultcolor="40,40,40,255" hovercolor="80,80,80,255" type="sliced" gamepad_selectable="true">
           <label name="label" text_key="iweLodApply" width="320" height="45" font_size="28" justify="center" />
         </button>
-        <button name="iweRegenerate" controller="SimpleButton" pos="8,-465" width="460" height="45" style="hover,press" sprite="menu_empty" defaultcolor="40,40,40,255" hovercolor="80,80,80,255" type="sliced" gamepad_selectable="true"><label text_key="iweLodRegenerate" width="460" height="45" font_size="28" justify="center" /></button>
-        <label pos="8,-530" width="1000" height="60" text="{iweStatus}" font_size="22" />
+        <button name="iweRegenerate" controller="SimpleButton" pos="8,-515" width="460" height="45" style="hover,press" sprite="menu_empty" defaultcolor="40,40,40,255" hovercolor="80,80,80,255" type="sliced" gamepad_selectable="true"><label text_key="iweLodRegenerate" width="460" height="45" font_size="28" justify="center" /></button>
+        <label pos="8,-580" width="1000" height="60" text="{iweStatus}" font_size="22" />
       </rect>
     </rect>
   </append>

@@ -207,3 +207,8 @@ cache budgets, validation evidence and remaining limitations.
 `GlobalMapViewport` separates an Int64-capable logical map center from small native UI offsets. `InfiniteMapAdapter` retains the native exploration database, marker metadata and map controls while replacing finite pan/recenter projection. Raster work and the additional tile-color cache are bounded; map panning never generates gameplay chunks. Native waypoint/teleport serialization remains Int32 and unsafe huge destinations are rejected. See `M8_PLAYABLE_PREVIEW_7.md` for exact validation limits.
 
 A coherent client publishes its generator identity only after required runtime patches and event handlers have initialized. The handshake rejects a missing ready identity; reviewed original game method hashes remain mandatory.
+
+
+## PP8 static object and coverage pipeline
+
+See `M8_PLAYABLE_PREVIEW_8.md`. Tile meshes retain the source chunks actually excluded from their uploaded geometry; transitional terrain proxies are retired only when no visible height mesh needs them. Origin-only rebasing reuses tile-local geometry. Whole-building native fallback yaw converts IWE's pre-rotated prefab convention explicitly. Static model roots come from the authoritative snapshot/revision path, with deterministic native vegetation included in unseen snapshots. The client reads shared installed model LODs without instantiation and submits bounded instanced batches. No dynamic entity capture or distant gameplay activation is introduced. World-generation fingerprints and native saved data remain unchanged.

@@ -22,7 +22,7 @@ Patches für das Menü und keine zusätzlichen Vanilla-GamePrefs-Enumwerte erfun
 | Performance / Balanced / Quality / Ultra / Benutzerdefiniert | Reale Geometrie-, Material- und Streamingparameter |
 | 1 / 2 / 4 / 8 / 16 km | Bewegliches Planungsfenster; 16 km experimentell |
 | Geometrie niedrig/mittel/hoch | Basisraster 33/65/129, unterschiedliche Fehlergrenzen |
-| Material niedrig/mittel/hoch | Biomfarben / tatsächliche Oberflächen / zusätzliche Detailtextur |
+| Material niedrig/mittel/hoch | Native Texturidentität mit unterschiedlichem Mipmap-Bias |
 | Parallele CPU-Meshjobs | 1–4 begrenzte Meshjobs |
 | Mesh-Uploads pro Frame | 1–4; zusätzlich ein Zeitansatz entsprechend Geometriequalität |
 | CPU-Cache | 32–512 Tiles |
@@ -33,9 +33,7 @@ Bei individuellen Änderungen wird „Benutzerdefiniert“ gewählt. Der Button
 Speichern werden im Menü angezeigt; die bisherige Konfiguration bleibt aktiv.
 Der normale Vanilla-Anwenden-Button ist davon unabhängig.
 
-Vegetations-LOD und ein Übergangsqualitätsregler werden nicht angeboten, weil
-hierfür noch keine vollständig implementierte Darstellung existiert. Bestehende
-Skirts und Planwechsel werden verwendet; es wird kein Geomorphing vorgetäuscht.
+PP8 ergänzt „Statische Objekte und Bäume“ mit Aus/Leistung/Ausgewogen/Qualität. Der Regler steuert echte Snapshot-, Distanz-, Geometrie- und Instanzbudgets. Die Zusatzdaten bleiben begrenzt und haben geringere Priorität als Terrain. Ein Geomorphing-Regler wird weiterhin nicht angeboten. Details und Abnahmegrenzen: M8_PLAYABLE_PREVIEW_8.md.
 
 ## Speicherung und Priorität
 

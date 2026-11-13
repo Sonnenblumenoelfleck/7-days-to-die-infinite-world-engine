@@ -8,7 +8,7 @@ class Socket:
  def sendall(self,data):self.output.write(data)
 class TestDashboard(unittest.TestCase):
  def setUp(self):
-  self.tmp=tempfile.TemporaryDirectory();self.root=private_dir(pathlib.Path(self.tmp.name)/'bridge');self.state=private_dir(pathlib.Path(self.tmp.name)/'state');self.key=secrets.token_bytes(32);atomic_write(self.root/'shared.key',self.key.hex().encode());self.cfg=DEFAULTS|{'BridgeDirectory':str(self.root),'StateDirectory':str(self.state)};self.audit=Audit(self.state);self.bridge=Bridge(self.cfg,self.audit);self.s=demo_snapshot();self.s.pop('simulation');self.write();self.auth=Auth(self.state)
+  self.tmp=tempfile.TemporaryDirectory();self.root=private_dir(pathlib.Path(self.tmp.name)/'bridge');self.state=private_dir(pathlib.Path(self.tmp.name)/'state');self.key=secrets.token_bytes(32);atomic_write(self.root/'shared.key',self.key.hex().encode());self.cfg=DEFAULTS|{'Port':8080,'BridgeDirectory':str(self.root),'StateDirectory':str(self.state)};self.audit=Audit(self.state);self.bridge=Bridge(self.cfg,self.audit);self.s=demo_snapshot();self.s.pop('simulation');self.write();self.auth=Auth(self.state)
  def tearDown(self):self.bridge.close();self.tmp.cleanup()
  def write(self):atomic_write(self.root/'snapshot.json',sign(self.s,self.key));self.bridge.refresh()
  def request(self,path,body=None,token=None,csrf=None,origin=True,host='127.0.0.1:8080'):
@@ -21,7 +21,7 @@ class TestDashboard(unittest.TestCase):
    if origin:headers.append('Origin: http://127.0.0.1:8080')
   sock=Socket((('GET' if body is None else 'POST')+' '+path+' HTTP/1.0\r\n'+'\r\n'.join(headers)+'\r\n\r\n').encode()+raw)
   class FakeServer:pass
-  server=FakeServer();server.app={'cfg':self.cfg,'auth':self.auth,'audit':self.audit,'bridge':self.bridge};Handler(sock,('127.0.0.1',1),server);head,data=sock.output.getvalue().split(b'\r\n\r\n',1);return int(head.split()[1]),head,data
+  server=FakeServer();server.app={'cfg':self.cfg,'auth':self.auth,'audit':self.audit,'bridge':self.bridge};server.app.update(getattr(self,'extra_app',{}));Handler(sock,('127.0.0.1',1),server);head,data=sock.output.getvalue().split(b'\r\n\r\n',1);return int(head.split()[1]),head,data
  def test_discovery_reverifies_and_explicit_path_is_authoritative(self):
   from unittest.mock import patch
   auto=Bridge(self.cfg|{'BridgeDirectory':'','AutoDiscover':True},self.audit)
@@ -56,6 +56,19 @@ class TestDashboard(unittest.TestCase):
   with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
    rows=list(pool.map(lambda _: (self.bridge.refresh(),self.bridge.status(),self.bridge.players()),range(100)))
   self.assertEqual(len(rows),100);self.assertLessEqual(len(self.bridge.logs),1000)
+ def test_world_operations_require_session_and_csrf(self):
+  from worlds import Worlds
+  self.auth.set_password('correct horse battery staple')
+  service=Worlds({'WorldStateDirectory':str(self.state/'worlds')},self.bridge,self.audit);self.extra_app={'worlds':service}
+  try:
+   self.assertEqual(self.request('/api/worlds')[0],401)
+   self.assertEqual(self.request('/api/worlds/create',{'name':'NewWorld','seed':'1'})[0],401)
+   token,csrf=self.auth.login('correct horse battery staple')
+   self.assertEqual(self.request('/api/worlds/schema',token=token)[0],200)
+   self.assertEqual(self.request('/api/world-preview',{'seed':'1'},token=token)[0],403)
+   self.assertEqual(self.request('/api/worlds/create',{'name':'../save','seed':'1'},token=token,csrf=csrf)[0],400)
+   self.assertEqual(self.request('/api/worlds/select',{'id':'not-found'},token=token,csrf=csrf)[0],404)
+  finally:service.close()
  def test_auth_http_csrf_and_host(self):
   self.auth.set_password('correct horse battery staple')
   self.assertEqual(self.request('/api/status')[0],401)

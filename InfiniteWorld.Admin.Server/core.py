@@ -6,7 +6,7 @@ MAX_FILE=2*1024*1024
 ID=re.compile(r'^[0-9a-f]{32}$')
 PLATFORM=re.compile(r'^[A-Za-z][A-Za-z0-9]{0,15}_[A-Za-z0-9:.-]{1,96}$')
 METRIC=re.compile(r'\b(captureMs|nativeScanMs|reconcileMs|logicalPrepareMs|logicalReleaseMs|logicalTerrainMs|generationQueueMs|generationPersistMs|nativeTerrainMs|nativeSaveRequestMs|nativeChunksProduced|terrainHeightReads|terrainBiomeReads|terrainDensityWrites|terrainErrors|terrainCacheHits|terrainCacheMisses|terrainActiveJobs|terrainGeneratedChunks|terrainTouchedRegions|lodTileRequests|lodCacheTiles|lodCacheHits|lodCacheMisses|lodCacheEvictions|lodLastBuildMs|playableNativeReady|playableRequired|playableGrantedChunks|playableActive|playableRequests|playableDenied|playableBoundaryOverrides|playableRadiationOverrides|region4ReadyChunks|regionRequiredChunks|m6Desired|m6Ready|m6Pending|m6Requests|m6BoundaryQueries|m6WaitingQueries|m6RadiationQueries)=([0-9]+(?:\.[0-9]+)?)')
-DEFAULTS={'Enabled':True,'BindAddress':'127.0.0.1','Port':8080,'PlayerUpdateIntervalMs':500,'WorldUpdateIntervalMs':2000,'MetricsHistorySeconds':600,'BridgeDirectory':'','AutoDiscover':True,'StateDirectory':'artifacts/dashboard/state','DemoMode':False}
+DEFAULTS={'Enabled':True,'BindAddress':'127.0.0.1','Port':8081,'PlayerUpdateIntervalMs':500,'WorldUpdateIntervalMs':2000,'MetricsHistorySeconds':600,'BridgeDirectory':'','AutoDiscover':True,'StateDirectory':'artifacts/dashboard/state','DemoMode':False}
 class Problem(Exception):
  def __init__(self,status,message):self.status=status;self.message=message;super().__init__(message)
 def now_ms():return int(time.time()*1000)

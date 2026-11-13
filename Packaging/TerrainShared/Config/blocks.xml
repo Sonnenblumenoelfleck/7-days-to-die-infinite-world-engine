@@ -1,12 +1,196 @@
 <configs>
   <append xpath="/blocks">
-    <block name="IWE_treeMountainPine12m"><property name="Extends" value="treeMountainPine12m"/><property name="Shape" value="ModelEntity"/><property name="IsDistantDecoration" value="false"/><property name="CreativeMode" value="None"/></block>
-    <block name="IWE_treeMountainPine19m"><property name="Extends" value="treeMountainPine19m"/><property name="Shape" value="ModelEntity"/><property name="IsDistantDecoration" value="false"/><property name="CreativeMode" value="None"/></block>
-    <block name="IWE_treeCactus01"><property name="Extends" value="treeCactus01"/><property name="Shape" value="ModelEntity"/><property name="IsDistantDecoration" value="false"/><property name="CreativeMode" value="None"/></block>
-    <block name="IWE_treeCactus02"><property name="Extends" value="treeCactus02"/><property name="Shape" value="ModelEntity"/><property name="IsDistantDecoration" value="false"/><property name="CreativeMode" value="None"/></block>
-    <block name="IWE_treeWinterPine13m"><property name="Extends" value="treeWinterPine13m"/><property name="Shape" value="ModelEntity"/><property name="IsDistantDecoration" value="false"/><property name="CreativeMode" value="None"/></block>
-    <block name="IWE_treeWinterPine19m"><property name="Extends" value="treeWinterPine19m"/><property name="Shape" value="ModelEntity"/><property name="IsDistantDecoration" value="false"/><property name="CreativeMode" value="None"/></block>
-    <block name="IWE_treeBurntMaple01"><property name="Extends" value="treeBurntMaple01"/><property name="Shape" value="ModelEntity"/><property name="IsDistantDecoration" value="false"/><property name="CreativeMode" value="None"/></block>
-    <block name="IWE_treeBurntMaple02"><property name="Extends" value="treeBurntMaple02"/><property name="Shape" value="ModelEntity"/><property name="IsDistantDecoration" value="false"/><property name="CreativeMode" value="None"/></block>
+    <block name="IWE_treeMountainPine12m">
+      <property name="Extends" value="treeMountainPine12m" />
+      <property name="Shape" value="ModelEntity" />
+      <property name="IsDistantDecoration" value="false" />
+      <property name="CreativeMode" value="None" />
+    </block>
+    <block name="IWE_treeMountainPine19m">
+      <property name="Extends" value="treeMountainPine19m" />
+      <property name="Shape" value="ModelEntity" />
+      <property name="IsDistantDecoration" value="false" />
+      <property name="CreativeMode" value="None" />
+    </block>
+    <block name="IWE_treeCactus01">
+      <property name="Extends" value="treeCactus01" />
+      <property name="Shape" value="ModelEntity" />
+      <property name="IsDistantDecoration" value="false" />
+      <property name="CreativeMode" value="None" />
+    </block>
+    <block name="IWE_treeCactus02">
+      <property name="Extends" value="treeCactus02" />
+      <property name="Shape" value="ModelEntity" />
+      <property name="IsDistantDecoration" value="false" />
+      <property name="CreativeMode" value="None" />
+    </block>
+    <block name="IWE_treeWinterPine13m">
+      <property name="Extends" value="treeWinterPine13m" />
+      <property name="Shape" value="ModelEntity" />
+      <property name="IsDistantDecoration" value="false" />
+      <property name="CreativeMode" value="None" />
+    </block>
+    <block name="IWE_treeWinterPine19m">
+      <property name="Extends" value="treeWinterPine19m" />
+      <property name="Shape" value="ModelEntity" />
+      <property name="IsDistantDecoration" value="false" />
+      <property name="CreativeMode" value="None" />
+    </block>
+    <block name="IWE_treeBurntMaple01">
+      <property name="Extends" value="treeBurntMaple01" />
+      <property name="Shape" value="ModelEntity" />
+      <property name="IsDistantDecoration" value="false" />
+      <property name="CreativeMode" value="None" />
+    </block>
+    <block name="IWE_treeBurntMaple02">
+      <property name="Extends" value="treeBurntMaple02" />
+      <property name="Shape" value="ModelEntity" />
+      <property name="IsDistantDecoration" value="false" />
+      <property name="CreativeMode" value="None" />
+    </block>
+    <block name="IWE_treeBurntMaple03">
+      <property name="Extends" value="treeBurntMaple03" />
+      <property name="Shape" value="ModelEntity" />
+      <property name="IsDistantDecoration" value="false" />
+      <property name="CreativeMode" value="None" />
+    </block>
+    <block name="IWE_treeBurntMaple04">
+      <property name="Extends" value="treeBurntMaple04" />
+      <property name="Shape" value="ModelEntity" />
+      <property name="IsDistantDecoration" value="false" />
+      <property name="CreativeMode" value="None" />
+    </block>
+    <block name="IWE_treeCactus03">
+      <property name="Extends" value="treeCactus03" />
+      <property name="Shape" value="ModelEntity" />
+      <property name="IsDistantDecoration" value="false" />
+      <property name="CreativeMode" value="None" />
+    </block>
+    <block name="IWE_treeCactus04">
+      <property name="Extends" value="treeCactus04" />
+      <property name="Shape" value="ModelEntity" />
+      <property name="IsDistantDecoration" value="false" />
+      <property name="CreativeMode" value="None" />
+    </block>
+    <block name="IWE_treeCactus05">
+      <property name="Extends" value="treeCactus05" />
+      <property name="Shape" value="ModelEntity" />
+      <property name="IsDistantDecoration" value="false" />
+      <property name="CreativeMode" value="None" />
+    </block>
+    <block name="IWE_treeCactus06">
+      <property name="Extends" value="treeCactus06" />
+      <property name="Shape" value="ModelEntity" />
+      <property name="IsDistantDecoration" value="false" />
+      <property name="CreativeMode" value="None" />
+    </block>
+    <block name="IWE_treeDeadTree01">
+      <property name="Extends" value="treeDeadTree01" />
+      <property name="Shape" value="ModelEntity" />
+      <property name="IsDistantDecoration" value="false" />
+      <property name="CreativeMode" value="None" />
+    </block>
+    <block name="IWE_treeDeadTree02">
+      <property name="Extends" value="treeDeadTree02" />
+      <property name="Shape" value="ModelEntity" />
+      <property name="IsDistantDecoration" value="false" />
+      <property name="CreativeMode" value="None" />
+    </block>
+    <block name="IWE_treeFirLrg01">
+      <property name="Extends" value="treeFirLrg01" />
+      <property name="Shape" value="ModelEntity" />
+      <property name="IsDistantDecoration" value="false" />
+      <property name="CreativeMode" value="None" />
+    </block>
+    <block name="IWE_treeMountainPine27m">
+      <property name="Extends" value="treeMountainPine27m" />
+      <property name="Shape" value="ModelEntity" />
+      <property name="IsDistantDecoration" value="false" />
+      <property name="CreativeMode" value="None" />
+    </block>
+    <block name="IWE_treeMountainPine31m">
+      <property name="Extends" value="treeMountainPine31m" />
+      <property name="Shape" value="ModelEntity" />
+      <property name="IsDistantDecoration" value="false" />
+      <property name="CreativeMode" value="None" />
+    </block>
+    <block name="IWE_treeMountainPine41m">
+      <property name="Extends" value="treeMountainPine41m" />
+      <property name="Shape" value="ModelEntity" />
+      <property name="IsDistantDecoration" value="false" />
+      <property name="CreativeMode" value="None" />
+    </block>
+    <block name="IWE_treeMountainPine48m">
+      <property name="Extends" value="treeMountainPine48m" />
+      <property name="Shape" value="ModelEntity" />
+      <property name="IsDistantDecoration" value="false" />
+      <property name="CreativeMode" value="None" />
+    </block>
+    <block name="IWE_treeMountainPineDry21m">
+      <property name="Extends" value="treeMountainPineDry21m" />
+      <property name="Shape" value="ModelEntity" />
+      <property name="IsDistantDecoration" value="false" />
+      <property name="CreativeMode" value="None" />
+    </block>
+    <block name="IWE_treeOakLrg01">
+      <property name="Extends" value="treeOakLrg01" />
+      <property name="Shape" value="ModelEntity" />
+      <property name="IsDistantDecoration" value="false" />
+      <property name="CreativeMode" value="None" />
+    </block>
+    <block name="IWE_treeOakMed01">
+      <property name="Extends" value="treeOakMed01" />
+      <property name="Shape" value="ModelEntity" />
+      <property name="IsDistantDecoration" value="false" />
+      <property name="CreativeMode" value="None" />
+    </block>
+    <block name="IWE_treeOakMed02">
+      <property name="Extends" value="treeOakMed02" />
+      <property name="Shape" value="ModelEntity" />
+      <property name="IsDistantDecoration" value="false" />
+      <property name="CreativeMode" value="None" />
+    </block>
+    <block name="IWE_treeOakSml01">
+      <property name="Extends" value="treeOakSml01" />
+      <property name="Shape" value="ModelEntity" />
+      <property name="IsDistantDecoration" value="false" />
+      <property name="CreativeMode" value="None" />
+    </block>
+    <block name="IWE_treePineBurntFullMed">
+      <property name="Extends" value="treePineBurntFullMed" />
+      <property name="Shape" value="ModelEntity" />
+      <property name="IsDistantDecoration" value="false" />
+      <property name="CreativeMode" value="None" />
+    </block>
+    <block name="IWE_treePineBurntLrg">
+      <property name="Extends" value="treePineBurntLrg" />
+      <property name="Shape" value="ModelEntity" />
+      <property name="IsDistantDecoration" value="false" />
+      <property name="CreativeMode" value="None" />
+    </block>
+    <block name="IWE_treePineBurntMed">
+      <property name="Extends" value="treePineBurntMed" />
+      <property name="Shape" value="ModelEntity" />
+      <property name="IsDistantDecoration" value="false" />
+      <property name="CreativeMode" value="None" />
+    </block>
+    <block name="IWE_treeWinterEverGreen">
+      <property name="Extends" value="treeWinterEverGreen" />
+      <property name="Shape" value="ModelEntity" />
+      <property name="IsDistantDecoration" value="false" />
+      <property name="CreativeMode" value="None" />
+    </block>
+    <block name="IWE_treeWinterEverGreenLarge">
+      <property name="Extends" value="treeWinterEverGreenLarge" />
+      <property name="Shape" value="ModelEntity" />
+      <property name="IsDistantDecoration" value="false" />
+      <property name="CreativeMode" value="None" />
+    </block>
+    <block name="IWE_treeWinterPine28m">
+      <property name="Extends" value="treeWinterPine28m" />
+      <property name="Shape" value="ModelEntity" />
+      <property name="IsDistantDecoration" value="false" />
+      <property name="CreativeMode" value="None" />
+    </block>
   </append>
 </configs>

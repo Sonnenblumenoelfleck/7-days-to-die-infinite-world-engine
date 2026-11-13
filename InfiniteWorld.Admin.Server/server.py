@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Local, authenticated HTTP facade. Never calls Unity or a shell."""
+"""Local authenticated facade; world jobs use fixed, reviewed IWE tool entrypoints."""
 import argparse,getpass,json,pathlib,http.server,http.cookies,socketserver,threading,urllib.parse
 from core import *
+from worlds import Worlds
 WEB=pathlib.Path(__file__).parent/'web'
 class Server(socketserver.ThreadingMixIn,http.server.HTTPServer):
  daemon_threads=True
@@ -38,9 +39,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
     try:body=json.loads(self.rfile.read(length))
     except (ValueError,UnicodeError):raise Problem(400,'Ungültiges JSON.')
     if type(body) is not dict:raise Problem(400,'JSON-Objekt erforderlich.')
-   if not write and path in ('/','/app.js','/style.css'):
-    file={'/':'index.html','/app.js':'app.js','/style.css':'style.css'}[path]
-    return self.reply(200,(WEB/file).read_bytes(),{'index.html':'text/html; charset=utf-8','app.js':'text/javascript; charset=utf-8','style.css':'text/css; charset=utf-8'}[file])
+   if not write and path in ('/','/app.js','/worlds.js','/style.css'):
+    file={'/':'index.html','/app.js':'app.js','/style.css':'style.css','/worlds.js':'worlds.js'}[path]
+    return self.reply(200,(WEB/file).read_bytes(),{'index.html':'text/html; charset=utf-8','app.js':'text/javascript; charset=utf-8','style.css':'text/css; charset=utf-8','worlds.js':'text/javascript; charset=utf-8'}[file])
    if write and path=='/api/login':
     try:token,csrf=app['auth'].login(body.get('password'));app['audit'].add('login','accepted')
     except Problem:app['audit'].add('login','rejected');raise
@@ -51,6 +52,19 @@ class Handler(http.server.BaseHTTPRequestHandler):
    token=cookies['iwe_session'].value if 'iwe_session' in cookies else ''
    session=app['auth'].require(token,self.headers.get('X-CSRF-Token'),write)
    bridge=app['bridge']
+   if path.startswith('/api/worlds') or path.startswith('/api/world-preview') or path.startswith('/api/world-jobs'):
+    worlds=app.get('worlds')
+    if worlds is None:raise Problem(503,'World management is unavailable.')
+    if not write and path=='/api/worlds/schema':return self.reply(200,worlds.schema())
+    if not write and path=='/api/worlds':
+     value=worlds.list();safe=dict(value);safe['worlds']=[{k:v for k,v in w.items() if k not in ('root','clientRoot')} for w in value['worlds']];safe['selected']=None if not value['selected'] else {k:v for k,v in value['selected'].items() if k not in ('root','clientRoot')};return self.reply(200,safe)
+    if not write and path.startswith('/api/world-jobs/'):return self.reply(200,worlds.result(path.rsplit('/',1)[1]))
+    if write and path=='/api/world-preview':return self.reply(202,worlds.preview(body))
+    if write and path=='/api/worlds/create':return self.reply(202,worlds.create(body))
+    if write and path=='/api/worlds/select':return self.reply(200,{k:v for k,v in worlds.select(body.get('id')).items() if k not in ('root','clientRoot')})
+    if write and path=='/api/worlds/start':return self.reply(202,worlds.start())
+    if write and path=='/api/world-jobs/cancel':return self.reply(200,worlds.cancel(body.get('id','')))
+    raise Problem(404,'Unknown world operation.')
    if write:
     if path=='/api/logout':app['auth'].logout(token);return self.reply(200,{},cookie='iwe_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0')
     if path=='/api/actions':
@@ -59,7 +73,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
       app['audit'].add('action','rejected');raise
      return self.reply(202,result)
    else:
-    if path=='/api/session':return self.reply(200,{'csrf':session['csrf'],'settings':{k:v for k,v in cfg.items() if k not in ('BridgeDirectory','StateDirectory')}})
+    if path=='/api/session':return self.reply(200,{'csrf':session['csrf'],'settings':{k:v for k,v in cfg.items() if k not in ('BridgeDirectory','StateDirectory','WorldStateDirectory','WorldSearchRoots')}})
     if path=='/api/status':return self.reply(200,bridge.status())
     if path=='/api/players':return self.reply(200,bridge.players())
     if path=='/api/world':return self.reply(200,bridge.world())
@@ -84,10 +98,10 @@ def main():
  if not auth.credentials:raise SystemExit('Zuerst tools/start-dashboard.sh --set-password ausführen.')
  audit=Audit(state);bridge=Bridge(cfg,audit);bridge.refresh();bridge.start()
  try:
-  server=Server((cfg['BindAddress'],cfg['Port']),Handler);server.app={'cfg':cfg,'auth':auth,'audit':audit,'bridge':bridge}
+  worlds=Worlds(cfg,bridge,audit);server=Server((cfg['BindAddress'],cfg['Port']),Handler);server.app={'cfg':cfg,'auth':auth,'audit':audit,'bridge':bridge,'worlds':worlds}
   print('IWE Dashboard: http://127.0.0.1:'+str(cfg['Port'])+(' — DEMO, keine Serveraktionen' if cfg['DemoMode'] else ''),flush=True)
   try:server.serve_forever(poll_interval=.5)
   except KeyboardInterrupt:pass
-  finally:server.server_close()
+  finally:server.server_close();worlds.close()
  finally:bridge.close()
 if __name__=='__main__':main()

@@ -17,7 +17,7 @@ for role in ('server','client'):
 env=os.environ.copy()
 if not env.get('SERVER_DIR') or not env.get('CLIENT_DIR'):sys.exit('Set verified SERVER_DIR and CLIENT_DIR in config/local.env')
 env.update(IWE_BUILD_ROLE='server',IWE_RELEASE_BUILD='1')
-for script in ('build-mods.sh','build-terrain-experiment.sh','build-world-bootstrap.sh'):
+for script in ('build-mods.sh','build-terrain-experiment.sh','build-world-bootstrap.sh','build-world-manager.sh'):
  subprocess.run(['bash','tools/'+script],cwd=source,env=env,check=True)
 built=json.loads((source/'artifacts/mods/server/InfiniteWorldEngine/IWE.Package.json').read_text())
 if built['modBuild']!=latest['source_build']:sys.exit('Release snapshot source changed; build a new client release first')

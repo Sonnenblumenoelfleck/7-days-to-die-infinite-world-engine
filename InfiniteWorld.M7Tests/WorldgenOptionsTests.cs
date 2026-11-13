@@ -1,0 +1,20 @@
+using System;using System.Linq;using InfiniteWorld.Generation;
+static class WorldgenOptionsTests
+{
+ static void Check(bool value,string message){if(!value)throw new Exception(message);}
+ public static int Run(){int n=0;var defaults=new WorldgenOptions();Check(new WorldgenOptions(defaults.Canonical).Canonical==defaults.Canonical,"Options canonical roundtrip");n++;
+  foreach(var spec in WorldgenOptions.Schema){var changed=new WorldgenOptions(spec.Key+":"+(spec.Default==spec.Max?spec.Min:spec.Max));var a=new CoherentProfile(414141,options:defaults);var b=new CoherentProfile(414141,options:changed);Check(a.Fingerprint!=b.Fingerprint,"Every worldgen parameter participates in identity: "+spec.Key);n++;}
+  var profile=new CoherentProfile(414141,options:defaults);Check(CoherentProfile.Parse(profile.Canonical).Fingerprint==profile.Fingerprint,"Persisted full options survive reload");n++;
+  var terrain=new CoherentTerrainProvider(profile);var generator=new AdvancedWorldGenerator(terrain,true,65,defaults.Regional());var planner=new IweDecorationPlanner(generator);
+  var full=planner.Plan(-256,-256,128,128,DecorationLayer.Ground);var split=planner.Plan(-256,-256,64,128,DecorationLayer.Ground).Concat(planner.Plan(-192,-256,64,128,DecorationLayer.Ground)).ToArray();Check(full.Select(v=>v.Id).OrderBy(v=>v).SequenceEqual(split.Select(v=>v.Id).OrderBy(v=>v)),"Vegetation independent of query/chunk boundaries");n++;
+  foreach(var p in full){Check(VanillaVegetationCatalog.Entries.Any(v=>v.Biome==p.Biome&&v.BlockName==p.BlockName),"Decoration must belong to actual native biome catalog");n++;}
+  var zero=new AdvancedWorldGenerator(new CoherentTerrainProvider(new CoherentProfile(414141,options:new WorldgenOptions("vegetationDensity:0"))));Check(new IweDecorationPlanner(zero).Plan(-256,-256,128,128,DecorationLayer.Ground).Length==0,"Zero vegetation density must disable generation");n++;
+  var rocks=new AdvancedWorldGenerator(new CoherentTerrainProvider(new CoherentProfile(414141,options:new WorldgenOptions("groundDensity:0,decorationDensity:200"))));var rockRows=new IweDecorationPlanner(rocks).Plan(-256,-256,128,128,DecorationLayer.Ground);Check(rockRows.Length>0&&rockRows.All(r=>VanillaVegetationCatalog.Entries.Any(v=>v.BlockName==r.BlockName&&v.Category=="Rock")),"Rock decoration remains independently configurable when grass/flowers are disabled");n++;
+  var changedTerrain=new CoherentTerrainProvider(new CoherentProfile(414141,options:new WorldgenOptions("mountainHeight:175,heightVariation:150")));Check(Enumerable.Range(0,32).Any(i=>terrain.Sample(i*128,-300).Height!=changedTerrain.Sample(i*128,-300).Height),"Terrain controls must alter actual samples");n++;
+  foreach(AdvancedBiome biome in Enum.GetValues(typeof(AdvancedBiome))){Check(VanillaVegetationCatalog.Entries.Any(v=>v.Biome==biome&&v.Category=="Tree"),"Every supported biome has actual tree metadata");n++;}
+  var noHillsA=new CoherentTerrainProvider(new CoherentProfile(414141,options:new WorldgenOptions("roughness:0,heightVariation:150,hillFrequency:25")));var noHillsB=new CoherentTerrainProvider(new CoherentProfile(414141,options:new WorldgenOptions("roughness:0,heightVariation:150,hillFrequency:200")));for(int i=0;i<32;i++){Check(Math.Abs(noHillsA.Sample(i*128,-300).Height-noHillsB.Sample(i*128,-300).Height)<.0001,"Disabled hill relief must stay disabled when height variation changes");n++;}
+  var shared=new IweDecorationPlanner(zero);System.Threading.Tasks.Parallel.For(0,64,i=>{var rows=shared.Plan(i%8*16,i/8*16,16,16,DecorationLayer.Ground);var c=shared.LastCounts;Check(c.Placed==rows.Length&&c.Candidates==c.Placed+c.Slope+c.Reserved+c.Density+c.Spacing,"Shared native worker planner counters must remain thread scoped");});n++;
+  Check(VanillaPrefabCatalog.Entries.Where(p=>p.Name.IndexOf("bridge",StringComparison.OrdinalIgnoreCase)>=0||p.Name.StartsWith("lot_")).All(p=>!VanillaPrefabCatalog.SupportsStandalonePlacement(p)),"Bridge modules and empty lot templates must not become standalone wilderness POIs");n++;
+  return n;
+ }
+}

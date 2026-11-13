@@ -8,8 +8,12 @@ j.JSGlobalContextCreate.argtypes=[ctypes.c_void_p];j.JSGlobalContextCreate.resty
 j.JSStringCreateWithUTF8CString.argtypes=[ctypes.c_char_p];j.JSStringCreateWithUTF8CString.restype=ctypes.c_void_p
 j.JSCheckScriptSyntax.argtypes=[ctypes.c_void_p,ctypes.c_void_p,ctypes.c_void_p,ctypes.c_int,ctypes.POINTER(ctypes.c_void_p)];j.JSCheckScriptSyntax.restype=ctypes.c_bool
 j.JSStringRelease.argtypes=[ctypes.c_void_p];j.JSGlobalContextRelease.argtypes=[ctypes.c_void_p]
-ctx=j.JSGlobalContextCreate(None);src=j.JSStringCreateWithUTF8CString(pathlib.Path('InfiniteWorld.Admin.Server/web/app.js').read_bytes());error=ctypes.c_void_p()
+ctx=j.JSGlobalContextCreate(None)
 try:
- if not j.JSCheckScriptSyntax(ctx,src,None,1,ctypes.byref(error)):raise SystemExit('Dashboard JavaScript syntax invalid.')
- print('Dashboard JavaScript syntax valid (JavaScriptCore; no browser rendering tested).')
-finally:j.JSStringRelease(src);j.JSGlobalContextRelease(ctx)
+ for path in sorted(pathlib.Path('InfiniteWorld.Admin.Server/web').glob('*.js')):
+  src=j.JSStringCreateWithUTF8CString(path.read_bytes());error=ctypes.c_void_p()
+  try:
+   if not j.JSCheckScriptSyntax(ctx,src,None,1,ctypes.byref(error)):raise SystemExit('Dashboard JavaScript syntax invalid: '+str(path))
+   print('Dashboard JavaScript syntax valid: '+str(path)+' (no browser rendering tested).')
+  finally:j.JSStringRelease(src)
+finally:j.JSGlobalContextRelease(ctx)

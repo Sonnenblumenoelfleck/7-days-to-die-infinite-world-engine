@@ -1,0 +1,1265 @@
+{
+  "source_sha256": {
+    "biomes.xml": "9560170a6933483662c2131ee74cb518371308ed73519842fcdae59cbcd86403",
+    "blocks.xml": "1bb58d862b9ded1ffe36141176acf37194b416476c267c2c4d819faa54a0326e"
+  },
+  "entries": [
+    {
+      "biome": "pine_forest",
+      "block": "plantShrub",
+      "category": "Bush",
+      "probability": 0.04,
+      "rotation": 7
+    },
+    {
+      "biome": "pine_forest",
+      "block": "plantedChrysanthemum3Harvest",
+      "category": "Flower",
+      "probability": 0.03,
+      "rotation": 7
+    },
+    {
+      "biome": "pine_forest",
+      "block": "plantedCotton3Harvest",
+      "category": "Flower",
+      "probability": 0.03,
+      "rotation": 7
+    },
+    {
+      "biome": "pine_forest",
+      "block": "plantedGoldenrod3Harvest",
+      "category": "Flower",
+      "probability": 0.03,
+      "rotation": 7
+    },
+    {
+      "biome": "pine_forest",
+      "block": "plantedSnowberry3Harvest",
+      "category": "Flower",
+      "probability": 0.02,
+      "rotation": 7
+    },
+    {
+      "biome": "pine_forest",
+      "block": "resourceRock01",
+      "category": "Rock",
+      "probability": 0.001,
+      "rotation": 3
+    },
+    {
+      "biome": "pine_forest",
+      "block": "resourceRock02",
+      "category": "Rock",
+      "probability": 0.001,
+      "rotation": 3
+    },
+    {
+      "biome": "pine_forest",
+      "block": "rock01",
+      "category": "Rock",
+      "probability": 0.005,
+      "rotation": 0
+    },
+    {
+      "biome": "pine_forest",
+      "block": "rock02",
+      "category": "Rock",
+      "probability": 0.005,
+      "rotation": 0
+    },
+    {
+      "biome": "pine_forest",
+      "block": "treeAzalea",
+      "category": "Bush",
+      "probability": 0.05,
+      "rotation": 3
+    },
+    {
+      "biome": "pine_forest",
+      "block": "treeDeadPineLeaf",
+      "category": "Bush",
+      "probability": 0.08,
+      "rotation": 7
+    },
+    {
+      "biome": "pine_forest",
+      "block": "treeDeadTree01",
+      "category": "Tree",
+      "probability": 0.07,
+      "rotation": 7
+    },
+    {
+      "biome": "pine_forest",
+      "block": "treeFirLrg01",
+      "category": "Tree",
+      "probability": 0.007,
+      "rotation": 7
+    },
+    {
+      "biome": "pine_forest",
+      "block": "treeJuniper4m",
+      "category": "Bush",
+      "probability": 0.06,
+      "rotation": 7
+    },
+    {
+      "biome": "pine_forest",
+      "block": "treeMountainPine12m",
+      "category": "Tree",
+      "probability": 0.023,
+      "rotation": 7
+    },
+    {
+      "biome": "pine_forest",
+      "block": "treeMountainPine19m",
+      "category": "Tree",
+      "probability": 0.018,
+      "rotation": 7
+    },
+    {
+      "biome": "pine_forest",
+      "block": "treeMountainPine27m",
+      "category": "Tree",
+      "probability": 0.013,
+      "rotation": 7
+    },
+    {
+      "biome": "pine_forest",
+      "block": "treeMountainPine31m",
+      "category": "Tree",
+      "probability": 0.01,
+      "rotation": 7
+    },
+    {
+      "biome": "pine_forest",
+      "block": "treeMountainPine41m",
+      "category": "Tree",
+      "probability": 0.008,
+      "rotation": 7
+    },
+    {
+      "biome": "pine_forest",
+      "block": "treeMountainPine48m",
+      "category": "Tree",
+      "probability": 0.007,
+      "rotation": 7
+    },
+    {
+      "biome": "pine_forest",
+      "block": "treeMountainPineDry21m",
+      "category": "Tree",
+      "probability": 0.01,
+      "rotation": 7
+    },
+    {
+      "biome": "pine_forest",
+      "block": "treeOakLrg01",
+      "category": "Tree",
+      "probability": 0.004,
+      "rotation": 7
+    },
+    {
+      "biome": "pine_forest",
+      "block": "treeOakMed01",
+      "category": "Tree",
+      "probability": 0.01,
+      "rotation": 7
+    },
+    {
+      "biome": "pine_forest",
+      "block": "treeOakMed02",
+      "category": "Tree",
+      "probability": 0.01,
+      "rotation": 7
+    },
+    {
+      "biome": "pine_forest",
+      "block": "treeOakSml01",
+      "category": "Tree",
+      "probability": 0.017,
+      "rotation": 7
+    },
+    {
+      "biome": "pine_forest",
+      "block": "treeShortGrass",
+      "category": "Grass",
+      "probability": 0.95,
+      "rotation": 0
+    },
+    {
+      "biome": "pine_forest",
+      "block": "treeStump",
+      "category": "Bush",
+      "probability": 0.002,
+      "rotation": 7
+    },
+    {
+      "biome": "pine_forest",
+      "block": "treeTallGrassDiagonal",
+      "category": "Grass",
+      "probability": 0.99,
+      "rotation": 0
+    },
+    {
+      "biome": "burnt_forest",
+      "block": "emberPileDeco1",
+      "category": "Rock",
+      "probability": 0.001,
+      "rotation": 7
+    },
+    {
+      "biome": "burnt_forest",
+      "block": "emberPileDeco2",
+      "category": "Rock",
+      "probability": 0.001,
+      "rotation": 7
+    },
+    {
+      "biome": "burnt_forest",
+      "block": "emberPileDeco3",
+      "category": "Rock",
+      "probability": 0.01,
+      "rotation": 7
+    },
+    {
+      "biome": "burnt_forest",
+      "block": "emberPileDeco4",
+      "category": "Rock",
+      "probability": 0.01,
+      "rotation": 7
+    },
+    {
+      "biome": "burnt_forest",
+      "block": "emberPileDeco7",
+      "category": "Rock",
+      "probability": 0.005,
+      "rotation": 7
+    },
+    {
+      "biome": "burnt_forest",
+      "block": "emberPileDeco8",
+      "category": "Rock",
+      "probability": 0.005,
+      "rotation": 7
+    },
+    {
+      "biome": "burnt_forest",
+      "block": "mushroomBiome2",
+      "category": "Bush",
+      "probability": 0.002,
+      "rotation": 0
+    },
+    {
+      "biome": "burnt_forest",
+      "block": "mushroomBiome4",
+      "category": "Bush",
+      "probability": 0.002,
+      "rotation": 0
+    },
+    {
+      "biome": "burnt_forest",
+      "block": "plantShrubDead",
+      "category": "Bush",
+      "probability": 0.001,
+      "rotation": 7
+    },
+    {
+      "biome": "burnt_forest",
+      "block": "resourceRock01",
+      "category": "Rock",
+      "probability": 0.0005,
+      "rotation": 3
+    },
+    {
+      "biome": "burnt_forest",
+      "block": "resourceRock02",
+      "category": "Rock",
+      "probability": 0.0005,
+      "rotation": 3
+    },
+    {
+      "biome": "burnt_forest",
+      "block": "rock01",
+      "category": "Rock",
+      "probability": 0.005,
+      "rotation": 3
+    },
+    {
+      "biome": "burnt_forest",
+      "block": "rock02",
+      "category": "Rock",
+      "probability": 0.005,
+      "rotation": 3
+    },
+    {
+      "biome": "burnt_forest",
+      "block": "treeBrownGrassDiagonal",
+      "category": "Grass",
+      "probability": 0.5,
+      "rotation": 0
+    },
+    {
+      "biome": "burnt_forest",
+      "block": "treeDeadPineLeaf",
+      "category": "Bush",
+      "probability": 0.02,
+      "rotation": 7
+    },
+    {
+      "biome": "burnt_forest",
+      "block": "treeDeadTree02",
+      "category": "Tree",
+      "probability": 0.01,
+      "rotation": 7
+    },
+    {
+      "biome": "burnt_forest",
+      "block": "treePineBurntFullMed",
+      "category": "Tree",
+      "probability": 0.03,
+      "rotation": 7
+    },
+    {
+      "biome": "burnt_forest",
+      "block": "treePineBurntLrg",
+      "category": "Tree",
+      "probability": 0.03,
+      "rotation": 7
+    },
+    {
+      "biome": "burnt_forest",
+      "block": "treePineBurntMed",
+      "category": "Tree",
+      "probability": 0.03,
+      "rotation": 7
+    },
+    {
+      "biome": "burnt_forest",
+      "block": "treeShortGrass",
+      "category": "Grass",
+      "probability": 0.35,
+      "rotation": 0
+    },
+    {
+      "biome": "burnt_forest",
+      "block": "treeStump",
+      "category": "Bush",
+      "probability": 0.0002,
+      "rotation": 7
+    },
+    {
+      "biome": "desert",
+      "block": "decoCowSkull",
+      "category": "Rock",
+      "probability": 0.00025,
+      "rotation": 3
+    },
+    {
+      "biome": "desert",
+      "block": "driftwood",
+      "category": "Rock",
+      "probability": 0.001,
+      "rotation": 7
+    },
+    {
+      "biome": "desert",
+      "block": "driftwood2",
+      "category": "Rock",
+      "probability": 0.001,
+      "rotation": 7
+    },
+    {
+      "biome": "desert",
+      "block": "driftwood3",
+      "category": "Rock",
+      "probability": 0.001,
+      "rotation": 7
+    },
+    {
+      "biome": "desert",
+      "block": "plantShrubDead",
+      "category": "Bush",
+      "probability": 0.03,
+      "rotation": 7
+    },
+    {
+      "biome": "desert",
+      "block": "plantedAloe3Harvest",
+      "category": "Flower",
+      "probability": 0.03,
+      "rotation": 3
+    },
+    {
+      "biome": "desert",
+      "block": "plantedYucca3Harvest",
+      "category": "Flower",
+      "probability": 0.03,
+      "rotation": 3
+    },
+    {
+      "biome": "desert",
+      "block": "resourceRock02",
+      "category": "Rock",
+      "probability": 0.00033,
+      "rotation": 3
+    },
+    {
+      "biome": "desert",
+      "block": "resourceRock03",
+      "category": "Rock",
+      "probability": 0.00033,
+      "rotation": 3
+    },
+    {
+      "biome": "desert",
+      "block": "rock01",
+      "category": "Rock",
+      "probability": 0.001,
+      "rotation": 3
+    },
+    {
+      "biome": "desert",
+      "block": "rock02",
+      "category": "Rock",
+      "probability": 0.001,
+      "rotation": 3
+    },
+    {
+      "biome": "desert",
+      "block": "rock05",
+      "category": "Rock",
+      "probability": 0.001,
+      "rotation": 3
+    },
+    {
+      "biome": "desert",
+      "block": "treeBrownGrassDiagonal",
+      "category": "Grass",
+      "probability": 0.025,
+      "rotation": 0
+    },
+    {
+      "biome": "desert",
+      "block": "treeCactus01",
+      "category": "Tree",
+      "probability": 0.04,
+      "rotation": 3
+    },
+    {
+      "biome": "desert",
+      "block": "treeCactus02",
+      "category": "Tree",
+      "probability": 0.04,
+      "rotation": 3
+    },
+    {
+      "biome": "desert",
+      "block": "treeCactus03",
+      "category": "Tree",
+      "probability": 0.04,
+      "rotation": 3
+    },
+    {
+      "biome": "desert",
+      "block": "treeCactus04",
+      "category": "Tree",
+      "probability": 0.05,
+      "rotation": 3
+    },
+    {
+      "biome": "desert",
+      "block": "treeCactus05",
+      "category": "Tree",
+      "probability": 0.05,
+      "rotation": 3
+    },
+    {
+      "biome": "desert",
+      "block": "treeCactus06",
+      "category": "Tree",
+      "probability": 0.05,
+      "rotation": 3
+    },
+    {
+      "biome": "desert",
+      "block": "treeDeadPineLeaf",
+      "category": "Bush",
+      "probability": 0.05,
+      "rotation": 7
+    },
+    {
+      "biome": "desert",
+      "block": "treeDeadTree02",
+      "category": "Tree",
+      "probability": 0.002,
+      "rotation": 7
+    },
+    {
+      "biome": "desert",
+      "block": "treeDesertShrub",
+      "category": "Bush",
+      "probability": 0.3,
+      "rotation": 7
+    },
+    {
+      "biome": "desert",
+      "block": "treeOakMed01",
+      "category": "Tree",
+      "probability": 0.0003,
+      "rotation": 7
+    },
+    {
+      "biome": "desert",
+      "block": "treeOakSml01",
+      "category": "Tree",
+      "probability": 0.002,
+      "rotation": 7
+    },
+    {
+      "biome": "desert",
+      "block": "treePlainsTree",
+      "category": "Bush",
+      "probability": 0.04,
+      "rotation": 7
+    },
+    {
+      "biome": "snow",
+      "block": "plantShrubSnow",
+      "category": "Bush",
+      "probability": 0.001,
+      "rotation": 7
+    },
+    {
+      "biome": "snow",
+      "block": "plantedBlueberry3Harvest",
+      "category": "Flower",
+      "probability": 0.005,
+      "rotation": 3
+    },
+    {
+      "biome": "snow",
+      "block": "plantedSnowberry3Harvest",
+      "category": "Flower",
+      "probability": 0.1,
+      "rotation": 7
+    },
+    {
+      "biome": "snow",
+      "block": "resourceRock01",
+      "category": "Rock",
+      "probability": 0.00033,
+      "rotation": 3
+    },
+    {
+      "biome": "snow",
+      "block": "resourceRock02",
+      "category": "Rock",
+      "probability": 0.00033,
+      "rotation": 3
+    },
+    {
+      "biome": "snow",
+      "block": "rock06",
+      "category": "Rock",
+      "probability": 0.005,
+      "rotation": 0
+    },
+    {
+      "biome": "snow",
+      "block": "rock07",
+      "category": "Rock",
+      "probability": 0.005,
+      "rotation": 0
+    },
+    {
+      "biome": "snow",
+      "block": "treeSnowyDeadBush",
+      "category": "Bush",
+      "probability": 0.005,
+      "rotation": 7
+    },
+    {
+      "biome": "snow",
+      "block": "treeSnowyGrassDiagonal",
+      "category": "Grass",
+      "probability": 0.4,
+      "rotation": 0
+    },
+    {
+      "biome": "snow",
+      "block": "treeStump",
+      "category": "Bush",
+      "probability": 0.0002,
+      "rotation": 7
+    },
+    {
+      "biome": "snow",
+      "block": "treeWinterEverGreen",
+      "category": "Tree",
+      "probability": 0.003,
+      "rotation": 7
+    },
+    {
+      "biome": "snow",
+      "block": "treeWinterEverGreenLarge",
+      "category": "Tree",
+      "probability": 0.003,
+      "rotation": 7
+    },
+    {
+      "biome": "snow",
+      "block": "treeWinterPine13m",
+      "category": "Tree",
+      "probability": 0.003,
+      "rotation": 7
+    },
+    {
+      "biome": "snow",
+      "block": "treeWinterPine19m",
+      "category": "Tree",
+      "probability": 0.003,
+      "rotation": 7
+    },
+    {
+      "biome": "snow",
+      "block": "treeWinterPine28m",
+      "category": "Tree",
+      "probability": 0.003,
+      "rotation": 7
+    },
+    {
+      "biome": "wasteland",
+      "block": "driftwood",
+      "category": "Rock",
+      "probability": 0.001,
+      "rotation": 7
+    },
+    {
+      "biome": "wasteland",
+      "block": "driftwood2",
+      "category": "Rock",
+      "probability": 0.001,
+      "rotation": 7
+    },
+    {
+      "biome": "wasteland",
+      "block": "driftwood3",
+      "category": "Rock",
+      "probability": 0.0005,
+      "rotation": 7
+    },
+    {
+      "biome": "wasteland",
+      "block": "mushroomRadiated02",
+      "category": "Bush",
+      "probability": 0.006,
+      "rotation": 0
+    },
+    {
+      "biome": "wasteland",
+      "block": "mushroomRadiated04",
+      "category": "Bush",
+      "probability": 0.006,
+      "rotation": 0
+    },
+    {
+      "biome": "wasteland",
+      "block": "plantShrubDead",
+      "category": "Bush",
+      "probability": 0.01,
+      "rotation": 7
+    },
+    {
+      "biome": "wasteland",
+      "block": "resourceRock01",
+      "category": "Rock",
+      "probability": 0.00033,
+      "rotation": 3
+    },
+    {
+      "biome": "wasteland",
+      "block": "resourceRock02",
+      "category": "Rock",
+      "probability": 0.00033,
+      "rotation": 3
+    },
+    {
+      "biome": "wasteland",
+      "block": "rock01",
+      "category": "Rock",
+      "probability": 0.01,
+      "rotation": 3
+    },
+    {
+      "biome": "wasteland",
+      "block": "rock02",
+      "category": "Rock",
+      "probability": 0.01,
+      "rotation": 3
+    },
+    {
+      "biome": "wasteland",
+      "block": "rubblePileBricksSmall",
+      "category": "Rock",
+      "probability": 0.0004,
+      "rotation": 7
+    },
+    {
+      "biome": "wasteland",
+      "block": "treeBrownGrassDiagonal",
+      "category": "Grass",
+      "probability": 0.5,
+      "rotation": 0
+    },
+    {
+      "biome": "wasteland",
+      "block": "treeBurntMaple01",
+      "category": "Tree",
+      "probability": 0.035,
+      "rotation": 7
+    },
+    {
+      "biome": "wasteland",
+      "block": "treeBurntMaple02",
+      "category": "Tree",
+      "probability": 0.02,
+      "rotation": 7
+    },
+    {
+      "biome": "wasteland",
+      "block": "treeBurntMaple03",
+      "category": "Tree",
+      "probability": 0.004,
+      "rotation": 3
+    },
+    {
+      "biome": "wasteland",
+      "block": "treeBurntMaple04",
+      "category": "Tree",
+      "probability": 0.001,
+      "rotation": 3
+    },
+    {
+      "biome": "wasteland",
+      "block": "treeDeadPineLeaf",
+      "category": "Bush",
+      "probability": 0.01,
+      "rotation": 7
+    },
+    {
+      "biome": "wasteland",
+      "block": "treeShortGrass",
+      "category": "Grass",
+      "probability": 0.15,
+      "rotation": 0
+    }
+  ],
+  "excluded": [
+    {
+      "biome": "pine_forest",
+      "block": "cntForestRandomLootHelper",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "pine_forest",
+      "block": "cntBirdnest",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "pine_forest",
+      "block": "cntForestRandomLootHelper",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "pine_forest",
+      "block": "cntBirdnest",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "pine_forest",
+      "block": "cntForestRandomLootHelper",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "pine_forest",
+      "block": "cntBirdnest",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "pine_forest",
+      "block": "cntForestRandomLootHelper",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "pine_forest",
+      "block": "cntBirdnest",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "pine_forest",
+      "block": "cntForestRandomLootHelper",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "pine_forest",
+      "block": "cntBirdnest",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "pine_forest",
+      "block": "cntForestRandomLootHelper",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "pine_forest",
+      "block": "cntBirdnest",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "burnt_forest",
+      "block": "cntTrashPile01",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "burnt_forest",
+      "block": "cntTrashPile08",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "burnt_forest",
+      "block": "cntBurntForestRandomLootHelper",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "burnt_forest",
+      "block": "cntBirdnest",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "burnt_forest",
+      "block": "cntBurntForestRandomLootHelper",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "burnt_forest",
+      "block": "cntBirdnest",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "burnt_forest",
+      "block": "cntBurntForestRandomLootHelper",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "burnt_forest",
+      "block": "cntBirdnest",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "burnt_forest",
+      "block": "cntBirdnest",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "desert",
+      "block": "cntDesertRandomLootHelper",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "desert",
+      "block": "cntBirdnest",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "desert",
+      "block": "cntDesertRandomLootHelper",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "desert",
+      "block": "cntBirdnest",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "desert",
+      "block": "carsRandomHelper",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "desert",
+      "block": "cntDesertRandomLootHelper",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "desert",
+      "block": "cntDesertRandomLootHelper",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "desert",
+      "block": "cntBirdnest",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "desert",
+      "block": "cntDesertRandomLootHelper",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "desert",
+      "block": "cntBirdnest",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "snow",
+      "block": "cntForestRandomLootHelper",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "snow",
+      "block": "cntForestRandomLootHelper",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "snow",
+      "block": "cntBirdnest",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "snow",
+      "block": "cntForestRandomLootHelper",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "snow",
+      "block": "cntBirdnest",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "snow",
+      "block": "cntBirdnest",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "snow",
+      "block": "cntForestRandomLootHelper",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "snow",
+      "block": "cntForestRandomLootHelper",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "snow",
+      "block": "cntBirdnest",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "snow",
+      "block": "cntForestRandomLootHelper",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "snow",
+      "block": "cntBirdnest",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "wasteland",
+      "block": "mineHubcap",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "wasteland",
+      "block": "mineCandyTin",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "wasteland",
+      "block": "cntWastelandRandomLootHelper",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "wasteland",
+      "block": "carWrecksRandomHelper",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "wasteland",
+      "block": "cntBirdnest",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "wasteland",
+      "block": "mineHubcap",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "wasteland",
+      "block": "mineCandyTin",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "wasteland",
+      "block": "decoCarTireSmallFlat",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "wasteland",
+      "block": "carWrecksRandomHelper",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "wasteland",
+      "block": "cntBirdnest",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "wasteland",
+      "block": "cntBarrelGenericSingle45",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "wasteland",
+      "block": "mineHubcap",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "wasteland",
+      "block": "mineCandyTin",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "wasteland",
+      "block": "cntWastelandRandomLootHelper",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "wasteland",
+      "block": "carWrecksRandomHelper",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "wasteland",
+      "block": "cntBirdnest",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "wasteland",
+      "block": "hubcapNoMine",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "wasteland",
+      "block": "scrapMetalPile",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "wasteland",
+      "block": "cinderBlocks01",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "wasteland",
+      "block": "cinderBlocks02",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "wasteland",
+      "block": "cinderBlocks03",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "wasteland",
+      "block": "cntBarrelWhiteSingle45",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "wasteland",
+      "block": "mineHubcap",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "wasteland",
+      "block": "mineCandyTin",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "wasteland",
+      "block": "cntWastelandRandomLootHelper",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "wasteland",
+      "block": "cinderBlocks01",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "wasteland",
+      "block": "cinderBlocks02",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "wasteland",
+      "block": "cinderBlocks03",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "wasteland",
+      "block": "carWrecksRandomHelper",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "wasteland",
+      "block": "cntBirdnest",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "wasteland",
+      "block": "hubcapNoMine",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "wasteland",
+      "block": "scrapMetalPile",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "wasteland",
+      "block": "cntBarrelWhiteSingle45",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "wasteland",
+      "block": "carsRandomHelper",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "wasteland",
+      "block": "cntBarrelWhiteSingle45",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "wasteland",
+      "block": "carsRandomHelper",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "wasteland",
+      "block": "cntBarrelPlasticSingle45",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "wasteland",
+      "block": "mineHubcap",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "wasteland",
+      "block": "mineCandyTin",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "wasteland",
+      "block": "cntWastelandRandomLootHelper",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "wasteland",
+      "block": "cinderBlocks01",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "wasteland",
+      "block": "cinderBlocks02",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "wasteland",
+      "block": "cinderBlocks03",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "wasteland",
+      "block": "carWrecksRandomHelper",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "wasteland",
+      "block": "cntBirdnest",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "wasteland",
+      "block": "hubcapNoMine",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "wasteland",
+      "block": "scrapMetalPile",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "wasteland",
+      "block": "cntBarrelRadiatedSingle45",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "wasteland",
+      "block": "cntBarrelAcidSingle45",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "wasteland",
+      "block": "mineHubcap",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "wasteland",
+      "block": "mineCandyTin",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "wasteland",
+      "block": "cntWastelandRandomLootHelper",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "wasteland",
+      "block": "cinderBlocks01",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "wasteland",
+      "block": "cinderBlocks02",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "wasteland",
+      "block": "cinderBlocks03",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "wasteland",
+      "block": "carWrecksRandomHelper",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "wasteland",
+      "block": "cntBirdnest",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "wasteland",
+      "block": "hubcapNoMine",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    },
+    {
+      "biome": "wasteland",
+      "block": "scrapMetalPile",
+      "reason": "loot helper, trap, entity, or gameplay container"
+    }
+  ],
+  "interpretation": "Maximum probability across biome/subbiome rules; terrain/altitude-specific subbiome conditions are not reproduced verbatim."
+}

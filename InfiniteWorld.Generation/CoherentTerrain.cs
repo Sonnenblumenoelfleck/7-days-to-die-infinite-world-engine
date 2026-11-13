@@ -13,24 +13,24 @@ namespace InfiniteWorld.Generation
   public const string Algorithm="coherent-v2";
   public readonly long Seed,MinX,MinZ,MaxX,MaxZ;
   public readonly string Shape,Fingerprint;
-  public readonly int CacheTiles;
-  public CoherentProfile(long seed,long minX=0,long minZ=0,long maxX=2048,long maxZ=2048,string shape="balanced-v2",int cacheTiles=24)
+  public readonly int CacheTiles;public readonly WorldgenOptions Options;
+  public CoherentProfile(long seed,long minX=0,long minZ=0,long maxX=2048,long maxZ=2048,string shape="balanced-v2",int cacheTiles=24,WorldgenOptions options=null)
   {
    if(shape!="balanced-v2"&&shape!="highlands-v2")throw new ArgumentException("Unknown landscape profile.");
    if(minX%512!=0||minZ%512!=0||maxX%512!=0||maxZ%512!=0||minX>=maxX||minZ>=maxZ||minX< -2560||minZ< -2560||maxX>2560||maxZ>2560)throw new ArgumentException("4A admits only complete 512-block regions inside the verified finite test map.");
    if(cacheTiles<1||cacheTiles>64)throw new ArgumentException("LOD cache budget must be 1..64 tiles.");
-   Seed=seed;MinX=minX;MinZ=minZ;MaxX=maxX;MaxZ=maxZ;Shape=shape;CacheTiles=cacheTiles;
+   Options=options;Seed=seed;MinX=minX;MinZ=minZ;MaxX=maxX;MaxZ=maxZ;Shape=shape;CacheTiles=cacheTiles;
    using(var sha=SHA256.Create())Fingerprint=BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(Canonical))).Replace("-","").ToLowerInvariant();
   }
-  public string Canonical{get{return string.Format(CultureInfo.InvariantCulture,"IWE-COHERENT-2\nseed={0}\nminX={1}\nminZ={2}\nmaxX={3}\nmaxZ={4}\nshape={5}\ncacheTiles={6}\n",Seed,MinX,MinZ,MaxX,MaxZ,Shape,CacheTiles);}}
+  public string Canonical{get{return string.Format(CultureInfo.InvariantCulture,"IWE-COHERENT-2\nseed={0}\nminX={1}\nminZ={2}\nmaxX={3}\nmaxZ={4}\nshape={5}\ncacheTiles={6}\n",Seed,MinX,MinZ,MaxX,MaxZ,Shape,CacheTiles)+(Options==null?"":"options="+Options.Canonical+"\n");}}
   public bool Contains(long x,long z){return x>=MinX&&x<MaxX&&z>=MinZ&&z<MaxZ;}
   public bool ContainsEdge(long x,long z){return x>=MinX&&x<=MaxX&&z>=MinZ&&z<=MaxZ;}
   public static CoherentProfile Parse(string text)
   {
    var lines=text.Replace("\r","").Split('\n');if(lines.Length<2||lines[0]!="IWE-COHERENT-2"||text.Length>2048)throw new ArgumentException("Invalid coherent profile header/size.");var fields=new Dictionary<string,string>();
    for(int i=1;i<lines.Length;i++){if(lines[i].Length==0)continue;var p=lines[i].Split('=');if(p.Length!=2||fields.ContainsKey(p[0]))throw new ArgumentException("Duplicate/invalid profile entry.");fields.Add(p[0],p[1]);}
-   if(fields.Count!=7)throw new ArgumentException("Exactly seven profile entries required.");
-   return new CoherentProfile(long.Parse(fields["seed"],CultureInfo.InvariantCulture),long.Parse(fields["minX"],CultureInfo.InvariantCulture),long.Parse(fields["minZ"],CultureInfo.InvariantCulture),long.Parse(fields["maxX"],CultureInfo.InvariantCulture),long.Parse(fields["maxZ"],CultureInfo.InvariantCulture),fields["shape"],int.Parse(fields["cacheTiles"],CultureInfo.InvariantCulture));
+   if(fields.Count!=7&&fields.Count!=8||fields.Count==8&&!fields.ContainsKey("options"))throw new ArgumentException("Exactly seven profile entries required.");
+   return new CoherentProfile(long.Parse(fields["seed"],CultureInfo.InvariantCulture),long.Parse(fields["minX"],CultureInfo.InvariantCulture),long.Parse(fields["minZ"],CultureInfo.InvariantCulture),long.Parse(fields["maxX"],CultureInfo.InvariantCulture),long.Parse(fields["maxZ"],CultureInfo.InvariantCulture),fields["shape"],int.Parse(fields["cacheTiles"],CultureInfo.InvariantCulture),fields.ContainsKey("options")?new WorldgenOptions(fields["options"]):null);
   }
  }
  public struct TerrainSample
@@ -57,10 +57,12 @@ namespace InfiniteWorld.Generation
   private static double Smooth(double low,double high,double x){double t=Math.Max(0,Math.Min(1,(x-low)/(high-low)));return t*t*(3-2*t);}
   public TerrainSample Sample(long x,long z)
   {
-   double continent=Noise(x,z,2048,1),mass=Smooth(.30,.75,Noise(x,z,1024,2)),ridge=1-Math.Abs(Noise(x,z,256,3)*2-1),hills=(Noise(x,z,128,4)-.5)*2;
+   var o=Profile.Options;double mountainFrequency=o==null?1:o.Factor("mountainFrequency"),hillFrequency=o==null?1:o.Factor("hillFrequency");
+   double continent=Noise(x,z,2048,1),mass=Smooth(.30,.75,Noise(x,z,(int)(1024/mountainFrequency),2)),ridge=1-Math.Abs(Noise(x,z,256,3)*2-1),hills=(Noise(x,z,(int)(128/hillFrequency),4)-.5)*2;
    double valley=1-Smooth(.02,.14,Math.Abs(Noise(x,z,1024,5)*2-1));double gorge=1-Smooth(.005,.045,Math.Abs(Noise(x,z,512,6)*2-1));
    double h=(Profile.Shape=="highlands-v2"?78:52)+continent*36+hills*18+mass*ridge*ridge*(Profile.Shape=="highlands-v2"?100:88)-valley*22-gorge*14+Noise(x,z,64,7)*3;
-   h=Math.Max(32,Math.Min(224,h));double t=Math.Max(0,Math.Min(1,Noise(x,z,1024,8)*.7+Noise(x,z,512,9)*.3-(h-80)/350)),wet=Noise(x,z,1024,10)*.65+Noise(x,z,512,11)*.35;
+   if(o!=null){h+=mass*ridge*ridge*(Profile.Shape=="highlands-v2"?100:88)*(o.Factor("mountainHeight")-1)+hills*18*(o.Factor("roughness")-1)-valley*22*(o.Factor("valleyDepth")-1);h=64+(h-64)*o.Factor("heightVariation");}
+   h=Math.Max(32,Math.Min(224,h));long climateX=x,climateZ=z;int climateScale=o==null?1024:1024*o["biomeScale"]/100;double t=Math.Max(0,Math.Min(1,Noise(climateX,climateZ,climateScale,8)*.7+Noise(climateX,climateZ,climateScale/2,9)*.3-(h-80)/350)),wet=Noise(climateX,climateZ,climateScale,10)*.65+Noise(climateX,climateZ,climateScale/2,11)*.35;
    ClimateBiome biome=t<.32||h>175?ClimateBiome.Snow:t>.57&&wet<.48?ClimateBiome.Desert:t>.40&&wet<.39?ClimateBiome.Burnt:ClimateBiome.Forest;
    LandscapeKind land=gorge>.7?LandscapeKind.Gorge:valley>.7?LandscapeKind.Valley:mass>.7?LandscapeKind.Mountains:mass>.4?LandscapeKind.Highland:Math.Abs(hills)>.35?LandscapeKind.Hills:LandscapeKind.Plains;
    return new TerrainSample((float)h,(float)t,(float)wet,biome,land);

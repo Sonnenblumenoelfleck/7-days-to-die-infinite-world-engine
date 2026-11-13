@@ -212,3 +212,12 @@ A coherent client publishes its generator identity only after required runtime p
 ## PP8 static object and coverage pipeline
 
 See `M8_PLAYABLE_PREVIEW_8.md`. Tile meshes retain the source chunks actually excluded from their uploaded geometry; transitional terrain proxies are retired only when no visible height mesh needs them. Origin-only rebasing reuses tile-local geometry. Whole-building native fallback yaw converts IWE's pre-rotated prefab convention explicitly. Static model roots come from the authoritative snapshot/revision path, with deterministic native vegetation included in unseen snapshots. The client reads shared installed model LODs without instantiation and submits bounded instanced batches. No dynamic entity capture or distant gameplay activation is introduced. World-generation fingerprints and native saved data remain unchanged.
+
+## Playable Preview 10
+
+See [PP10 implementation and measured validation](M8_PLAYABLE_PREVIEW_10.md).
+The shared generator now has 27 fingerprinted options, a catalog derived from
+Vanilla biome definitions, and bounded wilderness planning. The existing admin
+server provides authenticated world management and a preview using the same C#
+planner. Map cache painting is separated from native exploration validation.
+Existing saves are not silently migrated to the new generator fingerprint.

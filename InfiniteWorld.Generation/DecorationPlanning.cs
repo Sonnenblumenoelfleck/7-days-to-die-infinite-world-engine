@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.Globalization;
 using InfiniteWorld.Core;
@@ -25,8 +26,10 @@ namespace InfiniteWorld.Generation
  /// </summary>
  public sealed class IweDecorationPlanner
  {
-  public const string Version="decoration-anchors-v1";
-  private readonly AdvancedWorldGenerator source;
+  public const string Version="decoration-anchors-v2";
+  private readonly AdvancedWorldGenerator source;[ThreadStatic]private static DecorationCounts threadCounts;
+  // Consume immediately after Plan on the calling thread; native workers may share a planner.
+  public DecorationCounts LastCounts{get{return threadCounts??new DecorationCounts();}}
   private static readonly string[][] CanopyBlocks={
    new[]{"treeMountainPine12m","treeMountainPine19m"},
    new[]{"treeCactus01","treeCactus02"},
@@ -37,6 +40,7 @@ namespace InfiniteWorld.Generation
    new[]{"treeBrownGrassDiagonal","plantShrubDead"},
    new[]{"treeSnowyGrassDiagonal","plantShrubSnow"},
    new[]{"treeBrownGrassDiagonal","plantShrubDead","rubblePileBricksSmall"}};
+  private static readonly System.Collections.Generic.Dictionary<int,VegetationEntry[]> catalog=Enum.GetValues(typeof(AdvancedBiome)).Cast<AdvancedBiome>().SelectMany(b=>new[]{0,1}.Select(layer=>new{Key=(int)b*2+layer,Rows=VanillaVegetationCatalog.Entries.Where(v=>v.Biome==b&&(v.Category=="Tree")== (layer==0)).ToArray()})).ToDictionary(v=>v.Key,v=>v.Rows);
   public IweDecorationPlanner(AdvancedWorldGenerator source){this.source=source??throw new ArgumentNullException("source");}
   private struct Candidate {public long X,Z,CellX,CellZ;public ulong Priority;}
   private Candidate At(long cx,long cz,int size,int stream)
@@ -61,27 +65,33 @@ namespace InfiniteWorld.Generation
    if(width<1||width>512||depth<1||depth>512)throw new ArgumentOutOfRangeException("query size");
    if(layer!=DecorationLayer.Canopy&&layer!=DecorationLayer.Ground)throw new ArgumentOutOfRangeException("layer");
    long maxX=checked(minX+width),maxZ=checked(minZ+depth);
-   int size=layer==DecorationLayer.Canopy?24:4,spacing=layer==DecorationLayer.Canopy?12:2,stream=200+(int)layer;
+   var options=source.Terrain.Profile.Options;var counts=new DecorationCounts();threadCounts=counts;
+   int size=layer==DecorationLayer.Canopy?(options==null?24:12):(options==null?4:2),spacing=layer==DecorationLayer.Canopy?12:2,stream=200+(int)layer;
    var result=new List<PlannedDecoration>();
    long endX=CoordinateConverter.FloorDivide(maxX-1,size),endZ=CoordinateConverter.FloorDivide(maxZ-1,size);
    for(long cz=CoordinateConverter.FloorDivide(minZ,size);cz<=endZ;cz++)for(long cx=CoordinateConverter.FloorDivide(minX,size);cx<=endX;cx++){
     var c=At(cx,cz,size,stream);
-    if(c.X<minX||c.X>=maxX||c.Z<minZ||c.Z>=maxZ||!Survives(c,size,stream,spacing))continue;
+    if(c.X<minX||c.X>=maxX||c.Z<minZ||c.Z>=maxZ)continue;counts.Candidates++;if(!Survives(c,size,stream,spacing)){counts.Spacing++;continue;}
     var column=source.Column(c.X,c.Z);
-    if(column.Slope>(layer==DecorationLayer.Canopy?.65:1.0)||column.Surface==GroundMaterial.Stone||column.Surface==GroundMaterial.SandStone)continue;
-    if(source.RuralPois!=null&&source.RuralPois.Sample(c.X,c.Z).Reserved)continue;
-    if(source.RegionalRoads!=null&&source.RegionalRoads.Sample(c.X,c.Z).Weight>0)continue;
-    if(source.Settlements!=null&&source.Settlements.Sample(c.X,c.Z).Reserved)continue;
+    if(column.Slope>(layer==DecorationLayer.Canopy?.65:1.0)||(options==null||layer==DecorationLayer.Canopy)&&(column.Surface==GroundMaterial.Stone||column.Surface==GroundMaterial.SandStone)){counts.Slope++;continue;}
+    if(source.RuralPois!=null&&source.RuralPois.Sample(c.X,c.Z).Reserved){counts.Reserved++;continue;}
+    if(source.RegionalRoads!=null&&source.RegionalRoads.Sample(c.X,c.Z).Weight>0){counts.Reserved++;continue;}
+    if(source.Settlements!=null&&source.Settlements.Sample(c.X,c.Z).Reserved){counts.Reserved++;continue;}
     // Correlated vegetation patches and clearings, rather than per-block coin flips.
     var terrain=source.Terrain.Sample(c.X,c.Z);
     double patch=source.Terrain.Noise(c.X,c.Z,96,210);
     double density=column.Biome==AdvancedBiome.Desert?.32:column.Biome==AdvancedBiome.Wasteland?.24:.55+terrain.Humidity*.3;
-    if(patch>density)continue;
-    var palette=(layer==DecorationLayer.Canopy?CanopyBlocks:GroundBlocks)[(int)column.Biome];
+    VegetationEntry[] entries=null;double total=0,reference=0;if(options!=null){var all=catalog[(int)column.Biome*2+(layer==DecorationLayer.Canopy?0:1)];reference=all.Sum(v=>v.Probability);entries=all.Where(v=>column.Surface!=GroundMaterial.Stone&&column.Surface!=GroundMaterial.SandStone||v.Category=="Rock").ToArray();total=entries.Sum(v=>v.Probability*options.Factor(v.Category=="Rock"?"decorationDensity":layer==DecorationLayer.Canopy?"treeDensity":"groundDensity"));if(total<=0){counts.Density++;continue;}}
+    if(options!=null){double broad=source.Terrain.Noise(c.X,c.Z,512,212),local=source.Terrain.Noise(c.X,c.Z,32,213);double clear=Math.Max(0,broad-.55)*options.Factor("clearings");density=Math.Max(0,Math.Min(1,(density-clear)*options.Factor("vegetationDensity")*(total/Math.Max(.000001,reference))));patch=patch*(1-options.Factor("clustering")*.25)+local*options.Factor("clustering")*.25;}
+    if(options!=null){density=Math.Max(0,Math.Min(1,density*(1.5-patch)));patch=(AdvancedWorldGenerator.Hash(cx,cz,source.Terrain.Profile.Seed,stream+900)>>11)*(1.0/9007199254740992.0);}
+    if(density<=0||patch>density){counts.Density++;continue;}
+    string selected;if(options==null){var palette=(layer==DecorationLayer.Canopy?CanopyBlocks:GroundBlocks)[(int)column.Biome];selected=palette[(int)((c.Priority>>32)%(ulong)palette.Length)];}else{
+     double choose=((c.Priority>>11)*(1.0/9007199254740992.0))*total;selected=entries[entries.Length-1].BlockName;foreach(var entry in entries){choose-=entry.Probability*(options.Factor(entry.Category=="Rock"?"decorationDensity":layer==DecorationLayer.Canopy?"treeDensity":"groundDensity"));if(choose<0){selected=entry.BlockName;break;}}
+    }
     string id=Version+":"+source.Terrain.Profile.Seed.ToString(CultureInfo.InvariantCulture)+":"+(int)layer+":"+cx.ToString(CultureInfo.InvariantCulture)+":"+cz.ToString(CultureInfo.InvariantCulture);
-    result.Add(new PlannedDecoration(id,palette[(int)((c.Priority>>32)%(ulong)palette.Length)],c.X,column.Height+1,c.Z,column.Biome,layer));
+    result.Add(new PlannedDecoration(id,selected,c.X,column.Height+1,c.Z,column.Biome,layer));
    }
-   return result.ToArray();
+   counts.Placed=result.Count;return result.ToArray();
   }
  }
 }

@@ -320,3 +320,12 @@ Current evidence and outstanding full Int64 waypoint transport, full-city covera
 ## PP8
 
 The existing M7 regression now includes inverse native-imposter rotation mapping, parent fallback coverage area and origin-only geometry reuse. `Preview8ClientProbe` is an isolated helper for actual model-yaw samples, source-root comparisons, native quality controls and renderer metrics. Its optional fault injection patches only IWE's texture-copy helper in a marked test root; it is not packaged. Native tree-felling fixtures invoke server DamageBlock and are explicitly not normal player-permission tests. Native source, OpenGL scenes, performance observations and remaining acceptance gaps are separated in M8_PLAYABLE_PREVIEW_8.md.
+
+## Playable Preview 10
+
+See [PP10 implementation and measured validation](M8_PLAYABLE_PREVIEW_10.md).
+The shared generator now has 27 fingerprinted options, a catalog derived from
+Vanilla biome definitions, and bounded wilderness planning. The existing admin
+server provides authenticated world management and a preview using the same C#
+planner. Map cache painting is separated from native exploration validation.
+Existing saves are not silently migrated to the new generator fingerprint.

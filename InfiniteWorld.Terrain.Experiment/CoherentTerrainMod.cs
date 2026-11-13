@@ -228,9 +228,9 @@ if(InfiniteNativeWorldAdapter.Current!=null)InfiniteNativeWorldAdapter.Current.S
   private sealed class NativeScope
   {
    public readonly BlockValue[] AdvancedBlocks;
-   public readonly BiomeDefinition[] Biomes=new BiomeDefinition[4];public readonly BlockValue[] Surfaces=new BlockValue[4];
+   public readonly BiomeDefinition[] Biomes=new BiomeDefinition[5];public readonly BlockValue[] Surfaces=new BlockValue[5];
    public NativeScope(WorldBiomeProviderFromImage native)
-   {AdvancedBlocks=AdvancedWorldAdapter.Enabled?AdvancedWorldAdapter.ResolveBlocks():null;var names=new[]{"pine_forest","desert","snow",AdvancedWorldAdapter.Enabled?"wasteland":"burnt_forest"};var blocks=new[]{"terrForestGround","terrDesertGround","terrSnow","terrBurntForestGround"};for(int i=0;i<4;i++){Biomes[i]=native.m_Biomes.GetBiome(names[i]);Surfaces[i]=Block.GetBlockValue(blocks[i],false);if(Biomes[i]==null||Surfaces[i].isair)throw new InvalidOperationException("Missing native biome/material "+names[i]);}}
+   {AdvancedBlocks=AdvancedWorldAdapter.Enabled?AdvancedWorldAdapter.ResolveBlocks():null;var names=new[]{"pine_forest","desert","snow",AdvancedWorldAdapter.Enabled?"wasteland":"burnt_forest","burnt_forest"};var blocks=new[]{"terrForestGround","terrDesertGround","terrSnow","terrBurntForestGround","terrBurntForestGround"};for(int i=0;i<5;i++){Biomes[i]=native.m_Biomes.GetBiome(names[i]);Surfaces[i]=Block.GetBlockValue(blocks[i],false);if(Biomes[i]==null||Surfaces[i].isair)throw new InvalidOperationException("Missing native biome/material "+names[i]);}}
   }
  }
 }

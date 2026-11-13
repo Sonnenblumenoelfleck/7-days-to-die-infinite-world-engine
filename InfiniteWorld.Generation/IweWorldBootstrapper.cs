@@ -27,11 +27,11 @@ namespace InfiniteWorld.Generation
    if(Directory.Exists(directory)||File.Exists(directory))throw new IOException("Refusing existing world.");string temporary=directory+".building-"+Guid.NewGuid().ToString("N");Directory.CreateDirectory(temporary);
    try
    {
-    var watch=System.Diagnostics.Stopwatch.StartNew();var source=new CoherentTerrainProvider(profile);var advancedSource=advanced?new AdvancedWorldGenerator(source,features,cityDensity,settings):null;var spawn=features&&cityDensity==100?FindDevelopmentSpawn(advancedSource):FindSpawn(source);if(features)spawn.Y=(int)Math.Ceiling(advancedSource.Sample(spawn.X,spawn.Z).Height)+2;int size=world.Size;var distribution=new long[4];var landscapes=new long[6];
+    var watch=System.Diagnostics.Stopwatch.StartNew();var source=new CoherentTerrainProvider(profile);var advancedSource=advanced?new AdvancedWorldGenerator(source,features,cityDensity,settings):null;var spawn=features&&cityDensity==100?FindDevelopmentSpawn(advancedSource):FindSpawn(source);if(features)spawn.Y=(int)Math.Ceiling(advancedSource.Sample(spawn.X,spawn.Z).Height)+2;int size=world.Size;var distribution=new long[5];var landscapes=new long[6];
     using(var raw=new BinaryWriter(new BufferedStream(File.Create(Path.Combine(temporary,"dtm.raw")))))
     using(var biome=new BinaryWriter(new BufferedStream(File.Create(Path.Combine(temporary,"biomes.rgba")))))
     {
-     byte[][] colors={new byte[]{0,64,0,255},new byte[]{255,228,119,255},new byte[]{255,255,255,255},new byte[]{186,0,255,255}};
+     byte[][] colors={new byte[]{0,64,0,255},new byte[]{255,228,119,255},new byte[]{255,255,255,255},new byte[]{186,0,255,255},new byte[]{186,0,255,255}};
      if(advanced)colors[3]=new byte[]{255,168,0,255};
      for(int z=0;z<size;z++){for(int x=0;x<size;x++){var s=advanced?advancedSource.Sample(x-size/2,z-size/2):source.Sample(x-size/2,z-size/2);raw.Write((ushort)(s.Height*257f));int id=advanced?(int)advancedSource.Biome(x-size/2,z-size/2):(int)s.Biome;biome.Write(colors[id]);distribution[id]++;landscapes[(int)s.Landscape]++;}if(progress!=null&&z%128==0)progress(z*100/size);}
     }

@@ -2,7 +2,7 @@ import json,pathlib,sys,tempfile,time,unittest
 from unittest.mock import patch
 sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]))
 from core import Audit,Problem,private_dir
-from worlds import Worlds
+from worlds import Worlds,native_creation_error
 class Bridge:
  root=None
  cfg={}
@@ -11,6 +11,12 @@ class TestWorlds(unittest.TestCase):
  def setUp(self):
   self.temp=tempfile.TemporaryDirectory();self.root=pathlib.Path(self.temp.name);self.service=Worlds({'WorldStateDirectory':str(self.root/'state')},Bridge(),Audit(private_dir(self.root/'audit')))
  def tearDown(self):self.service.close();self.temp.cleanup()
+ def test_native_creation_error_preserves_root_cause(self):
+  text='2026-11-15T18:48:56 1.445 EXC M8 generator implementation/profile mismatch; new world required.\nWORLD_START_FAILED: required adapters unavailable'
+  error=native_creation_error(text)
+  self.assertIn('M8 generator implementation/profile mismatch',error)
+  self.assertIn('WORLD_START_FAILED',error)
+  self.assertLessEqual(len(native_creation_error(text*1000)),3024)
  def test_actual_schema_canonical_validation_and_preview(self):
   schema=self.service.schema();self.assertGreaterEqual(len(schema['schema']),20)
   draft=self.service.draft({'seed':'414141','options':{'treeDensity':75}});actual=self.service.tool(dict(draft,op='validate'));self.assertIn('treeDensity:75',actual['options'])

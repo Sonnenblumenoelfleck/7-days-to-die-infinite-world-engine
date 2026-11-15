@@ -468,6 +468,14 @@
       "token": 100686243,
       "il_sha256": "b424e017102f49ed58e8758495e7f5d2ac75c8438691c90b73ec17852598e9bf",
       "parameter_count": 2
+    },
+    {
+      "type": "Platform.Shared.PlatformApplicationStandalone",
+      "name": "SetResolution",
+      "signature": "System.Void Platform.Shared.PlatformApplicationStandalone::SetResolution(System.Int32,System.Int32,UnityEngine.FullScreenMode)",
+      "token": 100718828,
+      "il_sha256": "96f2ae3a5669708327b96556108abcf828906accc9dc42507a904cf70af3bee9",
+      "parameter_count": 3
     }
   ]
 }

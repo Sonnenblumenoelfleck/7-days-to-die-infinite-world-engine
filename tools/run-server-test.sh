@@ -21,13 +21,18 @@ if mode=='offline':
   if el.get('name')=='TelnetEnabled':el.set('value','false')
 tree.write(runtime/'test-serverconfig.xml',encoding='utf-8',xml_declaration=True)
 modded=(runtime/'Mods/InfiniteWorldEngine/ModInfo.xml').is_file()
+sys.path.insert(0,'tools')
+from isolated_test_control import scope as test_control_scope
+production=modded and json.loads((runtime/'Mods/InfiniteWorldEngine/IWE.Package.json').read_text()).get('buildFlavor')=='release'
 seconds=int(os.environ.get('IWE_TEST_RUN_SECONDS','10'))
 if not 10<=seconds<=300:sys.exit('Test duration must be 10..300 seconds.')
 env=os.environ.copy();env.update(HOME=str(root/'home'),XDG_CONFIG_HOME=str(root/'home/.config'),XDG_DATA_HOME=str(root/'home/.local/share'),LD_LIBRARY_PATH=str(runtime),IWE_TEST_ROOT=str(root),IWE_TEST_SHUTDOWN_SECONDS=str(seconds))
+if production:
+ env.update(IWE_ISOLATED_TEST_CONTROL='1',IWE_TEST_CONTROL_ROLE='server')
 args=[str(runtime/'7DaysToDieServer.x86_64'),'-logfile',str(log),'-quit','-batchmode','-nographics','-dedicated','-configfile='+str(runtime/'test-serverconfig.xml'),'-UserDataFolder='+str(root/'userdata')]
 print('Starting real dedicated server; mode='+mode+' modded='+str(modded),flush=True)
 forced=False;started=time.monotonic()
-with (root/'logs'/(label+'-stdout.log')).open('w') as output:
+with test_control_scope(root,'server',label,production), (root/'logs'/(label+'-stdout.log')).open('w') as output:
  process=subprocess.Popen(args,cwd=runtime,env=env,stdout=output,stderr=subprocess.STDOUT)
  try:
   while process.poll() is None:

@@ -260,3 +260,18 @@ Final preparation completed successfully: matching server/client roots and publi
 world profile exist in release source `20261113T010104Z-de3a0b5f/source`.
 No previous pp10-live-01 directory was overwritten; each release snapshot has
 its own isolated integration roots.
+
+## Subsequent Linux Vulkan compatibility work
+
+See [Vulkan compatibility investigation](M8_PP10_VULKAN_COMPATIBILITY.md).
+A dedicated prepared pair and renderer startup diagnostics were added. The
+comparison also found and corrected a four-biome diagnostic table that disabled
+LOD when entering PP10 Burnt Forest. Existing saves and historical releases are
+preserved; the separate camera-angle foliage issue remains outside this fix.
+
+## Dashboard creation profile consistency fix (2026-11-15)
+
+The failed managed job exposed mixed compiled bootstrap/runtime generation
+artifacts. See [M8_PP10_WORLD_CREATION_FIX.md](M8_PP10_WORLD_CREATION_FIX.md)
+for the preserved evidence, early build consistency guard, native integration
+procedure and regression results. Existing world compatibility checks remain strict.

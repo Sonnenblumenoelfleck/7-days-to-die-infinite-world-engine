@@ -6,6 +6,7 @@ prefix="${1:?Usage: prepare-iwe-world.sh NEW_PREFIX [SIZE=4096] [SEED=414141]}"
 server="$PWD/artifacts/integration/$prefix-server"
 client="$PWD/artifacts/integration/$prefix-client"
 [[ ! -e "$server" && ! -e "$client" ]] || { echo 'New isolated roots required.' >&2; exit 1; }
+bash tools/check-world-build.sh
 python3 tools/inspect_integration.py server "${SERVER_DIR:-$HOME/7dtd-development/server-b10}"
 IWE_STAGE_NO_WORLDS=1 bash tools/stage-test-runtime.sh "${SERVER_DIR:-$HOME/7dtd-development/server-b10}" "$server"
 bash tools/install-mod.sh server "$server/runtime"

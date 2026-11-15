@@ -3,6 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 source tools/compiler-env.sh
 root="$(realpath "${1:?Marked disposable client root}")"
+[[ -f "$root/.iwe-benchmark-environment" ]] || { echo "Explicit isolated benchmark marker required" >&2; exit 1; }
 [[ -f "$root/.iwe-test-environment" && -f "$root/.iwe-advanced-profile" ]] || exit 1
 client="$(head -n1 "$root/.iwe-test-environment")"
 managed="$client/7DaysToDie_Data/Managed"

@@ -37,8 +37,15 @@ for role in "${roles[@]}"; do
     refs=("-r:$game_dir/netstandard.dll" "-r:$game_dir/Assembly-CSharp.dll" "-r:$game_dir/UnityEngine.CoreModule.dll" "-r:$game_dir/LogLibrary.dll" "-r:$game_dir/System.Xml.dll" "-r:$game_dir/System.Runtime.Serialization.dll")
     "${compiler[@]}" "${game_common[@]}" -target:library "${refs[@]}" -r:artifacts/InfiniteWorld.Core.dll -r:artifacts/InfiniteWorld.Protocol.dll -out:"$package/InfiniteWorld.Bridge.dll" InfiniteWorld.Bridge/*.cs
     cp artifacts/InfiniteWorld.Core.dll artifacts/InfiniteWorld.Protocol.dll "$package/"
+    client_sources=(InfiniteWorld.Bridge.Client/*.cs)
+    server_sources=(InfiniteWorld.Bridge.Server/*.cs)
+    if [[ "${IWE_RELEASE_BUILD:-0}" == 1 ]]; then
+        mapfile -t client_sources < <(python3 tools/production_sources.py artifacts/production-sources/bridge-client "${client_sources[@]}")
+        mapfile -t server_sources < <(python3 tools/production_sources.py artifacts/production-sources/bridge-server "${server_sources[@]}")
+        [[ "${#client_sources[@]}" -gt 0 && "${#server_sources[@]}" -gt 0 ]] || exit 1
+    fi
     if [[ "$role" == server ]]; then
-        "${compiler[@]}" "${game_common[@]}" -target:library "${refs[@]}" -r:artifacts/InfiniteWorld.Core.dll -r:"$package/InfiniteWorld.Bridge.dll" -r:artifacts/InfiniteWorld.Hosting.dll -r:artifacts/InfiniteWorld.Server.dll -r:artifacts/InfiniteWorld.Persistence.dll -r:artifacts/InfiniteWorld.Admin.Core.dll "-r:${SQLITE_PROVIDER_DLL:-/usr/lib/mono/4.5/Mono.Data.Sqlite.dll}" -out:"$package/InfiniteWorld.Bridge.Server.dll" InfiniteWorld.Bridge.Server/*.cs
+        "${compiler[@]}" "${game_common[@]}" -target:library "${refs[@]}" -r:artifacts/InfiniteWorld.Core.dll -r:"$package/InfiniteWorld.Bridge.dll" -r:artifacts/InfiniteWorld.Hosting.dll -r:artifacts/InfiniteWorld.Server.dll -r:artifacts/InfiniteWorld.Persistence.dll -r:artifacts/InfiniteWorld.Admin.Core.dll "-r:${SQLITE_PROVIDER_DLL:-/usr/lib/mono/4.5/Mono.Data.Sqlite.dll}" -out:"$package/InfiniteWorld.Bridge.Server.dll" "${server_sources[@]}"
         cp artifacts/InfiniteWorld.Server.dll artifacts/InfiniteWorld.Persistence.dll artifacts/InfiniteWorld.Hosting.dll artifacts/InfiniteWorld.Admin.Core.dll "$package/"
         cp Packaging/Server/IWE.Admin.json "$package/"
         cp "${SQLITE_PROVIDER_DLL:-/usr/lib/mono/4.5/Mono.Data.Sqlite.dll}" "$package/"
@@ -48,9 +55,10 @@ for role in "${roles[@]}"; do
 <configuration><dllmap dll="sqlite3" target="libsqlite3.so.0" os="linux" /></configuration>
 XML
     else
-        "${compiler[@]}" "${game_common[@]}" -target:library "${refs[@]}" -r:artifacts/InfiniteWorld.Core.dll -r:"$package/InfiniteWorld.Bridge.dll" -out:"$package/InfiniteWorld.Bridge.Client.dll" InfiniteWorld.Bridge.Client/*.cs
+        "${compiler[@]}" "${game_common[@]}" -target:library "${refs[@]}" -r:artifacts/InfiniteWorld.Core.dll -r:"$package/InfiniteWorld.Bridge.dll" -out:"$package/InfiniteWorld.Bridge.Client.dll" "${client_sources[@]}"
         cp Packaging/Client/ModInfo.xml "$package/"
     fi
+    if [[ "${IWE_RELEASE_BUILD:-0}" == 1 ]]; then python3 tools/release_policy.py "$package"; fi
     python3 tools/package-profile.py write "$role" "$(if [[ "$role" == server ]]; then echo "$server_dir"; else echo "$client_dir"; fi)" "$package"
     python3 tools/package_manifest.py write "$package"
 done

@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
 from assembly_inventory import Assembly
 from inspect_integration import inspect
+from release_policy import check_assembly
 
 CORE = 'Mods/InfiniteWorldEngine/'
 TERRAIN = 'Mods/ZZ_InfiniteWorldTerrain/'
@@ -56,12 +57,14 @@ def validate(path):
             info=ET.fromstring(files[prefix+'ModInfo.xml'])
             if info.find('Version').get('value')!=metadata['iwe_version']:raise ValueError('ModInfo version mismatch')
             package=json.loads(files[prefix+'IWE.Package.json'])
+            if package.get('buildFlavor')!='release' or package.get('componentPolicy')!=1:raise ValueError('Production component policy/build flavor missing')
             if package['role']!='client' or package['modBuild']!=metadata['source_build'] or package['profile']['id']!='v340b10-client':raise ValueError('Package compatibility mismatch')
         import tempfile
         with tempfile.TemporaryDirectory() as temp:
             for name,raw in files.items():
                 if not name.endswith(('.dll','.exe')):continue
                 assembly=Path(temp)/Path(name).name;assembly.write_bytes(raw)
+                check_assembly(assembly)
                 reader=Assembly(str(assembly));report=reader.report(['__no_type__'])
                 key=b'IWE.SourceBuild';value=metadata['source_build'].encode();attribute=b'\x01\x00'+bytes([len(key)])+key+bytes([len(value)])+value+b'\x00\x00'
                 if not any(row[0]==46 and reader.blob(row[2])==attribute for row in reader.tables.get(12,[])):raise ValueError('Stale or unstamped assembly: '+name)

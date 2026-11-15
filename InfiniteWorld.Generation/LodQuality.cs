@@ -40,6 +40,20 @@ namespace InfiniteWorld.Generation
   }
  }
 
+ // Per-job memoization of immutable generator samples. No world state or revisions are cached here.
+ public sealed class LodSurfaceSamples
+ {
+  private struct Point{public float Height;public byte Material,Biome,Flags;}
+  private readonly System.Collections.Generic.Dictionary<InfiniteWorld.Core.ChunkCoordinate,Point> points=new System.Collections.Generic.Dictionary<InfiniteWorld.Core.ChunkCoordinate,Point>();
+  private readonly AdvancedWorldGenerator source;public long Hits,Misses;public int Count{get{return points.Count;}}
+  public LodSurfaceSamples(AdvancedWorldGenerator source){this.source=source;}
+  private void Save(InfiniteWorld.Core.ChunkCoordinate key,Point point){if(points.Count<131072||points.ContainsKey(key))points[key]=point;}
+  public float Height(long x,long z){var key=new InfiniteWorld.Core.ChunkCoordinate(x,z);Point p;points.TryGetValue(key,out p);if((p.Flags&1)!=0){Hits++;return p.Height;}Misses++;p.Height=source.Sample(x,z).Height;p.Flags|=1;Save(key,p);return p.Height;}
+  public byte Material(long x,long z){var key=new InfiniteWorld.Core.ChunkCoordinate(x,z);Point p;points.TryGetValue(key,out p);if((p.Flags&2)!=0){Hits++;return p.Material;}Misses++;var column=source.Column(x,z);p.Material=(byte)column.Surface;p.Biome=(byte)column.Biome;p.Flags|=6;Save(key,p);return p.Material;}
+  public byte Biome(long x,long z){var key=new InfiniteWorld.Core.ChunkCoordinate(x,z);Point p;points.TryGetValue(key,out p);if((p.Flags&4)!=0){Hits++;return p.Biome;}Misses++;p.Biome=(byte)source.Biome(x,z);p.Flags|=4;Save(key,p);return p.Biome;}
+
+ }
+
  public static class AdaptiveLodBuilder
  {
   /// <summary>
@@ -85,16 +99,16 @@ namespace InfiniteWorld.Generation
   }
   public static ProceduralLodData Build(CoherentTerrainProvider source,ProceduralTile tile,CancellationToken token,
    LodQualitySettings quality,long playerX,long playerZ,int viewportHeight,double verticalFov,
-   Func<long,long,float?> edits=null,AdvancedWorldGenerator advanced=null,bool surfaceMaterials=true,Func<long,long,byte?> materialEdits=null)
+   Func<long,long,float?> edits=null,AdvancedWorldGenerator advanced=null,bool surfaceMaterials=true,Func<long,long,byte?> materialEdits=null,LodSurfaceSamples samples=null)
   {
-   Func<long,long,byte> material=advanced==null||!surfaceMaterials?null:(Func<long,long,byte>)((x,z)=>(materialEdits==null?null:materialEdits(x,z))??(byte)advanced.Column(x,z).Surface);
+   Func<long,long,byte> material=advanced==null||!surfaceMaterials?null:(Func<long,long,byte>)((x,z)=>(materialEdits==null?null:materialEdits(x,z))??(samples==null?(byte)advanced.Column(x,z).Surface:samples.Material(x,z)));
    int resolution=quality.BaseResolution(tile);double distance=Math.Max(32,LodQualitySettings.Distance(tile,playerX,playerZ));
-   Func<long,long,float> height=(x,z)=>(edits==null?null:edits(x,z))??(advanced==null?source.Sample(x,z).Height:advanced.Sample(x,z).Height);
+   Func<long,long,float> height=(x,z)=>(edits==null?null:edits(x,z))??(advanced==null?source.Sample(x,z).Height:(samples==null?advanced.Sample(x,z).Height:samples.Height(x,z)));
    while(true){
     token.ThrowIfCancellationRequested();
     var data=new ProceduralLodData(source,tile,token,edits,
-     advanced==null?null:(Func<long,long,byte>)((x,z)=>(byte)advanced.Biome(x,z)),resolution,
-     material,advanced==null?null:(Func<long,long,float>)((x,z)=>advanced.Sample(x,z).Height));
+     advanced==null?null:(Func<long,long,byte>)((x,z)=>samples==null?(byte)advanced.Biome(x,z):samples.Biome(x,z)),resolution,
+     material,advanced==null?null:(Func<long,long,float>)((x,z)=>samples==null?advanced.Sample(x,z).Height:samples.Height(x,z)));
     if(resolution>=quality.MaxCells||(!HasMaterialDetail(data,material,token)&&LodQualitySettings.ProjectedError(EstimateError(data,height),distance,viewportHeight,verticalFov)<=quality.ErrorPixels))return data;
     resolution*=2;
    }

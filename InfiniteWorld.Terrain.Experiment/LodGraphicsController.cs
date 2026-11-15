@@ -7,15 +7,15 @@ using InfiniteWorld.Terrain.Experiment;
 public sealed class XUiC_IweLodSettings : XUiController
 {
  private string statusKey="iweLodNote";private bool loading;private LodGraphicsSettings draft;
- private XUiC_ComboBoxList<string> profile,radius,geometry,material,workers,uploads,cache,tiles,objects,nativeDistance;
+ private XUiC_ComboBoxList<string> profile,radius,geometry,material,workers,uploads,cache,tiles,objects,nativeDistance,targetFps;
  private XUiC_ComboBoxBool enabled;
  public override void Init()
  {
   base.Init();enabled=(XUiC_ComboBoxBool)GetChildById("iweEnabled");
-  profile=Combo("iweProfile");radius=Combo("iweRadius");geometry=Combo("iweGeometry");material=Combo("iweMaterial");workers=Combo("iweWorkers");uploads=Combo("iweUploads");cache=Combo("iweCache");tiles=Combo("iweTiles");objects=Combo("iweObjects");nativeDistance=Combo("iweNativeDistance");
+  profile=Combo("iweProfile");radius=Combo("iweRadius");geometry=Combo("iweGeometry");material=Combo("iweMaterial");workers=Combo("iweWorkers");uploads=Combo("iweUploads");cache=Combo("iweCache");tiles=Combo("iweTiles");objects=Combo("iweObjects");nativeDistance=Combo("iweNativeDistance");targetFps=Combo("iweTargetFps");
   nativeDistance.OnValueChanged+=(sender,oldValue,newValue)=>{if(loading)return;var entry=NativeViewEntry();if(entry!=null)entry.CurrentValue=nativeDistance.SelectedIndex;};
   profile.OnValueChanged+=(sender,oldValue,newValue)=>{if(loading)return;if(newValue!="Custom"){bool on=enabled.Value;draft=LodGraphicsSettings.Preset(newValue);draft.Enabled=on;Populate();}};
-  foreach(var combo in new[]{radius,geometry,material,workers,uploads,cache,tiles,objects})combo.OnValueChanged+=(sender,oldValue,newValue)=>{if(!loading){loading=true;profile.SelectedIndex=4;loading=false;}};
+  foreach(var combo in new[]{radius,geometry,material,cache,tiles,objects})combo.OnValueChanged+=(sender,oldValue,newValue)=>{if(!loading){loading=true;profile.SelectedIndex=4;loading=false;}};
   ((XUiC_SimpleButton)GetChildById("iweRegenerate")).OnPressed+=(sender,button)=>{ProceduralDistantRenderer.RegenerateLoaded();IsDirty=true;};
   ((XUiC_SimpleButton)GetChildById("iweApply")).OnPressed+=(sender,button)=>{
    try{Read();LodClientSettings.Apply(draft);statusKey="iweLodSaved";IsDirty=true;Populate();}
@@ -33,7 +33,8 @@ public sealed class XUiC_IweLodSettings : XUiController
    enabled.Value=draft.Enabled;profile.SelectedIndex=Array.IndexOf(new[]{"Performance","Balanced","Quality","Ultra","Custom"},draft.Profile);
    radius.SelectedIndex=Array.IndexOf(new[]{1024,2048,4096,8192,16384},draft.Radius);
    geometry.SelectedIndex=draft.Geometry;material.SelectedIndex=draft.Material;
-   workers.SelectedIndex=draft.Workers-1;uploads.SelectedIndex=draft.Uploads-1;
+   targetFps.SelectedIndex=Array.IndexOf(new[]{30,60,90,120,144},draft.TargetFps);if(targetFps.SelectedIndex<0)targetFps.SelectedIndex=5;
+   workers.SelectedIndex=draft.AutoWorkers?draft.GenerationPerformance:draft.Workers+3;uploads.SelectedIndex=draft.Uploads-1;
    cache.SelectedIndex=Array.IndexOf(new[]{32,64,128,192,256,512},draft.CacheTiles);
    tiles.SelectedIndex=draft.TileBudget==128?0:1;objects.SelectedIndex=draft.Objects;
   }finally{loading=false;}
@@ -47,7 +48,7 @@ public sealed class XUiC_IweLodSettings : XUiController
  {
   draft=new LodGraphicsSettings{Enabled=enabled.Value,Profile=profile.Value,
    Radius=new[]{1024,2048,4096,8192,16384}[radius.SelectedIndex],Geometry=geometry.SelectedIndex,Material=material.SelectedIndex,
-   Workers=workers.SelectedIndex+1,Uploads=uploads.SelectedIndex+1,CacheTiles=new[]{32,64,128,192,256,512}[cache.SelectedIndex],TileBudget=tiles.SelectedIndex==0?128:256,Objects=objects.SelectedIndex};draft.Validate();
+   AutoWorkers=workers.SelectedIndex<4,GenerationPerformance=workers.SelectedIndex<4?workers.SelectedIndex:1,TargetFps=targetFps.SelectedIndex<5?new[]{30,60,90,120,144}[targetFps.SelectedIndex]:draft.TargetFps,Workers=workers.SelectedIndex<4?2:workers.SelectedIndex-3,Uploads=uploads.SelectedIndex+1,CacheTiles=new[]{32,64,128,192,256,512}[cache.SelectedIndex],TileBudget=tiles.SelectedIndex==0?128:256,Objects=objects.SelectedIndex};draft.Validate();
  }
 }
 #endif

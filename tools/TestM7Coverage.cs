@@ -9,6 +9,8 @@ class TestM7Coverage
   if((bool)adaptive.Invoke(value,new object[]{fine,resolution/2,0,resolution}))throw new Exception("V2 absent native coverage");
   if(!(bool)adaptive.Invoke(value,new object[]{new ProceduralTile(-1,-1,0),resolution-1,resolution-1,resolution}))throw new Exception("V2 negative native coverage");
  }
+ var nativeAssembly=Assembly.Load("Assembly-CSharp");var registry=nativeAssembly.GetType("BiomeDefinition",true).GetField("nameToId");var prior=registry.GetValue(null);try{registry.SetValue(null,new Dictionary<string,byte>{{"pine_forest",3},{"desert",5},{"snow",1},{"wasteland",8},{"burnt_forest",9}});var mapping=a.GetType("InfiniteWorld.Terrain.Experiment.NativeTerrainRendering",true).GetMethod("BiomeIdFor");foreach(AdvancedBiome biome in Enum.GetValues(typeof(AdvancedBiome))){byte actual=(byte)mapping.Invoke(null,new object[]{biome});if(actual!=(biome==AdvancedBiome.Forest?3:biome==AdvancedBiome.Desert?5:biome==AdvancedBiome.Snow?1:biome==AdvancedBiome.Burnt?9:8))throw new Exception("Native diagnostic biome mapping "+biome);}}finally{registry.SetValue(null,prior);}
+ Console.WriteLine("PASS all five native diagnostic biome mappings including Burnt");
  Console.WriteLine("PASS compiled renderer coverage: legacy/V2 absent/partial/ready/unload/negative (no Unity rendering)");return 0;
  }catch(Exception e){Console.Error.WriteLine(e);return 1;}}
 }

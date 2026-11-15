@@ -7,15 +7,15 @@ test_root="$(realpath "${2:?Test directory required}")"
 [[ -f "$test_root/.iwe-test-environment" ]] || { echo 'Not a marked test environment' >&2; exit 1; }
 mkdir -p "$test_root/home/.config" "$test_root/home/.local/share"
 log="$test_root/logs/manual-${role}-$(date +%Y%m%d-%H%M%S).log"
+launcher_dir="$PWD/tools"
 cd "$test_root/runtime"
 if [[ "$role" == server ]]; then
     executable=./7DaysToDieServer.x86_64
     args=(-quit -batchmode -nographics -dedicated "-configfile=$test_root/runtime/serverconfig.xml")
 elif [[ "$role" == client ]]; then
-    executable=./7DaysToDie.x86_64
-    backend="${3:-vulkan}"
-    if [[ "$backend" == vulkan ]]; then args=(-force-vulkan); elif [[ "$backend" == opengl ]]; then args=(-force-glcore); else echo 'Select vulkan or opengl explicitly' >&2; exit 1; fi
-    args+=(-EACEnabled=false)
+    # Policy is validated before process creation; Vulkan starts windowed without
+    # modifying persistent preferences. Fullscreen/native remain explicit diagnostics.
+    exec python3 "$launcher_dir/client_graphics.py" launch "$test_root" "${3:-vulkan}"
 else
     echo 'Unknown role' >&2; exit 1
 fi

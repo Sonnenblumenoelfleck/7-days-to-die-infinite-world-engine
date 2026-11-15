@@ -10,6 +10,7 @@ namespace InfiniteWorld.Terrain.Experiment
  {
   private static LodGraphicsSettings saved;private static string path;
   public static int Revision{get;private set;}
+  public static int SourceRevision{get;private set;}
   public static bool DebugOverrides{get{return Environment.GetEnvironmentVariable("IWE_LOD_DEBUG_OVERRIDES")=="1";}}
   public static void Initialize()
   {
@@ -25,7 +26,7 @@ namespace InfiniteWorld.Terrain.Experiment
    s.Validate();
   }return s;}}
   public static void Apply(LodGraphicsSettings settings)
-  {Initialize();settings.Validate();if(settings.Canonical==saved.Canonical)return;settings.Save(path);saved=settings.Copy();Revision++;GameLog.Info("IWE_LOD_SETTINGS_APPLIED revision="+Revision+" profile="+saved.Profile+" radius="+saved.Radius+" generatorChanged=false");}
+  {Initialize();settings.Validate();if(settings.Canonical==saved.Canonical)return;settings.Save(path);if(settings.Enabled!=saved.Enabled||settings.Radius!=saved.Radius||settings.Objects!=saved.Objects||settings.CacheTiles!=saved.CacheTiles)SourceRevision++;saved=settings.Copy();Revision++;GameLog.Info("IWE_LOD_SETTINGS_APPLIED revision="+Revision+" sourceRevision="+SourceRevision+" profile="+saved.Profile+" radius="+saved.Radius+" generatorChanged=false");}
  }
 }
 #endif

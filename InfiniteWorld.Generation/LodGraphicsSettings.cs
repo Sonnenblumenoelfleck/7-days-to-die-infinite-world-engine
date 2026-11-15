@@ -8,7 +8,10 @@ namespace InfiniteWorld.Generation
 {
  public sealed class LodGraphicsSettings
  {
-  public bool Enabled=true;
+  public bool Enabled=true,AutoWorkers=true;
+  // Ephemeral admission decision, not a saved setting or a benchmark switch.
+  public bool BackgroundGenerationAllowed=true;
+  public int GenerationPerformance=1,TargetFps=60;
   public string Profile="Balanced";
   public int Objects=2;
   public int Radius=4096,Geometry=1,Material=1,Workers=2,Uploads=2,CacheTiles=128,TileBudget=256;
@@ -23,10 +26,11 @@ namespace InfiniteWorld.Generation
   public void Validate()
   {
    if(Array.IndexOf(new[]{"Performance","Balanced","Quality","Ultra","Custom"},Profile)<0)throw new InvalidDataException("Invalid graphics profile");
-   if(Array.IndexOf(new[]{1024,2048,4096,8192,16384},Radius)<0||Objects<0||Objects>3||Geometry<0||Geometry>2||Material<0||Material>2||Workers<1||Workers>4||Uploads<1||Uploads>4||CacheTiles<32||CacheTiles>512||TileBudget<128||TileBudget>256)throw new InvalidDataException("Invalid IWE graphics setting");
+   if(GenerationPerformance<0||GenerationPerformance>3||TargetFps<30||TargetFps>144)throw new InvalidDataException("Invalid generation budget");
+   if(Array.IndexOf(new[]{1024,2048,4096,8192,16384},Radius)<0||Objects<0||Objects>3||Geometry<0||Geometry>2||Material<0||Material>2||Workers<1||Workers>24||Uploads<1||Uploads>4||CacheTiles<32||CacheTiles>512||TileBudget<128||TileBudget>256)throw new InvalidDataException("Invalid IWE graphics setting");
   }
   public string Canonical
-  {get{Validate();return "IWE-LOD-1\nenabled="+(Enabled?"1":"0")+"\nprofile="+Profile+"\nradius="+Radius+"\ngeometry="+Geometry+"\nmaterial="+Material+"\nworkers="+Workers+"\nuploads="+Uploads+"\ncache="+CacheTiles+"\ntiles="+TileBudget+"\nobjects="+Objects+"\n";}}
+  {get{Validate();return "IWE-LOD-1\nenabled="+(Enabled?"1":"0")+"\nprofile="+Profile+"\nradius="+Radius+"\ngeometry="+Geometry+"\nmaterial="+Material+"\nworkers="+Workers+"\nuploads="+Uploads+"\ncache="+CacheTiles+"\ntiles="+TileBudget+"\nobjects="+Objects+"\nautoWorkers="+(AutoWorkers?1:0)+"\ngenerationPerformance="+GenerationPerformance+"\ntargetFps="+TargetFps+"\n";}}
   public static LodGraphicsSettings Parse(string text)
   {
    if(text==null||text.Length>4096)throw new InvalidDataException("Bounded graphics config required");
@@ -36,9 +40,9 @@ namespace InfiniteWorld.Generation
    foreach(var value in values){int n;switch(value.Key){
     case "profile":s.Profile=value.Value;break;
     case "enabled":if(value.Value!="0"&&value.Value!="1")throw new InvalidDataException("Invalid enabled flag");s.Enabled=value.Value=="1";break;
-    case "objects":case "radius":case "geometry":case "material":case "workers":case "uploads":case "cache":case "tiles":
+    case "autoWorkers":case "generationPerformance":case "targetFps":case "objects":case "radius":case "geometry":case "material":case "workers":case "uploads":case "cache":case "tiles":
      if(!int.TryParse(value.Value,NumberStyles.Integer,CultureInfo.InvariantCulture,out n))throw new InvalidDataException("Invalid number");
-     switch(value.Key){case "objects":s.Objects=n;break;case "radius":s.Radius=n;break;case "geometry":s.Geometry=n;break;case "material":s.Material=n;break;case "workers":s.Workers=n;break;case "uploads":s.Uploads=n;break;case "cache":s.CacheTiles=n;break;case "tiles":s.TileBudget=n;break;}break;
+     switch(value.Key){case "autoWorkers":if(n<0||n>1)throw new InvalidDataException("Invalid auto workers flag");s.AutoWorkers=n==1;break;case "generationPerformance":s.GenerationPerformance=n;break;case "targetFps":s.TargetFps=n;break;case "objects":s.Objects=n;break;case "radius":s.Radius=n;break;case "geometry":s.Geometry=n;break;case "material":s.Material=n;break;case "workers":s.Workers=n;break;case "uploads":s.Uploads=n;break;case "cache":s.CacheTiles=n;break;case "tiles":s.TileBudget=n;break;}break;
    }}s.Validate();return s;
   }
   public static LodGraphicsSettings Load(string path,out string error)

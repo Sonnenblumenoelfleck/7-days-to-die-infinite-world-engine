@@ -37,3 +37,6 @@ iweObjectOff,UI,,true,false,Off,Aus
 iweObjectPerformance,UI,,true,false,Performance,Leistung
 iweObjectBalanced,UI,,true,false,Balanced,Ausgewogen
 iweObjectQuality,UI,,true,false,Quality,Qualität
+
+iweTargetFps,UI,,true,false,Target FPS,Ziel-FPS
+iweTargetFpsTip,UI,,true,false,Frame-time target for background LOD work; does not force the game frame rate.,Framezeitziel für LOD-Hintergrundarbeit; erzwingt keine Spielbildrate.

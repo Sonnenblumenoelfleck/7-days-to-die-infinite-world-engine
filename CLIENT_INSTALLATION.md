@@ -89,3 +89,82 @@ PP4-Saves und Profillocks bleiben unverändert. Das ZIP enthält einen privaten,
 auf die geprüften b10-Shader abgestimmten Terrain-Fix; Originaldateien bleiben
 unverändert. OpenGL bleibt der bevorzugte Test-Renderer. Native Tests und sichtbare
 Abnahme sind in `M8_PLAYABLE_PREVIEW_5.md` getrennt dokumentiert.
+
+## Linux Vulkan startup (PP10 compatibility)
+
+The prepared-release launcher defaults to Vulkan in a window and skips b10's
+intro scene. This avoids reproduced black/fullscreen and native intro failures
+on the tested RADV/XWayland system. OpenGL remains explicitly available:
+
+```bash
+bash tools/run-client-release-test.sh client pp10-vulkan-01 vulkan
+bash tools/run-client-release-test.sh client pp10-vulkan-01 opengl
+```
+
+Use the matching prepared release pair; do not point old saves at mismatched mod
+builds. `IWE_VULKAN_PRESENTATION=native` restores the saved presentation choice;
+`fullscreen` forces fullscreen for diagnostics. Those fullscreen paths remain
+unresolved on the tested machine. `IWE_VULKAN_DEVICE_INDEX` optionally selects an
+explicit Unity Vulkan GPU index; none is guessed automatically. Explicit
+`VK_ICD_FILENAMES`/`VK_DRIVER_FILES` paths must exist (this machine has
+`/usr/share/vulkan/icd.d/radeon_icd.json`). Steam's per-game arguments are not
+inherited by a separately launched executable. See
+[M8_PP10_VULKAN_COMPATIBILITY.md](M8_PP10_VULKAN_COMPATIBILITY.md) for evidence and
+limitations. No global driver or original Steam files are changed.
+
+## Regulärer Spielbetrieb mit Dashboard-Weltauswahl
+
+`run-managed-world.py` berücksichtigt bereits ohne Welt-ID die persistierte
+Dashboard-Auswahl. Der bequemere Einstieg dafür ist jetzt:
+
+```bash
+bash tools/run-selected-world.sh check
+bash tools/run-selected-world.sh server
+bash tools/run-selected-world.sh client opengl
+# Alternative:
+bash tools/run-selected-world.sh client vulkan
+bash tools/run-selected-world.sh dashboard
+```
+
+Zuerst im Dashboard eine Welt für den nächsten Start auswählen. Jeder Aufruf liest
+`selected.json` im konfigurierten WorldStateDirectory erneut. Server und Client
+verwenden das gespeicherte passende Paar und dessen zugehörigen Source-Launcher;
+`latest.json` und ein fester Testprefix bestimmen die Auswahl hier nicht.
+Bestehende UserData-/Save-Verzeichnisse bleiben erhalten. Es wird nichts erzeugt,
+kopiert oder migriert. Die vorhandenen Identitäts-/Paketprüfungen bleiben aktiv.
+
+Ein laufender Server wird niemals automatisch beendet oder ausgetauscht. Vor einem
+Weltwechsel regulär speichern und herunterfahren. Dashboard-Port 8081 und Serverport
+26910 werden auf Belegung geprüft; keine zweite Instanz wird absichtlich gestartet.
+Ein bereits laufendes Dashboard weiterverwenden; um seine Monitoring-Verbindung
+auf die neue Auswahl zu setzen, das Dashboard separat neu starten oder den Server
+über dessen vorhandene Startfunktion starten. Der Dashboard-Launcher startet nur
+die Oberfläche und keinen Spielserver.
+
+`run-client-release-test.sh` bleibt für feste isolierte Testwelten unverändert.
+Validierung: `python3 tools/test-selected-world.py` (2 Tests), außerdem erfolgreicher
+`run-selected-world.sh check` gegen die aktuelle Auswahl. Kein neuer nativer oder
+sichtbarer Clientstart wurde für diese Launcher-Ergänzung behauptet.
+
+## PP11 LOD performance candidate
+
+Der PP11-Kandidat liegt unter `artifacts/releases/client/20261115T211246Z-81f8f373/`.
+Die passende isolierte Paarung heißt `pp11-lod-performance-01`.
+
+```bash
+export IWE_RELEASE_ZIP="$PWD/artifacts/releases/client/20261115T211246Z-81f8f373/IWE-Client-v0.1.0-b10-linux-3b2316107958a1661234769f.zip"
+bash tools/run-client-release-test.sh server pp11-lod-performance-01
+bash tools/run-client-release-test.sh client pp11-lod-performance-01 opengl windowed
+# alternativ, nicht gleichzeitig mit demselben Clientprofil:
+bash tools/run-client-release-test.sh client pp11-lod-performance-01 vulkan windowed
+```
+
+CPU-Generierung bietet Auto Low Impact/Balanced/Fast/Maximum sowie manuelle
+Worker-Grenzen. Auto berücksichtigt Framezeit, Upload-Rückstau und Speicher.
+Messwerte und Einschränkungen stehen in `M8_PLAYABLE_PREVIEW_11.md`.
+
+`run-selected-world.sh` verwendet weiterhin das vorhandene passende Paket der
+Dashboard-Auswahl. Ein PP11-Build aktualisiert diese Welt nicht automatisch.
+Ein bestehender Spielstand darf nur nach Sicherung und Prüfung der unveränderten
+Generator-/Profilidentität gemeinsam mit passenden Server- und Clientpaketen
+übernommen werden. Keine Marker oder Spielstände einer anderen Welt kopieren.

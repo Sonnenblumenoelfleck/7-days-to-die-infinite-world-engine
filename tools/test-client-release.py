@@ -43,4 +43,17 @@ with tempfile.TemporaryDirectory() as temp:
     sums['InfiniteWorld.Core.dll']=hashlib.sha256(files[name]).hexdigest()
     files[CORE+'SHA256SUMS']=''.join(sha+'  '+name+'\n' for name,sha in sorted(sums.items())).encode()
     files['FILE_SHA256SUMS']=''.join(hashlib.sha256(files[n]).hexdigest()+'  '+n+'\n' for n in sorted(ALLOWED-{'FILE_SHA256SUMS'})).encode();reject(files)
+    # A disabled extra test mod is forbidden, irrespective of its contents.
+    files=original.copy();files['Mods/ZZZ_Preview12FrameProbe/ModInfo.xml']=b'<xml/>';reject(files)
+    def repair(files):
+        for prefix in ('Mods/InfiniteWorldEngine/','Mods/ZZ_InfiniteWorldTerrain/'):
+            files[prefix+'SHA256SUMS']=''.join(hashlib.sha256(files[n]).hexdigest()+'  '+n[len(prefix):]+'\n' for n in sorted(files) if n.startswith(prefix) and n!=prefix+'SHA256SUMS').encode()
+        files['FILE_SHA256SUMS']=''.join(hashlib.sha256(files[n]).hexdigest()+'  '+n+'\n' for n in sorted(ALLOWED-{'FILE_SHA256SUMS'})).encode()
+    # Repair BOTH checksum layers and give the fixture the current version/build
+    # stamp: rejection must inspect compiled types, not merely filenames or hashes.
+    for relative,typ in ((CORE+'InfiniteWorld.Core.dll','Preview12FrameProbe'),('Tools/IWE.ClientSetup.exe','AutoJoinDriver')):
+        fixture=root/typ;fixture.mkdir();source=fixture/'fixture.cs';binary=fixture/Path(relative).name
+        source.write_text('using System.Reflection;[assembly:AssemblyVersion("'+meta['assembly_version']+'")][assembly:AssemblyMetadata("IWE.SourceBuild","'+meta['source_build']+'") ] public class '+typ+' { public static void Main() {} }')
+        subprocess.run(['mcs','-target:'+('exe' if binary.suffix=='.exe' else 'library'),'-out:'+str(binary),str(source)],check=True,stdout=subprocess.DEVNULL)
+        files=original.copy();files[relative]=binary.read_bytes();repair(files);reject(files)
 print('PASS release ZIP/extraction/manifests/private-path/tamper/stale-assembly tests:',count,'checks; networkTested=false')

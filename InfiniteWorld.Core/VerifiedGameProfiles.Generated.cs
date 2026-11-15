@@ -113,5 +113,6 @@ new VerifiedMethod(100695420,"XUiC_MapArea","teleportPlayerOnMap",1,"199a9957415
 new VerifiedMethod(100695429,"XUiC_MapArea","OnWaypointCreated",1,"03edc5247fcb0256e09e803a4a71e3e52bfc2169ffa690bfa0974026895904e9","System.Void XUiC_MapArea::OnWaypointCreated(System.String)"),
 new VerifiedMethod(100695427,"XUiC_MapArea","OnSetWaypoint",0,"f47a0aa2433d1605c4046eb5e793c3117fb8b270fff500d8961d148f51f4d894","System.Void XUiC_MapArea::OnSetWaypoint()"),
 new VerifiedMethod(100686243,"ChunkSnapshotUtil","LoadChunk",2,"b424e017102f49ed58e8758495e7f5d2ac75c8438691c90b73ec17852598e9bf","Chunk ChunkSnapshotUtil::LoadChunk(System.String,System.Int64)"),
+new VerifiedMethod(100718828,"Platform.Shared.PlatformApplicationStandalone","SetResolution",3,"96f2ae3a5669708327b96556108abcf828906accc9dc42507a904cf70af3bee9","System.Void Platform.Shared.PlatformApplicationStandalone::SetResolution(System.Int32,System.Int32,UnityEngine.FullScreenMode)"),
 }),
 }; }}

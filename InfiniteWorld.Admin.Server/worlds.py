@@ -4,6 +4,9 @@ import collections,concurrent.futures,hashlib,json,os,pathlib,re,secrets,socket,
 from core import Problem,atomic_write,private_dir
 REPO=pathlib.Path(__file__).resolve().parents[1]
 NAME=re.compile(r'^[A-Za-z0-9][A-Za-z0-9 _-]{2,47}$')
+def native_creation_error(text):
+ causes=[line.strip() for line in text.splitlines() if 'Exception:' in line or ' EXC ' in line or 'World creation build mismatch:' in line or 'WORLD_START_FAILED' in line]
+ return 'Native creation failed: '+(' | '.join(dict.fromkeys(causes))[:3000] or 'No exception captured; see the retained creation log.')
 class Worlds:
  def __init__(self,cfg,bridge,audit):
   self.cfg,self.bridge,self.audit=cfg,bridge,audit;self.root=private_dir(cfg.get('WorldStateDirectory',str(REPO/'artifacts/dashboard/worlds')))
@@ -124,7 +127,10 @@ class Worlds:
      time.sleep(.5)
     job.pop('_process',None)
     if job['state']=='Cancelled':self.save_job(job);return
-    if process.returncode:raise RuntimeError('Native creation failed; isolated output retained. See the local creation log.')
+    if process.returncode:
+     native=REPO/'artifacts/integration'/(prefix+'-server')/'logs/bootstrap-first.log'
+     text=(native.read_text(errors='replace') if native.is_file() else '')+'\n'+log.read_text(errors='replace')[-16000:]
+     raise RuntimeError(native_creation_error(text))
    with self.lock:
     if job['state']=='Cancelled':self.save_job(job);return
     job.update(state='Finalizing',progress=97);self.save_job(job)

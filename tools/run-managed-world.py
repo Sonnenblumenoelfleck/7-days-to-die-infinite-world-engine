@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Launch a dashboard-selected prepared pair through the existing strict preflight."""
-import argparse,json,os,pathlib,re,socket,sys
+import argparse,json,os,pathlib,re,socket,sys,subprocess
 repo=pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0,str(repo/'InfiniteWorld.Admin.Server'))
 from core import config_load
@@ -28,4 +28,11 @@ env=os.environ.copy();env.update(IWE_WORLD_SERVER=str(root),IWE_WORLD_CLIENT=str
 print('Selected world: '+world.get('name',world.get('id','unknown'))+'; server='+str(root)+'; client='+str(client),flush=True)
 if args.role=='dashboard':
  os.chdir(repo);os.execvpe('bash',['bash','tools/start-dashboard.sh','--bridge-directory',str(root/'userdata/IWE/Admin')],env)
+if args.role=='client':
+ # Retain the prepared runtime's strict identity/generator preflight. Only the
+ # host-side launch policy changes; no prepared DLL or save is updated.
+ subprocess.run(['bash',str(source/'tools/run-iwe-world.sh'),'check'],cwd=source,env=env,check=True)
+ subprocess.run(['bash',str(source/'tools/run-coherent-test.sh'),'client',str(client),'prepare-live'],cwd=source,env=env,check=True)
+ env['IWE_NATIVE_TERRAIN']='coherent-v2'
+ os.execvpe(sys.executable,[sys.executable,str(repo/'tools/client_graphics.py'),'launch',str(client),args.renderer],env)
 os.chdir(source);os.execvpe('bash',['bash',str(source/'tools/run-iwe-world.sh'),args.role,'live',args.renderer],env)

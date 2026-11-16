@@ -24,6 +24,12 @@ if built['modBuild']!=latest['source_build']:sys.exit('Release snapshot source c
 subprocess.run(['bash','tools/run-iwe-m8.sh','prepare',prefix],cwd=source,env=env,check=True)
 server=source/'artifacts/integration'/(prefix+'-server')
 subprocess.run([sys.executable,'tools/export-client-world-profile.py',str(server),str(archive.parent/(prefix+'-public-world.json'))],cwd=source,env=env,check=True)
+client=source/'artifacts/integration'/(prefix+'-client')
+installer=source/'tools/install-private-amdvlk.py'
+if installer.is_file():
+ command=[sys.executable,str(installer),str(client/'runtime/IWE.Vulkan/amdvlk-2024.Q4.2-linux-x86_64')]
+ if env.get('IWE_AMDVLK_ARCHIVE'):command+=['--archive',env['IWE_AMDVLK_ARCHIVE']]
+ subprocess.run(command,cwd=source,env=env,check=True)
 print('MATCHING_RELEASE_SOURCE='+str(source))
 print('PUBLIC_WORLD_PROFILE='+str(archive.parent/(prefix+'-public-world.json')))
 PY

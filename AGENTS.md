@@ -17,3 +17,13 @@ They must not be included in distributable client or server packages, even disab
 Keep development tools available in tools/. Run the production component policy
 and package contamination tests for every release. Lightweight HUD diagnostics
 and gameplay-first adaptive scheduling may remain in production.
+
+Linux fullscreen work targets Unity's supported FullScreenMode.FullScreenWindow.
+Do not add an ExclusiveFullScreen implementation on Linux. Experimental swapchain
+and compositor switches are isolated diagnostics, never an accepted rendering fix
+without visible 3D gameplay and correct restart/transition validation.
+
+UI automation must wait for the actual initialized main menu before connecting.
+A player object and resident native meshes do not prove visible gameplay: verify
+that global menu/loading backgrounds are closed and inspect a captured 3D frame.
+Reapply and confirm the native God buff after each rejoin; do not assume it persists.

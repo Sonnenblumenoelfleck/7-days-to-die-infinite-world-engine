@@ -168,3 +168,70 @@ Dashboard-Auswahl. Ein PP11-Build aktualisiert diese Welt nicht automatisch.
 Ein bestehender Spielstand darf nur nach Sicherung und Prüfung der unveränderten
 Generator-/Profilidentität gemeinsam mit passenden Server- und Clientpaketen
 übernommen werden. Keine Marker oder Spielstände einer anderen Welt kopieren.
+
+## PP13 private Vulkan backend
+
+Normal `vulkan` starts select AMDVLK 2024.Q4.2. OpenGL needs no additional driver.
+No AMD driver or validation layer is installed system-wide. The Linux x86_64
+AMDVLK library is deliberately a separate, pinned, user-supplied dependency rather
+than a portable driver bundled into IWE or server Mods.
+
+Use the exact `amdvlk-2024.Q4.2-1-x86_64.pkg.tar.zst` package (SHA256
+`373b7a7100d87b00d1557dc136d4024f020a8ba51aba55ffdaf1d1cb61018c80`). The
+installer checks this archive and the tested library hash, preserves its MIT
+license, verifies ELF architecture and checks dynamic dependencies. It never runs
+pacman or requires root. Runtime dependencies include the Vulkan loader, glibc,
+libm, libz and libzstd; incompatible systems fail explicitly.
+
+For an extracted client release, prepare with `--renderer vulkan` and optionally
+`--amdvlk-archive PACKAGE` on `launch-iwe-client.py`. If the package is already in
+the normal pacman cache it is found automatically. Alternatively, install once:
+
+```bash
+python3 Tools/install-private-amdvlk.py CLIENT_ROOT/runtime/IWE.Vulkan/amdvlk-2024.Q4.2-linux-x86_64 --archive PACKAGE
+```
+
+For repository launchers, provision the versioned backend store once:
+
+```bash
+python3 tools/install-private-amdvlk.py artifacts/runtime-backends/amdvlk-2024.Q4.2-linux-x86_64 --archive PACKAGE
+```
+
+Then use ordinary `client vulkan` commands, without driver or resolution flags.
+The ICD contains a relative library path and works independently of working
+directory. Both VK_DRIVER_FILES and VK_ICD_FILENAMES are set to that same manifest
+only in the child environment, supporting current and older Vulkan loaders.
+Inherited system ICD choices cannot silently restore RADV. A small device query
+checks actual driver identity before starting the game; game logs and loaded
+library observation provide additional evidence after startup.
+
+Missing/corrupt runtimes fail without RADV fallback. Reinstall explicitly with
+`--repair` while the affected client is stopped; the previous directory is backed
+up. An explicit `client opengl` remains available. Developers may explicitly use
+`IWE_VULKAN_BACKEND=radv` for a diagnostic launch; it is never saved as a graphics
+preference. The normal path does not force resolution/fullscreen/VSync/FPS limits.
+Unity PlayerPrefs remain authoritative; old IWE sidecars are retained as diagnostic
+records, not used to overwrite the user's chosen mode.
+
+Selected-world starts retain their matching prepared client/server Mods and saves.
+The host launch policy can select this private backend without changing those
+DLLs. New mod builds still require an explicit compatible runtime update: use the
+stopped-pair clone workflow and verify generator identities; a normal server start
+never upgrades its runtime. See the PP13 report for tested scope and limitations.
+
+### Explicit update of an existing selected world's mod build
+
+Backend selection in the host launchers does not replace prepared Mod DLLs.
+To adopt a newer compatible mod build, save and stop the matching old server and
+client first. Build the new release and matching server tools, then use:
+
+```bash
+python3 tools/clone-compatible-release-test.py OLD_RELEASE_SOURCE NEW_RELEASE_SOURCE OLD_PREFIX NEW_PREFIX
+```
+
+This refuses active source processes, incompatible generator identities and used
+target names. It preserves both original roots as backups, copies the saves and
+preferences, and installs matching new client/server packages into new roots.
+Select the cloned runtime in the dashboard only after verifying its unchanged
+world UUID/profile. Existing selections are never changed by a normal launch.
+Install the private backend into the new client if it was not already present.

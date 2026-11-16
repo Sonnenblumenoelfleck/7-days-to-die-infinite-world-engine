@@ -27,6 +27,9 @@ ALLOWED = {CORE+n for n in ('ModInfo.xml','InfiniteWorld.Core.dll','InfiniteWorl
 ALLOWED |= {TERRAIN+n for n in ('ModInfo.xml','InfiniteWorld.Generation.dll',
  'InfiniteWorld.Terrain.Experiment.dll','IWE.Package.json','SHA256SUMS')}
 ALLOWED |= {'RELEASE.json','INSTALLATION.md','FILE_SHA256SUMS','launch-iwe-client.py','Tools/IWE.ClientSetup.exe'}
+BACKEND_TOOLS=('client_graphics.py','vulkan_backend.py','vulkan_probe.py','install-private-amdvlk.py')
+ALLOWED |= {'Tools/'+name for name in BACKEND_TOOLS}
+ALLOWED |= {'Runtime/Vulkan/AMDVLK.json','Runtime/Vulkan/LICENSE-AMDVLK.txt'}
 RESOURCE_FILES = ('Rendering/lod-forward.bundle','Rendering/terrain.bundle','Rendering/terrain.json','Config/XUi_Menu/windows.xml','Config/Localization.txt','Config/blocks.xml')
 ALLOWED |= {TERRAIN+name for name in RESOURCE_FILES}
 
@@ -45,6 +48,10 @@ def validate(path):
                 if pattern in raw or pattern.decode().encode('utf-16le') in raw:
                     raise ValueError('Private/development path in '+name)
         metadata=json.loads(files['RELEASE.json'])
+        backend=json.loads(files['Runtime/Vulkan/AMDVLK.json'])
+        if backend.get('version')!='2024.Q4.2' or backend.get('library_sha256')!='c721dc45c218d3e7f38163698adeff4b2456c4ce3e7b1743fd3a7bdce31e51e6':raise ValueError('Unreviewed Vulkan backend specification')
+        if b'Permission is hereby granted' not in files['Runtime/Vulkan/LICENSE-AMDVLK.txt']:raise ValueError('Missing AMDVLK license notice')
+        if metadata.get('vulkan_backend')!='amdvlk-2024.Q4.2-private-install':raise ValueError('Missing required Vulkan backend policy')
         expected={line.split('  ',1)[1]:line.split('  ',1)[0] for line in files['FILE_SHA256SUMS'].decode().splitlines()}
         if set(expected)!=set(files)-{'FILE_SHA256SUMS'}:raise ValueError('File hash list differs')
         for name,sha in expected.items():
@@ -114,12 +121,16 @@ def build(args):
       built_utc=stamp.isoformat(),target_game='3.4.0 b10',platform='linux',source_build=build_id,
       protocol_version=int(re.search(r'CurrentProtocolVersion = (\d+)',contract)[1]),
       generator='advanced-materials-v1/coherent-v2; public world profile required',lod_renderer='quadtree-static-objects-v2',
-      preview='Playable Preview 10',feature_generator=re.search(r'public const string Version="([^"]+)"',(source/'InfiniteWorld.Generation/PlayableWorldPlanning.cs').read_text())[1],
+      preview='Playable Preview 13',vulkan_backend='amdvlk-2024.Q4.2-private-install',feature_generator=re.search(r'public const string Version="([^"]+)"',(source/'InfiniteWorld.Generation/PlayableWorldPlanning.cs').read_text())[1],
       client_profile=profile,network_tested=False,vulkan_ui_tested=False)
     (stage/'RELEASE.json').write_text(json.dumps(metadata,indent=2)+'\n')
     shutil.copy2(ROOT/'CLIENT_INSTALLATION.md',stage/'INSTALLATION.md')
     shutil.copy2(ROOT/'Packaging/ClientRelease/launch-iwe-client.py',stage/'launch-iwe-client.py')
-    (stage/'Tools').mkdir();shutil.copy2(source/'artifacts/IWE.ClientSetup.exe',stage/'Tools/IWE.ClientSetup.exe')
+    (stage/'Tools').mkdir(exist_ok=True);
+    for name in BACKEND_TOOLS:shutil.copy2(ROOT/'tools'/name,stage/'Tools'/name)
+    (stage/'Runtime/Vulkan').mkdir(parents=True)
+    for name in ('AMDVLK.json','LICENSE-AMDVLK.txt'):shutil.copy2(ROOT/'Packaging/Vulkan'/name,stage/'Runtime/Vulkan'/name)
+    shutil.copy2(source/'artifacts/IWE.ClientSetup.exe',stage/'Tools/IWE.ClientSetup.exe')
     hashes=''.join(digest((stage/name).read_bytes())+'  '+name+'\n' for name in sorted(ALLOWED-{'FILE_SHA256SUMS'}))
     (stage/'FILE_SHA256SUMS').write_text(hashes)
     zip_path=output/('IWE-Client-v'+version+'-b10-linux-'+build_id+'.zip')

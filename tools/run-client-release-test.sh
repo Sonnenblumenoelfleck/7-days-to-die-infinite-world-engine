@@ -4,7 +4,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 if [[ -f config/local.env ]]; then source config/local.env; fi
 exec python3 - "${1:?server|client|dashboard|check PREFIX}" "${2:?Prepared prefix required}" "${3:-vulkan}" "${4:-}" <<'PY'
-import json,os,pathlib,re,sys,zipfile
+import json,os,pathlib,re,sys,zipfile,subprocess
+host_repo=pathlib.Path.cwd()
 role,prefix,backend,presentation=sys.argv[1:]
 if presentation not in ("", "windowed", "fullscreen", "borderless", "native"):sys.exit("Presentation must be windowed, fullscreen, borderless or native")
 if backend not in ("opengl","vulkan"):sys.exit("Renderer must be opengl or vulkan")
@@ -27,6 +28,11 @@ for flag in ("IWE_FEATURE_PROBE","IWE_DAMAGE_PROBE","IWE_FEATURE_CHILD_AUDIT","I
 env.update(IWE_WORLD_FEATURES=mode,IWE_ADVANCED_WORLD='1',IWE_INFINITE_WORLD='1',IWE_WORLD_SERVER=str(server),IWE_WORLD_CLIENT=str(client))
 if role=='dashboard':
  os.execvpe('bash',['bash','tools/start-dashboard.sh','--bridge-directory',str(server/'userdata/IWE/Admin')],env)
+if role=='client':
+ subprocess.run(['bash','tools/run-iwe-world.sh','check'],cwd=source,env=env,check=True)
+ subprocess.run(['bash','tools/run-coherent-test.sh','client',str(client),'prepare-live'],cwd=source,env=env,check=True)
+ env['IWE_NATIVE_TERRAIN']='coherent-v2'
+ os.execvpe(sys.executable,[sys.executable,str(host_repo/'tools/client_graphics.py'),'launch',str(client),backend],env)
 os.chdir(source)
 script='tools/run-iwe-world.sh' if role=='check' else 'tools/run-iwe-m8.sh'
 args=['bash',script,role] if role=='check' else ['bash',script,role,prefix,backend]

@@ -10,7 +10,7 @@ managed="$client/7DaysToDie_Data/Managed"
 out="$root/runtime/Mods/ZZZ_FullscreenDiagnostics"
 [[ ! -e "$out" ]] || exit 1
 mkdir "$out"
-"${compiler[@]}" -langversion:7.2 -warnaserror+ -target:library -nostdlib "-r:$managed/mscorlib.dll" "-r:$managed/System.dll" "-r:$managed/System.Core.dll" "-r:$managed/netstandard.dll" "-r:$managed/UnityEngine.CoreModule.dll" "-r:$managed/UnityEngine.ScreenCaptureModule.dll" "-r:$managed/Assembly-CSharp.dll" -out:"$out/FullscreenDiagnostics.dll" tools/FullscreenDiagnosticsProbe.cs
+"${compiler[@]}" -langversion:7.2 -warnaserror+ -target:library -nostdlib "-r:$managed/mscorlib.dll" "-r:$managed/System.dll" "-r:$managed/System.Core.dll" "-r:$managed/netstandard.dll" "-r:$managed/UnityEngine.CoreModule.dll" "-r:$managed/UnityEngine.JSONSerializeModule.dll" "-r:$managed/UnityEngine.ScreenCaptureModule.dll" "-r:$managed/Assembly-CSharp.dll" "-r:$managed/MemoryPack.dll" -out:"$out/FullscreenDiagnostics.dll" tools/FullscreenDiagnosticsProbe.cs
 cat > "$out/ModInfo.xml" <<'XML'
 <xml><Name value="ZZZ_FullscreenDiagnostics"/><DisplayName value="IWE isolated fullscreen measurements"/><Author value="IWE tests"/><Version value="1.0.0"/><SkipWithAntiCheat value="true"/></xml>
 XML

@@ -10,12 +10,14 @@ import subprocess
 import sys
 
 RELEASE=Path(__file__).resolve().parent
+sys.path.insert(0,str(RELEASE/'Tools'))
 parser=argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--game',required=True,type=Path)
 parser.add_argument('--world-profile',required=True,type=Path)
 parser.add_argument('--root',required=True,type=Path)
 parser.add_argument('--renderer',choices=('opengl','vulkan'),default='opengl')
 parser.add_argument('--prepare-only',action='store_true')
+parser.add_argument('--amdvlk-archive',type=Path,help='Pinned AMDVLK package for private installation, never a system install')
 args=parser.parse_args()
 if not sys.platform.startswith('linux'):parser.error('Only Linux is supported by this launcher')
 game=args.game.resolve();root=args.root.resolve()
@@ -57,13 +59,18 @@ else:
 for line in (RELEASE/'FILE_SHA256SUMS').read_text().splitlines():
  sha,name=line.split('  ',1)
  if name.startswith('Mods/') and (not (root/'runtime'/name).is_file() or hashlib.sha256((root/'runtime'/name).read_bytes()).hexdigest()!=sha):parser.error('Isolated mod files differ from this release; use a fresh root')
+if args.amdvlk_archive is not None or (args.renderer=='vulkan' and os.environ.get('IWE_VULKAN_BACKEND','amdvlk')=='amdvlk'):
+ command=[sys.executable,str(RELEASE/'Tools/install-private-amdvlk.py'),str(root/'runtime/IWE.Vulkan/amdvlk-2024.Q4.2-linux-x86_64')]
+ if args.amdvlk_archive is not None:command+=['--archive',str(args.amdvlk_archive.resolve())]
+ subprocess.run(command,check=True)
 if args.prepare_only:
  print('Prepared isolated client:',root);raise SystemExit(0)
 env=os.environ.copy()
+launch_options={k:env[k] for k in ('IWE_VULKAN_BACKEND','IWE_CLIENT_PRESENTATION','IWE_VULKAN_DEVICE_INDEX') if k in env}
 debug={key:env[key] for key in ('IWE_LOD_DEBUG_OVERRIDES','IWE_LOD_QUALITY','IWE_LOD_RADIUS','IWE_LOD_V2','IWE_PROCEDURAL_LOD') if key in env} if env.get('IWE_LOD_DEBUG_OVERRIDES')=='1' else {}
 for key in tuple(env):
  if key.startswith('IWE_'):env.pop(key)
 env.update(IWE_TEST_ROOT=str(root),IWE_NATIVE_TERRAIN='coherent-v2',IWE_INFINITE_WORLD='1',IWE_ADVANCED_WORLD='1',IWE_PROCEDURAL_LOD='1',IWE_LOD_V2='1')
 env["IWE_WORLD_FEATURES"]="1" if "\nfeatures=cities-native-pois-preview-v6\n" in markers[".iwe-advanced-profile"] else "0"
-env.update(debug)
-subprocess.run([str(root/'runtime/7DaysToDie.x86_64'),('-force-glcore' if args.renderer=='opengl' else '-force-vulkan'),'-EACEnabled=false','-UserDataFolder='+str(root/'userdata'),'-logfile',str(root/'logs/client.log')],cwd=root/'runtime',env=env,check=True)
+env.update(debug);env.update(launch_options)
+os.execvpe(sys.executable,[sys.executable,str(RELEASE/'Tools/client_graphics.py'),'launch',str(root),args.renderer],env)

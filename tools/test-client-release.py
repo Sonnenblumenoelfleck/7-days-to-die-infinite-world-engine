@@ -49,6 +49,10 @@ with tempfile.TemporaryDirectory() as temp:
         for prefix in ('Mods/InfiniteWorldEngine/','Mods/ZZ_InfiniteWorldTerrain/'):
             files[prefix+'SHA256SUMS']=''.join(hashlib.sha256(files[n]).hexdigest()+'  '+n[len(prefix):]+'\n' for n in sorted(files) if n.startswith(prefix) and n!=prefix+'SHA256SUMS').encode()
         files['FILE_SHA256SUMS']=''.join(hashlib.sha256(files[n]).hexdigest()+'  '+n+'\n' for n in sorted(ALLOWED-{'FILE_SHA256SUMS'})).encode()
+    # A repaired checksum must not allow a different backend or missing license.
+    files=original.copy();spec=json.loads(files['Runtime/Vulkan/AMDVLK.json']);spec['version']='unreviewed';files['Runtime/Vulkan/AMDVLK.json']=json.dumps(spec).encode();repair(files);reject(files)
+    files=original.copy();files['Runtime/Vulkan/LICENSE-AMDVLK.txt']=b'';repair(files);reject(files)
+    files=original.copy();files['Runtime/Vulkan/amdvlk64.so']=b'undeclared native driver';reject(files)
     # Repair BOTH checksum layers and give the fixture the current version/build
     # stamp: rejection must inspect compiled types, not merely filenames or hashes.
     for relative,typ in ((CORE+'InfiniteWorld.Core.dll','Preview12FrameProbe'),('Tools/IWE.ClientSetup.exe','AutoJoinDriver')):

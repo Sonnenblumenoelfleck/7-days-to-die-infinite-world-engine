@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "backend": "amdvlk",
+  "version": "2024.Q4.2",
+  "architecture": "linux-x86_64",
+  "api_version": "1.3.301",
+  "library": "amdvlk64.so",
+  "library_sha256": "c721dc45c218d3e7f38163698adeff4b2456c4ce3e7b1743fd3a7bdce31e51e6",
+  "archive": "amdvlk-2024.Q4.2-1-x86_64.pkg.tar.zst",
+  "archive_sha256": "373b7a7100d87b00d1557dc136d4024f020a8ba51aba55ffdaf1d1cb61018c80",
+  "source": "https://github.com/GPUOpen-Drivers/AMDVLK/releases/tag/v-2024.Q4.2",
+  "distribution": "Arch Linux package; user-supplied private installation; binary not bundled with IWE",
+  "license": "MIT; preserve upstream package license",
+  "driver_id": 2
+}

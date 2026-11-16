@@ -58,9 +58,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
     if not write and path=='/api/worlds/schema':return self.reply(200,worlds.schema())
     if not write and path=='/api/worlds':
      value=worlds.list();safe=dict(value);safe['worlds']=[{k:v for k,v in w.items() if k not in ('root','clientRoot')} for w in value['worlds']];safe['selected']=None if not value['selected'] else {k:v for k,v in value['selected'].items() if k not in ('root','clientRoot')};return self.reply(200,safe)
+    if not write and path=='/api/world-jobs':return self.reply(200,{'jobs':[worlds.result(j['id']) for j in sorted(list(worlds.jobs.values()),key=lambda j:j['created'],reverse=True) if j['kind']=='world'][:20]})
     if not write and path.startswith('/api/world-jobs/'):return self.reply(200,worlds.result(path.rsplit('/',1)[1]))
     if write and path=='/api/world-preview':return self.reply(202,worlds.preview(body))
     if write and path=='/api/worlds/create':return self.reply(202,worlds.create(body))
+    if write and path=='/api/worlds/import':return self.reply(200,worlds.import_world(body.get('id')))
     if write and path=='/api/worlds/select':return self.reply(200,{k:v for k,v in worlds.select(body.get('id')).items() if k not in ('root','clientRoot')})
     if write and path=='/api/worlds/start':return self.reply(202,worlds.start())
     if write and path=='/api/world-jobs/cancel':return self.reply(200,worlds.cancel(body.get('id','')))

@@ -13,8 +13,8 @@ if [[ "$role" == server ]]; then
     executable=./7DaysToDieServer.x86_64
     args=(-quit -batchmode -nographics -dedicated "-configfile=$test_root/runtime/serverconfig.xml")
 elif [[ "$role" == client ]]; then
-    # Policy is validated before process creation; Vulkan starts windowed without
-    # modifying persistent preferences. Fullscreen/native remain explicit diagnostics.
+    # Process-local backend policy is validated before launch; normal graphics
+    # preferences are preserved, including the supported FullScreenWindow mode.
     exec python3 "$launcher_dir/client_graphics.py" launch "$test_root" "${3:-vulkan}"
 else
     echo 'Unknown role' >&2; exit 1

@@ -37,6 +37,9 @@ with test_control_scope(root,'server',label,production), (root/'logs'/(label+'-s
  try:
   while process.poll() is None:
    text=log.read_text(errors='replace') if log.exists() else ''
+   if modded and ('Failed initializing ModAPI instance' in text or 'WORLD_START_FAILED' in text):
+    # A required adapter failed; do not keep a nonfunctional server alive until timeout.
+    process.send_signal(signal.SIGINT);forced=True;break
    if not modded and 'StartGame done' in text:
     # Baseline has no test mod/telnet in offline mode. Startup proof only; do not claim graceful shutdown.
     process.send_signal(signal.SIGINT);forced=True;break

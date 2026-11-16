@@ -276,6 +276,14 @@
       "token": 100686243,
       "il_sha256": "7c11e82616da49e7c54954ffe49ebd92ded02d1138a5339eca105f1c9609546e",
       "parameter_count": 2
+    },
+    {
+      "type": "WaterSimulationApplyChanges",
+      "name": "ApplyChanges",
+      "signature": "System.Void WaterSimulationApplyChanges::ApplyChanges(Chunk,System.Collections.Generic.Dictionary`2<System.Int32,WaterValue>)",
+      "token": 100689129,
+      "il_sha256": "6457e3a43c9c24f0612290bfcc949ba8a59f5aaf947dc1619f311117ad27aba4",
+      "parameter_count": 2
     }
   ]
 }

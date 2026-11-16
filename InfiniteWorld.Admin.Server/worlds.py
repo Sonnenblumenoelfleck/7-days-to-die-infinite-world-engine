@@ -1,12 +1,36 @@
 """Bounded administrative world jobs; the C# planner is the sole preview source."""
 from __future__ import annotations
+import signal
 import collections,concurrent.futures,hashlib,json,os,pathlib,re,secrets,socket,subprocess,threading,time,uuid
+from managed_runtime import pin_runtime,runtime_source
 from core import Problem,atomic_write,private_dir
 REPO=pathlib.Path(__file__).resolve().parents[1]
 NAME=re.compile(r'^[A-Za-z0-9][A-Za-z0-9 _-]{2,47}$')
+def tail_text(path,limit=65536):
+ try:
+  with pathlib.Path(path).open('rb') as stream:
+   stream.seek(0,2);stream.seek(max(0,stream.tell()-limit));return stream.read(limit).decode('utf-8','replace')
+ except OSError:return ''
 def native_creation_error(text):
- causes=[line.strip() for line in text.splitlines() if 'Exception:' in line or ' EXC ' in line or 'World creation build mismatch:' in line or 'WORLD_START_FAILED' in line]
+ causes=[line.strip() for line in text.splitlines() if any(value in line for value in ('Exception:', ' EXC ', 'World creation build mismatch:', 'WORLD_START_FAILED', 'Failed initializing ModAPI', 'Patch token/signature not reviewed', 'safety budget', 'TimeoutExpired', 'Permission denied', 'No space left on device'))]
  return 'Native creation failed: '+(' | '.join(dict.fromkeys(causes))[:3000] or 'No exception captured; see the retained creation log.')
+def creation_progress(text,native=''):
+ progress=re.findall(r'IWE_BOOTSTRAP_PROGRESS percent=(\d+)',text)
+ if 'SESSION_READY' in native:return 92,'Native Sitzung bereit; Client-Paar wird vorbereitet'
+ if native:return 85,'Native Serverinitialisierung'
+ if 'IWE_BOOTSTRAP_RASTERS_READY' in text:return 70,'Raster fertig; unabhängige Quell- und Profilprüfung'
+ if progress:return 5+min(65,int(progress[-1])*65//100),'Terrain-Bootstrap: '+progress[-1]+' %'
+ return 1,'Laufzeit und Generator werden geprüft; regionale Erstplanung'
+def creation_pid(request):
+ # Recover only this exact fixed worker; never trust a bare persisted PID.
+ expected=str(REPO/'tools/create-managed-world.py').encode();request=str(request).encode()
+ for entry in pathlib.Path('/proc').iterdir():
+  if not entry.name.isdigit():continue
+  try:
+   args=(entry/'cmdline').read_bytes().split(b'\0')
+   if expected in args and request in args:return int(entry.name)
+  except OSError:pass
+ return None
 class Worlds:
  def __init__(self,cfg,bridge,audit):
   self.cfg,self.bridge,self.audit=cfg,bridge,audit;self.root=private_dir(cfg.get('WorldStateDirectory',str(REPO/'artifacts/dashboard/worlds')))
@@ -14,7 +38,10 @@ class Worlds:
   for file in sorted(self.root.glob('job-*.json'),key=lambda p:p.stat().st_mtime,reverse=True)[:128]:
    try:
     job=json.loads(file.read_text());
-    if job['state'] not in ('Ready','Failed','Cancelled'):job.update(state='Failed',error='Dashboard interrupted; incomplete isolated output preserved.')
+    if job['state'] not in ('Ready','Failed','Cancelled'):
+     pid=creation_pid(self.root/('request-'+job['id']+'.json'))
+     if pid is not None:self.create_pool.submit(self.create_worker,job,pid)
+     else:job.update(state='Failed',error=native_creation_error(tail_text(self.root/('creation-'+job['id']+'.log'))+'\n'+tail_text(REPO/'artifacts/integration'/('managed-'+job['id']+'-server')/'logs/bootstrap-first.log'))+' Dashboard interrupted; isolated output retained.');self.save_job(job)
     self.jobs[job['id']]=job
    except (ValueError,KeyError):continue
  def tool(self,payload,timeout=30,job=None):
@@ -48,7 +75,10 @@ class Worlds:
   complete={k:s['value'] for k,s in schema.items()};complete.update(options)
   return dict(bootstrapSize=bootstrap,seed=seed,options=','.join(k+':'+str(v) for k,v in sorted(complete.items())),shape=shape,sizes=sizes)
  def preview(self,body):
-  draft=self.draft(body)
+  layers=body.get("layers",{})
+  if not isinstance(layers,dict) or set(layers)-{"biomes","elevation","shading","roads","cities","pois","wilderness","grid","rivers","bridges"} or any(type(v) is not bool for v in layers.values()):raise Problem(400,"Invalid preview layers.")
+  draft=self.draft({k:v for k,v in body.items() if k!="layers"})
+  draft["wilderness"]=layers.get("wilderness",False)
   for key in ('x','z'):
    value=body.get(key,'0')
    if not isinstance(value,str) or not re.fullmatch(r'-?(0|[1-9][0-9]{0,18})',value) or not -2**63<=int(value)<=2**63-1:raise Problem(400,'Exact Int64 preview tile coordinate required.')
@@ -89,7 +119,9 @@ class Worlds:
   with self.lock:
    if not isinstance(ident,str) or not re.fullmatch(r'[a-f0-9]{32}',ident) or ident not in self.jobs:raise Problem(404,'Unknown generation job.')
    return {k:v for k,v in self.jobs[ident].items() if not k.startswith('_')}
- def save_job(self,job):atomic_write(self.root/('job-'+job['id']+'.json'),json.dumps(job).encode())
+ def save_job(self,job):
+  with self.lock:raw=json.dumps({k:v for k,v in job.items() if not k.startswith('_')}).encode()
+  atomic_write(self.root/('job-'+job['id']+'.json'),raw)
  def create(self,body):
   draft=self.draft(body);name=body.get('name')
   if not isinstance(name,str) or not NAME.fullmatch(name) or name!=name.strip():raise Problem(400,'Name: 3–48 letters, digits, spaces, hyphens or underscores.')
@@ -101,43 +133,58 @@ class Worlds:
    if any(w['name'].casefold()==name.casefold() for w in self.list()['worlds']):raise Problem(409,'World name already exists.')
    # Native parsing and fingerprinting validate the exact same configuration again.
    validated=self.tool(dict(draft,op='validate'));self.creation_times.append(now);job=self.new_job('world');job.update(name=name,configuration=draft,fingerprint=validated['fingerprint']);self.save_job(job);self.audit.add('world_create','queued');self.create_pool.submit(self.create_worker,job);return dict(job)
- def create_worker(self,job):
+ def create_worker(self,job,resume_pid=None):
   ident=job['id'];request=self.root/('request-'+ident+'.json');log=self.root/('creation-'+ident+'.log');prefix='managed-'+ident
-  atomic_write(request,json.dumps(job['configuration']).encode())
+  if resume_pid is None:atomic_write(request,json.dumps(job['configuration']).encode())
   try:
    with self.lock:
     if job['state']=='Cancelled':return
     job.update(state='Generating',progress=1);self.save_job(job)
-   with log.open('w') as output:
-    process=subprocess.Popen(['python3',str(REPO/'tools/create-managed-world.py'),str(request),prefix],cwd=REPO,stdout=output,stderr=subprocess.STDOUT,start_new_session=True)
-    while process.poll() is None:
-     if job['state']=='Cancelled':
-      import signal
-      os.killpg(process.pid,signal.SIGTERM)
-      try:process.wait(timeout=20)
-      except subprocess.TimeoutExpired:os.killpg(process.pid,signal.SIGKILL);process.wait(timeout=5)
-      break
-     job['elapsedSeconds']=round(time.time()-job['created'],1)
-     if job['elapsedSeconds']>1800:
-      import signal
-      os.killpg(process.pid,signal.SIGTERM);process.wait(timeout=20);raise RuntimeError('World creation exceeded the 30-minute safety budget; isolated output retained.')
-     # Report only bootstrap progress actually emitted by the existing tool.
-     lines=log.read_text(errors='replace')[-12000:];progress=re.findall(r'IWE_BOOTSTRAP_PROGRESS percent=(\d+)',lines)
-     if progress:job['progress']=min(95,int(progress[-1]))
-     time.sleep(.5)
-    job.pop('_process',None)
-    if job['state']=='Cancelled':self.save_job(job);return
-    if process.returncode:
-     native=REPO/'artifacts/integration'/(prefix+'-server')/'logs/bootstrap-first.log'
-     text=(native.read_text(errors='replace') if native.is_file() else '')+'\n'+log.read_text(errors='replace')[-16000:]
-     raise RuntimeError(native_creation_error(text))
+   process=None
+   native=REPO/'artifacts/integration'/(prefix+'-server')/'logs/bootstrap-first.log'
+   if resume_pid is None:
+    with log.open('x') as output:
+     process=subprocess.Popen(['python3',str(REPO/'tools/create-managed-world.py'),str(request),prefix],cwd=REPO,stdout=output,stderr=subprocess.STDOUT,start_new_session=True)
+    pid=process.pid
+   else:pid=resume_pid
+   job['processId']=pid;self.save_job(job)
+   while (process.poll() is None if process is not None else creation_pid(request)==pid):
+    job['elapsedSeconds']=round(time.time()-job['created'],1)
+    job['updated']=time.time()
+    text=tail_text(log);native_text=tail_text(native)
+    job['progress'],job['phase']=creation_progress(text,native_text)
+    if 'Failed initializing ModAPI' in native_text or 'WORLD_START_FAILED' in native_text:job['diagnostic']=native_creation_error(native_text);job['phase']='Native Initialisierung fehlgeschlagen; Prozessabschluss wird erfasst'
+    job['logBytes']=log.stat().st_size if log.exists() else 0
+    if job['state']=='Cancelled' or job['elapsedSeconds']>1800:
+     # Never signal the terminal's group when recovering a legacy orphan.
+     if os.getpgid(pid)!=pid:raise RuntimeError('Legacy creation worker cannot be safely cancelled as a process group; output retained, PID '+str(pid))
+     os.killpg(pid,signal.SIGTERM)
+     deadline=time.monotonic()+20
+     while creation_pid(request)==pid and time.monotonic()<deadline:time.sleep(.1)
+     try:os.killpg(pid,signal.SIGKILL)
+     except ProcessLookupError:pass
+     if process is not None:process.wait(timeout=5)
+     if job['state']=='Cancelled':self.save_job(job);return
+     raise RuntimeError('World creation exceeded the 30-minute safety budget; isolated output retained.')
+    self.save_job(job);time.sleep(1)
+   if job['state']=='Cancelled':self.save_job(job);return
+   if process is not None and process.returncode:
+    raise RuntimeError(native_creation_error(tail_text(native)+'\n'+tail_text(log)))
+   # Exit zero is insufficient: require native readiness and a complete pair.
+   result=native.with_name('bootstrap-first-result.json')
+   evidence=json.loads(result.read_text()) if result.is_file() else {}
+   if evidence.get('missing_markers') or evidence.get('iwe_errors') or evidence.get('interrupted') or evidence.get('exit_code')!=0:
+    raise RuntimeError(native_creation_error(tail_text(native)+'\n'+tail_text(log)))
+   proof=tail_text(native,2*1024*1024)
+   if not all(marker in proof for marker in ('WORLD_MANAGER_INITIALIZED','SESSION_READY')):raise RuntimeError('Native initialization incomplete: WORLD_MANAGER_INITIALIZED / SESSION_READY missing.')
    with self.lock:
     if job['state']=='Cancelled':self.save_job(job);return
     job.update(state='Finalizing',progress=97);self.save_job(job)
    server=REPO/'artifacts/integration'/(prefix+'-server');client=REPO/'artifacts/integration'/(prefix+'-client')
    for root in (server,client):
     if not (root/'.iwe-world').is_file() or not (root/'.iwe-test-environment').is_file():raise RuntimeError('Incomplete native prepared pair.')
-   metadata={'id':ident,'name':job['name'],'root':str(server),'clientRoot':str(client),'configuration':job['configuration'],'fingerprint':job['fingerprint'],'created':job['created'],'state':'Ready'}
+   source=pin_runtime(REPO,server,client)
+   metadata={'sourceRoot':str(source),'id':ident,'name':job['name'],'root':str(server),'clientRoot':str(client),'configuration':job['configuration'],'fingerprint':job['fingerprint'],'created':job['created'],'state':'Ready'}
    atomic_write(self.root/('world-'+ident+'.json'),json.dumps(metadata).encode());job.update(state='Ready',progress=100,worldId=ident);self.list_at=0;self.save_job(job);self.audit.add('world_create','ready')
   except Exception as error:job.pop('_process',None);job.update(state='Failed',error=str(error));self.save_job(job);self.audit.add('world_create','failed')
  def cancel(self,ident):
@@ -165,34 +212,65 @@ class Worlds:
    active=self.bridge.root.parents[2] if self.bridge.root and len(self.bridge.root.parents)>2 else None
    if active and (active/'.iwe-world').is_file():candidates.append(active/'.iwe-world')
    schema=self.schema()
-   for file in candidates:
+   for file in sorted(set(candidates))[:512]:
     try:
      if file.stat().st_size>4096:continue
      fields=dict(line.split('=',1) for line in file.read_text().splitlines()[1:] if '=' in line);root=file.parent
-     if root.name.startswith('managed-') and root not in managed:continue
-     clientRoot=root.with_name(root.name[:-7]+'-client')
-     if not (clientRoot/'.iwe-world').is_file():continue
-     clientFields=dict(line.split('=',1) for line in (clientRoot/'.iwe-world').read_text().splitlines()[1:] if '=' in line)
-     if clientFields.get('id')!=fields.get('id') or clientFields.get('profile')!=fields.get('profile'):continue
-     profile=root/'.iwe-advanced-profile';advanced=dict(line.split('=',1) for line in profile.read_text().splitlines() if '=' in line) if profile.is_file() else {}
-     coherent=dict(line.split('=',1) for line in (root/'.iwe-coherent-profile').read_text().splitlines()[1:] if '=' in line);configuration=None if 'options' not in coherent else {key:int(value) for key,value in (p.split(':') for p in coherent['options'].split(','))}
-     package=json.loads((root/'runtime/Mods/InfiniteWorldEngine/IWE.Package.json').read_text());clientPackage=json.loads((root.with_name(root.name[:-7]+'-client')/'runtime/Mods/InfiniteWorldEngine/IWE.Package.json').read_text());m=managed.get(root,{});world={'id':m.get('id',hashlib.sha256(str(root).encode()).hexdigest()[:32]),'name':m.get('name',root.name),'worldId':fields['id'],'seed':fields['seed'],'profile':fields['profile'],'created':fields['createdUtc'],'bootstrapSize':fields['size'],'generatorVersion':advanced.get('version'),'implementation':advanced.get('implementation'),'configuration':configuration,'landscape':coherent.get('shape'),'regionalSettings':advanced.get('regionalSettings'),'compatible':fields.get('implementation')==schema['terrain'] and advanced.get('implementation')==schema['generation'] and package['modBuild']==schema['build'] and clientPackage['modBuild']==schema['build'] and package['role']=='server' and clientPackage['role']=='client','active':root==active and self.bridge.online(),'sizeOnDisk':None,'generatedRegions':None,'lastPlayed':None,'root':str(root),'clientRoot':str(root.with_name(root.name[:-7]+'-client'))}
+     clientRoot=root.with_name(root.name[:-7]+'-client');reasons=[]
+     def read_fields(path):return dict(line.split('=',1) for line in path.read_text().splitlines() if '=' in line)
+     def package(path):
+      try:return json.loads(path.read_text()) if path.is_file() else {}
+      except (ValueError,OSError):return {}
+     advanced=read_fields(root/'.iwe-advanced-profile') if (root/'.iwe-advanced-profile').is_file() else {}
+     coherent=read_fields(root/'.iwe-coherent-profile')
+     configuration=None if 'options' not in coherent else {key:int(value) for key,value in (p.split(':') for p in coherent['options'].split(','))}
+     serverPackage=package(root/'runtime/Mods/InfiniteWorldEngine/IWE.Package.json');clientPackage=package(clientRoot/'runtime/Mods/InfiniteWorldEngine/IWE.Package.json')
+     if not (clientRoot/'.iwe-world').is_file():reasons.append('Passender Client fehlt; Vorbereitung unvollständig')
+     else:
+      for name in ('.iwe-world','.iwe-coherent-profile','.iwe-advanced-profile'):
+       if not (root/name).is_file() or not (clientRoot/name).is_file() or (root/name).read_bytes()!=(clientRoot/name).read_bytes():reasons.append('Client-/Server-Weltprofil unterscheidet sich');break
+     if serverPackage.get('role')!='server' or clientPackage.get('role')!='client' or serverPackage.get('modBuild')!=clientPackage.get('modBuild'):reasons.append('Client-/Server-Build fehlt oder unterscheidet sich')
+     for folder,role in ((root,'server'),(clientRoot,'client')):
+      terrainPackage=package(folder/'runtime/Mods/ZZ_InfiniteWorldTerrain/IWE.Package.json')
+      if terrainPackage.get('role')!=role or terrainPackage.get('modBuild')!=serverPackage.get('modBuild'):reasons.append('Terrain-/Core-Paket passt nicht: '+role)
+     try:source=runtime_source(root)
+     except (ValueError,KeyError,OSError) as error:reasons.append('Gepinnter Launcher ungültig: '+str(error));source=root.parents[2]
+     identity=tail_text(source/'InfiniteWorld.Core/BuildIdentity.Generated.cs',32768)
+     if ('Id="'+str(serverPackage.get('modBuild'))+'"') not in identity:reasons.append('Passender Launcher-Quellstand fehlt; Runtime nicht still aktualisiert')
+     if ('AdvancedGenerationId="'+advanced.get('implementation','missing')+'"') not in identity:reasons.append('Generatorimplementierung passt nicht zum Launcher')
+     proofPath=root/'logs/bootstrap-first-result.json';proof=package(proofPath)
+     ready=proof.get('exit_code')==0 and not proof.get('interrupted') and not proof.get('missing_markers') and not proof.get('iwe_errors')
+     if not ready:reasons.append('Nativer Bootstrap nicht erfolgreich bestätigt')
+     m=managed.get(root,{})
+     latest=fields.get('implementation')==schema['terrain'] and advanced.get('implementation')==schema['generation'] and serverPackage.get('modBuild')==schema['build']
+     world={'id':m.get('id',hashlib.sha256(str(root).encode()).hexdigest()[:32]),'name':m.get('name',root.name),'worldId':fields['id'],'seed':fields['seed'],'profile':fields['profile'],'created':fields['createdUtc'],'bootstrapSize':fields['size'],'generatorVersion':advanced.get('version'),'implementation':advanced.get('implementation'),'serverBuild':serverPackage.get('modBuild'),'clientBuild':clientPackage.get('modBuild'),'location':str(root),'clientLocation':str(clientRoot),'registered':bool(m),'latestCompatible':latest,'compatibilityReasons':list(dict.fromkeys(reasons)),'compatible':not reasons,'state':'Ready' if not reasons else 'Incompatible or incomplete','configuration':configuration,'landscape':coherent.get('shape'),'regionalSettings':advanced.get('regionalSettings'),'active':root==active and self.bridge.online(),'sizeOnDisk':None,'generatedRegions':None,'lastPlayed':None,'root':str(root),'clientRoot':str(clientRoot)}
      found[world['id']]=world
     except (ValueError,KeyError,OSError):continue
    self.list_cache={'worlds':list(found.values())[:512],'selected':self.selected(),'previewCacheTiles':len(self.cache),'previewCacheHits':self.hits,'previewCacheMisses':self.misses};self.list_at=time.monotonic();return self.list_cache
+ def import_world(self,ident):
+  # Import is metadata-only and accepts only a server-discovered candidate ID.
+  self.list_at=0;world=next((w for w in self.list()['worlds'] if w['id']==ident),None)
+  if world is None:raise Problem(404,'Unknown discovered world.')
+  if not world['compatible']:raise Problem(409,'Cannot register incomplete/incompatible world: '+'; '.join(world['compatibilityReasons']))
+  if not world['registered']:
+   metadata={'id':world['id'],'name':world['name'],'root':world['root'],'clientRoot':world['clientRoot'],'created':world['created'],'state':'Ready','imported':True}
+   atomic_write(self.root/('world-'+ident+'.json'),json.dumps(metadata).encode());self.list_at=0;self.audit.add('world_import','registered_metadata_only')
+  return {'id':ident,'state':'Registered','filesMoved':False}
  def select(self,ident):
   self.list_at=0;world=next((w for w in self.list()['worlds'] if w['id']==ident),None)
   if world is None:raise Problem(404,'Unknown world.')
-  if not world['compatible']:raise Problem(409,'Generator/build differs. Use its matching release; no migration or overwrite performed.')
+  if not world['compatible']:raise Problem(409,'Runtime pair is incompatible or incomplete: '+'; '.join(world['compatibilityReasons']))
   selection={'id':ident,'name':world['name'],'root':world['root'],'clientRoot':world['clientRoot'],'restartRequired':True};atomic_write(self.root/'selected.json',json.dumps(selection).encode());self.list_at=0;self.audit.add('world_select','pending_restart');return selection
  def start(self):
   with self.lock:
    selection=self.selected()
    if selection is None:raise Problem(409,'Select a world first.')
    if self.bridge.online() or self.process is not None and self.process.poll() is None:raise Problem(409,'A server is running. Stop it explicitly before switching worlds.')
+   self.select(selection['id']);root=pathlib.Path(selection['root']);source=runtime_source(root)
+   import xml.etree.ElementTree as ET
+   port=int(next(n.get('value') for n in ET.parse(root/'runtime/serverconfig.xml').getroot() if n.get('name')=='ServerPort'))
    with socket.socket() as check:
-    if check.connect_ex(('127.0.0.1',26910))==0:raise Problem(409,'Port 26910 is occupied; no server was stopped.')
-   self.select(selection['id']);root=pathlib.Path(selection['root']);source=root.parents[2]
+    if check.connect_ex(('127.0.0.1',port))==0:raise Problem(409,'Server port '+str(port)+' is occupied; no server was stopped.')
    if not (source/'tools/run-iwe-world.sh').is_file():raise Problem(409,'Matching launcher is unavailable.')
    features='1' if any(line.startswith('features=') for line in (root/'.iwe-advanced-profile').read_text().splitlines()) else '0'
    env=os.environ.copy();env.update(IWE_WORLD_SERVER=str(root),IWE_WORLD_CLIENT=selection['clientRoot'],IWE_ADVANCED_WORLD='1',IWE_INFINITE_WORLD='1',IWE_WORLD_FEATURES=features,IWE_PROCEDURAL_LOD='1',IWE_PLAYER_DIAGNOSTICS='1')

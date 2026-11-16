@@ -74,6 +74,7 @@ namespace InfiniteWorld.Generation
     if(c.X<minX||c.X>=maxX||c.Z<minZ||c.Z>=maxZ)continue;counts.Candidates++;if(!Survives(c,size,stream,spacing)){counts.Spacing++;continue;}
     var column=source.Column(c.X,c.Z);
     if(column.Slope>(layer==DecorationLayer.Canopy?.65:1.0)||(options==null||layer==DecorationLayer.Canopy)&&(column.Surface==GroundMaterial.Stone||column.Surface==GroundMaterial.SandStone)){counts.Slope++;continue;}
+    if(source.Hydrology!=null&&source.Hydrology.Sample(c.X,c.Z).Wet){counts.Reserved++;continue;}
     if(source.RuralPois!=null&&source.RuralPois.Sample(c.X,c.Z).Reserved){counts.Reserved++;continue;}
     if(source.RegionalRoads!=null&&source.RegionalRoads.Sample(c.X,c.Z).Weight>0){counts.Reserved++;continue;}
     if(source.Settlements!=null&&source.Settlements.Sample(c.X,c.Z).Reserved){counts.Reserved++;continue;}

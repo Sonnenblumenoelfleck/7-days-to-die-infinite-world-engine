@@ -33,11 +33,11 @@ namespace InfiniteWorld.Generation
  public sealed class IweSettlementPlanner
  {
   public const string Version="settlements-zoned-v3";public const int CellSize=4096,BlendWidth=128;
-  private readonly RegionalWorldSettings settings;public readonly int DensityPercent;private readonly CoherentTerrainProvider terrain;private readonly object gate=new object();
+  private readonly HydrologyPlanner hydrology;private readonly RegionalWorldSettings settings;public readonly int DensityPercent;private readonly CoherentTerrainProvider terrain;private readonly object gate=new object();
   private readonly Dictionary<ChunkCoordinate,SettlementPlan> cache=new Dictionary<ChunkCoordinate,SettlementPlan>();
   private readonly Queue<ChunkCoordinate> fifo=new Queue<ChunkCoordinate>();
   public int CachedPlans{get{lock(gate)return cache.Count;}}
-  public IweSettlementPlanner(CoherentTerrainProvider terrain,int densityPercent=65,RegionalWorldSettings settings=null){if(densityPercent<0||densityPercent>100)throw new ArgumentOutOfRangeException("densityPercent");this.settings=settings??RegionalWorldSettings.Default;DensityPercent=densityPercent;this.terrain=terrain??throw new ArgumentNullException("terrain");}
+  public IweSettlementPlanner(CoherentTerrainProvider terrain,int densityPercent=65,RegionalWorldSettings settings=null,HydrologyPlanner hydrology=null){this.hydrology=hydrology;if(densityPercent<0||densityPercent>100)throw new ArgumentOutOfRangeException("densityPercent");this.settings=settings??RegionalWorldSettings.Default;DensityPercent=densityPercent;this.terrain=terrain??throw new ArgumentNullException("terrain");}
   private ulong Hash(long x,long z){return AdvancedWorldGenerator.Hash(x,z,terrain.Profile.Seed,440);}
   public SettlementPlan Plan(long cx,long cz){lock(gate){var key=new ChunkCoordinate(cx,cz);SettlementPlan p;if(cache.TryGetValue(key,out p))return p;p=Build(cx,cz);if(cache.Count==128)cache.Remove(fifo.Dequeue());fifo.Enqueue(key);cache.Add(key,p);return p;}}
   private SettlementPlan Build(long cx,long cz)
@@ -53,6 +53,7 @@ namespace InfiniteWorld.Generation
     double cost=error+g*50+(high-low)*.1;if(cost<best){best=cost;selectedX=px;selectedZ=pz;mean=mh;sx=ax;sz=az;residual=error;grade=g;}
    }
    x=selectedX;z=selectedZ;bool accepted=hash%100<(ulong)DensityPercent&&residual<=20&&grade<=.10&&mean>35&&mean<170;
+   if(accepted&&hydrology!=null){int reservation=(int)Math.Ceiling(half*1.415)+BlendWidth;accepted=!hydrology.Intersects(checked(x-reservation),checked(z-reservation),checked(x+reservation),checked(z+reservation));}
    string id="settlement-v1:"+cx+":"+cz;var lots=new List<SettlementLot>();
    if(accepted){var used=new HashSet<string>();int count=half/spacing;for(int iz=-count;iz<count;iz++)for(int ix=-count;ix<count;ix++){
     long lx=checked(x+ix*spacing+spacing/2),lz=checked(z+iz*spacing+spacing/2);double elevation=mean+(lx-x)*sx+(lz-z)*sz;

@@ -27,7 +27,7 @@ namespace InfiniteWorld.Generation
    if(Directory.Exists(directory)||File.Exists(directory))throw new IOException("Refusing existing world.");string temporary=directory+".building-"+Guid.NewGuid().ToString("N");Directory.CreateDirectory(temporary);
    try
    {
-    var watch=System.Diagnostics.Stopwatch.StartNew();var source=new CoherentTerrainProvider(profile);var advancedSource=advanced?new AdvancedWorldGenerator(source,features,cityDensity,settings):null;var spawn=features&&cityDensity==100?FindDevelopmentSpawn(advancedSource):FindSpawn(source);if(features)spawn.Y=(int)Math.Ceiling(advancedSource.Sample(spawn.X,spawn.Z).Height)+2;int size=world.Size;var distribution=new long[5];var landscapes=new long[6];
+    var watch=System.Diagnostics.Stopwatch.StartNew();var source=new CoherentTerrainProvider(profile);var advancedSource=advanced?new AdvancedWorldGenerator(source,features,cityDensity,settings,Path.Combine(temporary,"IWE-Planning")):null;var spawn=features&&cityDensity==100?FindDevelopmentSpawn(advancedSource):FindSpawn(source);if(features)spawn.Y=(int)Math.Ceiling(advancedSource.Sample(spawn.X,spawn.Z).Height)+2;int size=world.Size;var distribution=new long[5];var landscapes=new long[6];
     using(var raw=new BinaryWriter(new BufferedStream(File.Create(Path.Combine(temporary,"dtm.raw")))))
     using(var biome=new BinaryWriter(new BufferedStream(File.Create(Path.Combine(temporary,"biomes.rgba")))))
     {

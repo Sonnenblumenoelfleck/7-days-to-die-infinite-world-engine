@@ -3,6 +3,19 @@ import contextlib,importlib.util,io,pathlib,sys,tempfile,unittest
 from unittest.mock import patch
 spec=importlib.util.spec_from_file_location('diagnostic',pathlib.Path(__file__).with_name('diagnose-vulkan-fullscreen.py'));d=importlib.util.module_from_spec(spec);spec.loader.exec_module(d)
 class SafetyTests(unittest.TestCase):
+ def test_selected_launcher_requires_exact_pair(self):
+  import json
+  with tempfile.TemporaryDirectory() as temp:
+   path=pathlib.Path(temp)/'selected.json';root=pathlib.Path(temp)/'client';path.write_text(json.dumps({'id':'a'*32,'clientRoot':str(root)}))
+   args=d.selected_world_arguments(root,'a'*32,'vulkan',path);self.assertEqual(args[-2:],['client','vulkan']);self.assertEqual(pathlib.Path(args[1]).name,'run-selected-world.sh')
+   with self.assertRaises(ValueError):d.selected_world_arguments(root,'b'*32,'vulkan',path)
+   with self.assertRaises(ValueError):d.selected_world_arguments(pathlib.Path(temp)/'other','a'*32,'vulkan',path)
+ def test_regular_client_restores_native_platform_with_strict_preflight(self):
+  root=pathlib.Path('/isolated/client');env={'IWE_TEST_ROOT':str(root)}
+  with patch.object(d.subprocess,'run') as run:d.prepare_live_client(root,env)
+  args=run.call_args.args[0]
+  self.assertEqual(args[0],'bash');self.assertEqual(pathlib.Path(args[1]).name,'run-coherent-test.sh');self.assertEqual(args[2:],['client',str(root),'prepare-live']);self.assertEqual(run.call_args.kwargs,{'env':env,'check':True})
+
  def test_component_isolation_is_explicit_and_reversible(self):
   self.assertEqual(d.component_environment('iwe-no-lod'),{'IWE_LOD_DEBUG_OVERRIDES':'1','IWE_PROCEDURAL_LOD':'0'})
   self.assertEqual(d.component_environment('iwe')['IWE_LOD_DEBUG_OVERRIDES'],'0')

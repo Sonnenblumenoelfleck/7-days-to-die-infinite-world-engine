@@ -28,6 +28,7 @@ namespace InfiniteWorld.Terrain.Experiment
   public void DecorateChunkOverlapping(World world,Chunk chunk,Chunk east,Chunk north,Chunk diagonal,int seed)
   {
    object marker;if(!fresh.TryGetValue(chunk,out marker))return;fresh.Remove(chunk);long minX=chunk.X*16L,minZ=chunk.Z*16L;int vegetation=0,structures=0;long candidates=0,rejected=0;
+   NativeHydrology.WriteFresh(chunk,source);
    foreach(DecorationLayer layer in new[]{DecorationLayer.Canopy,DecorationLayer.Ground}){foreach(var item in planner.Plan(minX,minZ,16,16,layer))vegetation+=Place(chunk,item);candidates+=planner.LastCounts.Candidates;rejected+=planner.LastCounts.Candidates-planner.LastCounts.Placed;}
    var segment=source.Infrastructure.Segment(CoordinateConverter.FloorDivide(minX,1024),CoordinateConverter.FloorDivide(minZ+1024,2048));
    // Original native DynamicPrefabDecorator performs chunk-clipped prefab,

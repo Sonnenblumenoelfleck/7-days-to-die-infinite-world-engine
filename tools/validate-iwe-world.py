@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Validate self-authored immutable inputs. Native derived caches remain engine-owned."""
+import os,tempfile
 import hashlib,json,pathlib,re,sqlite3,struct,subprocess,sys,xml.etree.ElementTree as ET,zlib
 
 def fields(text,header):
@@ -59,13 +60,36 @@ def validate(root,pre_native=False):
   if name=='biomes.png':biome_pixels=pixels
   if dims!=(size,size):raise ValueError('PNG/DTM extent differs')
  oracle=pathlib.Path(__file__).resolve().parents[1]/'artifacts/VerifyBootstrapSource.exe'
- result=subprocess.run(['mono',str(oracle),str(w)],capture_output=True,text=True)
- if result.returncode:raise ValueError('Authoritative terrain oracle failed: '+result.stderr.strip())
+ # Cache only a successful exact oracle result, bound to all immutable inputs
+ # (which were hashed above), the oracle and the actual compiled generator.
+ identity={name:hashlib.sha256(path.read_bytes()).hexdigest() for name,path in {
+  'manifest':w/'IWE-SOURCE-SHA256','oracle':oracle,
+  'generation':oracle.parent/'InfiniteWorld.Generation.dll','core':oracle.parent/'InfiniteWorld.Core.dll',
+  'validator':pathlib.Path(__file__)}.items()}
+ key=hashlib.sha256(json.dumps(identity,sort_keys=True).encode()).hexdigest()
+ certificate=w/'IWE-Planning'/('oracle-'+key+'.json');output=None
+ if os.environ.get('IWE_FORCE_SOURCE_VERIFICATION')!='1' and certificate.is_file() and certificate.stat().st_size<1024*1024:
+  try:
+   cached=json.loads(certificate.read_text())
+   if cached.get('identity')==identity and hashlib.sha256(cached['output'].encode()).hexdigest()==cached['checksum'] and re.fullmatch(r'(?:[0-9]+,[0-9]+,[0-4]\n)+',cached['output']):output=cached['output']
+  except (OSError,ValueError,KeyError,TypeError):pass
+ if output is None:
+  result=subprocess.run(['mono',str(oracle),str(w)],capture_output=True,text=True,timeout=900)
+  if result.returncode:raise ValueError('Authoritative terrain oracle failed: '+result.stderr.strip())
+  output=result.stdout
+  try:
+   certificate.parent.mkdir(exist_ok=True);fd,tmp=tempfile.mkstemp(prefix='oracle-',suffix='.tmp',dir=certificate.parent)
+   try:
+    with os.fdopen(fd,'w') as stream:json.dump({'identity':identity,'output':output,'checksum':hashlib.sha256(output.encode()).hexdigest()},stream)
+    os.replace(tmp,certificate)
+   finally:
+    if os.path.exists(tmp):os.unlink(tmp)
+  except OSError:pass
  palette=[bytes([0,64,0,255]),bytes([255,228,119,255]),bytes([255,255,255,255]),bytes([186,0,255,255])]
  if (w/'.iwe-advanced-profile').exists():
   if not (root/'.iwe-advanced-profile').is_file() or (w/'.iwe-advanced-profile').read_bytes()!=(root/'.iwe-advanced-profile').read_bytes():raise ValueError('M8 root/world profile differs')
   palette[3]=bytes([255,168,0,255]);palette.append(bytes([186,0,255,255]))
- for row in result.stdout.splitlines():
+ for row in output.splitlines():
   x,z,biome=map(int,row.split(','));offset=(size-1-z)*(size*4+1)+1+x*4
   if not 0<=biome<len(palette):raise ValueError("Unsupported authoritative biome index")
   if biome_pixels[offset:offset+4]!=palette[biome]:raise ValueError('Biome PNG/coordinate orientation differs from authoritative sampler')
@@ -80,7 +104,7 @@ def validate(root,pre_native=False):
     row=connection.execute('SELECT definition FROM iwe_bootstrap WHERE id=1').fetchone()
     if row and row[0]!=(root/'.iwe-world').read_text():raise ValueError('SQLite world identity differs')
  if not pre_native and (w/'main.ttw').read_bytes()[:4]!=b'ttw\0':raise ValueError('Native genesis is absent/invalid')
- return {'worldType':'IWE standalone finite','name':meta['name'],'id':meta['id'],'size':size,'terrainSeed':meta['seed'],'profile':meta['profile'],'sourceManifestVerified':True,'onlyOwnWorldDirectory':True,'authoritativeDtmBiomeSamples':len(result.stdout.splitlines()),'nativeLoadTested':False}
+ return {'worldType':'IWE standalone finite','name':meta['name'],'id':meta['id'],'size':size,'terrainSeed':meta['seed'],'profile':meta['profile'],'sourceManifestVerified':True,'onlyOwnWorldDirectory':True,'authoritativeDtmBiomeSamples':len(output.splitlines()),'nativeLoadTested':False}
 if __name__=='__main__':
  try:print(json.dumps(validate(sys.argv[1],'--pre-native' in sys.argv),indent=2))
- except (OSError,ValueError,KeyError,ET.ParseError) as e:sys.exit('Standalone world validation failed: '+str(e))
+ except (OSError,ValueError,KeyError,ET.ParseError,subprocess.TimeoutExpired) as e:sys.exit('Standalone world validation failed: '+str(e))

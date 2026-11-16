@@ -58,6 +58,17 @@ def protect_player(server):
         s.sendall(b'buffplayer Lord_Thomas god\n');drain(s)
 
 
+def prepare_live_client(root,env):
+    # Native staging is offline. Reuse the normal launcher's platform preflight.
+    subprocess.run(['bash',str(pathlib.Path(__file__).with_name('run-coherent-test.sh').resolve()),'client',str(root),'prepare-live'],env=env,check=True)
+
+
+def selected_world_arguments(root,world_id,renderer,selection_file):
+    selected=json.loads(pathlib.Path(selection_file).read_text())
+    if selected.get('id')!=world_id or pathlib.Path(selected['clientRoot']).resolve()!=root.resolve():raise ValueError('Selected world does not match the explicit isolated client')
+    return ['bash',str(pathlib.Path(__file__).with_name('run-selected-world.sh').resolve()),'client',renderer]
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('root', type=pathlib.Path)
@@ -67,6 +78,7 @@ def main():
     p.add_argument('--public-launcher',type=pathlib.Path)
     p.add_argument('--public-world-profile',type=pathlib.Path)
     p.add_argument('--regular-launcher',action='store_true')
+    p.add_argument('--selected-world-id')
     p.add_argument('--renderer',choices=['vulkan','opengl'],default='vulkan')
     p.add_argument('--frame-sample')
     p.add_argument('--component', choices=['vanilla', 'iwe-no-lod', 'iwe'], default='vanilla')
@@ -105,7 +117,7 @@ def main():
     p.add_argument('--x11-min-images',type=int,choices=[2,3,4])
     a=p.parse_args();root=a.root.resolve()
     if a.gameplay_seconds is not None and not 15<=a.gameplay_seconds<=600:p.error('Bounded gameplay measurement requires15..600 seconds')
-    if (a.public_launcher or a.regular_launcher or a.release_test_prefix) and (not a.no_gdb or a.presentation!='preferences'):p.error('Regular/public launcher test requires no-gdb and preferences mode; no screen overrides')
+    if (a.public_launcher or a.regular_launcher or a.release_test_prefix or a.selected_world_id) and (not a.no_gdb or a.presentation!='preferences'):p.error('Regular/public launcher test requires no-gdb and preferences mode; no screen overrides')
     if a.public_launcher and (a.public_world_profile is None or not a.public_world_profile.is_file()):p.error('Matching public world profile required')
     if a.frame_sample and not re.fullmatch(r'[A-Za-z0-9_-]{1,64}',a.frame_sample):p.error('Safe frame sample label required')
     if a.sdl_backend=='wayland' and a.x11_min_images is not None:p.error('X11 image-count diagnostic does not apply to native Wayland')
@@ -115,7 +127,8 @@ def main():
         p.error('Unique safe label and duration 45..900 seconds required')
     if not all((root/n).is_file() for n in ['.iwe-test-environment','.iwe-benchmark-environment','.iwe-advanced-profile']):
         p.error('Explicit marked isolated diagnostic root required')
-    if 'pp13-vulkan-diagnosis-' not in root.name and not (a.release_test_prefix and re.fullmatch(r'pp13-amdvlk-[A-Za-z0-9_-]+',a.release_test_prefix) and root.name==a.release_test_prefix+'-client'):
+    managed_test=bool(a.selected_world_id and re.fullmatch(r'[a-f0-9]{32}',a.selected_world_id) and root.name=='managed-'+a.selected_world_id+'-client' and (root/'.iwe-dashboard-native-test').is_file() and (root/'.iwe-dashboard-native-test').read_text().strip()==a.selected_world_id)
+    if not managed_test and 'pp13-vulkan-diagnosis-' not in root.name and not re.fullmatch(r'pp14-native-[A-Za-z0-9_-]+-client',root.name) and not (a.release_test_prefix and re.fullmatch(r'pp13-amdvlk-[A-Za-z0-9_-]+',a.release_test_prefix) and root.name==a.release_test_prefix+'-client'):
         p.error('Use a dedicated pp13-vulkan-diagnosis-* root; never a gameplay root')
     if not re.fullmatch(r'\d{3,5}x\d{3,5}',a.size):p.error('WIDTHxHEIGHT required')
     width,height=map(int,a.size.split('x'))
@@ -250,7 +263,16 @@ def main():
         args=['bash',str(pathlib.Path(__file__).with_name('run-client-release-test.sh').resolve()),'client',a.release_test_prefix,a.renderer]
     elif a.public_launcher:
         args=[sys.executable,str(a.public_launcher.resolve()),'--game',(root/'.iwe-test-environment').read_text().splitlines()[0],'--world-profile',str(a.public_world_profile.resolve()),'--root',str(root),'--renderer',a.renderer]
+    elif a.selected_world_id:
+        sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]/'InfiniteWorld.Admin.Server'))
+        from core import config_load
+        repo=pathlib.Path(__file__).resolve().parents[1];cfg=config_load(repo/'config/dashboard.json');state=pathlib.Path(cfg.get('WorldStateDirectory',repo/'artifacts/dashboard/worlds'))
+        if not state.is_absolute():state=repo/state
+        args=selected_world_arguments(root,a.selected_world_id,a.renderer,state/'selected.json')
     elif a.regular_launcher:
+        # Staging is offline by default. Match the real live launcher's native
+        # platform bootstrap before connecting; never waive platform identity.
+        prepare_live_client(root,env)
         args=[sys.executable,str(pathlib.Path(__file__).with_name('client_graphics.py').resolve()),'launch',str(root),a.renderer]
     report={'label':a.label,'component':a.component,'graphicsJobs':a.graphics_jobs,'originalBootHash':original_boot_hash,'testBootHash':hashlib.sha256(boot.read_bytes()).hexdigest(),'worldFeatures':features,'presentation':a.presentation,'arguments':args,
             'baselinePrefsSha256':hashlib.sha256(prefs.read_bytes()).hexdigest() if prefs.exists() else None,

@@ -6,11 +6,19 @@ credentials. Existing admin credentials and selected-world save data are untouch
 import argparse,hashlib,http.cookiejar,json,os,pathlib,secrets,signal,socket,subprocess,sys,time,urllib.request,urllib.error,xml.etree.ElementTree as ET
 repo=pathlib.Path(__file__).resolve().parents[1];sys.path.insert(0,str(repo/'InfiniteWorld.Admin.Server'))
 from core import Auth,config_load,private_dir,atomic_write
-p=argparse.ArgumentParser();p.add_argument('--run-native',action='store_true');p.add_argument('--case',required=True);p.add_argument('--start-server',action='store_true');p.add_argument('--hold-seconds',type=int,default=0);a=p.parse_args()
+p=argparse.ArgumentParser();p.add_argument('--run-native',action='store_true');p.add_argument('--detach',action='store_true');p.add_argument('--case',required=True);p.add_argument('--start-server',action='store_true');p.add_argument('--http-port',type=int);p.add_argument('--large-lake-fixture',action='store_true');p.add_argument('--lowlands-bridge-fixture',action='store_true');p.add_argument('--game-port',type=int,default=26940);p.add_argument('--hold-seconds',type=int,default=0);a=p.parse_args()
 if not a.run_native:p.error('Explicit --run-native required')
 if not a.case.replace('-','').isalnum() or not 0<=a.hold_seconds<=1800:p.error('Safe unique case / bounded hold required')
+if a.detach:
+ log=repo/'artifacts/analysis/pp14'/(a.case+'-driver.log');log.parent.mkdir(parents=True,exist_ok=True)
+ with log.open('x') as out:child=subprocess.Popen([sys.executable,str(pathlib.Path(__file__).resolve())]+[v for v in sys.argv[1:] if v!='--detach'],cwd=repo,stdout=out,stderr=subprocess.STDOUT,start_new_session=True)
+ log.with_suffix('.pid').write_text(str(child.pid));print('Bounded native workflow PID='+str(child.pid)+' log='+str(log));raise SystemExit(0)
 case=repo/'artifacts/analysis/pp14'/a.case
 case.mkdir(exist_ok=False,parents=True);cfg=config_load(repo/'config/dashboard.json');cfg['StateDirectory']=str(case/'auth-state');cfg['WorldStateDirectory']=str(repo/'artifacts/dashboard/worlds');cfg['BridgeDirectory']='';cfg['AutoDiscover']=False
+if a.http_port is not None:
+ if not 1024<=a.http_port<=65535:p.error('Invalid HTTP port')
+ cfg['Port']=a.http_port
+if not 1024<=a.game_port<=65530:p.error('Invalid isolated game port')
 port=int(cfg['Port']);base='http://127.0.0.1:'+str(port)
 with socket.socket() as check:
  if check.connect_ex(('127.0.0.1',port))==0:raise SystemExit('Normal dashboard port occupied; no instance stopped.')
@@ -44,6 +52,8 @@ try:
    if error.code!=400:raise
  report['invalidInputsRejected']=True
  draft={'name':'PP14 Workflow '+a.case[-16:],'seed':'414141','bootstrapSize':1024,'options':{'riverDensity':100,'riverSize':100,'lakeFrequency':100,'dryRiverbeds':0}}
+ if a.large_lake_fixture or a.lowlands_bridge_fixture:draft['options'].update(riverSize=200,lakeSize=150,largeLakeFrequency=100)
+ if a.lowlands_bridge_fixture:draft['options'].update(heightVariation=25,mountainHeight=0,roughness=0,valleyDepth=25)
  preview=api('world-preview',dict(draft,x='9',z='24',level=0,layers={'rivers':True,'bridges':True,'wilderness':False}));deadline=time.monotonic()+90
  while preview.get('state') in ('Queued','Generating') and time.monotonic()<deadline:time.sleep(.5);preview=api('world-jobs/'+preview['id'])
  report['preview']={'state':preview.get('state'),'error':preview.get('error'),'source':preview.get('data',{}).get('source'),'rivers':len(preview.get('data',{}).get('rivers',[]))}
@@ -60,7 +70,9 @@ try:
  imported=api('worlds/import',{'id':world['id']});assert imported['filesMoved'] is False;api('worlds/select',{'id':world['id']});report['selectedCorrectPair']=api('worlds')['selected']['id']==world['id'];save()
  if a.start_server:
   tree=ET.parse(root/'runtime/serverconfig.xml');backup=root/'runtime/serverconfig-before-workflow-test.xml';backup.write_bytes((root/'runtime/serverconfig.xml').read_bytes())
-  for key,value in {'ServerPort':'26940','TelnetPort':'26943','WebDashboardEnabled':'false'}.items():
+  serverOptions={'ServerPort':str(a.game_port),'TelnetPort':str(a.game_port+3),'WebDashboardEnabled':'false'}
+  if a.lowlands_bridge_fixture:serverOptions['ServerMaxAllowedViewDistance']='12'
+  for key,value in serverOptions.items():
    node=next((v for v in tree.getroot() if v.get('name')==key),None)
    if node is None:node=ET.SubElement(tree.getroot(),'property',name=key)
    node.set('value',value)

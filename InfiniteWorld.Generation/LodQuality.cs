@@ -45,11 +45,11 @@ namespace InfiniteWorld.Generation
  {
   private struct Point{public float Height;public byte Material,Biome,Flags;}
   private readonly System.Collections.Generic.Dictionary<InfiniteWorld.Core.ChunkCoordinate,Point> points=new System.Collections.Generic.Dictionary<InfiniteWorld.Core.ChunkCoordinate,Point>();
-  private readonly AdvancedWorldGenerator source;public long Hits,Misses;public int Count{get{return points.Count;}}
-  public LodSurfaceSamples(AdvancedWorldGenerator source){this.source=source;}
+  private readonly AdvancedWorldGenerator source;private readonly bool macro;public long Hits,Misses;public int Count{get{return points.Count;}}
+  public LodSurfaceSamples(AdvancedWorldGenerator source,bool macro=false){this.source=source;this.macro=macro;}
   private void Save(InfiniteWorld.Core.ChunkCoordinate key,Point point){if(points.Count<131072||points.ContainsKey(key))points[key]=point;}
-  public float Height(long x,long z){var key=new InfiniteWorld.Core.ChunkCoordinate(x,z);Point p;points.TryGetValue(key,out p);if((p.Flags&1)!=0){Hits++;return p.Height;}Misses++;p.Height=source.Sample(x,z).Height;p.Flags|=1;Save(key,p);return p.Height;}
-  public byte Material(long x,long z){var key=new InfiniteWorld.Core.ChunkCoordinate(x,z);Point p;points.TryGetValue(key,out p);if((p.Flags&2)!=0){Hits++;return p.Material;}Misses++;var column=source.Column(x,z);p.Material=(byte)column.Surface;p.Biome=(byte)column.Biome;p.Flags|=6;Save(key,p);return p.Material;}
+  public float Height(long x,long z){var key=new InfiniteWorld.Core.ChunkCoordinate(x,z);Point p;points.TryGetValue(key,out p);if((p.Flags&1)!=0){Hits++;return p.Height;}Misses++;p.Height=(macro?source.SampleMacroSurface(x,z):source.Sample(x,z)).Height;p.Flags|=1;Save(key,p);return p.Height;}
+  public byte Material(long x,long z){var key=new InfiniteWorld.Core.ChunkCoordinate(x,z);Point p;points.TryGetValue(key,out p);if((p.Flags&2)!=0){Hits++;return p.Material;}Misses++;var column=macro?source.MacroSurfaceColumn(x,z):source.Column(x,z);p.Material=(byte)column.Surface;p.Biome=(byte)column.Biome;p.Flags|=6;Save(key,p);return p.Material;}
   public byte Biome(long x,long z){var key=new InfiniteWorld.Core.ChunkCoordinate(x,z);Point p;points.TryGetValue(key,out p);if((p.Flags&4)!=0){Hits++;return p.Biome;}Misses++;p.Biome=(byte)source.Biome(x,z);p.Flags|=4;Save(key,p);return p.Biome;}
 
  }

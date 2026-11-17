@@ -85,7 +85,7 @@ class Worlds:
    draft[key]=value
   level=body.get('level',3)
   if type(level) is not int or not 0<=level<=7:raise Problem(400,'Preview zoom is 0..7.')
-  draft.update(op='preview',level=level);key=hashlib.sha256(json.dumps({'renderer':'world-preview-v1','generator':self.schema()['generation'],'terrain':self.schema()['terrain'],'catalog':self.schema()['catalog'],'draft':draft},sort_keys=True).encode()).hexdigest()
+  draft.update(op='preview',level=level);key=hashlib.sha256(json.dumps({'renderer':'world-preview-v2-shore-cells','generator':self.schema()['generation'],'terrain':self.schema()['terrain'],'catalog':self.schema()['catalog'],'draft':draft},sort_keys=True).encode()).hexdigest()
   with self.lock:
    if key in self.cache:self.hits+=1;value=self.cache.pop(key);self.cache[key]=value;return {'state':'Ready','data':value,'cacheHit':True}
    for job in self.jobs.values():
@@ -274,6 +274,10 @@ class Worlds:
    if not (source/'tools/run-iwe-world.sh').is_file():raise Problem(409,'Matching launcher is unavailable.')
    features='1' if any(line.startswith('features=') for line in (root/'.iwe-advanced-profile').read_text().splitlines()) else '0'
    env=os.environ.copy();env.update(IWE_WORLD_SERVER=str(root),IWE_WORLD_CLIENT=selection['clientRoot'],IWE_ADVANCED_WORLD='1',IWE_INFINITE_WORLD='1',IWE_WORLD_FEATURES=features,IWE_PROCEDURAL_LOD='1',IWE_PLAYER_DIAGNOSTICS='1')
+   import sys
+   sys.path.insert(0,str(REPO/'tools'))
+   from client_graphics import isolate_test_components
+   env=isolate_test_components(root,env)
    log=(self.root/('server-'+secrets.token_hex(8)+'.log')).open('w')
    try:self.process=subprocess.Popen(['bash',str(source/'tools/run-iwe-world.sh'),'server','live'],cwd=source,env=env,stdout=log,stderr=subprocess.STDOUT,start_new_session=True)
    finally:log.close()

@@ -22,7 +22,10 @@ for root in (server,client):
  metadata=json.loads((root/'runtime/Mods/InfiniteWorldEngine/IWE.Package.json').read_text())
  if metadata['modBuild']!=release['source_build']:sys.exit('Prepared pair does not match pinned client release')
 mode='1' if any('\nfeatures='+v+'\n' in (server/'.iwe-advanced-profile').read_text() for v in ('cities-native-pois-preview-v4','cities-native-pois-preview-v5','cities-native-pois-preview-v6')) else '0'
+sys.path.insert(0,str(host_repo/'tools'))
+from client_graphics import isolate_test_components
 env=os.environ.copy()
+if role=='server':env=isolate_test_components(server,env)
 if presentation:env["IWE_CLIENT_PRESENTATION"]=presentation
 for flag in ("IWE_FEATURE_PROBE","IWE_DAMAGE_PROBE","IWE_FEATURE_CHILD_AUDIT","IWE_M6_PROBE","IWE_M8_PROBE","IWE_PP4_NATIVE_PROBE","IWE_PP4_CLIENT_PROBE","IWE_PP4_CATALOG_PROBE"):env.pop(flag,None)
 env.update(IWE_WORLD_FEATURES=mode,IWE_ADVANCED_WORLD='1',IWE_INFINITE_WORLD='1',IWE_WORLD_SERVER=str(server),IWE_WORLD_CLIENT=str(client))

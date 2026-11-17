@@ -10,8 +10,7 @@ log="$test_root/logs/manual-${role}-$(date +%Y%m%d-%H%M%S).log"
 launcher_dir="$PWD/tools"
 cd "$test_root/runtime"
 if [[ "$role" == server ]]; then
-    executable=./7DaysToDieServer.x86_64
-    args=(-quit -batchmode -nographics -dedicated "-configfile=$test_root/runtime/serverconfig.xml")
+    exec python3 "$launcher_dir/client_graphics.py" server "$test_root"
 elif [[ "$role" == client ]]; then
     # Process-local backend policy is validated before launch; normal graphics
     # preferences are preserved, including the supported FullScreenWindow mode.

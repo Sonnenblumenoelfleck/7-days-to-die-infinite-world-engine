@@ -13,7 +13,7 @@ namespace InfiniteWorld.Generation
  // never a missing graph vertex. East/north edge ownership is canonical.
  public sealed partial class RegionalRoadPlanner
  {
-  public const string Version="regional-backbone-v4-terrain-routes";private readonly HydrologyPlanner hydrology;private readonly RegionalWorldSettings settings;private readonly IweSettlementPlanner settlements;private readonly CoherentTerrainProvider terrain;private readonly object gate=new object();private readonly RoadPlanStore planStore;
+  public const string Version="regional-backbone-v5-shared-decks";private readonly HydrologyPlanner hydrology;private readonly RegionalWorldSettings settings;private readonly IweSettlementPlanner settlements;private readonly CoherentTerrainProvider terrain;private readonly object gate=new object();private readonly RoadPlanStore planStore;
   private readonly Dictionary<string,RegionalRoadPlan> cache=new Dictionary<string,RegionalRoadPlan>();private readonly Queue<string> fifo=new Queue<string>();
   public RegionalRoadPlanner(CoherentTerrainProvider terrain,IweSettlementPlanner settlements,RegionalWorldSettings settings=null,HydrologyPlanner hydrology=null,string cacheDirectory=null,string cacheIdentity=null){if(cacheDirectory!=null)planStore=new RoadPlanStore(cacheDirectory,cacheIdentity);this.hydrology=hydrology;this.settings=settings??RegionalWorldSettings.Default;this.terrain=terrain;this.settlements=settlements;}
   private double NodeHeight(SettlementPlan p){return p.Accepted?p.ReferenceHeight:terrain.Sample(p.X,p.Z).Height;}
@@ -79,7 +79,7 @@ namespace InfiniteWorld.Generation
    foreach(var segment in Segments(x,z)){var p=segment.Plan;int i=segment.Index;
     if(x<Math.Min(p.X[i-1],p.X[i])-24||x>Math.Max(p.X[i-1],p.X[i])+24||z<Math.Min(p.Z[i-1],p.Z[i])-24||z>Math.Max(p.Z[i-1],p.Z[i])+24)continue;
     double dx=p.X[i]-p.X[i-1],dz=p.Z[i]-p.Z[i-1],px=(double)((decimal)x-p.X[i-1]),pz=(double)((decimal)z-p.Z[i-1]);double t=Math.Max(0,Math.Min(1,(px*dx+pz*dz)/Math.Max(1,dx*dx+dz*dz)));double distance=Math.Sqrt((px-t*dx)*(px-t*dx)+(pz-t*dz)*(pz-t*dz));
-    if(distance>=nearest)continue;nearest=distance;double v=Math.Max(0,Math.Min(1,(24-distance)/18));result=new RegionalRoadSample{Bridge=p.BridgeDeck!=null&&(p.BridgeDeck[i-1]||p.BridgeDeck[i]),Distance=distance,Along=(i-1)*8+t*Math.Sqrt(dx*dx+dz*dz),Weight=v*v*(3-2*v),Height=p.Y[i-1]+t*(p.Y[i]-p.Y[i-1]),Asphalt=distance<=6,Id=p.Id};
+    if(distance>=nearest)continue;nearest=distance;double v=Math.Max(0,Math.Min(1,(24-distance)/18));result=new RegionalRoadSample{Bridge=p.BridgeDeck!=null&&(p.BridgeDeck[i-1]&&p.BridgeDeck[i]),Distance=distance,Along=(i-1)*8+t*Math.Sqrt(dx*dx+dz*dz),Weight=v*v*(3-2*v),Height=p.Y[i-1]+t*(p.Y[i]-p.Y[i-1]),Asphalt=distance<=6,Id=p.Id};
    }return result;
   }
  }

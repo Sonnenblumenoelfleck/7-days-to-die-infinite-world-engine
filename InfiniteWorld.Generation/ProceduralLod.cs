@@ -48,7 +48,7 @@ namespace InfiniteWorld.Generation
  }
  public sealed class ProceduralLodData
  {
-  public readonly ProceduralTile Tile;public readonly float[] Heights,SlopeX,SlopeZ;public readonly byte[] Biomes,SurfaceMaterials;public const int Cells=16;public readonly int Resolution;public byte[] DetailMaterials{get;private set;}public int MaterialResolution{get;private set;}
+  public HydrologyLodMesh HydrologySurface;public readonly ProceduralTile Tile;public readonly float[] Heights,SlopeX,SlopeZ;public readonly byte[] Biomes,SurfaceMaterials;public const int Cells=16;public readonly int Resolution;public byte[] DetailMaterials{get;private set;}public int MaterialResolution{get;private set;}
   public void SetMaterialMap(int resolution,byte[] materials){if(resolution<16||resolution>512||(resolution&(resolution-1))!=0||materials==null||materials.Length!=resolution*resolution)throw new ArgumentException("Spatial material map");MaterialResolution=resolution;DetailMaterials=materials;}
   private ProceduralLodData(ProceduralTile tile,int n,float[] heights,float[] sx,float[] sz,byte[] biomes,byte[] materials){Tile=tile;Resolution=n;Heights=heights;SlopeX=sx;SlopeZ=sz;Biomes=biomes;SurfaceMaterials=materials;}
   internal static ProceduralLodData Restore(ProceduralTile tile,int n,float[] heights,float[] sx,float[] sz,byte[] biomes,byte[] materials){return new ProceduralLodData(tile,n,heights,sx,sz,biomes,materials);}

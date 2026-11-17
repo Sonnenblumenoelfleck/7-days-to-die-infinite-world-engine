@@ -6,7 +6,7 @@ namespace InfiniteWorld.Generation
  {
   public sealed class Spec {public readonly string Key,Group;public readonly int Min,Max,Default;public Spec(string key,string group,int min,int max,int value){Key=key;Group=group;Min=min;Max=max;Default=value;}}
   public static readonly Spec[] Schema={
-   new Spec("riverDensity","Hydrology",0,100,65),new Spec("riverSize","Hydrology",25,200,100),new Spec("lakeFrequency","Hydrology",0,100,100),new Spec("dryRiverbeds","Hydrology",0,1,0),
+   new Spec("riverDensity","Hydrology",0,100,65),new Spec("riverSize","Hydrology",25,200,100),new Spec("lakeFrequency","Hydrology",0,100,100),new Spec("dryRiverbeds","Hydrology",0,1,0),new Spec("lakeSize","Hydrology",25,200,100),new Spec("largeLakeFrequency","Hydrology",0,100,20),
    new Spec("heightVariation","Terrain",25,175,100),new Spec("mountainHeight","Terrain",0,175,100),new Spec("mountainFrequency","Terrain",25,200,100),new Spec("hillFrequency","Terrain",25,200,100),new Spec("roughness","Terrain",0,200,100),new Spec("valleyDepth","Terrain",0,175,100),
    new Spec("biomeScale","Biomes",25,400,100),new Spec("forestWeight","Biomes",1,200,100),new Spec("snowWeight","Biomes",0,200,100),new Spec("desertWeight","Biomes",0,200,100),new Spec("burntWeight","Biomes",0,200,55),new Spec("wastelandWeight","Biomes",0,200,75),
    new Spec("vegetationDensity","Vegetation",0,200,100),new Spec("treeDensity","Vegetation",0,200,100),new Spec("groundDensity","Vegetation",0,200,100),new Spec("decorationDensity","Vegetation",0,200,100),new Spec("clustering","Vegetation",0,200,100),new Spec("clearings","Vegetation",0,200,100),

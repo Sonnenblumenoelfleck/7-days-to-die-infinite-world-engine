@@ -6,7 +6,7 @@ import re
 from assembly_inventory import Assembly
 
 BAD_PATH=re.compile(r'(?:^|/)(?:ZZZ_[^/]*|[^/]*(?:Benchmark|AutoJoin|FrameProbe|TestMod|Preview\d+[^/]*Probe)[^/]*)(?:/|$)',re.I)
-BAD_CONTROL=('IWE_TEST_SHUTDOWN_SECONDS','IWE_COHERENT_PROBE','IWE_PLAYABLE_PROBE',
+BAD_CONTROL=('IWE_PP5_AUTOJOIN','IWE_ISOLATED_TEST_COMPONENTS','IWE_TEST_CONNECT_PORT','IWE_TEST_SHUTDOWN_SECONDS','IWE_COHERENT_PROBE','IWE_PLAYABLE_PROBE',
  'IWE_PP4_NATIVE_PROBE','IWE_PP4_CLIENT_PROBE','IWE_M6_PROBE','IWE_M8_PROBE',
  'IWE_PP12_BENCH','IWE_M7_PLAYER_PROBE','IWE_TERRAIN_PROBE','IWE_LOD_UI_PROBE','nativeDirectConnectButton=true','test-only synthetic occupied')
 

@@ -18,7 +18,9 @@ namespace InfiniteWorld.Terrain.Experiment
    NativeVanillaPoi.Prepare(provider,chunk);fresh.GetValue(chunk,c=>new object());
   }
   private BlockValue Resolve(string name){BlockValue block;if(blocks.TryGetValue(name,out block))return block;block=Block.GetBlockValue(name,false);if(block.isair)throw new InvalidOperationException("Missing native feature block "+name);blocks.Add(name,block);return block;}
-  private static void Put(Chunk c,int x,int y,int z,BlockValue block){c.SetBlockRaw(x,y,z,block);c.SetDensity(x,y,z,MarchingCubes.DensityAir);}
+  private static void Put(Chunk c,int x,int y,int z,BlockValue block){// Natural decoration must preserve the fractional air density above the soil.
+   // b10 SetBlockRaw preserves it; forcing DensityAir dents the MC surface.
+   c.SetBlockRaw(x,y,z,block);}
   private int Place(Chunk chunk,PlannedDecoration item)
   {
    string name=item.Layer==DecorationLayer.Canopy?"IWE_"+item.BlockName:item.BlockName;var block=Resolve(name);int x=(int)(item.X-chunk.X*16L),z=(int)(item.Z-chunk.Z*16L);var offsets=block.Block.isMultiBlock?block.Block.multiBlockPos.pos:new[]{Vector3i.zero};

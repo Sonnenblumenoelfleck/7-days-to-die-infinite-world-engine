@@ -80,6 +80,48 @@ def observed_api(text):
     return None
 
 
+def isolate_test_components(root, env):
+    """Normal launches exclude test Mods, including legacy helpers enabled by files.
+
+    Park instead of delete, and restore only explicitly requested components in a
+    verified isolated root. Public packages independently reject these assemblies.
+    """
+    import shutil
+    root=Path(root).resolve();child=env.copy()
+    explicit=child.get('IWE_ISOLATED_TEST_COMPONENTS')=='1'
+    if explicit and (child.get('IWE_AUTOMATION_ROOT')!=str(root) or
+                     not all((root/name).is_file() for name in ('.iwe-test-environment','.iwe-benchmark-environment'))):
+        raise ValueError('Test components require explicit opt-in and the exact marked isolated root')
+    requested=set(filter(None,child.get('IWE_TEST_COMPONENTS','').split(','))) if explicit else set()
+    pattern=re.compile(r'^ZZZ_[A-Za-z0-9_-]+$',re.I)
+    if any(not pattern.match(name) or Path(name).name!=name for name in requested):
+        raise ValueError('Unreviewed isolated test component request')
+    park=root/'test-components';index=park/'parked.json'
+    records=json.loads(index.read_text()) if index.is_file() else {}
+    if any(Path(name).name!=name or Path(path).name!=path for name,path in records.items()):
+        raise ValueError('Invalid parked test component index')
+    mods=root/'runtime/Mods';changes=[]
+    for folder in list(mods.iterdir()):
+        if not folder.is_dir() or not pattern.match(folder.name) or folder.name in requested:continue
+        if folder.is_symlink():raise ValueError('Symlinked test component refused')
+        park.mkdir(exist_ok=True);destination=folder.name+'-'+str(time.time_ns())
+        folder.rename(park/destination);records[folder.name]=destination;changes.append('parked:'+folder.name)
+    for name in requested:
+        destination=mods/name
+        if not destination.exists() and name in records:
+            source=park/records[name]
+            if source.is_symlink() or not source.is_dir():raise ValueError('Parked test component unavailable')
+            source.rename(destination);records.pop(name);changes.append('restored:'+name)
+    if park.exists():
+        temp=index.with_suffix('.tmp');temp.write_text(json.dumps(records,sort_keys=True));temp.replace(index)
+    if not explicit:
+        for key in list(child):
+            if re.match(r'IWE_PP[0-9]+_',key) or key in ('IWE_FULLSCREEN_PROBE','IWE_FEATURE_PROBE','IWE_COHERENT_PROBE','IWE_ISOLATED_TEST_CONTROL','IWE_TEST_SHUTDOWN_SECONDS','IWE_TEST_CONNECT_PORT') or re.match(r'IWE_M[0-9]+_PROBE$',key):child.pop(key,None)
+        child.pop('IWE_TEST_COMPONENTS',None);child.pop('IWE_AUTOMATION_ROOT',None)
+    if changes:print('IWE_TEST_COMPONENT_POLICY '+','.join(changes),flush=True)
+    return child
+
+
 def launch(root, renderer):
     root = Path(root).resolve()
     if not (root / '.iwe-test-environment').is_file():
@@ -91,7 +133,7 @@ def launch(root, renderer):
             if parts and Path(os.fsdecode(parts[0])).name=='7DaysToDie.x86_64' and os.fsencode('-UserDataFolder='+str(root/'userdata')) in parts:
                 raise ValueError('This client profile is already running; refusing concurrent PlayerPrefs/save access')
         except (FileNotFoundError,PermissionError,ProcessLookupError):pass
-    env = os.environ.copy()
+    env = isolate_test_components(root,os.environ)
     if (root / '.iwe-advanced-profile').is_file() and (
             env.get('IWE_NATIVE_TERRAIN') != 'coherent-v2' or env.get('IWE_ADVANCED_WORLD') != '1'):
         raise ValueError('Advanced world launch requires the complete world-profile environment; use run-client-release-test.sh or run-selected-world.sh, not client_graphics.py directly')
@@ -190,8 +232,23 @@ def launch(root, renderer):
     return process.returncode if process.returncode >= 0 else 128 - process.returncode
 
 
+def launch_server(root):
+    root=Path(root).resolve()
+    if not (root/'.iwe-test-environment').is_file():raise ValueError('Marked prepared server required')
+    runtime=root/'runtime';env=isolate_test_components(root,os.environ)
+    env.update(IWE_TEST_ROOT=str(root),XDG_CONFIG_HOME=str(root/'home/.config'),XDG_DATA_HOME=str(root/'home/.local/share'),LD_LIBRARY_PATH=str(runtime))
+    log=root/'logs'/('manual-server-'+time.strftime('%Y%m%d-%H%M%S')+'-'+str(time.time_ns()%1000000000)+'.log')
+    args=[str(runtime/'7DaysToDieServer.x86_64'),'-quit','-batchmode','-nographics','-dedicated','-configfile='+str(runtime/'serverconfig.xml'),'-logfile',str(log),'-UserDataFolder='+str(root/'userdata')]
+    print('IWE_SERVER_LAUNCH log='+str(log),flush=True);process=subprocess.Popen(args,cwd=runtime,env=env)
+    def forward(signum,frame):
+        if process.poll() is None:process.send_signal(signum)
+    signal.signal(signal.SIGINT,forward);signal.signal(signal.SIGTERM,forward)
+    return process.wait()
+
+
 if __name__ == '__main__':
     try:
+        if len(sys.argv)==3 and sys.argv[1]=='server':sys.exit(launch_server(sys.argv[2]))
         if len(sys.argv) != 4 or sys.argv[1] != 'launch':
             raise ValueError('Usage: client_graphics.py launch MARKED_ROOT opengl|vulkan')
         sys.exit(launch(sys.argv[2], sys.argv[3]))

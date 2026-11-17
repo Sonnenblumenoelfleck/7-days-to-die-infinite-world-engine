@@ -85,6 +85,7 @@ def main():
     p.add_argument('--presentation', choices=['windowed','native-fullscreen','staged-fullscreen','preferences'], default='windowed')
     p.add_argument('--size', default='1280x720')
     p.add_argument('--seconds', type=int, default=90)
+    p.add_argument('--heartbeat-stall-seconds',type=int,default=25,choices=(25,60,120),help='Bounded diagnostic allowance for long initial native chunk loads; never a runtime change')
     p.add_argument('--gameplay-seconds',type=int)
     p.add_argument('--transition', choices=['none','fullscreen','roundtrip','wm-roundtrip','cycle'], default='none')
     p.add_argument('--resume-preferences', action='store_true')
@@ -95,6 +96,8 @@ def main():
     p.add_argument('--onscreen-swapchain',action='store_true')
     p.add_argument('--submit-thread',action='store_true')
     p.add_argument('--autojoin',action='store_true')
+    p.add_argument('--wait-for-server',action='store_true',help='Explicit isolated UI test: stay at initialized menu until native server readiness')
+    p.add_argument('--surface-audit',action='store_true',help='Enable separately installed PP14 read-only surface test component')
     p.add_argument('--split-transition',action='store_true')
     p.add_argument('--defer-resolution-callback',action='store_true')
     p.add_argument('--quiesce-occlusion',action='store_true')
@@ -166,7 +169,8 @@ def main():
     if a.autojoin:
         if a.server_root is None or not (a.server_root/'.iwe-test-environment').is_file():p.error('Marked server required before client startup')
         try:require_server_connection(a.server_root)
-        except (OSError,ValueError) as error:p.error('Isolated server unavailable before client startup: '+str(error))
+        except (OSError,ValueError) as error:
+            if not a.wait_for_server:p.error('Isolated server unavailable before client startup: '+str(error))
     if client_processes():p.error('A client is already running; do not overlap comparisons')
     out=root/'logs'/a.label
     out.mkdir(exist_ok=False)
@@ -184,7 +188,7 @@ def main():
             if saved.exists():shutil.copy2(saved,target)
     # Preserve stale command evidence, rather than allowing a previous quit/request
     # to silently control a new experiment.
-    for name in ('fullscreen-request','fullscreen-capture','fullscreen-quit','fullscreen-heartbeat.txt','fps-start','fps-stop'):
+    for name in ('fullscreen-request','fullscreen-capture','fullscreen-quit','fullscreen-heartbeat.txt','fps-start','fps-stop','test-server-ready'):
         old=root/'logs'/name
         if old.exists():old.rename(out/('previous-'+name))
     if a.autojoin:
@@ -245,7 +249,11 @@ def main():
     if a.quiesce_occlusion:env['IWE_FULLSCREEN_QUIESCE_TEST']='1'
     if a.defer_resolution_callback:env['IWE_FULLSCREEN_DEFER_CALLBACK_TEST']='1'
     if a.split_transition:env['IWE_FULLSCREEN_SPLIT_TEST']='1'
+    env.update(IWE_ISOLATED_TEST_COMPONENTS='1',IWE_AUTOMATION_ROOT=str(root),IWE_TEST_COMPONENTS='ZZZ_FullscreenDiagnostics'+(',ZZZ_Preview5AutoJoin' if a.autojoin else '')+(',ZZZ_Preview14SurfaceAudit' if a.surface_audit else ''),IWE_FULLSCREEN_PROBE='1')
     if a.autojoin:env.update(IWE_PP5_AUTOJOIN='1',IWE_PP5_INTERACTIVE='1',IWE_TEST_CONNECT_PORT=str(server_port(a.server_root)))
+    if a.wait_for_server:
+        if not a.autojoin:p.error('--wait-for-server requires explicit --autojoin')
+        env['IWE_TEST_WAIT_SERVER_READY']='1'
     if a.server_root is not None:env['IWE_WORLD_SERVER']=str(a.server_root.resolve())
     env['IWE_DISPLAY_MODE']='fullscreen' if a.presentation=='staged-fullscreen' else 'windowed' if a.presentation=='windowed' else 'native'
     args=[str(root/'runtime/7DaysToDie.x86_64'),'-force-vulkan' if a.renderer=='vulkan' else '-force-glcore','-skipintro','-skipnewsscreen=true',
@@ -274,7 +282,7 @@ def main():
         # platform bootstrap before connecting; never waive platform identity.
         prepare_live_client(root,env)
         args=[sys.executable,str(pathlib.Path(__file__).with_name('client_graphics.py').resolve()),'launch',str(root),a.renderer]
-    report={'label':a.label,'component':a.component,'graphicsJobs':a.graphics_jobs,'originalBootHash':original_boot_hash,'testBootHash':hashlib.sha256(boot.read_bytes()).hexdigest(),'worldFeatures':features,'presentation':a.presentation,'arguments':args,
+    report={'label':a.label,'component':a.component,'graphicsJobs':a.graphics_jobs,'originalBootHash':original_boot_hash,'testBootHash':hashlib.sha256(boot.read_bytes()).hexdigest(),'worldFeatures':features,'presentation':a.presentation,'heartbeatStallSeconds':a.heartbeat_stall_seconds,'arguments':args,
             'baselinePrefsSha256':hashlib.sha256(prefs.read_bytes()).hexdigest() if prefs.exists() else None,
             'debugger':not a.no_gdb,'gfxThread':a.gfx_thread,'transition':a.transition,'events':[],'visualValidation':False,
             'validationRequested':a.validation_layer is not None,'syncValidationRequested':a.validation_sync,
@@ -306,6 +314,17 @@ def main():
         process=subprocess.Popen(args,cwd=root/'runtime',env=env,stdout=log,stderr=subprocess.STDOUT,start_new_session=True)
         while process.poll() is None:
             elapsed=time.monotonic()-started
+            if a.wait_for_server and not (root/'logs/test-server-ready').exists():
+                logs=list(a.server_root.glob('logs/manual-server-*.log'))
+                if logs:
+                    latest=max(logs,key=lambda v:v.stat().st_mtime)
+                    with latest.open(errors='replace') as source_log:server_text=source_log.read(8*1024*1024)
+                    if 'SESSION_READY' in server_text and 'WORLD_END' not in server_text:
+                        try:
+                            require_server_connection(a.server_root)
+                            (root/'logs/test-server-ready').write_text(str(latest)+'\n')
+                            event('native-server-ready-gate-opened')
+                        except (OSError,ValueError):pass
             hb=root/'logs/fullscreen-heartbeat.txt'
             if hb.exists():
                 text=hb.read_text(errors='replace')
@@ -355,7 +374,7 @@ def main():
                 (root/'logs/fps-start').write_text(a.frame_sample);sent.add('fps-start');event('frame-sample-requested',label=a.frame_sample)
             if a.frame_sample and 'fps-start' in sent and elapsed>quit_deadline-4 and 'fps-stop' not in sent:
                 (root/'logs/fps-stop').write_text(a.frame_sample);sent.add('fps-stop');event('frame-sample-stop-requested')
-            stale=last_heartbeat is not None and time.monotonic()-last_change>25 and quit_at is None
+            stale=last_heartbeat is not None and time.monotonic()-last_change>a.heartbeat_stall_seconds and quit_at is None
             if not interrupted and (stale or elapsed>a.seconds+30 or stop_requested):
                 event('watchdog-interrupt',reason='supervisor-stop-requested' if stop_requested else 'heartbeat-stale' if stale else 'hard-deadline')
                 if a.no_gdb:

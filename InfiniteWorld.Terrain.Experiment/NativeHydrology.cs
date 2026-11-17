@@ -12,7 +12,7 @@ namespace InfiniteWorld.Terrain.Experiment
   internal static ColumnPlan Plan(AdvancedWorldGenerator source,long x,long z)
   {
    if(source.Hydrology==null)return default(ColumnPlan);var water=source.Hydrology.Sample(x,z);var result=new ColumnPlan{Wet=water.Wet,WaterHeight=water.WaterHeight};
-   if(source.RegionalRoads!=null){var road=source.RegionalRoads.Sample(x,z);if(road.Asphalt&&road.Bridge){result.Bridge=true;result.DeckY=(int)Math.Floor(road.Height);result.Rail=road.Distance>=5;result.Support=road.Distance>=4&&road.Along%16<2;}}
+   if(source.RegionalRoads!=null){var road=source.RegionalRoads.Sample(x,z);if(road.Asphalt&&road.Bridge){result.Bridge=true;if(Math.Abs(road.Height-Math.Round(road.Height))>.0001)throw new InvalidOperationException("Bridge deck profile is not aligned to native cube height");result.DeckY=(int)Math.Round(road.Height);result.Rail=road.Distance>=5;result.Support=road.Distance>=4&&road.Along%16<2;}}
    return result;
   }
   internal static WaterValue WaterAt(ColumnPlan plan,int y)

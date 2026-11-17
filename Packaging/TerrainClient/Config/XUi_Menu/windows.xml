@@ -1,5 +1,8 @@
 <?xml version='1.0' encoding='utf-8'?>
 <configs>
+  <setattribute xpath="/windows/window[@name='optionsVideo']//options_combo_intindex[@name='ViewDistance']" name="controller">IweNativeViewOption, InfiniteWorld.Terrain.Experiment</setattribute>
+  <set xpath="/windows/window[@name='optionsVideo']//options_combo_intindex[@name='ViewDistance']/@values">4,5,6,7,8,9,10,11,12</set>
+  <set xpath="/windows/window[@name='optionsVideo']//options_combo_intindex[@name='ViewDistance']/@localization_prefix">iweNativeChunkValue</set>
   <append xpath="/windows/window[@name=&quot;optionsVideo&quot;]//rect[@name=&quot;tabsContents&quot;]">
     <rect name="iweLodTab" controller="TabSelectorTab" tab_key="iweLodTitle">
       <rect name="iweLodSettings" controller="IweLodSettings, InfiniteWorld.Terrain.Experiment" width="1200" height="650">
@@ -47,8 +50,8 @@
             <combobox name="iweObjects" pos="495,0" width="320" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" values="Off,Performance,Balanced,Quality" localization_prefix="iweObject" />
           </rect>
           <rect width="1000" height="42">
-            <label pos="0,0" width="485" height="40" text="Native Chunk Render Distance" tooltip="Vanilla Low/Medium/High (5/6/7). Use the Vanilla Apply button; reload required. Server limits remain authoritative." font_size="28" pivot="topleft" />
-            <combobox name="iweNativeDistance" pos="495,0" width="320" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" values="Low,Medium,High" localization_prefix="iweLevel" />
+            <label pos="0,0" width="485" height="40" text="Native Chunk Render Distance" tooltip="b10 observer units 4..12, step 1. Apply and reconnect. Native server limit remains authoritative; large values increase CPU and RAM cost quadratically." font_size="28" pivot="topleft" />
+            <combobox name="iweNativeDistance" pos="495,0" width="320" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" values="4,5,6,7,8,9,10,11,12" />
           </rect>
         </grid>
         <button name="iweApply" controller="SimpleButton" pos="495,-515" width="320" height="45" style="hover,press" sprite="menu_empty" defaultcolor="40,40,40,255" hovercolor="80,80,80,255" type="sliced" gamepad_selectable="true">
@@ -106,8 +109,8 @@
             <combobox name="iweObjects" pos="495,0" width="320" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" values="Off,Performance,Balanced,Quality" localization_prefix="iweObject" />
           </rect>
           <rect width="1000" height="42">
-            <label pos="0,0" width="485" height="40" text="Native Chunk Render Distance" tooltip="Vanilla Low/Medium/High (5/6/7). Use the Vanilla Apply button; reload required. Server limits remain authoritative." font_size="28" pivot="topleft" />
-            <combobox name="iweNativeDistance" pos="495,0" width="320" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" values="Low,Medium,High" localization_prefix="iweLevel" />
+            <label pos="0,0" width="485" height="40" text="Native Chunk Render Distance" tooltip="b10 observer units 4..12, step 1. Apply and reconnect. Native server limit remains authoritative; large values increase CPU and RAM cost quadratically." font_size="28" pivot="topleft" />
+            <combobox name="iweNativeDistance" pos="495,0" width="320" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" values="4,5,6,7,8,9,10,11,12" />
           </rect>
         </grid>
         <button name="iweApply" controller="SimpleButton" pos="495,-515" width="320" height="45" style="hover,press" sprite="menu_empty" defaultcolor="40,40,40,255" hovercolor="80,80,80,255" type="sliced" gamepad_selectable="true">

@@ -8,28 +8,28 @@ public sealed class XUiC_IweLodSettings : XUiController
 {
  private string statusKey="iweLodNote";private bool loading;private LodGraphicsSettings draft;
  private XUiC_ComboBoxList<string> profile,radius,geometry,material,workers,uploads,cache,tiles,objects,nativeDistance,targetFps;
- private XUiC_ComboBoxBool enabled;
+ private XUiC_ComboBoxBool enabled;private int nativeDraft;
  public override void Init()
  {
-  base.Init();enabled=(XUiC_ComboBoxBool)GetChildById("iweEnabled");
+  base.Init();nativeDraft=GamePrefs.GetInt(EnumGamePrefs.OptionsGfxViewDistance);enabled=(XUiC_ComboBoxBool)GetChildById("iweEnabled");
   profile=Combo("iweProfile");radius=Combo("iweRadius");geometry=Combo("iweGeometry");material=Combo("iweMaterial");workers=Combo("iweWorkers");uploads=Combo("iweUploads");cache=Combo("iweCache");tiles=Combo("iweTiles");objects=Combo("iweObjects");nativeDistance=Combo("iweNativeDistance");targetFps=Combo("iweTargetFps");
-  nativeDistance.OnValueChanged+=(sender,oldValue,newValue)=>{if(loading)return;var entry=NativeViewEntry();if(entry!=null)entry.CurrentValue=nativeDistance.SelectedIndex;};
+  nativeDistance.OnValueChanged+=(sender,oldValue,newValue)=>{if(loading)return;nativeDraft=NativeViewPolicy.Validate(nativeDistance.SelectedIndex+NativeViewPolicy.Minimum);var entry=NativeViewEntry();if(entry!=null)entry.CurrentValue=nativeDistance.SelectedIndex;};
   profile.OnValueChanged+=(sender,oldValue,newValue)=>{if(loading)return;if(newValue!="Custom"){bool on=enabled.Value;draft=LodGraphicsSettings.Preset(newValue);draft.Enabled=on;Populate();}};
   foreach(var combo in new[]{radius,geometry,material,cache,tiles,objects})combo.OnValueChanged+=(sender,oldValue,newValue)=>{if(!loading){loading=true;profile.SelectedIndex=4;loading=false;}};
   ((XUiC_SimpleButton)GetChildById("iweRegenerate")).OnPressed+=(sender,button)=>{ProceduralDistantRenderer.RegenerateLoaded();IsDirty=true;};
   ((XUiC_SimpleButton)GetChildById("iweApply")).OnPressed+=(sender,button)=>{
-   try{Read();LodClientSettings.Apply(draft);statusKey="iweLodSaved";IsDirty=true;Populate();}
+   try{Read();LodClientSettings.Apply(draft);var nativeEntry=NativeViewEntry();if(nativeEntry!=null)nativeEntry.ApplySelection();GamePrefs.Set(EnumGamePrefs.OptionsGfxViewDistance,NativeViewPolicy.Validate(nativeDraft));GamePrefs.Instance.Save();statusKey="iweLodSaved";IsDirty=true;Populate();}
    catch(Exception error){statusKey="iweLodSaveFailed";IsDirty=true;new InfiniteWorld.Bridge.GameLog().Error("IWE_LOD_SETTINGS_SAVE_FAILED",error);}
   };
  }
  private XUiC_OptionEntryGamePrefIntIndex NativeViewEntry(){return WindowGroup.Controller.GetChildById("ViewDistance") as XUiC_OptionEntryGamePrefIntIndex;}
  private XUiC_ComboBoxList<string> Combo(string id){return (XUiC_ComboBoxList<string>)GetChildById(id);}
  public override void Update(float dt){base.Update(dt);IsDirty=true;}
- public override void OnOpen(){base.OnOpen();draft=LodClientSettings.Current;Populate();}
+ public override void OnOpen(){base.OnOpen();draft=LodClientSettings.Current;nativeDraft=GamePrefs.GetInt(EnumGamePrefs.OptionsGfxViewDistance);Populate();}
  private void Populate()
  {
   loading=true;try{
-   int native=GamePrefs.GetInt(EnumGamePrefs.OptionsGfxViewDistance);var entry=NativeViewEntry();nativeDistance.SelectedIndex=entry==null?(native<=5?0:native==6?1:2):Math.Max(0,Math.Min(2,entry.CurrentValue));
+   nativeDistance.SelectedIndex=Math.Max(0,Math.Min(8,nativeDraft-NativeViewPolicy.Minimum));
    enabled.Value=draft.Enabled;profile.SelectedIndex=Array.IndexOf(new[]{"Performance","Balanced","Quality","Ultra","Custom"},draft.Profile);
    radius.SelectedIndex=Array.IndexOf(new[]{1024,2048,4096,8192,16384},draft.Radius);
    geometry.SelectedIndex=draft.Geometry;material.SelectedIndex=draft.Material;
@@ -41,7 +41,7 @@ public sealed class XUiC_IweLodSettings : XUiController
  }
  public override bool GetBindingValueInternal(ref string value,string bindingName)
  {
-  if(bindingName=="iweStatus"){value="Native active="+GamePrefs.GetInt(EnumGamePrefs.OptionsGfxViewDistance)+" serverReportedLimit="+GamePrefs.GetInt(EnumGamePrefs.ServerMaxAllowedViewDistance)+"; native changes: Vanilla Apply + reload | "+ProceduralDistantRenderer.RegenerationStatus+" | "+Localization.Get(LodClientSettings.DebugOverrides?"iweLodDebug":statusKey);return true;}
+  if(bindingName=="iweStatus"){value="Native requested="+GamePrefs.GetInt(EnumGamePrefs.OptionsGfxViewDistance)+" activeObserver="+(GameManager.Instance!=null&&GameManager.Instance.World!=null&&GameManager.Instance.World.GetPrimaryPlayer()!=null&&GameManager.Instance.World.GetPrimaryPlayer().ChunkObserver!=null?GameManager.Instance.World.GetPrimaryPlayer().ChunkObserver.viewDim.ToString():"not joined")+" serverReportedLimit="+GamePrefs.GetInt(EnumGamePrefs.ServerMaxAllowedViewDistance)+" supported=4..12 (b10 observer units); reconnect required. Larger radius increases CPU/RAM/chunk requests quadratically | "+ProceduralDistantRenderer.RegenerationStatus+" | "+Localization.Get(LodClientSettings.DebugOverrides?"iweLodDebug":statusKey);return true;}
   return base.GetBindingValueInternal(ref value,bindingName);
  }
  private void Read()

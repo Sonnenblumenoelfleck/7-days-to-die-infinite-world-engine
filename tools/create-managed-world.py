@@ -1,10 +1,16 @@
 #!/usr/bin/env python3
 """Trusted fixed entrypoint into the existing isolated native preparation pipeline."""
 import json,os,pathlib,re,subprocess,sys
+from release_policy import check_directory
 repo=pathlib.Path(__file__).resolve().parent.parent
 request=pathlib.Path(sys.argv[1]);prefix=sys.argv[2]
 if not re.fullmatch(r'managed-[a-f0-9]{32}',prefix):raise SystemExit('Invalid managed prefix')
 subprocess.run(['bash','tools/check-world-build.sh'],cwd=repo,check=True)
+# Dashboard-created worlds are ordinary gameplay runtimes, never development
+# packages with dormant embedded probes. Fail before creating any output.
+for package in ('server/InfiniteWorldEngine','client/InfiniteWorldEngine','experiment/ZZ_InfiniteWorldTerrain','experiment-client/ZZ_InfiniteWorldTerrain'):
+ try:check_directory(repo/'artifacts/mods'/package)
+ except ValueError as error:raise SystemExit('Dashboard requires production-clean client/server packages: '+str(error)+'. Build matching roles with IWE_RELEASE_BUILD=1; existing worlds are unchanged.')
 body=json.loads(request.read_text());options=dict(p.split(':') for p in body['options'].split(',') if p)
 # Reuse the same validation and canonical settings as the preview, including defaults.
 r=subprocess.run(['mono',str(repo/'artifacts/IWE.WorldManager.exe')],input=json.dumps(dict(body,op='validate')),text=True,capture_output=True,check=True);validated=json.loads(r.stdout)

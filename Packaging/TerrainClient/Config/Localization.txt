@@ -40,3 +40,12 @@ iweObjectQuality,UI,,true,false,Quality,Qualität
 
 iweTargetFps,UI,,true,false,Target FPS,Ziel-FPS
 iweTargetFpsTip,UI,,true,false,Frame-time target for background LOD work; does not force the game frame rate.,Framezeitziel für LOD-Hintergrundarbeit; erzwingt keine Spielbildrate.
+iweNativeChunkValue4,UI,,true,true,4,4
+iweNativeChunkValue5,UI,,true,true,5,5
+iweNativeChunkValue6,UI,,true,true,6,6
+iweNativeChunkValue7,UI,,true,true,7,7
+iweNativeChunkValue8,UI,,true,true,8,8
+iweNativeChunkValue9,UI,,true,true,9,9
+iweNativeChunkValue10,UI,,true,true,10,10
+iweNativeChunkValue11,UI,,true,true,11,11
+iweNativeChunkValue12,UI,,true,true,12,12

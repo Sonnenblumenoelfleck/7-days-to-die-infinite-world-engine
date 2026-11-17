@@ -24,6 +24,13 @@ class Isolation(unittest.TestCase):
    self.assertTrue((root/'runtime/Mods/ZZZ_FullscreenDiagnostics').is_dir());self.assertFalse((root/'runtime/Mods/ZZZ_Preview5AutoJoin').exists())
    env['IWE_TEST_COMPONENTS']='ZZZ_Preview5AutoJoin';isolate_test_components(root,env);self.assertTrue((root/'runtime/Mods/ZZZ_Preview5AutoJoin').is_dir())
    isolate_test_components(root,{});self.assertFalse((root/'runtime/Mods/ZZZ_Preview5AutoJoin').exists())
+ def test_native_userdata_mod_path_is_also_isolated(self):
+  with tempfile.TemporaryDirectory() as path:
+   root=self.root(path);helper=root/'userdata/Mods/ZZZ_Preview15SteamClientProbe';helper.mkdir(parents=True);(helper/'keep.dll').write_bytes(b'test helper');(root/'userdata/Mods/InfiniteWorldEngine').mkdir()
+   isolate_test_components(root,{})
+   self.assertFalse(helper.exists());self.assertTrue((root/'userdata/Mods/InfiniteWorldEngine').is_dir())
+   index=json.loads((root/'test-components/userdata/parked.json').read_text());self.assertEqual((root/'test-components/userdata'/index[helper.name]/'keep.dll').read_bytes(),b'test helper')
+   isolate_test_components(root,{'IWE_ISOLATED_TEST_COMPONENTS':'1','IWE_AUTOMATION_ROOT':str(root),'IWE_TEST_COMPONENTS':helper.name});self.assertTrue(helper.is_dir());self.assertFalse((root/'runtime/Mods'/helper.name).exists())
  def test_unknown_requests_rejected(self):
   with tempfile.TemporaryDirectory() as path:
    root=self.root(path)

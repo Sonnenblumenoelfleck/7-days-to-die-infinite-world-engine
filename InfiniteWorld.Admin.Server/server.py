@@ -39,9 +39,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
     try:body=json.loads(self.rfile.read(length))
     except (ValueError,UnicodeError):raise Problem(400,'Ungültiges JSON.')
     if type(body) is not dict:raise Problem(400,'JSON-Objekt erforderlich.')
-   if not write and path in ('/','/app.js','/worlds.js','/style.css'):
-    file={'/':'index.html','/app.js':'app.js','/style.css':'style.css','/worlds.js':'worlds.js'}[path]
-    return self.reply(200,(WEB/file).read_bytes(),{'index.html':'text/html; charset=utf-8','app.js':'text/javascript; charset=utf-8','style.css':'text/css; charset=utf-8','worlds.js':'text/javascript; charset=utf-8'}[file])
+   if not write and path in ('/','/app.js','/worlds.js','/scroll.js','/style.css'):
+    file={'/':'index.html','/app.js':'app.js','/style.css':'style.css','/worlds.js':'worlds.js','/scroll.js':'scroll.js'}[path]
+    return self.reply(200,(WEB/file).read_bytes(),{'index.html':'text/html; charset=utf-8','app.js':'text/javascript; charset=utf-8','style.css':'text/css; charset=utf-8','worlds.js':'text/javascript; charset=utf-8','scroll.js':'text/javascript; charset=utf-8'}[file])
    if write and path=='/api/login':
     try:token,csrf=app['auth'].login(body.get('password'));app['audit'].add('login','accepted')
     except Problem:app['audit'].add('login','rejected');raise
@@ -52,6 +52,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
    token=cookies['iwe_session'].value if 'iwe_session' in cookies else ''
    session=app['auth'].require(token,self.headers.get('X-CSRF-Token'),write)
    bridge=app['bridge']
+   if path.startswith('/api/server/'):
+    lifecycle=app['worlds'].lifecycle
+    if not write and path=='/api/server/settings':return self.reply(200,lifecycle.settings())
+    if write and path=='/api/server/slots' and set(body)=={'maxPlayers'}:return self.reply(200,lifecycle.slots(body['maxPlayers']))
+    if write and path=='/api/server/restart' and body=={'confirmed':True}:return self.reply(202,lifecycle.restart())
+    raise Problem(400,'Ungültige Serveraktion.')
    if path.startswith('/api/worlds') or path.startswith('/api/world-preview') or path.startswith('/api/world-jobs'):
     worlds=app.get('worlds')
     if worlds is None:raise Problem(503,'World management is unavailable.')
@@ -70,6 +76,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
    if write:
     if path=='/api/logout':app['auth'].logout(token);return self.reply(200,{},cookie='iwe_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0')
     if path=='/api/actions':
+     if app['worlds'].lifecycle.lock.locked():raise Problem(409,'Server-Neustart läuft; Spieleraktionen sind vorübergehend gesperrt.')
      try:result=bridge.submit(body)
      except Problem:
       app['audit'].add('action','rejected');raise

@@ -35,6 +35,8 @@ class Worlds:
  def __init__(self,cfg,bridge,audit):
   self.cfg,self.bridge,self.audit=cfg,bridge,audit;self.root=private_dir(cfg.get('WorldStateDirectory',str(REPO/'artifacts/dashboard/worlds')))
   self.lock=threading.RLock();self.preview_pool=concurrent.futures.ThreadPoolExecutor(2);self.create_pool=concurrent.futures.ThreadPoolExecutor(1);self.cache=collections.OrderedDict();self.jobs={};self.hits=self.misses=0;self.process=None;self.creation_times=collections.deque();self.schema_cache=None;self.list_cache=None;self.list_at=0
+  from lifecycle import Lifecycle
+  self.lifecycle=Lifecycle(self)
   for file in sorted(self.root.glob('job-*.json'),key=lambda p:p.stat().st_mtime,reverse=True)[:128]:
    try:
     job=json.loads(file.read_text());
@@ -257,16 +259,25 @@ class Worlds:
    atomic_write(self.root/('world-'+ident+'.json'),json.dumps(metadata).encode());self.list_at=0;self.audit.add('world_import','registered_metadata_only')
   return {'id':ident,'state':'Registered','filesMoved':False}
  def select(self,ident):
+  if self.lifecycle.lock.locked():raise Problem(409,'Server-Neustart läuft; Weltauswahl ist vorübergehend gesperrt.')
   self.list_at=0;world=next((w for w in self.list()['worlds'] if w['id']==ident),None)
   if world is None:raise Problem(404,'Unknown world.')
   if not world['compatible']:raise Problem(409,'Runtime pair is incompatible or incomplete: '+'; '.join(world['compatibilityReasons']))
   selection={'id':ident,'name':world['name'],'root':world['root'],'clientRoot':world['clientRoot'],'restartRequired':True};atomic_write(self.root/'selected.json',json.dumps(selection).encode());self.list_at=0;self.audit.add('world_select','pending_restart');return selection
  def start(self):
-  with self.lock:
+  if not self.lifecycle.lock.acquire(False):raise Problem(409,'Server-Neustart läuft bereits.')
+  try:
+   if self.bridge.online() or self.process is not None and self.process.poll() is None:raise Problem(409,'A server is running; no second process started.')
    selection=self.selected()
    if selection is None:raise Problem(409,'Select a world first.')
-   if self.bridge.online() or self.process is not None and self.process.poll() is None:raise Problem(409,'A server is running. Stop it explicitly before switching worlds.')
-   self.select(selection['id']);root=pathlib.Path(selection['root']);source=runtime_source(root)
+   self.list_at=0;world=next((w for w in self.list()['worlds'] if w['id']==selection['id']),None)
+   if world is None or not world['compatible']:raise Problem(409,'Selected runtime is incompatible.')
+   return self._start_world(world)
+  finally:self.lifecycle.lock.release()
+ def _start_world(self,selection):
+  with self.lock:
+   if self.bridge.online() or self.process is not None and self.process.poll() is None:raise Problem(409,'A server is running; no second process started.')
+   root=pathlib.Path(selection['root']);source=runtime_source(root)
    import xml.etree.ElementTree as ET
    port=int(next(n.get('value') for n in ET.parse(root/'runtime/serverconfig.xml').getroot() if n.get('name')=='ServerPort'))
    with socket.socket() as check:
@@ -278,8 +289,8 @@ class Worlds:
    sys.path.insert(0,str(REPO/'tools'))
    from client_graphics import isolate_test_components
    env=isolate_test_components(root,env)
-   log=(self.root/('server-'+secrets.token_hex(8)+'.log')).open('w')
+   log_path=self.root/('server-'+secrets.token_hex(8)+'.log');log=log_path.open('w')
    try:self.process=subprocess.Popen(['bash',str(source/'tools/run-iwe-world.sh'),'server','live'],cwd=source,env=env,stdout=log,stderr=subprocess.STDOUT,start_new_session=True)
    finally:log.close()
-   self.bridge.cfg['BridgeDirectory']=str(root/'userdata/IWE/Admin');self.bridge.root=root/'userdata/IWE/Admin';self.bridge.refresh();self.audit.add('world_start','requested');return {'state':'Starting','name':selection['name']}
+   self.bridge.cfg['BridgeDirectory']=str(root/'userdata/IWE/Admin');self.bridge.root=root/'userdata/IWE/Admin';self.bridge.refresh();self.audit.add('world_start','requested');return {'state':'Starting','name':selection['name'],'log':str(log_path)}
  def close(self):self.preview_pool.shutdown(wait=False,cancel_futures=True);self.create_pool.shutdown(wait=False,cancel_futures=True)

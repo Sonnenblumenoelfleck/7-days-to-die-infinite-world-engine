@@ -2,7 +2,7 @@
 """Explicit, bounded console operations for verified isolated PP14 native fixtures."""
 import argparse,pathlib,re,socket,time,xml.etree.ElementTree as ET
 p=argparse.ArgumentParser();p.add_argument('root',type=pathlib.Path);p.add_argument('action',choices=('players','god','teleport','stop'));p.add_argument('coordinates',nargs='*',type=int);a=p.parse_args();root=a.root.resolve();repo=pathlib.Path(__file__).resolve().parents[1]
-if root.parent!=repo/'artifacts/integration' or not re.fullmatch(r'(?:managed-[a-f0-9]{32}|pp14-native-[A-Za-z0-9_-]+)-server',root.name):p.error('Explicit isolated fixture root required')
+if root.parent!=repo/'artifacts/integration' or not re.fullmatch(r'(?:managed-[a-f0-9]{32}|pp14-native-[A-Za-z0-9_-]+|pp15-[A-Za-z0-9_-]+)-server',root.name):p.error('Explicit isolated fixture root required')
 ident=root.name[8:-7] if root.name.startswith('managed-') else root.name[:-7]
 if not all((root/n).is_file() for n in ('.iwe-test-environment','.iwe-benchmark-environment','.iwe-dashboard-native-test')) or (root/'.iwe-dashboard-native-test').read_text().strip()!=ident:p.error('Exact marked PP14 native fixture required')
 cfg={n.get('name'):n.get('value') for n in ET.parse(root/'runtime/serverconfig.xml').getroot()};port=int(cfg['TelnetPort']);client=root.with_name(root.name[:-7]+'-client')

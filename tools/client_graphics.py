@@ -96,24 +96,27 @@ def isolate_test_components(root, env):
     pattern=re.compile(r'^ZZZ_[A-Za-z0-9_-]+$',re.I)
     if any(not pattern.match(name) or Path(name).name!=name for name in requested):
         raise ValueError('Unreviewed isolated test component request')
-    park=root/'test-components';index=park/'parked.json'
-    records=json.loads(index.read_text()) if index.is_file() else {}
-    if any(Path(name).name!=name or Path(path).name!=path for name,path in records.items()):
-        raise ValueError('Invalid parked test component index')
-    mods=root/'runtime/Mods';changes=[]
-    for folder in list(mods.iterdir()):
-        if not folder.is_dir() or not pattern.match(folder.name) or folder.name in requested:continue
-        if folder.is_symlink():raise ValueError('Symlinked test component refused')
-        park.mkdir(exist_ok=True);destination=folder.name+'-'+str(time.time_ns())
-        folder.rename(park/destination);records[folder.name]=destination;changes.append('parked:'+folder.name)
-    for name in requested:
-        destination=mods/name
-        if not destination.exists() and name in records:
-            source=park/records[name]
-            if source.is_symlink() or not source.is_dir():raise ValueError('Parked test component unavailable')
-            source.rename(destination);records.pop(name);changes.append('restored:'+name)
-    if park.exists():
-        temp=index.with_suffix('.tmp');temp.write_text(json.dumps(records,sort_keys=True));temp.replace(index)
+    changes=[]
+    # b10 loads user-data Mods as well as the installation's legacy Mods path.
+    # Keep independent parking indices so equal names cannot overwrite history.
+    for mods,park in ((root/'runtime/Mods',root/'test-components'),(root/'userdata/Mods',root/'test-components/userdata')):
+        if mods.is_symlink():raise ValueError('Symlinked Mods directory refused for test isolation')
+        index=park/'parked.json';records=json.loads(index.read_text()) if index.is_file() else {}
+        if any(Path(name).name!=name or Path(path).name!=path for name,path in records.items()):
+            raise ValueError('Invalid parked test component index')
+        for folder in list(mods.iterdir()) if mods.is_dir() else []:
+            if not folder.is_dir() or not pattern.match(folder.name) or folder.name in requested:continue
+            if folder.is_symlink():raise ValueError('Symlinked test component refused')
+            park.mkdir(parents=True,exist_ok=True);destination=folder.name+'-'+str(time.time_ns())
+            folder.rename(park/destination);records[folder.name]=destination;changes.append('parked:'+folder.name)
+        for name in requested:
+            destination=mods/name
+            if not destination.exists() and name in records:
+                source=park/records[name]
+                if source.is_symlink() or not source.is_dir():raise ValueError('Parked test component unavailable')
+                mods.mkdir(parents=True,exist_ok=True);source.rename(destination);records.pop(name);changes.append('restored:'+name)
+        if park.exists():
+            temp=index.with_suffix('.tmp');temp.write_text(json.dumps(records,sort_keys=True));temp.replace(index)
     if not explicit:
         for key in list(child):
             if re.match(r'IWE_PP[0-9]+_',key) or key in ('IWE_FULLSCREEN_PROBE','IWE_FEATURE_PROBE','IWE_COHERENT_PROBE','IWE_ISOLATED_TEST_CONTROL','IWE_TEST_SHUTDOWN_SECONDS','IWE_TEST_CONNECT_PORT') or re.match(r'IWE_M[0-9]+_PROBE$',key):child.pop(key,None)

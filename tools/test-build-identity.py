@@ -4,6 +4,7 @@ import pathlib,shutil,subprocess,sys,tempfile
 repo=pathlib.Path(__file__).resolve().parent.parent
 with tempfile.TemporaryDirectory(prefix='iwe-source-identity-') as tmp:
  root=pathlib.Path(tmp);(root/'tools').mkdir();shutil.copy2(repo/'tools/generate-build-identity.py',root/'tools/generate-build-identity.py')
+ shutil.copy2(repo/'tools/pp15-generator-contract.py',root/'tools/pp15-generator-contract.py')
  for pattern in ('InfiniteWorld.*/*.cs','Compatibility/game-profiles.json','Compatibility/*-methods.json','Packaging/**/*'):
   for p in repo.glob(pattern):
    if not p.is_file() or '__pycache__' in p.parts:continue

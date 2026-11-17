@@ -27,3 +27,9 @@ UI automation must wait for the actual initialized main menu before connecting.
 A player object and resident native meshes do not prove visible gameplay: verify
 that global menu/loading backgrounds are closed and inspect a captured 3D frame.
 Reapply and confirm the native God buff after each rejoin; do not assume it persists.
+
+At the end of a task, save and gracefully stop the IWE server and Dashboard
+instances started or retained for that task. Do not leave test services running
+or keep allocating new ports to work around accumulated instances. Verify process
+exit and port release, preserve logs/saves, and report any cleanup failure. Do not
+stop unrelated processes. Leave services running only if the user explicitly asks.

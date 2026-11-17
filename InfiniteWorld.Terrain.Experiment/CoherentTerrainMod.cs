@@ -31,6 +31,7 @@ namespace InfiniteWorld.Terrain.Experiment
   private static long heightReads,biomeReads,densityWrites,failures;private DateTime nextMetric;private bool requested,verified,worldReady;
   public void InitMod(Mod mod)
   {
+   MultiplayerClientContext.Prepare();
    if(Environment.GetEnvironmentVariable("IWE_NATIVE_TERRAIN")!="coherent-v2")return;
 #if IWE_TERRAIN_CLIENT
    bool dedicated=false;
@@ -38,7 +39,7 @@ namespace InfiniteWorld.Terrain.Experiment
    bool dedicated=true;
 #endif
    RuntimeGuard.Verify(mod,dedicated);string root=Environment.GetEnvironmentVariable("IWE_TEST_ROOT");
-   if(string.IsNullOrEmpty(root)||!File.Exists(Path.Combine(root,".iwe-test-environment"))||!File.Exists(Path.Combine(root,".iwe-coherent-profile"))||Path.GetFullPath(GameIO.GetUserGameDataDir())!=Path.GetFullPath(Path.Combine(root,"userdata")))throw new InvalidOperationException("Marked isolated coherent test data required.");
+   if(!MultiplayerClientContext.Owns(root)&&(string.IsNullOrEmpty(root)||!File.Exists(Path.Combine(root,".iwe-test-environment"))||!File.Exists(Path.Combine(root,".iwe-coherent-profile"))||Path.GetFullPath(GameIO.GetUserGameDataDir())!=Path.GetFullPath(Path.Combine(root,"userdata"))))throw new InvalidOperationException("Marked isolated coherent test data required.");
    var definition=IweWorldDefinition.FromRoot(root);
    if(definition!=null&&RuntimeGuard.Current.Build!=10)throw new InvalidOperationException("Standalone world format requires verified V3.4.0 b10.");standalone=definition!=null;if(definition!=null){WorldName=definition.Name;saveName=definition.NativeSaveName;}
    if(dedicated&&(GamePrefs.GetString(EnumGamePrefs.GameWorld)!=WorldName||GamePrefs.GetString(EnumGamePrefs.GameName)!=saveName))throw new InvalidOperationException("Coherent experiment refuses another world/save.");
@@ -56,7 +57,7 @@ namespace InfiniteWorld.Terrain.Experiment
    string expansionFile=Path.Combine(root,".iwe-expansion");bool expand=Environment.GetEnvironmentVariable("IWE_WORLD_EXPANSION")=="1";
    if(File.Exists(expansionFile)!=expand)throw new InvalidOperationException("Expansion marker and explicit activation must agree.");
    if(expand){if(definition==null||RuntimeGuard.Current.Build!=10)throw new InvalidOperationException("Expansion requires an independent b10 world.");Expansion=new WorldExpansionWindow(spec,File.ReadAllText(expansionFile));}
-   string lockDir=Path.Combine(GameIO.GetUserGameDataDir(),"IWE");Directory.CreateDirectory(lockDir);string lockFile=Path.Combine(lockDir,"coherent-profile.lock");
+   string lockDir=Path.Combine(MultiplayerClientContext.SessionData(root),"IWE");Directory.CreateDirectory(lockDir);string lockFile=Path.Combine(lockDir,"coherent-profile.lock");
    if(File.Exists(lockFile)){if(File.ReadAllText(lockFile)!=spec.Canonical)throw new InvalidOperationException("Saved coherent profile differs; use a fresh test world.");}
    else{string temporary=lockFile+"."+Guid.NewGuid().ToString("N")+".tmp";File.WriteAllText(temporary,spec.Canonical);File.Move(temporary,lockFile);}
    string expansionLock=Path.Combine(lockDir,"expansion-mode.lock");string mode=Expansion==null?"disabled":WorldExpansionWindow.Canonical;

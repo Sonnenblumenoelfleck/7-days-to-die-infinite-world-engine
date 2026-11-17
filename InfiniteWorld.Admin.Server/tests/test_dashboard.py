@@ -69,6 +69,19 @@ class TestDashboard(unittest.TestCase):
    self.assertEqual(self.request('/api/worlds/create',{'name':'../save','seed':'1'},token=token,csrf=csrf)[0],400)
    self.assertEqual(self.request('/api/worlds/select',{'id':'not-found'},token=token,csrf=csrf)[0],404)
   finally:service.close()
+ def test_server_controls_require_auth_and_csrf(self):
+  from worlds import Worlds
+  self.auth.set_password('correct horse battery staple')
+  service=Worlds({'WorldStateDirectory':str(self.state/'worlds')},self.bridge,self.audit);self.extra_app={'worlds':service}
+  try:
+   self.assertEqual(self.request('/api/server/settings')[0],401)
+   self.assertEqual(self.request('/api/server/restart',{'confirmed':True})[0],401)
+   token,csrf=self.auth.login('correct horse battery staple')
+   self.assertEqual(self.request('/api/server/restart',{'confirmed':True},token=token)[0],403)
+   self.assertEqual(self.request('/api/server/slots',{'maxPlayers':16},token=token)[0],403)
+   self.assertEqual(self.request('/api/server/restart',{'confirmed':True,'pid':1},token=token,csrf=csrf)[0],400)
+   self.assertEqual(self.request('/api/server/slots',{'maxPlayers':True},token=token,csrf=csrf)[0],400)
+  finally:service.close()
  def test_auth_http_csrf_and_host(self):
   self.auth.set_password('correct horse battery staple')
   self.assertEqual(self.request('/api/status')[0],401)

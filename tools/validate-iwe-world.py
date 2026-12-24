@@ -38,7 +38,7 @@ def validate(root,pre_native=False):
  if not (root/'.iwe-test-environment').is_file():raise ValueError('Marked test root required')
  meta=fields((root/'.iwe-world').read_text(),'IWE-WORLD-1');name=meta['name']
  if not re.fullmatch(r'IWE_[A-Za-z0-9_]{1,48}',name):raise ValueError('Invalid world name')
- if meta.get('implementation')!=hashlib.sha256((pathlib.Path(__file__).resolve().parents[1]/'InfiniteWorld.Generation/CoherentTerrain.cs').read_bytes()).hexdigest():raise ValueError('Terrain implementation changed; new world required')
+ if meta.get('implementation')!=re.search(r'TerrainAlgorithmId="([a-f0-9]{64})"',(pathlib.Path(__file__).resolve().parents[1]/'InfiniteWorld.Core/BuildIdentity.Generated.cs').read_text())[1]:raise ValueError('Terrain implementation changed; new world required')
  w=root/'runtime/Data/Worlds'/name;profile=(root/'.iwe-coherent-profile').read_text();p=fields(profile,'IWE-COHERENT-2');size=int(meta['size'])
  if (w/'.iwe-world').read_text()!=(root/'.iwe-world').read_text() or (w/'.iwe-coherent-profile').read_text()!=profile:raise ValueError('Root/world identity differs')
  if int(p['seed'])!=int(meta['seed']) or hashlib.sha256(profile.encode()).hexdigest()!=meta['profile']:raise ValueError('Profile fingerprint or seed mismatch')

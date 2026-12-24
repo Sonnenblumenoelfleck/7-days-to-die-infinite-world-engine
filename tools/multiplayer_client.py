@@ -47,7 +47,8 @@ def build(root,output,acceptance=None):
  server=verify_package(root/'runtime/Mods/InfiniteWorldEngine','server');st=verify_package(root/'runtime/Mods/ZZ_InfiniteWorldTerrain','server')
  if len({x['modBuild'] for x in (cm,tm,server,st)})!=1:raise ValueError('Server and client packages differ; prepare a matching pair explicitly. No runtime was updated.')
  advanced=(root/'.iwe-advanced-profile').read_text();identity=(REPO/'InfiniteWorld.Core/BuildIdentity.Generated.cs').read_text()
- if 'implementation='+re.search(r'AdvancedGenerationId="([a-f0-9]+)"',identity)[1]+'\n' not in advanced:raise ValueError('Generator identity differs')
+ generation='NaturalGenerationId' if '\nversion=natural-terrain-' in advanced else 'AdvancedGenerationId'
+ if 'implementation='+re.search(generation+r'="([a-f0-9]+)"',identity)[1]+'\n' not in advanced:raise ValueError('Generator identity differs')
  radiation=root/'runtime/Data/Worlds'/fields['name']/'radiation.png'
  if sha(radiation.read_bytes())!='b044152915ed6e34cd342174a7d462451ea9089d252ea369c566dfa50ba27ffe':raise ValueError('Unknown radiation contract')
  stamp=datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%dT%H%M%SZ');output=output or REPO/'artifacts/releases'/('IWE-Multiplayer-Client-v0.15.0-b10-'+cm['modBuild']+'-'+stamp+'.zip')

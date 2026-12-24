@@ -4,12 +4,12 @@ namespace InfiniteWorld.Generation
  public struct BootstrapSpawn {public int X,Y,Z;public float Slope;}
  public static class IweWorldBootstrapper
  {
-  public static BootstrapSpawn FindSpawn(CoherentTerrainProvider source)
+  public static BootstrapSpawn FindSpawn(CoherentTerrainProvider source,Func<long,long,bool> reserved=null)
   {
    int half=(int)source.Profile.MaxX;
    for(int z=-half+256;z<half-256;z+=16)for(int x=-half+256;x<half-256;x+=16)
    {
-    var s=source.Sample(x,z);if(s.Biome!=ClimateBiome.Forest||s.Height<60||s.Landscape==LandscapeKind.Gorge||s.Landscape==LandscapeKind.Mountains)continue;
+    var s=source.Sample(x,z);if(s.Biome!=ClimateBiome.Forest||s.Height<60||s.Landscape==LandscapeKind.Gorge||s.Landscape==LandscapeKind.Mountains||reserved!=null&&reserved(x,z))continue;
     float lo=s.Height,hi=s.Height;for(int dz=-3;dz<=3;dz++)for(int dx=-3;dx<=3;dx++){float h=source.Sample(x+dx,z+dz).Height;lo=Math.Min(lo,h);hi=Math.Max(hi,h);}
     if(hi-lo<=.8f)return new BootstrapSpawn{X=x,Y=(int)Math.Ceiling(hi)+2,Z=z,Slope=hi-lo};
    }
@@ -27,7 +27,7 @@ namespace InfiniteWorld.Generation
    if(Directory.Exists(directory)||File.Exists(directory))throw new IOException("Refusing existing world.");string temporary=directory+".building-"+Guid.NewGuid().ToString("N");Directory.CreateDirectory(temporary);
    try
    {
-    var watch=System.Diagnostics.Stopwatch.StartNew();var source=new CoherentTerrainProvider(profile);var advancedSource=advanced?new AdvancedWorldGenerator(source,features,cityDensity,settings,Path.Combine(temporary,"IWE-Planning")):null;var spawn=features&&cityDensity==100?FindDevelopmentSpawn(advancedSource):FindSpawn(source);if(features)spawn.Y=(int)Math.Ceiling(advancedSource.Sample(spawn.X,spawn.Z).Height)+2;int size=world.Size;var distribution=new long[5];var landscapes=new long[6];
+    var watch=System.Diagnostics.Stopwatch.StartNew();var source=new CoherentTerrainProvider(profile);var advancedSource=advanced?new AdvancedWorldGenerator(source,features,cityDensity,settings,Path.Combine(temporary,"IWE-Planning")):null;var spawn=features&&cityDensity==100?FindDevelopmentSpawn(advancedSource):FindSpawn(source,source.Natural!=null&&advancedSource!=null&&advancedSource.Hydrology!=null?(x,z)=>advancedSource.Hydrology.Sample(x,z).Weight>0:(Func<long,long,bool>)null);if(features)spawn.Y=(int)Math.Ceiling(advancedSource.Sample(spawn.X,spawn.Z).Height)+2;int size=world.Size;var distribution=new long[5];var landscapes=new long[6];
     using(var raw=new BinaryWriter(new BufferedStream(File.Create(Path.Combine(temporary,"dtm.raw")))))
     using(var biome=new BinaryWriter(new BufferedStream(File.Create(Path.Combine(temporary,"biomes.rgba")))))
     {

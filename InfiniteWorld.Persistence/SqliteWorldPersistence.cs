@@ -17,6 +17,7 @@ namespace InfiniteWorld.Persistence
         private readonly WorldConfiguration config;
         private readonly string generatorVersion;
         private bool disposed;
+        private string damaged;
         public SqliteWorldPersistence(Func<DbConnection> connectionFactory, WorldConfiguration config, string generatorVersion)
         {
             this.config = config ?? throw new ArgumentNullException("config");
@@ -28,9 +29,11 @@ namespace InfiniteWorld.Persistence
             try
             {
                 connection.Open();
-                Execute("PRAGMA busy_timeout=5000"); Execute("PRAGMA journal_mode=WAL"); Execute("PRAGMA synchronous=FULL");
+                // The check comes first: switching the journal mode already writes to the file.
+                Execute("PRAGMA busy_timeout=5000");
                 using (var command = Command("PRAGMA quick_check"))
                     if (Convert.ToString(command.ExecuteScalar(), CultureInfo.InvariantCulture) != "ok") throw new InvalidOperationException("SQLite integrity check failed.");
+                Execute("PRAGMA journal_mode=WAL"); Execute("PRAGMA synchronous=FULL");
                 Initialize();
             }
             catch { connection.Dispose(); throw; }
@@ -78,7 +81,7 @@ namespace InfiniteWorld.Persistence
         }
         public Task<WorldRegion> LoadAsync(RegionCoordinate region)
         {
-            return Task.Run(() =>
+            return Task.Run(() => Guard("load", () =>
             {
                 lock (gate)
                 {
@@ -98,17 +101,17 @@ namespace InfiniteWorld.Persistence
                         }
                     }
                 }
-            });
+            }));
         }
         public Task SaveAsync(WorldRegion region)
         {
             if (region == null) throw new ArgumentNullException("region");
             if (region.Seed != config.Seed || region.GeneratorVersion != generatorVersion) throw new InvalidOperationException("Cannot save foreign region data.");
-            return Task.Run(() =>
+            return Task.Run(() => Guard("save", () =>
             {
                 lock (gate)
                 {
-                    RequireOpen(); var bytes = region.GetPayload();
+                    RequireOpen(); RequireWritable(); var bytes = region.GetPayload();
                     using (var tx = connection.BeginTransaction())
                     using (var command = Command("INSERT OR REPLACE INTO iwe_region (x,z,seed,generator,payload,checksum) VALUES (@x,@z,@seed,@generator,@payload,@checksum)", tx))
                     {
@@ -118,9 +121,12 @@ namespace InfiniteWorld.Persistence
                         command.ExecuteNonQuery(); tx.Commit();
                     }
                 }
-            });
+                return true;
+            }));
         }
         public long ReadCommittedRun(IweWorldDefinition definition)
+        {return Guard("read-run",()=>ReadRun(definition));}
+        private long ReadRun(IweWorldDefinition definition)
         {
             lock(gate){RequireOpen();using(var tx=connection.BeginTransaction()){
                 using(var c=Command("CREATE TABLE IF NOT EXISTS iwe_bootstrap (id INTEGER PRIMARY KEY CHECK(id=1), definition TEXT NOT NULL, committed_run INTEGER NOT NULL)",tx))c.ExecuteNonQuery();
@@ -130,7 +136,35 @@ namespace InfiniteWorld.Persistence
         public void CommitRun(long previous,long current)
         {
             if(current!=checked(previous+1))throw new ArgumentException("Invalid committed run.");
-            lock(gate){RequireOpen();using(var tx=connection.BeginTransaction())using(var c=Command("UPDATE iwe_bootstrap SET committed_run=@current WHERE id=1 AND committed_run=@previous",tx)){Add(c,"@current",DbType.Int64,current);Add(c,"@previous",DbType.Int64,previous);if(c.ExecuteNonQuery()!=1)throw new InvalidOperationException("Concurrent standalone session commit.");tx.Commit();}}
+            Guard("commit-run",()=>{Commit(previous,current);return true;});
+        }
+        private void Commit(long previous,long current)
+        {
+            lock(gate){RequireOpen();RequireWritable();using(var tx=connection.BeginTransaction())using(var c=Command("UPDATE iwe_bootstrap SET committed_run=@current WHERE id=1 AND committed_run=@previous",tx)){Add(c,"@current",DbType.Int64,current);Add(c,"@previous",DbType.Int64,previous);if(c.ExecuteNonQuery()!=1)throw new InvalidOperationException("Concurrent standalone session commit.");tx.Commit();}}
+        }
+        // Every write is one transaction, so repeating it after a full disk is safe. After reported damage it is not: no further write is accepted.
+        private void RequireWritable() { if (damaged != null) throw new PersistenceFault("database refused after damage: " + damaged, true, null); ServerHealth.Current.RequireWrites("database write"); }
+        private T Guard<T>(string operation, Func<T> work)
+        {
+            try { var result = work(); if (operation != "load") ServerHealth.Current.PersistenceSucceeded(); return result; }
+            catch (DbException error)
+            {
+                int code = PrimaryCode(error); bool corrupt = code == 11 || code == 26;
+                if (corrupt) lock (gate) if (damaged == null) damaged = operation;
+                ServerHealth.Current.PersistenceFailed();
+                throw new PersistenceFault(operation + " sqlite=" + code.ToString(CultureInfo.InvariantCulture), corrupt, error);
+            }
+        }
+        /// <summary>SQLite primary result code (11 corrupt, 26 not a database, 13 full, 10 I/O, 8 read-only) or -1.</summary>
+        public static int PrimaryCode(DbException error)
+        {
+            // The provider hides ExternalException.ErrorCode with its own enumeration; providers are injected, so no compile-time type.
+            for (var type = error.GetType(); type != null && type != typeof(DbException); type = type.BaseType)
+            {
+                var property = type.GetProperty("ErrorCode", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.DeclaredOnly);
+                if (property != null) return Convert.ToInt32(property.GetValue(error, null), CultureInfo.InvariantCulture) & 255;
+            }
+            return -1;
         }
         private static byte[] Hash(byte[] bytes) { using (var sha = SHA256.Create()) return sha.ComputeHash(bytes); }
         private void RequireOpen() { if (disposed) throw new ObjectDisposedException("SqliteWorldPersistence"); }

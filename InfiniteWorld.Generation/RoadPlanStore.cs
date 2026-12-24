@@ -13,7 +13,7 @@ namespace InfiniteWorld.Generation
   {
    try{string file=FileName(id);if(!File.Exists(file)||new FileInfo(file).Length>1024*1024)return null;byte[] bytes=File.ReadAllBytes(file);if(bytes.Length<32)return null;byte[] payload=new byte[bytes.Length-32];Buffer.BlockCopy(bytes,32,payload,0,payload.Length);if(!Hash(payload).SequenceEqual(bytes.Take(32)))return null;
     using(var reader=new BinaryReader(new MemoryStream(payload))){if(reader.ReadString()!="IWE-ROAD-PLAN-1"||reader.ReadString()!=identity||reader.ReadString()!=id)return null;string rejection=reader.ReadString();double grade=reader.ReadDouble(),earth=reader.ReadDouble(),fill=reader.ReadDouble(),cut=reader.ReadDouble();int count=reader.ReadInt32();if(count<0||count>16384)return null;var x=new long[count];var z=new long[count];var y=new double[count];var bridge=new bool[count];for(int i=0;i<count;i++){x[i]=reader.ReadInt64();z[i]=reader.ReadInt64();y[i]=reader.ReadDouble();bridge[i]=reader.ReadBoolean();if(double.IsNaN(y[i])||double.IsInfinity(y[i])||y[i]<0||y[i]>255)return null;}if(reader.BaseStream.Position!=reader.BaseStream.Length)return null;return new RegionalRoadPlan(id,x,z,y,grade,earth,rejection.Length==0?null:rejection,0,0,fill,cut,bridge);}
-   }catch(IOException){return null;}catch(UnauthorizedAccessException){return null;}catch(ArgumentException){return null;}
+   }catch(IOException){return null;}catch(UnauthorizedAccessException){return null;}catch(ArgumentException){return null;}catch(InvalidDataException){return null;}catch(FormatException){return null;}
   }
   internal void Write(RegionalRoadPlan plan)
   {

@@ -9,4 +9,9 @@ import json,pathlib
 packages=[pathlib.Path('artifacts/mods')/p/'IWE.Package.json' for p in ('server/InfiniteWorldEngine','client/InfiniteWorldEngine','experiment/ZZ_InfiniteWorldTerrain','experiment-client/ZZ_InfiniteWorldTerrain')]
 builds={str(p):json.loads(p.read_text())['modBuild'] for p in packages}
 if len(set(builds.values()))!=1:raise SystemExit('World creation build mismatch: package source builds differ; rebuild all roles and terrain together. '+str(builds))
+# Equal packages can still all be older than the sources they are used with.
+import subprocess,sys
+current=subprocess.check_output([sys.executable,'tools/generate-build-identity.py','--print'],text=True).split()
+build=next(iter(builds.values()))
+if build not in current:raise SystemExit('World creation build mismatch: packages were built from older sources ('+build+', sources are '+current[0]+'). Run bash tools/prepare-ingame-test.sh; existing worlds stay on their own build.')
 PY

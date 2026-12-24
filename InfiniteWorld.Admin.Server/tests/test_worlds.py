@@ -44,6 +44,17 @@ class TestWorlds(unittest.TestCase):
   with patch.object(self.service,'selected',return_value={'id':'a'*32}),patch('worlds.subprocess.Popen') as launch:
    with self.assertRaises(Problem):self.service.start()
    launch.assert_not_called()
+ def test_damaged_selection_and_failing_preview(self):
+  path=self.service.root/'selected.json'
+  for text in ('{"id":','[]','{}'):
+   path.write_text(text)
+   with self.assertRaises(Problem):self.service.selected()
+   self.service.list_at=0;self.service.list_cache=None;self.assertIsNone(self.service.list()['selected'])
+  path.unlink()
+  with patch.object(self.service.preview_pool,'submit'):job=self.service.preview({'seed':'1'})
+  live=self.service.jobs[job['id']]
+  with patch.object(self.service,'tool',side_effect=RuntimeError('injected')),self.assertRaises(RuntimeError):self.service.preview_worker(live,{})
+  self.assertEqual(live['state'],'Failed')
  def test_select_unknown_and_cancel(self):
   with self.assertRaises(Problem):self.service.select('not-a-world')
   with patch.object(self.service.preview_pool,'submit'):

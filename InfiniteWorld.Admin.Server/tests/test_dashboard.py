@@ -41,6 +41,15 @@ class TestDashboard(unittest.TestCase):
   self.s['players'][0]['globalX']='1025';self.s['players'][0]['regionX']='2';self.write();self.assertEqual(self.bridge.players()['players'][0]['regionX'],'2');self.s['players']=[];self.write();self.assertEqual(self.bridge.players()['players'],[]);self.s['online']=False;self.write();self.assertFalse(self.bridge.online());self.s['instance']='e'*32;self.s['online']=True;self.write();self.assertTrue(self.bridge.online())
  def test_bad_signature_and_reconnect(self):
   atomic_write(self.root/'snapshot.json',sign(self.s,b'x'*32));self.bridge.refresh();self.assertFalse(self.bridge.online());self.write();self.assertTrue(self.bridge.online());self.s['utcMs']=now_ms()-6000;self.write();self.assertFalse(self.bridge.online())
+ def test_health_is_validated_and_never_assumed(self):
+  self.assertEqual(self.bridge.status()['health']['state'],'NotReported')
+  self.s['health']={'state':'Critical','reason':'persistence-failing','gauges':[{'name':'nativeQueue','value':3}]};self.write();self.assertEqual(self.bridge.status()['health']['reason'],'persistence-failing')
+  self.s['utcMs']=now_ms()-20000;self.write();self.assertEqual(self.bridge.status()['health']['state'],'Unknown')
+  self.s['utcMs']=now_ms();self.s['health']={'state':'Fine','reason':'x','gauges':[]};self.write();self.assertFalse(self.bridge.online())
+ def test_quarantine_release_has_one_fixed_target(self):
+  r=self.bridge.submit({'action':'recover_quarantine','target':'IWE_quarantine','confirmed':True});self.assertEqual(verify(private_read(self.root/('request-'+r['id']+'.json')),self.key)['action'],'recover_quarantine')
+  for bad in ({'target':'Steam_1'},{'entityId':4},{'confirmed':False}):
+   with self.assertRaises(Problem):self.bridge.submit({'action':'recover_quarantine','target':'IWE_quarantine','confirmed':True}|bad)
  def test_permissions_are_queued_not_claimed(self):
   p=self.s['players'][0];r=self.bridge.submit({'action':'set_permission','target':p['platformId'],'entityId':p['entityId'],'permissionLevel':0,'confirmed':True});command=verify(private_read(self.root/('request-'+r['id']+'.json')),self.key);self.assertEqual(command['permissionLevel'],0);self.assertEqual(self.bridge.result(r['id'])['status'],'pending')
   atomic_write(self.root/('result-'+r['id']+'.json'),sign({'id':r['id'],'instance':self.s['instance'],'status':'simulated_verified','success':True},self.key));self.assertTrue(self.bridge.result(r['id'])['success'])

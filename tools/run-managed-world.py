@@ -39,4 +39,8 @@ if args.role=='client':
  subprocess.run(['bash',str(source/'tools/run-coherent-test.sh'),'client',str(client),'prepare-live'],cwd=source,env=env,check=True)
  env['IWE_NATIVE_TERRAIN']='coherent-v2'
  os.execvpe(sys.executable,[sys.executable,str(repo/'tools/client_graphics.py'),'launch',str(client),args.renderer],env)
-os.chdir(source);os.execvpe('bash',['bash',str(source/'tools/run-iwe-world.sh'),args.role,'live',args.renderer],env)
+os.chdir(source);command=['bash',str(source/'tools/run-iwe-world.sh'),args.role,'live',args.renderer]
+if args.role=='server':
+ # Records exit code and crash data. Restarts stay off unless IWE_SUPERVISOR_RESTARTS=1..5 is set.
+ command=[sys.executable,str(repo/'tools/server_supervisor.py'),'--root',str(root),'--restarts',os.environ.get('IWE_SUPERVISOR_RESTARTS','0'),'--']+command
+os.execvpe(command[0],command,env)

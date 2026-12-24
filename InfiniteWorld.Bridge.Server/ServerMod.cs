@@ -23,6 +23,12 @@ namespace InfiniteWorld.Bridge.Server
         private DateTime nextSample;
         private bool enabled;
         private DateTime testStopAt=DateTime.MaxValue;
+        private const int ShutdownLimitMs=60000;
+        // The native log prints the structured line; the component keeps the established event name.
+        private sealed class HealthLog:IWorldLog{public void Error(string message,Exception error){string text=message??"";int end=text.IndexOfAny(new[]{' ',';',':'});Fault(end<1?text.Length==0?"session":text:text.Substring(0,end),error,text);}}
+        private readonly HealthLog sessionLog=new HealthLog();
+        private System.Threading.Timer watchdog;private int stallReported;
+        private DateTime nextHealth,quitAt=DateTime.MaxValue;private HealthState lastHealth=HealthState.Healthy;
         private readonly Dictionary<ClientInfo, DateTime> awaiting = new Dictionary<ClientInfo, DateTime>();
         public void InitMod(Mod mod)
         {
@@ -36,11 +42,33 @@ namespace InfiniteWorld.Bridge.Server
                 ModEvents.GameUpdate.RegisterHandler(Update);
                 ModEvents.PlayerJoinedGame.RegisterHandler(PlayerJoined);
                 ModEvents.PlayerDisconnected.RegisterHandler(PlayerLeft);
+                ModEvents.UnityUpdate.RegisterHandler(Heartbeat);
+                var health=new ServerHealth((line,error)=>log.Error(line,error),ServerHealth.ProcessClock);health.BecameCritical+=EnterSafeState;ServerHealth.Install(health);
+                watchdog=new System.Threading.Timer(Watch,null,5000,5000);
                 enabled = true;
                 try{admin=new GameAdmin(mod.Path);ModEvents.UnityUpdate.RegisterHandler(AdminUpdate);}catch(Exception ex){log.Error("ADMIN_BRIDGE_DISABLED; original server continues.",ex);}
                 GameLog.Info("MOD_INITIALIZED server lifecycleHandlers=6 coreLoaded=true");
             }
             catch(Exception ex) { log.Error("SERVER_INIT_FAILED; IWE disabled, no native world changes.",ex); }
+        }
+        private static void Fault(string component,Exception error,string subject=null){ServerHealth.Current.Report(new FaultContext(component,subject),error);}
+        /// <summary>One step of the update. Its failure is reported and does not keep the following steps from running.</summary>
+        private static void Step(string component,Action work){try{work();}catch(Exception ex)when(FaultPolicy.Handleable(ex)){Fault(component,ex);}}
+        private void Heartbeat(ref ModEvents.SUnityUpdateData data){ServerHealth.Current.Heartbeat();}
+        // Runs on a timer thread, because a blocked game thread cannot report itself. Only observes; nothing is stopped from here.
+        private void Watch(object state)
+        {
+            var health=ServerHealth.Current;bool stalled=health.IsReady&&health.HeartbeatAge>ServerHealth.HeartbeatLimitMs;
+            if(stalled&&System.Threading.Interlocked.Exchange(ref stallReported,1)==0)Fault("server-update-stalled",new TimeoutException("No server update for "+health.HeartbeatAge+" ms."));
+            else if(!stalled&&System.Threading.Interlocked.Exchange(ref stallReported,0)==1)GameLog.Info("SERVER_UPDATE_RESUMED");
+        }
+        // Consistency is in doubt: players keep their place, no new chunks are requested, IWE writes nothing more.
+        // Vanilla saving is not touched. Ending the server is left to the operator unless requested explicitly.
+        private void EnterSafeState(string reason)
+        {
+            StandaloneWorldIntegration.ServerSessionFailed=true;StandaloneWorldIntegration.ServerSessionReady=false;
+            bool quit=Environment.GetEnvironmentVariable("IWE_SHUTDOWN_ON_CRITICAL")=="1";if(quit)quitAt=DateTime.UtcNow.AddSeconds(10);
+            GameLog.Info("IWE_SAFE_STATE reason="+FaultLog.Value(reason)+" iweWrites=blocked newChunks=blocked controlledShutdown="+(quit?"in10Seconds":"operator"));
         }
         private void WorldStarted(ref ModEvents.SGameStartDoneData data)
         {
@@ -48,6 +76,7 @@ namespace InfiniteWorld.Bridge.Server
             try
             {
                 if(session!=null)throw new InvalidOperationException("Previous world session has not shut down.");
+                ServerHealth.Current.BeginWorld(null,null,Guid.NewGuid().ToString("N"));quitAt=DateTime.MaxValue;
                 worldEnding=false;StandaloneWorldIntegration.ServerSessionReady=false;StandaloneWorldIntegration.ServerSessionFailed=false;
                 World world=GameManager.Instance.World;
                 if(world==null)throw new InvalidOperationException("GameStartDone has no native World.");
@@ -61,11 +90,12 @@ namespace InfiniteWorld.Bridge.Server
                 IWorldGenerator generator=null;if(definition!=null){if(StandaloneWorldIntegration.GeneratorFactory==null)throw new InvalidOperationException("Standalone terrain integration not registered.");generator=StandaloneWorldIntegration.GeneratorFactory(config);}
 
                 identity=IweHelloPackage.Identity(definition==null?key:definition.Id);
-                session=new ServerWorldSession(config,()=>new SqliteWorldPersistence(()=>new SqliteConnection(new SqliteConnectionStringBuilder{DataSource=database,Pooling=false}.ToString()),config,generator==null?"fixture-v1":generator.Version),log,GameLog.Info,generator,definition);
+                ServerHealth.Current.Log.World=config.WorldId;ServerHealth.Current.Log.Profile=generator==null?"fixture-v1":generator.Version;
+                session=new ServerWorldSession(config,()=>new SqliteWorldPersistence(()=>new SqliteConnection(new SqliteConnectionStringBuilder{DataSource=database,Pooling=false}.ToString()),config,generator==null?"fixture-v1":generator.Version),sessionLog,GameLog.Info,generator,definition);
                 observer=new NativeWorldObserver();nextSample=DateTime.MinValue;
                 Vector3i min=default(Vector3i),max=default(Vector3i);bool bounds=world.GetWorldExtent(out min,out max);
                 GameLog.Info("WORLD_START name="+name+" seed="+world.Seed+" bounded="+bounds+" min="+min+" max="+max+" database="+database);
-                ObserveFailure(session.StartAsync());
+                ObserveStart(session,session.StartAsync());
                 int seconds;string testRoot=Environment.GetEnvironmentVariable("IWE_TEST_ROOT");
                 if(int.TryParse(Environment.GetEnvironmentVariable("IWE_TEST_SHUTDOWN_SECONDS"),out seconds) && seconds>=10 && seconds<=300)
                 {
@@ -75,40 +105,60 @@ namespace InfiniteWorld.Bridge.Server
                     testStopAt=DateTime.UtcNow.AddSeconds(seconds);GameLog.Info("TEST_AUTOSHUTDOWN_ARMED seconds="+seconds);
                 }
             }
-            catch(Exception ex){StandaloneWorldIntegration.ServerSessionFailed=true;StandaloneWorldIntegration.ServerSessionReady=false;log.Error("WORLD_START_FAILED",ex);}
+            catch(Exception ex)when(FaultPolicy.Handleable(ex)){StandaloneWorldIntegration.ServerSessionFailed=true;StandaloneWorldIntegration.ServerSessionReady=false;ServerHealth.Current.Report(FaultScope.Critical,new FaultContext("WORLD_START_FAILED"),ex);}
         }
-        private async void ObserveFailure(Task operation)
-        {try{await operation.ConfigureAwait(false);if(session!=null&&session.NativeRegions!=null&&!worldEnding&&!StandaloneWorldIntegration.ServerSessionFailed)StandaloneWorldIntegration.ServerSessionReady=true;}catch(Exception ex){StandaloneWorldIntegration.ServerSessionFailed=true;StandaloneWorldIntegration.ServerSessionReady=false;log.Error("SESSION_START_FAILED",ex);}}
+        // Without its own database IWE must not run a world. A result for a world that has ended meanwhile is ignored.
+        private async void ObserveStart(ServerWorldSession started,Task operation)
+        {
+            try
+            {
+                await operation.ConfigureAwait(false);if(!ReferenceEquals(session,started)||worldEnding||StandaloneWorldIntegration.ServerSessionFailed||started.NativeRegions==null)return;
+                var regions=started.NativeRegions;ServerHealth.Current.Track("regions",regions.Ledger);ServerHealth.Current.Gauge("residentRegions",()=>regions.Statistics.Regions);
+                StandaloneWorldIntegration.ServerSessionReady=true;ServerHealth.Current.WorldReady();
+            }
+            catch(Exception ex)when(FaultPolicy.Handleable(ex)){if(ReferenceEquals(session,started)&&!worldEnding)ServerHealth.Current.Report(FaultScope.Critical,new FaultContext("SESSION_START_FAILED"),ex);else Fault("SESSION_START_FAILED",ex,"ended-world");}
+        }
+        // Regions are logical companions of native chunks. The tracker has already reported and scheduled what failed;
+        // only a consistency error concerns the world as a whole.
+        private async void ObserveSnapshot(ServerWorldSession source,Task operation)
+        {
+            try{await operation.ConfigureAwait(false);}
+            catch(Exception ex)when(FaultPolicy.Handleable(ex)){if(FaultPolicy.Classify(ex)==FaultScope.Critical&&ReferenceEquals(session,source)&&!worldEnding)ServerHealth.Current.Report(FaultScope.Critical,new FaultContext("NATIVE_LINK_FAILED"),ex);}
+        }
         private void Update(ref ModEvents.SGameUpdateData data)
         {
             if(!enabled)return;
-            try{IweHelloPackage.Pump();}catch(Exception ex){log.Error("HANDSHAKE_DISPATCH_FAILED",ex);}
+            Step("HANDSHAKE_DISPATCH_FAILED",IweHelloPackage.Pump);
             DateTime now=DateTime.UtcNow;
             if(now>=testStopAt){testStopAt=DateTime.MaxValue;GameLog.Info("TEST_REQUEST_NATIVE_SHUTDOWN");UnityEngine.Application.Quit();return;}
+            if(now>=quitAt){quitAt=DateTime.MaxValue;GameLog.Info("IWE_CONTROLLED_SHUTDOWN reason="+FaultLog.Value(ServerHealth.Current.CriticalReason));UnityEngine.Application.Quit();return;}
             if(now<nextSample)return;nextSample=now.AddSeconds(2);
-            try
+            foreach(var pair in new List<KeyValuePair<ClientInfo,DateTime>>(awaiting))if(now>pair.Value)
+            {awaiting.Remove(pair.Key);var client=pair.Key;log.Error("HANDSHAKE_TIMEOUT: compatible IWE client required.",new TimeoutException());Step("HANDSHAKE_DISCONNECT_FAILED",()=>ConnectionManager.Instance.DisconnectClient(client,false,false));}
+            Step("READ_ONLY_OBSERVATION_FAILED",()=>
             {
-                if(observer!=null)
-                {
-                    var snapshot=observer.Sample(GameManager.Instance.World);
-                    if(snapshot!=null && session!=null)ObserveFailure(session.SubmitNativeSnapshot(snapshot));
-                }
-                foreach(var pair in new List<KeyValuePair<ClientInfo,DateTime>>(awaiting))
-                    if(now>pair.Value){awaiting.Remove(pair.Key);log.Error("HANDSHAKE_TIMEOUT: compatible IWE client required.",new TimeoutException());ConnectionManager.Instance.DisconnectClient(pair.Key,false,false);}
-            }
-            catch(Exception ex){log.Error("READ_ONLY_OBSERVATION_FAILED",ex);}
+                if(observer==null)return;var snapshot=observer.Sample(GameManager.Instance.World);var current=session;
+                if(snapshot!=null && current!=null)ObserveSnapshot(current,current.SubmitNativeSnapshot(snapshot));
+            });
+            Step("HEALTH_REPORT_FAILED",()=>
+            {
+                var report=ServerHealth.Current.Inspect();if(report.State==lastHealth&&now<nextHealth)return;
+                lastHealth=report.State;nextHealth=now.AddSeconds(15);GameLog.Info(report.Line());
+            });
         }
         private void AdminUpdate(ref ModEvents.SUnityUpdateData data)
-        {if(admin!=null && !worldEnding)try{admin.Pulse(session,observer);}catch(Exception ex){log.Error("ADMIN_CAPTURE_FAILED",ex);}}
+        {if(admin!=null && !worldEnding)try{admin.Pulse(session,observer);}catch(Exception ex)when(FaultPolicy.Handleable(ex)){Fault("ADMIN_CAPTURE_FAILED",ex);}}
         private void PlayerJoined(ref ModEvents.SPlayerJoinedGameData data)
         {
-            if(admin!=null)admin.Joined(data.ClientInfo);
+            var client=data.ClientInfo;if(client==null)return;
+            if(admin!=null)Step("ADMIN_JOIN_FAILED",()=>admin.Joined(client));
             if(!enabled || identity==null)return;
-            try{awaiting[data.ClientInfo]=DateTime.UtcNow.AddSeconds(30);data.ClientInfo.SendPackage(NetPackageManager.GetPackage<IweHelloPackage>().Setup(identity,false));}
-            catch(Exception ex){log.Error("HANDSHAKE_SEND_FAILED",ex);}
+            // A hello that could not be sent is not repeated: the client is disconnected by the handshake time limit.
+            awaiting[client]=DateTime.UtcNow.AddSeconds(30);
+            Step("HANDSHAKE_SEND_FAILED",()=>client.SendPackage(NetPackageManager.GetPackage<IweHelloPackage>().Setup(identity,false)));
         }
         private void PlayerLeft(ref ModEvents.SPlayerDisconnectedData data)
-        {if(admin!=null)admin.Left(data.ClientInfo);if(data.ClientInfo!=null){awaiting.Remove(data.ClientInfo);IweHelloPackage.ForgetValidated(data.ClientInfo);}nextSample=DateTime.MinValue;}
+        {var client=data.ClientInfo;if(client!=null){awaiting.Remove(client);IweHelloPackage.ForgetValidated(client);PeerFaults.Forget(client);if(admin!=null)Step("ADMIN_LEAVE_FAILED",()=>admin.Left(client));}nextSample=DateTime.MinValue;}
         private void Receive(CompatibilityIdentity peer,bool response,ClientInfo sender)
         {
             if(!enabled || sender==null || identity==null)return;
@@ -125,12 +175,24 @@ namespace InfiniteWorld.Bridge.Server
         {
             worldEnding=true;StandaloneWorldIntegration.ServerSessionReady=false;observer=null;identity=null;awaiting.Clear();IweHelloPackage.ClearReceipts();
             var current=session;if(current==null)return;
-            try{current.StopAsync().GetAwaiter().GetResult();session=null;GameLog.Info("WORLD_MANAGER_STOPPED");}
-            catch(Exception ex){log.Error("SHUTDOWN_SAVE_FAILED: SQLite closed; inspect persisted IWE data before restart.",ex);}
+            var stop=current.StopAsync();
+            try
+            {
+                // Bounded, so a stuck disk cannot keep the native server from saving and leaving. An unfinished transaction is rolled back by SQLite.
+                if(!stop.Wait(ShutdownLimitMs))throw new TimeoutException("IWE session did not stop within "+ShutdownLimitMs+" ms; its run is not marked as committed.");
+                session=null;GameLog.Info("WORLD_MANAGER_STOPPED");
+            }
+            catch(Exception ex)when(FaultPolicy.Handleable(ex))
+            {
+                // The provider is closed once the task has ended. The next start opens and checks the database again; only a still running stop blocks it.
+                if(stop.IsCompleted)session=null;
+                Fault("SHUTDOWN_SAVE_FAILED",ex,"run-not-committed");
+            }
+            ServerHealth.Current.EndWorld();
         }
         private void Shutdown(ref ModEvents.SGameShutdownData data)
         {
-            GameLog.Info("SHUTDOWN_BEGIN");StopSession();enabled=false;IweHelloPackage.Received=null;
+            GameLog.Info("SHUTDOWN_BEGIN");StopSession();if(watchdog!=null){watchdog.Dispose();watchdog=null;}enabled=false;IweHelloPackage.Received=null;
             // Unregistering from the event currently being enumerated is unsafe; these delegates live until process exit.
             GameLog.Info("SHUTDOWN_COMPLETE sessionClosed="+(session==null));
             if(admin!=null)try{admin.Pulse(null,null,true);admin.Dispose();}catch(Exception ex){log.Error("ADMIN_SHUTDOWN_FAILED",ex);}

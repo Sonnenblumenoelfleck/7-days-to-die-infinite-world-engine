@@ -16,6 +16,11 @@ Patches für das Menü und keine zusätzlichen Vanilla-GamePrefs-Enumwerte erfun
 
 ## Verfügbare, wirksame Optionen
 
+Seit dem [LOD-Rework](M8_LOD_REWORK.md) gilt: Die Reichweite ist ein Quadrat. „Geometrie“ bestimmt den
+erlaubten Höhenfehler (3 / 1,5 / 0,75 Pixel) und das Raster je Kachel (64 / 128 / 128 Zellen), „Material“ hebt
+das Raster bei hoher Stufe auf bis zu 256 an. „Statische Objekte und Bäume“ betrifft die echten Modelle in
+der Nähe; ferne Wälder und Gebäude gehören zur Kachel. Die Tabelle beschreibt sonst den Stand vor dem Rework.
+
 | Option | Verhalten |
 |---|---|
 | Prozedurales LOD ein/aus | Zusätzliche Meshes/Jobs freigeben; native Chunks bleiben unverändert |

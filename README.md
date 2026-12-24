@@ -67,6 +67,7 @@ world seed and settings.
 | Feature | Status | Details |
 |---|---|---|
 | Distant terrain (LOD), configurable from 1 to 16 km | ✅ | [M7 LOD](M7_LOD_V2.md), [PP9](M8_PLAYABLE_PREVIEW_9.md); not every radius was accepted |
+| New distant landscape: forests to the horizon, tile cache | 🟡 | [LOD rework](M8_LOD_REWORK.md); not yet tested in the game |
 | Distant buildings, trees, water and bridges | 🟡 | [PP7](M8_PLAYABLE_PREVIEW_7.md), [PP8](M8_PLAYABLE_PREVIEW_8.md), [PP14](M8_PLAYABLE_PREVIEW_14.md) |
 | LOD profiles: Performance, Balanced, Quality, Ultra, Custom | 🟡 | [Graphics settings](LOD_GRAPHICS_SETTINGS.md) |
 | In-game map for generated terrain | 🟡 | [PP7](M8_PLAYABLE_PREVIEW_7.md), [PP10](M8_PLAYABLE_PREVIEW_10.md) |
@@ -83,6 +84,7 @@ world seed and settings.
 | Windows client | ❌ | Not tested |
 | Dashboard: status, players, regions, chunks, performance, logs | 🟡 | [Dashboard guide](DASHBOARD.md) |
 | Dashboard: create, preview, import, select and start worlds | 🟡 | [PP10](M8_PLAYABLE_PREVIEW_10.md) |
+| Fault isolation, health state, crash records | 🟡 | [Stability](M8_STABILITY.md); not yet tested in the game |
 | Dashboard: player slots, save and restart | 🟡 | [PP15](M8_PLAYABLE_PREVIEW_15.md) |
 | Dashboard: permission levels and kick | 🟡 | [Dashboard guide](DASHBOARD.md) |
 | Dashboard: ban, unban and teleport | ❌ | Disabled |
@@ -90,7 +92,8 @@ world seed and settings.
 ### World generation settings
 
 There are 33 numeric settings, plus settlement size weights, a landscape profile (`balanced-v2`
-or `highlands-v2`) and the bootstrap size.
+or `highlands-v2`) and the bootstrap size. The experimental profile
+[`natural-v1`](M8_NATURAL_WORLDGEN.md) adds four more settings; it is not yet tested in the game.
 
 | Group | Settings |
 |---|---|
@@ -177,7 +180,10 @@ python3 tools/local-regression.py /path/to/new-directory
 ```
 
 Individual suites include `tools/test-generation.sh`, `test-coherent.sh`, `test-hydrology.sh`,
-`test-m7.sh`, `test-m8.sh`, `test-pp14-roads.sh` and `test-dashboard.sh`. Releases must also pass
+`test-m7.sh`, `test-m8.sh`, `test-pp14-roads.sh`, `test-natural-worldgen.sh`, `test-lod.sh`, `test-stability.sh`,
+`test-server-streaming.sh` and `test-dashboard.sh`.
+World generation can be rendered and measured without the game with
+[`tools/headless-worldgen.sh`](M8_NATURAL_WORLDGEN.md#headless-tools). Releases must also pass
 `tools/test-production-policy.py`. Read [AGENTS.md](AGENTS.md) for the test and benchmark policy.
 
 ### HUD shortcuts
@@ -276,7 +282,9 @@ may be superseded by later ones. Many are in German.
 These items follow from the open points in the reports; they are not a dated plan.
 
 - Smooth bridge ramps and accept vehicle driving
-- Natural shorelines, organic city outlines and road decoration
+- Accept the [`natural-v1` landscapes](M8_NATURAL_WORLDGEN.md) and the [new distant view](M8_LOD_REWORK.md)
+  with the [in-game test plan](docs/INGAME_TEST_PLAN.md)
+- Organic city outlines and road decoration
 - Test two or more simultaneous clients, and Windows
 - Accept sleepers, quests, traders and quest resets
 - Shorten the first world load and prove sustained frame rates
@@ -303,7 +311,7 @@ These items follow from the open points in the reports; they are not a dated pla
 | Installation | [Multiplayer client](docs/MULTIPLAYER_CLIENT_INSTALLATION.md), [Ubuntu](INSTALLATION_UBUNTU.md), [client release build](CLIENT_RELEASE_BUILD.md) |
 | Architecture | [Overview](ARCHITECTURE.md), [terrain](TERRAIN_GENERATION_ARCHITECTURE.md), [streaming](M6_STREAMING_ARCHITECTURE.md), [world generation](M8_WORLD_GENERATION_ARCHITECTURE.md) |
 | World generation | [Overview](M8_WORLD_GENERATION.md), [hydrology](M8_HYDROLOGY.md), [roads](M8_ROAD_NETWORK.md), [settlements](M8_SETTLEMENTS.md), [vegetation](M8_VEGETATION.md) |
-| Rendering | [LOD architecture](M7_LOD_ARCHITECTURE.md), [LOD integration](M8_LOD_INTEGRATION.md), [graphics settings](LOD_GRAPHICS_SETTINGS.md) |
+| Rendering | [LOD rework](M8_LOD_REWORK.md), [LOD architecture](M7_LOD_ARCHITECTURE.md), [LOD integration](M8_LOD_INTEGRATION.md), [graphics settings](LOD_GRAPHICS_SETTINGS.md) |
 | Game internals | [Engine analysis](ENGINE_ANALYSIS.md), [Harmony patches](HARMONY_PATCHES.md), [world boundary](WORLD_BOUNDARY_ANALYSIS_B10.md) |
 | Contributing | [Development and benchmark policy](AGENTS.md) |
 

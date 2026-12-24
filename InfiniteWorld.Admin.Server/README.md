@@ -47,7 +47,8 @@ not repeated automatically.
 | Previews and jobs | `world-preview`, `world-jobs`, `world-jobs/<id>`, `world-jobs/cancel` |
 
 Supported player actions are `set_permission` (0 to 1000) and `kick`. Ban, unban and teleport are
-disabled.
+disabled. `recover_quarantine` lets given-up
+server work run again. `/api/status` includes `health`, see [Stability](../M8_STABILITY.md).
 
 ## World creation
 

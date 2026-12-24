@@ -31,7 +31,8 @@ def main():
     commands = [["bash", "tools/" + name + ".sh"] for name in (
         "build", "test-integration-unit", "test-milestone3", "test-generation",
         "test-coherent", "test-version-compatibility", "test-dashboard",
-        "test-world-bootstrap", "test-m8")]
+        "test-world-bootstrap", "test-m8", "test-natural-worldgen", "test-lod",
+        "test-server-streaming", "test-stability")]
     if args.client:
         # Role-specific compilation is independent of an installed server.
         env["IWE_BUILD_ROLE"] = "client"

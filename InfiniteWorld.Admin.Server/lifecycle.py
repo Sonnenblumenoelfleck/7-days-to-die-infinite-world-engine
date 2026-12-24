@@ -64,8 +64,16 @@ class Lifecycle:
  def settings(self):
   try:
    world,snap=self.configuration_target();root=pathlib.Path(world['root']);_,_,cfg=self.config(root);pending=int(cfg['ServerMaxPlayerCount']);active=snap.get('maxPlayers')
-   return {'available':True,'running':bool(snap),'world':world['name'],'worldId':world['worldId'],'active':active,'pending':pending,'restartRequired':active is not None and active!=pending,'min':1,'max':64,'restart':dict(self.job)}
+   return {'available':True,'running':bool(snap),'world':world['name'],'worldId':world['worldId'],'active':active,'pending':pending,'restartRequired':active is not None and active!=pending,'min':1,'max':64,'restart':dict(self.job),'lastExit':self.last_exit(root)}
   except Problem as e:return {'available':False,'reason':e.message,'restart':dict(self.job)}
+ @staticmethod
+ def last_exit(root):
+  """Report of the server supervisor without paths and log text."""
+  path=root/'logs/supervisor-last-exit.json'
+  try:
+   if path.is_symlink() or path.stat().st_size>262144:return None
+   value=json.loads(path.read_text());return {k:value.get(k) for k in ('endedUtc','expected','exitCode','signal','uptimeSeconds','restart')}|{'consistencyError':bool(value.get('consistencyMarkers'))}
+  except (OSError,ValueError,AttributeError):return None
  def slots(self,value):
   if type(value) is not int or not 1<=value<=64:raise Problem(400,'Playerslots müssen innerhalb des IWE-Verwaltungsbereichs 1–64 liegen.')
   if not self.lock.acquire(False):raise Problem(409,'Serversteuerung ist bereits aktiv.')

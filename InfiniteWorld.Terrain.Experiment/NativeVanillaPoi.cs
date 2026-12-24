@@ -17,7 +17,6 @@ namespace InfiniteWorld.Terrain.Experiment
    for(int z=0;z<8;z++)for(int x=0;x<8;x++){string expected=IweVanillaPoiPlan.OriginalGravel(x,z)?"terrGravel":"terrainFiller";if(p.GetBlock(x,0,z).Block.GetBlockName()!=expected)throw new InvalidOperationException("Original prefab terrain summary differs at "+x+","+z);for(int y=1;y<7;y++)if(p.GetBlock(x,y,z).isTerrain)throw new InvalidOperationException("Original prefab terrain height summary changed");}
    GameLog.Info("PP3_PREFAB_LOADED name="+PrefabName+" size="+p.size+" tier="+p.DifficultyTier+" tags="+p.tags+" tileEntities="+p.tileEntities.Count+" questEligible=false");return p;
   }
-  internal static void Restore(ChunkProviderGenerateWorld provider){}
   internal static void Prepare(ChunkProviderGenerateWorld provider,Chunk chunk){CityPoiRegistry.Prepare(provider,chunk.X*16L,chunk.Z*16L);}
  }
 }

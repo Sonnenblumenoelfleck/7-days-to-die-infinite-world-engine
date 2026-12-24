@@ -20,10 +20,12 @@ namespace InfiniteWorld.Generation
   private readonly Dictionary<ChunkCoordinate,GlobalPoiRecord[]> cache=new Dictionary<ChunkCoordinate,GlobalPoiRecord[]>();
   private readonly Queue<ChunkCoordinate> fifo=new Queue<ChunkCoordinate>();private readonly int capacity;
   public int CachedRegions{get{lock(gate)return cache.Count;}}
-  public PoiSpatialIndex(string root,string identity,int capacity=32){if(string.IsNullOrEmpty(identity)||identity.Length>256||capacity<1||capacity>256)throw new ArgumentException("Invalid POI index configuration");this.root=root;this.identity=identity;this.capacity=capacity;Directory.CreateDirectory(root);}
+  public PoiSpatialIndex(string root,string identity,int capacity=32){if(string.IsNullOrEmpty(identity)||identity.Length>256||capacity<1||capacity>256)throw new ArgumentException("Invalid POI index configuration");this.root=root;this.identity=identity;this.capacity=capacity;Directory.CreateDirectory(root);AtomicFile.RemoveLeftovers(root,TimeSpan.FromMinutes(10));}
   private string PathFor(ChunkCoordinate key){return Path.Combine(root,key.X.ToString(System.Globalization.CultureInfo.InvariantCulture)+"_"+key.Z.ToString(System.Globalization.CultureInfo.InvariantCulture)+".pois");}
   private void Remember(ChunkCoordinate key,GlobalPoiRecord[] records){if(cache.ContainsKey(key)){cache[key]=records;return;}if(cache.Count==capacity)cache.Remove(fifo.Dequeue());cache.Add(key,records);fifo.Enqueue(key);}
   private GlobalPoiRecord[] Read(ChunkCoordinate key)
+  {try{return ReadFile(key);}catch(EndOfStreamException e){throw Damaged(key,e);}catch(InvalidDataException e){throw Damaged(key,e);}catch(FormatException e){throw Damaged(key,e);}catch(ArgumentException e){throw Damaged(key,e);}}
+  private GlobalPoiRecord[] ReadFile(ChunkCoordinate key)
   {
    GlobalPoiRecord[] records;if(cache.TryGetValue(key,out records))return records;string path=PathFor(key);var list=new List<GlobalPoiRecord>();
    if(File.Exists(path))using(var stream=File.OpenRead(path))using(var r=new BinaryReader(stream)){
@@ -32,11 +34,23 @@ namespace InfiniteWorld.Generation
    }
    records=list.ToArray();Remember(key,records);return records;
   }
+  /// <summary>Reads every partition once. Native IDs in saves refer to these records, so a damaged file is named and left untouched, never replaced.</summary>
+  public int Verify()
+  {
+   int n=0;foreach(string file in Directory.GetFiles(root,"*.pois"))
+   {
+    var parts=Path.GetFileNameWithoutExtension(file).Split('_');long x,z;var c=System.Globalization.CultureInfo.InvariantCulture;var s=System.Globalization.NumberStyles.AllowLeadingSign;
+    if(parts.Length!=2||!long.TryParse(parts[0],s,c,out x)||!long.TryParse(parts[1],s,c,out z))throw new InvalidDataException("Unknown file in the POI index: "+Path.GetFileName(file));
+    lock(gate)Read(new ChunkCoordinate(x,z));n++;
+   }
+   return n;
+  }
+  private static InvalidDataException Damaged(ChunkCoordinate key,Exception cause){return new InvalidDataException("POI index partition "+key.X+"_"+key.Z+".pois is damaged. It was left unchanged; restore it from a backup.",cause);}
   private static ChunkCoordinate Key(long x,long z){return new ChunkCoordinate(CoordinateConverter.FloorDivide(x,RegionSize),CoordinateConverter.FloorDivide(z,RegionSize));}
   public void Put(GlobalPoiRecord record)
   {
    record.Validate();lock(gate){var key=Key(record.X,record.Z);var old=Read(key);var list=old.ToList();int at=list.FindIndex(p=>p.Id==record.Id);if(at>=0){var prior=list[at];if(prior.Prefab!=record.Prefab||prior.X!=record.X||prior.Z!=record.Z||prior.Y!=record.Y||prior.NativeId!=record.NativeId||prior.Rotation!=record.Rotation)throw new InvalidDataException("POI identity cannot move or change prefab");list[at]=record.Copy();}else list.Add(record.Copy());if(list.Count>MaxRegionRecords)throw new InvalidOperationException("POI region metadata budget exceeded");
-    string path=PathFor(key),temporary=path+".tmp-"+Guid.NewGuid().ToString("N");using(var stream=File.Create(temporary))using(var w=new BinaryWriter(stream)){w.Write("IWE-POI-REGION-1");w.Write(identity);w.Write(list.Count);foreach(var p in list.OrderBy(p=>p.Id,StringComparer.Ordinal)){w.Write(p.Id);w.Write(p.Prefab);w.Write(p.Tags??"");w.Write(p.QuestTags??"");w.Write(p.X);w.Write(p.Z);w.Write(p.Y);w.Write(p.Width);w.Write(p.Height);w.Write(p.Depth);w.Write(p.NativeId);w.Write(p.Tier);w.Write(p.Rotation);}w.Flush();stream.Flush(true);}if(File.Exists(path))File.Replace(temporary,path,null);else File.Move(temporary,path);Remember(key,list.ToArray());
+    AtomicFile.Write(PathFor(key),stream=>{using(var w=new BinaryWriter(stream,System.Text.Encoding.UTF8,true)){w.Write("IWE-POI-REGION-1");w.Write(identity);w.Write(list.Count);foreach(var p in list.OrderBy(p=>p.Id,StringComparer.Ordinal)){w.Write(p.Id);w.Write(p.Prefab);w.Write(p.Tags??"");w.Write(p.QuestTags??"");w.Write(p.X);w.Write(p.Z);w.Write(p.Y);w.Write(p.Width);w.Write(p.Height);w.Write(p.Depth);w.Write(p.NativeId);w.Write(p.Tier);w.Write(p.Rotation);}}});Remember(key,list.ToArray());
    }
   }
   public GlobalPoiRecord Find(string id,long x,long z){lock(gate){var p=Read(Key(x,z)).FirstOrDefault(r=>r.Id==id);return p==null?null:p.Copy();}}

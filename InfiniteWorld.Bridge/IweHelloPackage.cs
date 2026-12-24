@@ -33,8 +33,8 @@ namespace InfiniteWorld.Bridge
             if(Received!=null && !inbox.Enqueue(identity,response,Sender)) Log.Warning("[IWE] Handshake inbox full; dropping message.");
         }
         public static void Pump()
-        {inbox.Drain((peer,reply,context)=>{var handler=Received;if(handler!=null)handler(peer,reply,(ClientInfo)context);});}
-        public static void ClearReceipts(){inbox.Clear();lock(validationGate){validated.Clear();epochs.Clear();serverValidated=false;ValidatedServerWorld=null;}}
+        {inbox.Drain((peer,reply,context)=>{var handler=Received;var sender=(ClientInfo)context;if(handler!=null)PeerFaults.Guard("handshake-message",sender,()=>handler(peer,reply,sender));});}
+        public static void ClearReceipts(){inbox.Clear();PeerFaults.Clear();lock(validationGate){validated.Clear();epochs.Clear();serverValidated=false;ValidatedServerWorld=null;}}
         public static CompatibilityIdentity Identity(string worldId)
         {return new CompatibilityIdentity(RuntimeGuard.GameVersion,CompatibilityIdentity.CurrentModVersion,CompatibilityIdentity.CurrentProtocolVersion,(Environment.GetEnvironmentVariable("IWE_NATIVE_TERRAIN")=="coherent-v2"?generators.ResolveRequired(worldId):generators.Resolve(worldId,"fixture-v1"))+"~iwe:"+BuildIdentity.Id,worldId);}
         public static void RequireDiscovery()

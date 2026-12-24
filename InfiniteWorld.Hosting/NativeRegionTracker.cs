@@ -34,6 +34,9 @@ namespace InfiniteWorld.Hosting
         private long lastSequence=long.MinValue;
         private bool stopping;
         private volatile NativeLinkStatistics statistics=new NativeLinkStatistics(0,0,0,0,0,0);
+        // Failures of one region neither stop the others nor the world. Capacity is not a fault of the region and is asked again with each sample.
+        private readonly WorkLedger<RegionCoordinate> ledger=new WorkLedger<RegionCoordinate>(new RetryPolicy(6,2000,60000,300000,3),512,0);
+        public WorkLedger<RegionCoordinate> Ledger{get{return ledger;}}
         private volatile RegionInterest[] interests=new RegionInterest[0];
         public RegionInterest[] InspectInterests(){return (RegionInterest[])interests.Clone();}
         public string BackgroundState{get{lock(gate)return stopping?"stopping":worker!=null && !worker.IsCompleted?"working":"idle";}}
@@ -80,13 +83,22 @@ namespace InfiniteWorld.Hosting
                 Link interest;if(!wanted.TryGetValue(region,out interest))wanted.Add(region,interest=new Link());interest.Players++;
             }
             // Retire obsolete interests first so ordinary movement can reuse a bounded resident budget.
-            foreach(var region in new List<RegionCoordinate>(links.Keys))if(!wanted.ContainsKey(region))await Release(region).ConfigureAwait(false);
+            Exception first=null;
+            foreach(var region in new List<RegionCoordinate>(links.Keys))if(!wanted.ContainsKey(region))
+                try{await Release(region).ConfigureAwait(false);}
+                // The manager keeps the data of a region it could not save; the link stays and the next sample saves again.
+                catch(Exception ex)when(FaultPolicy.Handleable(ex)){first=Failed(region,"release",ex,first);}
             foreach(var pair in wanted)
             {
-                Link link;if(!links.TryGetValue(pair.Key,out link))links.Add(pair.Key,link=new Link());
+                Link link;if(!links.TryGetValue(pair.Key,out link))link=new Link();
                 if(link.Lease==null)
                 {
-                    var prepare=Stopwatch.StartNew();link.Lease=await manager.AcquireAsync(pair.Key).ConfigureAwait(false);prepare.Stop();
+                    if(!ledger.TryQueue(pair.Key,ServerHealth.ProcessClock()))continue;
+                    var prepare=Stopwatch.StartNew();ledger.Begin(pair.Key,ServerHealth.ProcessClock());
+                    try{link.Lease=await manager.AcquireAsync(pair.Key).ConfigureAwait(false);}
+                    catch(Exception ex)when(FaultPolicy.Handleable(ex)){first=Failed(pair.Key,"acquire",ex,first);continue;}
+                    // A link exists only together with its lease.
+                    links[pair.Key]=link;ledger.Activate(pair.Key);prepare.Stop();
                     info("NATIVE_REGION_ACQUIRED region="+pair.Key+" chunks="+pair.Value.Chunks+" players="+pair.Value.Players+" logicalPrepareMs="+prepare.Elapsed.TotalMilliseconds.ToString("F3",System.Globalization.CultureInfo.InvariantCulture));
                 }
                 link.Chunks=pair.Value.Chunks;link.Players=pair.Value.Players;
@@ -101,7 +113,17 @@ namespace InfiniteWorld.Hosting
             var rows=new List<RegionInterest>();foreach(var pair in wanted)rows.Add(new RegionInterest(pair.Key,pair.Value.Chunks,pair.Value.Players));interests=rows.ToArray();
             previousChunks=chunks;previousPlayers=players;watch.Stop();
             statistics=new NativeLinkStatistics(chunks.Count,players.Count,links.Count,added,removed,watch.Elapsed.TotalMilliseconds);
+            if(first!=null)System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(first).Throw();
             info("NATIVE_REGION_LINK chunks="+chunks.Count+" players="+players.Count+" regions="+links.Count+" added="+added+" removed="+removed+" reconcileMs="+watch.Elapsed.TotalMilliseconds.ToString("F3",System.Globalization.CultureInfo.InvariantCulture));
+        }
+        private Exception Failed(RegionCoordinate region,string step,Exception error,Exception first)
+        {
+            // A full table is ordinary pressure while players spread out: nothing is wrong with this region.
+            if(error is RegionCapacityException)ledger.Release(region);
+            else if(step=="acquire")ledger.Fail(region,ServerHealth.ProcessClock(),error.GetType().Name);
+            log.Error("NATIVE_LINK_REGION_FAILED step="+step+" region="+region+" state="+ledger.State(region)+"; original chunks unchanged.",error);
+            // The gravest error is the one the caller has to see.
+            return first==null||FaultPolicy.Classify(error)==FaultScope.Critical&&FaultPolicy.Classify(first)!=FaultScope.Critical?error:first;
         }
         private void Publish(WorldEventKind kind,RegionCoordinate region,ChunkCoordinate? chunk,int? player)
         {
@@ -110,7 +132,7 @@ namespace InfiniteWorld.Hosting
         }
         private async Task Release(RegionCoordinate region)
         {
-            var link=links[region];if(link.Lease!=null){link.Lease.Dispose();link.Lease=null;}
+            var link=links[region];if(link.Lease!=null){link.Lease.Dispose();link.Lease=null;ledger.Release(region);}
             // False means another owner (e.g. the lifecycle fixture) still holds the region.
             var watch=Stopwatch.StartNew();bool unloaded=await manager.TryUnloadAsync(region).ConfigureAwait(false);watch.Stop();links.Remove(region);
             info("NATIVE_REGION_RELEASED region="+region+" logicalUnloaded="+unloaded+" logicalReleaseMs="+watch.Elapsed.TotalMilliseconds.ToString("F3",System.Globalization.CultureInfo.InvariantCulture));

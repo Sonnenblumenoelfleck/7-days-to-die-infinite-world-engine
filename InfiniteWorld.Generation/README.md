@@ -25,8 +25,11 @@ subsurface layers and ores. [`DecorationPlanning.cs`](DecorationPlanning.cs) pla
 
 ### Terrain
 
-Landscapes are plains, hills, highlands, mountains, valleys and gorges. The profiles are
-`balanced-v2` and `highlands-v2`.
+Landscapes are plains, hills, highlands, mountains, valleys and gorges. The release profiles are
+`balanced-v2` and `highlands-v2`. The experimental profile [`natural-v1`](../M8_NATURAL_WORLDGEN.md)
+adds eroded mountains, valley networks, linked rivers and habitat-based vegetation. Its code is in
+[`NaturalTerrain.cs`](NaturalTerrain.cs), [`NaturalHydrology.cs`](NaturalHydrology.cs) and
+[`NaturalVegetation.cs`](NaturalVegetation.cs).
 
 ### Water
 
@@ -88,22 +91,26 @@ Defined in [`WorldgenOptions.cs`](WorldgenOptions.cs). Changing a value changes 
 | | `minimumPoiSpacing` | 128–512 | 256 |
 | Roads | `roadConnectivity` | 0–100 | 100 |
 | | `accessRoadFrequency` | 0–100 | 75 |
+| Natural (`natural-v1` only) | `erosion`, `mountainSharpness`, `riparianVegetation` | 0–200 each | 100 each |
+| | `treeLine` | 50–150 | 100 |
 
 The five settlement weights run from hamlet to large city and must total 100. Their default is
 `20,30,25,20,5`.
 
 ## Distant terrain data
 
-This library also prepares LOD data on the CPU. The [terrain mod](../InfiniteWorld.Terrain.Experiment/README.md)
+This library also prepares LOD data on the CPU; see [LOD rework](../M8_LOD_REWORK.md). The [terrain mod](../InfiniteWorld.Terrain.Experiment/README.md)
 uploads and draws it.
 
 | Files | Purpose |
 |---|---|
-| [`ProceduralLod.cs`](ProceduralLod.cs) | Chooses tiles with a quadtree and samples height, slope, biome and material |
-| `LodSeams`, `LodCoverage` | Close gaps between detail levels and native chunks |
-| `LodSurfaceStore`, `LodRefinementStore`, `LodTileCache` | Bounded caches and stored refinements |
+| `LodPlan`, `LodStreamer` | Choose tiles in a square area; schedule, cancel, show and free them |
+| `LodTile`, `LodWater`, `LodForest`, `LodStructures` | Content of one tile |
+| `LodMesher` | Meshes, borders, cut-outs for native chunks, saved changes, texture weights |
+| `LodTileStore`, `LodEditLedger` | Tiles on disk and in memory; chunks known to be changed |
+| `ProceduralLod`, `HydrologyLodMesh`, `LodSeams`, `LodSurfaceStore`, `LodRefinementStore`, `LodPreviewBuilder` | Previous pipeline, kept for older tests and benchmarks |
 | `LodWorkBudget`, `LodQuality`, `LodGraphicsSettings` | Work limits and quality profiles |
-| `StaticBlockSnapshot`, `HydrologyLodMesh`, `BridgeLodCoverage`, `BuildingLodCoverage` | Distant blocks, water, bridges and buildings |
+| `StaticBlockSnapshot`, `BridgeLodCoverage`, `BuildingLodCoverage` | Block copies of nearby distant buildings and bridges |
 
 ## Changing the generator
 
@@ -112,7 +119,10 @@ uploads and draws it.
 3. Regenerate `*.Generated.cs` files with the scripts in `tools/`; do not edit them.
 4. Run `test-generation.sh`, `test-coherent.sh`, `test-hydrology.sh`, `test-pp14-roads.sh` and
    `test-m8.sh` from `tools/`.
-5. Test in a new world and preserve existing saves.
+   Also run `test-natural-worldgen.sh`.
+5. If release landscapes must stay valid, run `tools/legacy-generator-contract.py review`; it fails
+   when one of them changed.
+6. Test in a new world and preserve existing saves.
 
 More background: [architecture](../M8_WORLD_GENERATION_ARCHITECTURE.md),
 [hydrology](../M8_HYDROLOGY.md), [roads](../M8_ROAD_NETWORK.md),

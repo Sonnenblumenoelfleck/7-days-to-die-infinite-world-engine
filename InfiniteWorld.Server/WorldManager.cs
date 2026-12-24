@@ -56,10 +56,10 @@ namespace InfiniteWorld.Server
             {
                 if (!entries.TryGetValue(coordinate, out entry))
                 {
-                    if (entries.Count >= config.MaxResidentRegions) throw new InvalidOperationException("IWE resident region limit reached; unload unused regions first.");
+                    if (entries.Count >= config.MaxResidentRegions) throw new RegionCapacityException("IWE resident region limit reached; unload unused regions first.");
                     entry = new Entry(); entries.Add(coordinate, entry); start = true;
                 }
-                if (entry.Unloading) throw new InvalidOperationException("Region is being saved and unloaded. Retry after unload.");
+                if (entry.Unloading) throw new RegionCapacityException("Region is being saved and unloaded. Retry after unload.");
                 entry.References = checked(entry.References + 1);
                 if (entry.Data != null) entry.State = RegionState.Active;
             }

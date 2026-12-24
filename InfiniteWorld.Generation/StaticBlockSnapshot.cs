@@ -20,12 +20,16 @@ namespace InfiniteWorld.Generation
  }
  public sealed class StaticSnapshotStore
  {
-  private readonly string root,identity;private readonly long budget;private readonly object gate=new object();public long Hits,Misses,RevisionMismatches;
-  public StaticSnapshotStore(string root,string world,string profile,long budget=268435456){this.root=root;identity=world+"/"+profile+"/static-blocks-v2";this.budget=budget;if(budget<2097152)throw new ArgumentOutOfRangeException("budget");Directory.CreateDirectory(root);}
+  private readonly string root,identity;private readonly long budget;private readonly object gate=new object();public long Hits,Misses,RevisionMismatches,Discarded;
+  public StaticSnapshotStore(string root,string world,string profile,long budget=268435456){this.root=root;identity=world+"/"+profile+"/static-blocks-v2";this.budget=budget;if(budget<2097152)throw new ArgumentOutOfRangeException("budget");Directory.CreateDirectory(root);AtomicFile.RemoveLeftovers(root,TimeSpan.FromMinutes(10));}
   public string Identity{get{return identity;}}
   private string PathFor(ChunkCoordinate c){return Path.Combine(root,c.X+"_"+c.Z+".blocks1");}
-  public StaticBlockSnapshot Read(ChunkCoordinate c,long? revision=null){lock(gate){string p=PathFor(c);if(!File.Exists(p)){Misses++;return null;}var info=new FileInfo(p);if(info.Length>2097152)throw new InvalidDataException("Snapshot disk budget");var s=StaticBlockSnapshot.Decode(File.ReadAllBytes(p),identity);if(!s.Chunk.Equals(c))throw new InvalidDataException("Snapshot coordinate mismatch");if(revision.HasValue&&s.Revision!=revision.Value){RevisionMismatches++;return null;}Hits++;File.SetLastWriteTimeUtc(p,DateTime.UtcNow);return s;}}
-  public void Write(StaticBlockSnapshot snapshot){lock(gate){var bytes=snapshot.Encode(identity);string path=PathFor(snapshot.Chunk),temp=path+"."+Guid.NewGuid().ToString("N")+".tmp";try{using(var f=new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None)){f.Write(bytes,0,bytes.Length);f.Flush(true);}if(File.Exists(path))File.Replace(temp,path,null);else File.Move(temp,path);}finally{if(File.Exists(temp))File.Delete(temp);}Trim();}}
-  private void Trim(){var files=new DirectoryInfo(root).GetFiles("*.blocks1");Array.Sort(files,(a,b)=>a.LastWriteTimeUtc.CompareTo(b.LastWriteTimeUtc));long total=0;foreach(var f in files)total+=f.Length;int count=files.Length;foreach(var f in files){if(total<=budget&&count<=4096)break;count--;long length=f.Length;f.Delete();total-=length;}}
+  /// <summary>Null when there is no usable entry. These files only repeat what the world already stores, so a damaged one is removed and built again.</summary>
+  public StaticBlockSnapshot Read(ChunkCoordinate c,long? revision=null){lock(gate){string p=PathFor(c);if(!File.Exists(p)){Misses++;return null;}StaticBlockSnapshot s;
+   try{if(new FileInfo(p).Length>2097152)throw new InvalidDataException("Snapshot disk budget");s=StaticBlockSnapshot.Decode(File.ReadAllBytes(p),identity);if(!s.Chunk.Equals(c))throw new InvalidDataException("Snapshot coordinate mismatch");}
+   catch(Exception e)when(FaultPolicy.Handleable(e)&&!FaultPolicy.Transient(e)){Discarded++;Misses++;ServerHealth.Current.CacheFailed();AtomicFile.Discard(p);return null;}
+   if(revision.HasValue&&s.Revision!=revision.Value){RevisionMismatches++;return null;}Hits++;try{File.SetLastWriteTimeUtc(p,DateTime.UtcNow);}catch(IOException){}catch(UnauthorizedAccessException){}return s;}}
+  public void Write(StaticBlockSnapshot snapshot){lock(gate){var bytes=snapshot.Encode(identity);AtomicFile.Write(PathFor(snapshot.Chunk),bytes);Trim();}}
+  private void Trim(){var files=new DirectoryInfo(root).GetFiles("*.blocks1");Array.Sort(files,(a,b)=>a.LastWriteTimeUtc.CompareTo(b.LastWriteTimeUtc));long total=0;foreach(var f in files)total+=f.Length;int count=files.Length;foreach(var f in files){if(total<=budget&&count<=4096)break;count--;long length=f.Length;if(AtomicFile.Discard(f.FullName))total-=length;}}
  }
 }

@@ -93,5 +93,5 @@ See [LOD_GRAPHICS_SETTINGS.md](../LOD_GRAPHICS_SETTINGS.md) for all options.
   `tools/test-production-policy.py` to check.
 - Follow [AGENTS.md](../AGENTS.md) for in-game and performance tests.
 
-Background: [Harmony patches](../HARMONY_PATCHES.md), [streaming](../M6_STREAMING_ARCHITECTURE.md),
+Background: [LOD rework](../M8_LOD_REWORK.md), [Harmony patches](../HARMONY_PATCHES.md), [streaming](../M6_STREAMING_ARCHITECTURE.md),
 [LOD architecture](../M7_LOD_ARCHITECTURE.md) and [LOD v2](../M7_LOD_V2.md).

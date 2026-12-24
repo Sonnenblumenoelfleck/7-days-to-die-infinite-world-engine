@@ -50,7 +50,35 @@ namespace InfiniteWorld.Admin.Core
         [DataMember(Name="persistenceState")] public string PersistenceState;
         [DataMember(Name="lastSaveUtcMs")] public long? LastSaveUtcMs;
         [DataMember(Name="failedOperations")] public long FailedOperations;
+        [DataMember(Name="health",EmitDefaultValue=false)] public Health Health;
         [DataMember(Name="logs")] public LogEntry[] Logs;
+    }
+    /// <summary>Vital signs beyond "the process runs". Optional: older servers do not send it.</summary>
+    [DataContract] public sealed class Health
+    {
+        [DataMember(Name="state")] public string State;
+        [DataMember(Name="reason")] public string Reason;
+        [DataMember(Name="writesAllowed")] public bool WritesAllowed;
+        [DataMember(Name="restartRequired")] public bool RestartRequired;
+        [DataMember(Name="heartbeatAgeMs")] public long HeartbeatAgeMs;
+        [DataMember(Name="recoverable")] public long Recoverable;
+        [DataMember(Name="isolated")] public long Isolated;
+        [DataMember(Name="critical")] public long Critical;
+        [DataMember(Name="persistenceErrors")] public long PersistenceErrors;
+        [DataMember(Name="cacheErrors")] public long CacheErrors;
+        [DataMember(Name="retryPending")] public int RetryPending;
+        [DataMember(Name="quarantined")] public int Quarantined;
+        [DataMember(Name="givenUp")] public int GivenUp;
+        [DataMember(Name="jobsFinished")] public long JobsFinished;
+        [DataMember(Name="jobsFailed")] public long JobsFailed;
+        [DataMember(Name="jobAverageMs")] public double JobAverageMs;
+        [DataMember(Name="jobMaximumMs")] public double JobMaximumMs;
+        [DataMember(Name="gauges")] public Gauge[] Gauges;
+    }
+    [DataContract] public sealed class Gauge
+    {
+        [DataMember(Name="name")] public string Name;
+        [DataMember(Name="value")] public long Value;
     }
     [DataContract] public sealed class Player
     {

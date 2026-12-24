@@ -1,6 +1,6 @@
 """Bounded administrative world jobs; the C# planner is the sole preview source."""
 from __future__ import annotations
-import signal
+import signal,sys
 import collections,concurrent.futures,hashlib,json,os,pathlib,re,secrets,socket,subprocess,threading,time,uuid
 from managed_runtime import pin_runtime,runtime_source
 from core import Problem,atomic_write,private_dir
@@ -71,7 +71,7 @@ class Worlds:
   for k,v in options.items():
    if type(v) is not int or not schema[k]['min']<=v<=schema[k]['max']:raise Problem(400,'Invalid '+k)
   shape=body.get('shape','balanced-v2');sizes=body.get('sizes','20,30,25,20,5')
-  if shape not in ('balanced-v2','highlands-v2') or not isinstance(sizes,str) or not re.fullmatch(r'\d{1,3}(,\d{1,3}){4}',sizes) or sum(map(int,sizes.split(',')))!=100:raise Problem(400,'Invalid landscape or settlement weights.')
+  if shape not in ('balanced-v2','highlands-v2','natural-v1') or not isinstance(sizes,str) or not re.fullmatch(r'\d{1,3}(,\d{1,3}){4}',sizes) or sum(map(int,sizes.split(',')))!=100:raise Problem(400,'Invalid landscape or settlement weights.')
   bootstrap=body.get("bootstrapSize",1024)
   if type(bootstrap) is not int or bootstrap not in (1024,2048,4096):raise Problem(400,"Unsupported bootstrap size.")
   complete={k:s['value'] for k,s in schema.items()};complete.update(options)
@@ -87,7 +87,7 @@ class Worlds:
    draft[key]=value
   level=body.get('level',3)
   if type(level) is not int or not 0<=level<=7:raise Problem(400,'Preview zoom is 0..7.')
-  draft.update(op='preview',level=level);key=hashlib.sha256(json.dumps({'renderer':'world-preview-v2-shore-cells','generator':self.schema()['generation'],'terrain':self.schema()['terrain'],'catalog':self.schema()['catalog'],'draft':draft},sort_keys=True).encode()).hexdigest()
+  draft.update(op='preview',level=level);key=hashlib.sha256(json.dumps({'renderer':'world-preview-v2-shore-cells','generator':self.schema()['generation'],'natural':self.schema().get('naturalGeneration'),'terrain':self.schema()['terrain'],'catalog':self.schema()['catalog'],'draft':draft},sort_keys=True).encode()).hexdigest()
   with self.lock:
    if key in self.cache:self.hits+=1;value=self.cache.pop(key);self.cache[key]=value;return {'state':'Ready','data':value,'cacheHit':True}
    for job in self.jobs.values():
@@ -107,6 +107,10 @@ class Worlds:
     job.update(state='Ready',data=value)
   except Problem as e:
    if job['state']!='Cancelled':job.update(state='Failed',error=e.message)
+  # The pool would keep any other error to itself and the job would look busy for ever.
+  except Exception as e:
+   if job['state']!='Cancelled':job.update(state='Failed',error='Vorschau fehlgeschlagen: '+type(e).__name__)
+   raise
  def new_job(self,kind):
   if len(self.jobs)>=128:
    for key in list(self.jobs):
@@ -137,8 +141,8 @@ class Worlds:
    validated=self.tool(dict(draft,op='validate'));self.creation_times.append(now);job=self.new_job('world');job.update(name=name,configuration=draft,fingerprint=validated['fingerprint']);self.save_job(job);self.audit.add('world_create','queued');self.create_pool.submit(self.create_worker,job);return dict(job)
  def create_worker(self,job,resume_pid=None):
   ident=job['id'];request=self.root/('request-'+ident+'.json');log=self.root/('creation-'+ident+'.log');prefix='managed-'+ident
-  if resume_pid is None:atomic_write(request,json.dumps(job['configuration']).encode())
   try:
+   if resume_pid is None:atomic_write(request,json.dumps(job['configuration']).encode())
    with self.lock:
     if job['state']=='Cancelled':return
     job.update(state='Generating',progress=1);self.save_job(job)
@@ -199,7 +203,12 @@ class Worlds:
    return self.result(ident)
  def selected(self):
   path=self.root/'selected.json'
-  return json.loads(path.read_text()) if path.is_file() else None
+  if not path.is_file():return None
+  try:
+   value=json.loads(path.read_text())
+   if type(value) is not dict or not isinstance(value.get('id'),str):raise ValueError()
+   return value
+  except (OSError,ValueError):raise Problem(409,'Gespeicherte Weltauswahl ist beschädigt. Welt erneut auswählen; die Welt selbst ist nicht betroffen.')
  def list(self):
   with self.lock:
    if self.list_cache is not None and time.monotonic()-self.list_at<15:return self.list_cache
@@ -239,16 +248,19 @@ class Worlds:
      except (ValueError,KeyError,OSError) as error:reasons.append('Gepinnter Launcher ungültig: '+str(error));source=root.parents[2]
      identity=tail_text(source/'InfiniteWorld.Core/BuildIdentity.Generated.cs',32768)
      if ('Id="'+str(serverPackage.get('modBuild'))+'"') not in identity:reasons.append('Passender Launcher-Quellstand fehlt; Runtime nicht still aktualisiert')
-     if ('AdvancedGenerationId="'+advanced.get('implementation','missing')+'"') not in identity:reasons.append('Generatorimplementierung passt nicht zum Launcher')
+     natural=coherent.get('shape')=='natural-v1';generation='NaturalGenerationId' if natural else 'AdvancedGenerationId'
+     if (generation+'="'+advanced.get('implementation','missing')+'"') not in identity:reasons.append('Generatorimplementierung passt nicht zum Launcher')
      proofPath=root/'logs/bootstrap-first-result.json';proof=package(proofPath)
      ready=proof.get('exit_code')==0 and not proof.get('interrupted') and not proof.get('missing_markers') and not proof.get('iwe_errors')
      if not ready:reasons.append('Nativer Bootstrap nicht erfolgreich bestätigt')
      m=managed.get(root,{})
-     latest=fields.get('implementation')==schema['terrain'] and advanced.get('implementation')==schema['generation'] and serverPackage.get('modBuild')==schema['build']
+     latest=fields.get('implementation')==schema['terrain'] and advanced.get('implementation')==schema['naturalGeneration' if natural else 'generation'] and serverPackage.get('modBuild')==schema['build']
      world={'id':m.get('id',hashlib.sha256(str(root).encode()).hexdigest()[:32]),'name':m.get('name',root.name),'worldId':fields['id'],'seed':fields['seed'],'profile':fields['profile'],'created':fields['createdUtc'],'bootstrapSize':fields['size'],'generatorVersion':advanced.get('version'),'implementation':advanced.get('implementation'),'serverBuild':serverPackage.get('modBuild'),'clientBuild':clientPackage.get('modBuild'),'location':str(root),'clientLocation':str(clientRoot),'registered':bool(m),'latestCompatible':latest,'compatibilityReasons':list(dict.fromkeys(reasons)),'compatible':not reasons,'state':'Ready' if not reasons else 'Incompatible or incomplete','configuration':configuration,'landscape':coherent.get('shape'),'regionalSettings':advanced.get('regionalSettings'),'active':root==active and self.bridge.online(),'sizeOnDisk':None,'generatedRegions':None,'lastPlayed':None,'root':str(root),'clientRoot':str(clientRoot)}
      found[world['id']]=world
     except (ValueError,KeyError,OSError):continue
-   self.list_cache={'worlds':list(found.values())[:512],'selected':self.selected(),'previewCacheTiles':len(self.cache),'previewCacheHits':self.hits,'previewCacheMisses':self.misses};self.list_at=time.monotonic();return self.list_cache
+   try:selected=self.selected()
+   except Problem:selected=None
+   self.list_cache={'worlds':list(found.values())[:512],'selected':selected,'previewCacheTiles':len(self.cache),'previewCacheHits':self.hits,'previewCacheMisses':self.misses};self.list_at=time.monotonic();return self.list_cache
  def import_world(self,ident):
   # Import is metadata-only and accepts only a server-discovered candidate ID.
   self.list_at=0;world=next((w for w in self.list()['worlds'] if w['id']==ident),None)
@@ -285,12 +297,11 @@ class Worlds:
    if not (source/'tools/run-iwe-world.sh').is_file():raise Problem(409,'Matching launcher is unavailable.')
    features='1' if any(line.startswith('features=') for line in (root/'.iwe-advanced-profile').read_text().splitlines()) else '0'
    env=os.environ.copy();env.update(IWE_WORLD_SERVER=str(root),IWE_WORLD_CLIENT=selection['clientRoot'],IWE_ADVANCED_WORLD='1',IWE_INFINITE_WORLD='1',IWE_WORLD_FEATURES=features,IWE_PROCEDURAL_LOD='1',IWE_PLAYER_DIAGNOSTICS='1')
-   import sys
    sys.path.insert(0,str(REPO/'tools'))
    from client_graphics import isolate_test_components
    env=isolate_test_components(root,env)
    log_path=self.root/('server-'+secrets.token_hex(8)+'.log');log=log_path.open('w')
-   try:self.process=subprocess.Popen(['bash',str(source/'tools/run-iwe-world.sh'),'server','live'],cwd=source,env=env,stdout=log,stderr=subprocess.STDOUT,start_new_session=True)
+   try:self.process=subprocess.Popen([sys.executable,str(REPO/'tools/server_supervisor.py'),'--root',str(root),'--','bash',str(source/'tools/run-iwe-world.sh'),'server','live'],cwd=source,env=env,stdout=log,stderr=subprocess.STDOUT,start_new_session=True)
    finally:log.close()
    self.bridge.cfg['BridgeDirectory']=str(root/'userdata/IWE/Admin');self.bridge.root=root/'userdata/IWE/Admin';self.bridge.refresh();self.audit.add('world_start','requested');return {'state':'Starting','name':selection['name'],'log':str(log_path)}
  def close(self):self.preview_pool.shutdown(wait=False,cancel_futures=True);self.create_pool.shutdown(wait=False,cancel_futures=True)

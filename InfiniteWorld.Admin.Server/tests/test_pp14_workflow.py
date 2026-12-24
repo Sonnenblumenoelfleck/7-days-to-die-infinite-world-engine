@@ -35,6 +35,16 @@ class Workflow(unittest.TestCase):
   s,c=self.pair();(c/'.iwe-world').unlink();world=self.service.list()['worlds'][0];self.assertFalse(world['compatible']);self.assertIn('Client fehlt',' '.join(world['compatibilityReasons']))
   with self.assertRaises(Problem):self.service.import_world(world['id'])
   with self.assertRaises(Problem):self.service.select(world['id'])
+ def test_natural_world_uses_its_own_generator_identity(self):
+  s,c=self.pair();identity=self.repo/'InfiniteWorld.Core/BuildIdentity.Generated.cs';identity.write_text('Id="old";AdvancedGenerationId="oldgen";NaturalGenerationId="natgen";')
+  for root in (s,c):
+   (root/'.iwe-coherent-profile').write_text('IWE-COHERENT-2\nshape=natural-v1\n');(root/'.iwe-advanced-profile').write_text('version=natural-terrain-v1\nimplementation=natgen\n')
+   for mod in ('InfiniteWorldEngine','ZZ_InfiniteWorldTerrain'):(root/'runtime/Mods'/mod/'IWE.Package.json').write_text(json.dumps({'modBuild':'new','role':'server' if root==s else 'client'}))
+  self.service.schema=lambda:{'terrain':'terrain','generation':'oldgen','naturalGeneration':'natgen','build':'new'};identity.write_text('Id="new";AdvancedGenerationId="oldgen";NaturalGenerationId="natgen";')
+  world=self.service.list()['worlds'][0];self.assertTrue(world['compatible'],world['compatibilityReasons']);self.assertTrue(world['latestCompatible'])
+  # A changed natural generator must not open the world, whatever the release id says.
+  self.service.schema=lambda:{'terrain':'terrain','generation':'natgen','naturalGeneration':'changed','build':'new'};identity.write_text('Id="new";AdvancedGenerationId="natgen";NaturalGenerationId="changed";')
+  self.service.list_at=0;world=self.service.list()['worlds'][0];self.assertFalse(world['compatible']);self.assertFalse(world['latestCompatible'])
  def test_native_failed_pair_cannot_be_selected(self):
   s,c=self.pair();(s/'logs/bootstrap-first-result.json').write_text(json.dumps({'exit_code':0,'interrupted':True,'missing_markers':['SESSION_READY']}));world=self.service.list()['worlds'][0];self.assertFalse(world['compatible'])
  def test_successful_exit_without_native_readiness_is_failed(self):

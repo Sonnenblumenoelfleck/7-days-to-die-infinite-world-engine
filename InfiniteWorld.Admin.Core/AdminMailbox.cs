@@ -46,9 +46,10 @@ namespace InfiniteWorld.Admin.Core
         }
         private void Cycle(bool accept)
         {
+            // One failed file must not cost the others. The final offline state and unanswered results are offered again in the next cycle.
             Snapshot current;lock(gate){current=latest;latest=null;}
-            if(current!=null)AdminSecurity.AtomicWrite(Path.Combine(root,"snapshot.json"),AdminSecurity.Sign(current,key));
-            CommandResult result;while(results.TryDequeue(out result))AdminSecurity.AtomicWrite(Path.Combine(root,"result-"+result.Id+".json"),AdminSecurity.Sign(result,key));
+            if(current!=null&&!Attempt(()=>AdminSecurity.AtomicWrite(Path.Combine(root,"snapshot.json"),AdminSecurity.Sign(current,key))))lock(gate)if(latest==null)latest=current;
+            CommandResult result;while(results.TryPeek(out result)){var ready=result;if(!Attempt(()=>AdminSecurity.AtomicWrite(Path.Combine(root,"result-"+ready.Id+".json"),AdminSecurity.Sign(ready,key)))&&results.Count<=128)break;results.TryDequeue(out result);}
             if(!accept)return;
             long now=AdminSecurity.NowMs;
             foreach(var id in new List<string>(seen.Keys))if(seen[id]<now)seen.Remove(id);
@@ -63,13 +64,15 @@ namespace InfiniteWorld.Admin.Core
                     seen.Add(command.Id,command.ExpiresUtcMs);Interlocked.Increment(ref queued);queue.Enqueue(command);
                 }
                 catch{Interlocked.Increment(ref InvalidCommands);}
-                finally{File.Delete(path);}
+                finally{Attempt(()=>File.Delete(path));}
             }
             // Bound result retention even if no dashboard consumes replies.
             int retained=0;
             foreach(var path in Directory.EnumerateFiles(root,"result-*.json"))
-                if(File.GetLastWriteTimeUtc(path)<DateTime.UtcNow.AddMinutes(-5) || retained++>=128)File.Delete(path);
+                if(File.GetLastWriteTimeUtc(path)<DateTime.UtcNow.AddMinutes(-5) || retained++>=128)Attempt(()=>File.Delete(path));
         }
+        private bool Attempt(Action work)
+        {try{work();return true;}catch(IOException){}catch(UnauthorizedAccessException){}Interlocked.Increment(ref IoFailures);return false;}
         public void Dispose()
         {stopping=true;if(!worker.Wait(3000))throw new TimeoutException("Admin bridge worker did not finish.");}
     }

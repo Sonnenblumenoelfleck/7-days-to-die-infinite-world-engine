@@ -10,7 +10,7 @@ namespace InfiniteWorld.Terrain.Experiment
   public static Shader ResolveTerrainShader(){if(terrainShader!=null)return terrainShader;const string name="Legacy Shaders/VertexLit";Shader candidate=Shader.Find(name);if(candidate==null){try{foreach(var bundle in AssetBundle.GetAllLoadedAssetBundles())if(bundle.name.IndexOf("unitybuiltinshaders",StringComparison.OrdinalIgnoreCase)>=0){candidate=bundle.LoadAllAssets<Shader>().FirstOrDefault(v=>v!=null&&v.name==name);if(candidate!=null)break;}}catch(Exception error){TerrainShaderStatus="forward shader load failed: "+error.Message;}}if(candidate!=null&&candidate.isSupported){terrainShader=candidate;TerrainShaderStatus="installed-forward-vertexlit deferredAO=false";}else{terrainShader=Shader.Find("Standard");TerrainShaderStatus="fallback-Standard forward shader unavailable; AO fix unavailable";}InfiniteWorld.Bridge.GameLog.Info("PP8_LOD_TERRAIN_SHADER "+TerrainShaderStatus+" globalAOUnchanged=true");return terrainShader;}
   // Terrain is diffuse. VertexLit uses _SpecColor/_Shininess, whereas Standard
   // uses metallic/smoothness. Configure both paths explicitly, including fallback.
-  private static void ConfigureTerrain(Material material)
+  internal static void ConfigureTerrain(Material material)
   {
    foreach(string property in new[]{"_Glossiness","_GlossMapScale","_Metallic","_SpecularHighlights","_EnvironmentReflections","_GlossyReflections"})
     if(material.HasProperty(property))material.SetFloat(property,0);

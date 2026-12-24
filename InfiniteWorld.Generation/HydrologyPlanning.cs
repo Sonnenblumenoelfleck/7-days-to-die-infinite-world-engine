@@ -19,20 +19,17 @@ namespace InfiniteWorld.Generation
  }
  public sealed class CatchmentPlan
  {
-  public readonly LakePlan Lake;public readonly bool IsDry;public readonly string Id;public readonly long LakeX,LakeZ;public readonly double LakeHeight,LakeRadius;public readonly ReadOnlyCollection<RiverReach> Reaches;public readonly int RejectedSources;
-  internal CatchmentPlan(string id,long x,long z,double y,double radius,List<RiverReach> reaches,int rejected,bool dry=false,LakePlan lakePlan=null){Lake=lakePlan;IsDry=dry;Id=id;LakeX=x;LakeZ=z;LakeHeight=y;LakeRadius=radius;Reaches=reaches.AsReadOnly();RejectedSources=rejected;}
+  public readonly LakePlan Lake;public readonly bool IsDry;public readonly string Id;public readonly long LakeX,LakeZ;public readonly double LakeHeight,LakeRadius;public readonly ReadOnlyCollection<RiverReach> Reaches;public readonly int RejectedSources;internal readonly HydrologyPlanner.ReachIndex Index;
+  internal CatchmentPlan(string id,long x,long z,double y,double radius,List<RiverReach> reaches,int rejected,bool dry=false,LakePlan lakePlan=null,HydrologyPlanner.ReachIndex index=null){Index=index;Lake=lakePlan;IsDry=dry;Id=id;LakeX=x;LakeZ=z;LakeHeight=y;LakeRadius=radius;Reaches=reaches.AsReadOnly();RejectedSources=rejected;}
  }
- public sealed class HydrologyPlanner
+ public sealed partial class HydrologyPlanner
  {
   public const string Version="endorheic-drainage-v4-floodplains";public const int CatchmentSize=4096,GridSize=33,Step=112,Margin=256;
-  private readonly CoherentTerrainProvider terrain;private readonly int density,size,lakeFrequency;private readonly bool dryRiverbeds;private readonly int lakeSize,largeLakeFrequency;private readonly object gate=new object();
-  private readonly Dictionary<ChunkCoordinate,Lazy<CatchmentPlan>> cache=new Dictionary<ChunkCoordinate,Lazy<CatchmentPlan>>();private readonly Queue<ChunkCoordinate> order=new Queue<ChunkCoordinate>();
-  public int CachedPlans{get{lock(gate)return cache.Count;}}
-  public HydrologyPlanner(CoherentTerrainProvider terrain,int density=65,int size=100,int lakeFrequency=100,bool dryRiverbeds=false,int lakeSize=100,int largeLakeFrequency=20){this.terrain=terrain??throw new ArgumentNullException("terrain");if(density<0||density>100||size<25||size>200||lakeFrequency<0||lakeFrequency>100||lakeSize<25||lakeSize>200||largeLakeFrequency<0||largeLakeFrequency>100)throw new ArgumentOutOfRangeException();this.density=density;this.size=size;this.lakeFrequency=lakeFrequency;this.dryRiverbeds=dryRiverbeds;this.lakeSize=lakeSize;this.largeLakeFrequency=largeLakeFrequency;}
-  public CatchmentPlan Plan(long cx,long cz)
-  {
-   Lazy<CatchmentPlan> found;var key=new ChunkCoordinate(cx,cz);lock(gate){if(!cache.TryGetValue(key,out found)){found=new Lazy<CatchmentPlan>(()=>Build(cx,cz),LazyThreadSafetyMode.ExecutionAndPublication);if(cache.Count==64)cache.Remove(order.Dequeue());cache.Add(key,found);order.Enqueue(key);}}return found.Value;
-  }
+  private readonly CoherentTerrainProvider terrain;private readonly int density,size,lakeFrequency;private readonly bool dryRiverbeds;private readonly int lakeSize,largeLakeFrequency;
+  private readonly PlanCache<ChunkCoordinate,CatchmentPlan> cache;
+  public int CachedPlans{get{return cache.Count;}}
+  public HydrologyPlanner(CoherentTerrainProvider terrain,int density=65,int size=100,int lakeFrequency=100,bool dryRiverbeds=false,int lakeSize=100,int largeLakeFrequency=20){this.terrain=terrain??throw new ArgumentNullException("terrain");if(density<0||density>100||size<25||size>200||lakeFrequency<0||lakeFrequency>100||lakeSize<25||lakeSize>200||largeLakeFrequency<0||largeLakeFrequency>100)throw new ArgumentOutOfRangeException();this.density=density;this.size=size;this.lakeFrequency=lakeFrequency;this.dryRiverbeds=dryRiverbeds;this.lakeSize=lakeSize;this.largeLakeFrequency=largeLakeFrequency;cache=new PlanCache<ChunkCoordinate,CatchmentPlan>(terrain.Natural==null?64:192,k=>terrain.Natural!=null?BuildNatural(k.X,k.Z):Build(k.X,k.Z));}
+  public CatchmentPlan Plan(long cx,long cz){return cache.Get(new ChunkCoordinate(cx,cz));}
   private CatchmentPlan Build(long cx,long cz)
   {
    long ox=checked(cx*CatchmentSize),oz=checked(cz*CatchmentSize);string id=Version+":"+terrain.Profile.Fingerprint+":"+density+":"+size+":"+lakeFrequency+":"+dryRiverbeds+":"+lakeSize+":"+largeLakeFrequency+":"+cx+":"+cz;int count=GridSize*GridSize,sink=0;
@@ -40,7 +37,7 @@ namespace InfiniteWorld.Generation
    if(inactive&&!dryRiverbeds&&!isolatedLake)return new CatchmentPlan(id,checked(ox+2048),checked(oz+2048),0,0,new List<RiverReach>(),0);
    ulong lakeHash=AdvancedWorldGenerator.Hash(cx,cz,terrain.Profile.Seed,1440);bool large=lakeHash%100<(ulong)largeLakeFrequency;double lakeRadius=Math.Min(1024,(large?480+(lakeHash>>16)%320:(lakeHash>>24)%100<20?144+(lakeHash>>32)%112:32+(lakeHash>>40)%64)/100.0*lakeSize);double guard=Math.Min(1792,lakeRadius*1.4+112);double minimum=double.PositiveInfinity;
    var x=new long[count];var z=new long[count];var height=new double[count];
-   for(int i=0;i<count;i++){x[i]=checked(ox+Margin+i%GridSize*Step);z[i]=checked(oz+Margin+i/GridSize*Step);height[i]=terrain.Sample(x[i],z[i]).Height;if(x[i]>=ox+guard&&x[i]<=ox+CatchmentSize-guard&&z[i]>=oz+guard&&z[i]<=oz+CatchmentSize-guard&&height[i]<minimum){minimum=height[i];sink=i;}}
+   for(int i=0;i<count;i++){x[i]=checked(ox+Margin+i%GridSize*Step);z[i]=checked(oz+Margin+i/GridSize*Step);height[i]=terrain.Height(x[i],z[i]);if(x[i]>=ox+guard&&x[i]<=ox+CatchmentSize-guard&&z[i]>=oz+guard&&z[i]<=oz+CatchmentSize-guard&&height[i]<minimum){minimum=height[i];sink=i;}}
    double lake=height[sink]-2;var reaches=new List<RiverReach>();
    if(inactive&&!dryRiverbeds){var basin=AdvancedWorldGenerator.Hash(cx,cz,terrain.Profile.Seed,1401)%100<(ulong)lakeFrequency?LakePlan.Build(terrain,x[sink],z[sink],lake,lakeRadius,terrain.Profile.Seed):null;return new CatchmentPlan(id,x[sink],z[sink],lake,basin==null?0:lakeRadius,reaches,0,false,basin);}
    // Dijkstra on a fixed, bounded 8-neighbor graph. The distance potential is
@@ -60,7 +57,7 @@ namespace InfiniteWorld.Generation
    // are exact for the selected source paths in this catchment.
    var water=(double[])height.Clone();for(int i=0;i<count;i++)water[i]-=2;
    foreach(int a in sequence){int b=parent[a];if(b<0)continue;int steps=(int)Math.Max(Math.Abs(x[a]-x[b]),Math.Abs(z[a]-z[b]));double floor=double.PositiveInfinity;
-    for(int k=0;k<=steps;k++){double t=k/(double)steps;long px=checked(x[a]+(long)Math.Round((x[b]-x[a])*t)),pz=checked(z[a]+(long)Math.Round((z[b]-z[a])*t));floor=Math.Min(floor,terrain.Sample(px,pz).Height-2);}
+    for(int k=0;k<=steps;k++){double t=k/(double)steps;long px=checked(x[a]+(long)Math.Round((x[b]-x[a])*t)),pz=checked(z[a]+(long)Math.Round((z[b]-z[a])*t));floor=Math.Min(floor,terrain.Height(px,pz)-2);}
     water[a]=Math.Min(water[a],floor);water[b]=Math.Min(water[b],floor);
    }
    for(int i=count-1;i>0;i--){int a=sequence[i],b=parent[a];water[b]=Math.Min(water[b],water[a]);}
@@ -69,7 +66,7 @@ namespace InfiniteWorld.Generation
    // Validate the whole lattice centerline, not only coarse routing vertices.
    // A low saddle between nodes must not become an above-ground water surface.
    foreach(int a in sequence){int b=parent[a];if(b<0)continue;usable[a]=usable[b];if(!usable[a])continue;int steps=(int)Math.Max(Math.Abs(x[a]-x[b]),Math.Abs(z[a]-z[b]));
-    for(int k=0;k<=steps;k++){double t=k/(double)steps;long px=checked(x[a]+(long)Math.Round((x[b]-x[a])*t)),pz=checked(z[a]+(long)Math.Round((z[b]-z[a])*t));double ground=terrain.Sample(px,pz).Height,level=water[a]+(water[b]-water[a])*t;if(level>ground-1||ground-level>16){usable[a]=false;break;}}
+    for(int k=0;k<=steps;k++){double t=k/(double)steps;long px=checked(x[a]+(long)Math.Round((x[b]-x[a])*t)),pz=checked(z[a]+(long)Math.Round((z[b]-z[a])*t));double ground=terrain.Height(px,pz),level=water[a]+(water[b]-water[a])*t;if(level>ground-1||ground-level>16){usable[a]=false;break;}}
    }
    // One headwater candidate per quadrant, stable identities and deterministic
    // terrain suitability. Reject complete paths rather than truncate a river.
@@ -90,9 +87,11 @@ namespace InfiniteWorld.Generation
    for(long cz=az;cz<=bz;cz++)for(long cx=ax;cx<=bx;cx++){var p=Plan(cx,cz);if(p.LakeRadius>0&&p.LakeX+1.4*p.LakeRadius+96>=minX&&p.LakeX-1.4*p.LakeRadius-96<=maxX&&p.LakeZ+1.4*p.LakeRadius+96>=minZ&&p.LakeZ-1.4*p.LakeRadius-96<=maxZ)return true;foreach(var r in p.Reaches)if(Math.Max(r.X0,r.X1)+160>=minX&&Math.Min(r.X0,r.X1)-160<=maxX&&Math.Max(r.Z0,r.Z1)+160>=minZ&&Math.Min(r.Z0,r.Z1)-160<=maxZ)return true;}return false;
   }
   private static double Length(long x,long z){double dx=x,dz=z;return Math.Sqrt(dx*dx+dz*dz);}
-  public HydrologySample Sample(long x,long z)
+  public HydrologySample Sample(long x,long z){return Sample(x,z,double.NaN);}
+  /// <summary>ground is terrain.Ground(x,z) if the caller already knows it, otherwise NaN.</summary>
+  public HydrologySample Sample(long x,long z,double ground)
   {
-   var plan=Plan(CoordinateConverter.FloorDivide(x,CatchmentSize),CoordinateConverter.FloorDivide(z,CatchmentSize));var result=new HydrologySample{WaterDistance=-1000000};double distanceToWater=-1000000,wetLevel=double.NegativeInfinity;double ground=terrain.Sample(x,z).Height,best=ground;
+   var plan=Plan(CoordinateConverter.FloorDivide(x,CatchmentSize),CoordinateConverter.FloorDivide(z,CatchmentSize));if(terrain.Natural!=null)return SampleNatural(plan,x,z,ground);var result=new HydrologySample{WaterDistance=-1000000};double distanceToWater=-1000000,wetLevel=double.NegativeInfinity;if(double.IsNaN(ground))ground=terrain.Ground(x,z);double best=ground;
    foreach(var r in plan.Reaches){
     double dx=r.X1-r.X0,dz=r.Z1-r.Z0,px=(double)((decimal)x-r.X0),pz=(double)((decimal)z-r.Z0),t=Math.Max(0,Math.Min(1,(px*dx+pz*dz)/(dx*dx+dz*dz)));double d=Math.Sqrt((px-dx*t)*(px-dx*t)+(pz-dz*t)*(pz-dz*t)),water=r.Water0+(r.Water1-r.Water0)*t;
     double valley=Math.Min(160,Math.Max(r.Width+24,Math.Max(0,ground-water)/.14+r.Width));distanceToWater=Math.Max(distanceToWater,r.Width-d);if(d<r.Width)wetLevel=Math.Max(wetLevel,water);if(d>=valley)continue;double relative=d/r.Width,bank=Math.Max(0,(d-r.Width)/(valley-r.Width)),smooth=bank*bank*(3-2*bank),weight=1-smooth;double bed=d<=r.Width?water-r.Depth*.5*(1+Math.Cos(Math.PI*Math.Min(1,relative))):water+Math.Min(1.2,(d-r.Width)*.05);var candidate=new HydrologySample{Wet=!plan.IsDry&&d<r.Width,WaterDistance=r.Width-d,WaterHeight=water,BedHeight=bed,Weight=weight,ReachId=r.Id};double carved=ground+weight*(bed-ground);

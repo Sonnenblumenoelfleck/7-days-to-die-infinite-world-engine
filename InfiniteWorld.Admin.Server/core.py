@@ -7,6 +7,7 @@ ID=re.compile(r'^[0-9a-f]{32}$')
 PLATFORM=re.compile(r'^[A-Za-z][A-Za-z0-9]{0,15}_[A-Za-z0-9:.-]{1,96}$')
 METRIC=re.compile(r'\b(captureMs|nativeScanMs|reconcileMs|logicalPrepareMs|logicalReleaseMs|logicalTerrainMs|generationQueueMs|generationPersistMs|nativeTerrainMs|nativeSaveRequestMs|nativeChunksProduced|terrainHeightReads|terrainBiomeReads|terrainDensityWrites|terrainErrors|terrainCacheHits|terrainCacheMisses|terrainActiveJobs|terrainGeneratedChunks|terrainTouchedRegions|lodTileRequests|lodCacheTiles|lodCacheHits|lodCacheMisses|lodCacheEvictions|lodLastBuildMs|playableNativeReady|playableRequired|playableGrantedChunks|playableActive|playableRequests|playableDenied|playableBoundaryOverrides|playableRadiationOverrides|region4ReadyChunks|regionRequiredChunks|m6Desired|m6Ready|m6Pending|m6Requests|m6BoundaryQueries|m6WaitingQueries|m6RadiationQueries)=([0-9]+(?:\.[0-9]+)?)')
 DEFAULTS={'Enabled':True,'BindAddress':'127.0.0.1','Port':8081,'PlayerUpdateIntervalMs':500,'WorldUpdateIntervalMs':2000,'MetricsHistorySeconds':600,'BridgeDirectory':'','AutoDiscover':True,'StateDirectory':'artifacts/dashboard/state','DemoMode':False}
+HEALTH=('Healthy','Degraded','RecoveryPending','Critical')
 class Problem(Exception):
  def __init__(self,status,message):self.status=status;self.message=message;super().__init__(message)
 def now_ms():return int(time.time()*1000)
@@ -62,6 +63,8 @@ def validate_snapshot(s):
    if player.get(field) is not None:exact_coordinate(player[field])
  for field in ('regions','chunks'):
   for row in s[field]:exact_coordinate(row['x']);exact_coordinate(row['z'])
+ health=s.get('health')
+ if health is not None and (type(health) is not dict or health.get('state') not in HEALTH or not isinstance(health.get('reason'),str) or type(health.get('gauges')) is not list or len(health['gauges'])>64):raise ValueError('Invalid health record.')
  for row in s['logs']:
   if not isinstance(row.get('id'),str) or type(row.get('utcMs')) is not int or not isinstance(row.get('message'),str):raise ValueError('Invalid log record.')
  return s
@@ -204,7 +207,7 @@ class Bridge:
  def status(self):
   with self.lock:
    s=self.data;online=self.online()
-   if not s:return {'online':False,'stale':True,'reason':self.error,'simulation':self.cfg.get('DemoMode',False),'data':None,'metrics':{},'capabilities':{'set_permission':True,'kick':True,'ban':False,'unban':False,'teleport':False}}
+   if not s:return {'online':False,'stale':True,'reason':self.error,'simulation':self.cfg.get('DemoMode',False),'data':None,'health':{'state':'Unknown','reason':'no-data'},'metrics':{},'capabilities':{'set_permission':True,'kick':True,'ban':False,'unban':False,'teleport':False}}
    data={k:v for k,v in s.items() if k not in ('players','admins','regions','chunks','logs')}
    data.update(playerCount=sum(bool(p.get('connected')) for p in s['players']),logicalRegionCount=len(s['regions']),activeRegions=sum(r['state']=='Active' for r in s['regions']),preparedRegions=sum(r['prepared'] for r in s['regions']),inactiveRegions=sum(r['state']=='Inactive' for r in s['regions']))
    # Derived only from the signed native snapshot; absence is not evidence of zero persisted chunks.
@@ -222,7 +225,11 @@ class Bridge:
     values=[p[1] for p in series];ordered=sorted(values)
     metrics[name]={'current':values[-1] if values else None,'average':sum(values)/len(values) if values else None,'p95':ordered[math.ceil(.95*len(ordered))-1] if ordered else None,'maximum':ordered[-1] if ordered else None,'samples':len(values),'history':list(series)}
     if name=='nativeChunksProduced':metrics[name]['observedRatePerSecond']=(sum(values[1:])*1000/(series[-1][0]-series[0][0])) if len(values)>1 and series[-1][0]>series[0][0] else None
-   return {'online':online,'stale':not online,'reason':self.error if self.error else None if online else ('Server hat regulär Offline gemeldet.' if not s['online'] else 'Bridge-Heartbeat abgelaufen: Snapshot ist veraltet; aktive Instanz und BridgeDirectory prüfen.'),'bridgeDirectory':str(self.root) if self.root else None,'simulation':bool(s.get('simulation')),'data':data,'metrics':metrics,'generation':{k:metrics.get(k,{}).get('current') for k in ('terrainActiveJobs','terrainGeneratedChunks','terrainTouchedRegions','terrainErrors','terrainCacheHits','terrainCacheMisses','lodCacheTiles')},'capabilities':{'set_permission':True,'kick':True,'ban':False,'unban':False,'teleport':False}}
+   # A process that answers is not healthy by itself, and the last known state of a silent one is not its present state.
+   health=s.get('health') or {'state':'NotReported','reason':'server-without-health-report'}
+   if not online:health=health|{'state':'Unknown','reason':'server-offline' if not s['online'] else 'no-current-snapshot'}
+   data['health']=health
+   return {'online':online,'stale':not online,'health':health,'reason':self.error if self.error else None if online else ('Server hat regulär Offline gemeldet.' if not s['online'] else 'Bridge-Heartbeat abgelaufen: Snapshot ist veraltet; aktive Instanz und BridgeDirectory prüfen.'),'bridgeDirectory':str(self.root) if self.root else None,'simulation':bool(s.get('simulation')),'data':data,'metrics':metrics,'generation':{k:metrics.get(k,{}).get('current') for k in ('terrainActiveJobs','terrainGeneratedChunks','terrainTouchedRegions','terrainErrors','terrainCacheHits','terrainCacheMisses','lodCacheTiles')},'capabilities':{'set_permission':True,'kick':True,'ban':False,'unban':False,'teleport':False}}
  def players(self):
   with self.lock:return {'online':self.online(),'players':[p|{'terrain':self.player_terrain.get(p['entityId']) if now_ms()-self.player_terrain.get(p['entityId'],{}).get('utcMs',0)<=5000 else None} for p in self.data['players']] if self.data else [],'admins':self.data['admins'] if self.data else []}
  def world(self):
@@ -233,7 +240,8 @@ class Bridge:
   allowed={'action','target','entityId','permissionLevel','confirmed','acknowledgeLastAdmin'}
   if type(request) is not dict or set(request)-allowed:raise Problem(400,'Unbekannte Aktionsfelder.')
   action=request.get('action');target=request.get('target')
-  if action not in ('set_permission','kick'):raise Problem(400,'Diese Aktion wird noch nicht unterstützt.')
+  if action not in ('set_permission','kick','recover_quarantine'):raise Problem(400,'Diese Aktion wird noch nicht unterstützt.')
+  if action=='recover_quarantine' and (target!='IWE_quarantine' or request.get('entityId') is not None):raise Problem(400,'Ungültiges Ziel für die Quarantäne-Freigabe.')
   if not isinstance(target,str) or not PLATFORM.fullmatch(target):raise Problem(400,'Ungültige kanonische Plattform-ID.')
   entity=request.get('entityId')
   if entity is not None and (type(entity) is not int or not 0<=entity<=2147483647):raise Problem(400,'Ungültige Entity-ID.')

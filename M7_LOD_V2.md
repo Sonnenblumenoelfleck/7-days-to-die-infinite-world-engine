@@ -1,5 +1,7 @@
 # LOD V2 – implementierter experimenteller Rendererpfad
 
+> Abgelöst durch das [LOD-Rework](M8_LOD_REWORK.md); dieser Bericht beschreibt den früheren Stand.
+
 Aktivierung im markierten M8-Client: `IWE_LOD_V2=1` zusätzlich zum vorhandenen
 `IWE_PROCEDURAL_LOD=1`. Die M8-Startwrapper setzen letzteres bereits.
 Ohne V2-Flag bleibt die bisherige Konfiguration aktiv.

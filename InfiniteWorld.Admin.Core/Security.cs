@@ -77,7 +77,7 @@ namespace InfiniteWorld.Admin.Core
             if(c.Action=="set_permission")
             {if(!c.PermissionLevel.HasValue || c.PermissionLevel<0 || c.PermissionLevel>1000)throw new ArgumentException("Permission level must be 0..1000.");}
             else if(c.Action=="kick"){if(!c.EntityId.HasValue)throw new ArgumentException("Kick requires an online entity ID.");}
-            else throw new ArgumentException("Unsupported administrator action.");
+            else if(c.Action!="recover_quarantine")throw new ArgumentException("Unsupported administrator action.");
         }
     }
     public sealed class PermissionExpectation

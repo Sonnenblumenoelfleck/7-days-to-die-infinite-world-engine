@@ -1,109 +1,316 @@
 # Infinite World Engine (IWE)
 
-> M8A/b10: separat aktivierte, versionierte Material-/Biompolitik am bestehenden verifizierten Terrain-Dichtefüllpfad. Keine neuen ungeprüften Patchziele, keine Migration von M7-Saves. M8B–E bleiben offen. [M8-Abnahme](M8_VALIDATION.md).
+Infinite World Engine is a server and client mod for **7 Days to Die** that replaces the
+finite map with deterministic terrain generated on demand. Players can walk past the original
+map border: chunks, distant terrain, rivers, roads, towns and POIs are all derived from the same
+world seed and settings.
 
-> M7-Teststand für b10: gezielte Rejoin-Clamp-Korrektur und optionaler prozeduraler Mesh-LOD-Renderer. Frische vorbereitete Roots `iwe-m7-20261103-{server,client}`. Native Datei-/Mesh-API-Prüfungen bestanden; echter Rejoin und Vulkan-Fernsicht noch offen. [Start und Abnahme](M7_VALIDATION.md).
+| | |
+|---|---|
+| **Current milestone** | [Playable Preview 15](M8_PLAYABLE_PREVIEW_15.md) (mods-only multiplayer client, package 0.15.0) |
+| **Target game** | 7 Days to Die **V3.4.0 b10** (exact build) |
+| **Tested platform** | Linux, OpenGL; Vulkan through a private AMDVLK setup is diagnostic only |
+| **Maturity** | Development preview, not a finished release |
+| **EAC** | Must be **off** on server and client |
 
-> Kritischer M6-Grenzfehler (2026-11-03): echter Client feuert `GameStartDone` vor `createWorld`; die frühe M6-Weltbindung blieb dadurch ungültig. Verzögerte, handshakengesicherte Bindung und begrenzte Laufzeitdiagnostik implementiert. Survival-Reparatur noch nicht live bestätigt. Siehe [Root-Cause und Diagnoseabnahme](M6_BOUNDARY_ROOT_CAUSE.md).
+> "Infinite" describes the IWE world model, which uses 64-bit coordinates. The game itself still
+> addresses chunks with signed 16-bit numbers, so the reachable area is currently about
+> **±524,288 blocks** on X and Z. See [Known limitations](#known-limitations).
 
-> Meilenstein 4B: Eigenständige, selbst erzeugte `IWE_World_001` unter b10; nativer Offline-Weltstart, Coherent-Chunks/Rebuild/Persistenz und Dashboardmetadaten geprüft. Grafischer Multiplayer/Spawn/Kollision/LOD noch offen. Siehe [Bootstrap](IWE_WORLD_BOOTSTRAP.md), [Weltformat](IWE_WORLD_FORMAT.md) und [Abnahme](IWE_WORLD_GENERATION_VALIDATION.md).
+**Contents:** [Features](#supported-features) · [Compatibility](#compatibility) ·
+[Quick start](#quick-start) · [Dashboard](#dashboard) · [Code guide](#code-guide) ·
+[Milestones](#milestones) · [Known limitations](#known-limitations) · [Documentation](#documentation)
 
+## Supported features
 
-Modulares C#-Fundament, Engine-Anbindung und erste native Regionsverknüpfung mit b9-Referenzstand und laufender Portierung auf **7 Days to Die V3.4.0 b10**. Die originale Simulation, Physik, KI, Chunkverwaltung und Darstellung bleiben beim Spiel. Keine spielbare 32K-Welt.
+- ✅ **Confirmed in game**: observed in a real session, according to the linked milestone report.
+- 🟡 **Implemented**: code and automated or native tests exist, but in-game acceptance is incomplete.
+- ❌ **Not supported** or not accepted yet.
 
-**Aktueller Portierungsstand:** Dedicated Server und Steam-Client sind auf **V3.4.0 b10** verifiziert. Beide Standard-/Terrainmodpakete sind mit gleicher IWE-Quellcodekennung und identischem Coherent-Profil installiert. Echte Offlineproben bestätigen native Generierung, Teil-Rebuild, Blockpersistenz und SQLite über Neustart, signierte Dashboarddaten und originale direkte Adminrechte. Der Client besteht den headless Mod-/LOD-Datenlauf. Echter b10-Multiplayer, Online-Spielerrechte und grafischer Vulkan/LOD-Übergang bleiben offen. Siehe [Versionsmatrix](VERSION_COMPATIBILITY.md), [Startbefehle](B10_MIGRATION.md) und [Abnahme](VALIDATION.md). Historische Nachweise unten beziehen sich auf b9, sofern nicht ausdrücklich anders angegeben.
+### World and streaming
 
-Bereits vorbereitet: `bash tools/b10-live-test.sh check`, anschließend in getrennten Terminals `server`, `client` und `dashboard` als Argument verwenden. Kein erneutes `prepare` auf vorhandenen Testroots.
+| Feature | Status | Details |
+|---|---|---|
+| Travel beyond the original map border, without border radiation | ✅ | [M6](M6_VALIDATION.md) |
+| Persistent block changes outside the original border | ✅ | [M6](M6_VALIDATION.md) |
+| Rejoining at a saved position outside the border | ✅ | [M7](M7_PLAYER_PERSISTENCE.md) |
+| Standalone worlds with seed, world ID and locked generator profile | ✅ | [World format](IWE_WORLD_FORMAT.md) |
+| Bootstrap sizes 1024, 2048 and 4096 | 🟡 | [Bootstrap](IWE_WORLD_BOOTSTRAP.md) |
+| Travel beyond ±524,288 blocks | ❌ | [World virtualization](M6_WORLD_VIRTUALIZATION.md) |
+| Migrating a world to a changed generator | ❌ | Create a new world instead |
 
-Der Core-Meilenstein bleibt erhalten: Int64-Koordinaten, lokale Origin-Abbildung, World Manager, Events, Regionsleases, deterministische Fixtures und transaktionale SQLite-Persistenz. **11 Testgruppen / 3291 Assertions** bestehen weiterhin.
+### Terrain, biomes and vegetation
 
-Die neue Server-Mod wurde im echten Linux-Dedicated-Server geladen. In einer isolierten **Offline-Testwelt** funktionieren Weltstart, Core-/Managerinitialisierung, kontrollierter nativer Shutdown und Wiederherstellung nach echten Prozessneustarts. Die Client-Mod wurde im echten Linux-Client **headless** geladen und heruntergefahren. Die inzwischen ausgewerteten externen Multiplayerlogs belegen Weltbeitritt, positiven Versionsaustausch auf beiden Seiten und native Zu-/Abgänge mit bis zu 289 Serverchunks. Dieser konkrete Lauf nutzte OpenGL; Vulkan ist bisher nur in einem separaten Startlog belegt.
+| Feature | Status | Details |
+|---|---|---|
+| Seamless terrain: plains, hills, highlands, mountains, valleys, gorges | ✅ | [M4A](MILESTONE_4A.md), [M7](M7_VALIDATION.md) |
+| Five biomes: forest, desert, snow, wasteland, burnt | 🟡 | [Materials](M8_BIOME_MATERIALS.md) |
+| Subsurface layers and five ores: iron, lead, coal, nitrate, oil | 🟡 | [M8A](M8_VALIDATION.md) |
+| Native trees, plants and ground decoration | 🟡 | [PP10](M8_PLAYABLE_PREVIEW_10.md) |
 
-## Build und Tests unter Ubuntu
+### Water, roads and settlements
+
+| Feature | Status | Details |
+|---|---|---|
+| Rivers and lakes with native, persistent water | ✅ | [PP14](M8_PLAYABLE_PREVIEW_14.md); shorelines still need visual work |
+| Regional roads with terrain-aware routing | 🟡 | [PP5](M8_PLAYABLE_PREVIEW_5.md), [PP14](M8_PLAYABLE_PREVIEW_14.md) |
+| Bridges | 🟡 | Visible in game; **driving across them is not accepted** ([PP14](M8_PLAYABLE_PREVIEW_14.md)) |
+| Five settlement sizes, from hamlet to large city, with zones | 🟡 | [PP4](M8_PLAYABLE_PREVIEW_4.md), [PP5](M8_PLAYABLE_PREVIEW_5.md) |
+| Original game POIs: 527 eligible prefabs in 2,108 rotation variants | 🟡 | [PP6](M8_PLAYABLE_PREVIEW_6.md) |
+| Rural and wilderness POIs | 🟡 | [PP6](M8_PLAYABLE_PREVIEW_6.md), [PP10](M8_PLAYABLE_PREVIEW_10.md) |
+| Native POI finder and difficulty display | ✅ | [PP4](M8_PLAYABLE_PREVIEW_4.md) |
+| Organic (non-square) city outlines | ❌ | [PP14](M8_PLAYABLE_PREVIEW_14.md) |
+| Sleepers, quests, traders and quest resets in generated POIs | ❌ | Not accepted yet |
+
+### Rendering and client
+
+| Feature | Status | Details |
+|---|---|---|
+| Distant terrain (LOD), configurable from 1 to 16 km | ✅ | [M7 LOD](M7_LOD_V2.md), [PP9](M8_PLAYABLE_PREVIEW_9.md); not every radius was accepted |
+| Distant buildings, trees, water and bridges | 🟡 | [PP7](M8_PLAYABLE_PREVIEW_7.md), [PP8](M8_PLAYABLE_PREVIEW_8.md), [PP14](M8_PLAYABLE_PREVIEW_14.md) |
+| LOD profiles: Performance, Balanced, Quality, Ultra, Custom | 🟡 | [Graphics settings](LOD_GRAPHICS_SETTINGS.md) |
+| In-game map for generated terrain | 🟡 | [PP7](M8_PLAYABLE_PREVIEW_7.md), [PP10](M8_PLAYABLE_PREVIEW_10.md) |
+| Native view distance selector, 4 to 12 | 🟡 | [PP13](M8_PLAYABLE_PREVIEW_13.md) |
+| Diagnostic HUD | 🟡 | [Shortcuts](#hud-shortcuts) |
+
+### Multiplayer and administration
+
+| Feature | Status | Details |
+|---|---|---|
+| Dedicated server with a mods-only client, one player, Linux/OpenGL | ✅ | [PP15](M8_PLAYABLE_PREVIEW_15.md) |
+| Strict version, build and world handshake | ✅ | [Compatibility](VERSION_COMPATIBILITY.md) |
+| Two or more simultaneous clients | ❌ | Not tested |
+| Windows client | ❌ | Not tested |
+| Dashboard: status, players, regions, chunks, performance, logs | 🟡 | [Dashboard guide](DASHBOARD.md) |
+| Dashboard: create, preview, import, select and start worlds | 🟡 | [PP10](M8_PLAYABLE_PREVIEW_10.md) |
+| Dashboard: player slots, save and restart | 🟡 | [PP15](M8_PLAYABLE_PREVIEW_15.md) |
+| Dashboard: permission levels and kick | 🟡 | [Dashboard guide](DASHBOARD.md) |
+| Dashboard: ban, unban and teleport | ❌ | Disabled |
+
+### World generation settings
+
+There are 33 numeric settings, plus settlement size weights, a landscape profile (`balanced-v2`
+or `highlands-v2`) and the bootstrap size.
+
+| Group | Settings |
+|---|---|
+| Hydrology | river density and size, lake frequency and size, large lakes, dry riverbeds |
+| Terrain | height variation, mountain height and frequency, hill frequency, roughness, valley depth |
+| Biomes | biome scale; weights for forest, snow, desert, burnt and wasteland |
+| Vegetation | overall, tree, ground and decoration density; clustering; clearings |
+| Settlements | city density, village frequency, urban density |
+| POIs | wilderness and rural density, farm frequency, minimum spacing |
+| Roads | road connectivity, access road frequency |
+
+Ranges and defaults are in the [generation guide](InfiniteWorld.Generation/README.md#world-generation-settings).
+
+## Compatibility
+
+| Component | Requirement |
+|---|---|
+| Game | V3.4.0 b10. The mod checks assembly hashes and method bodies, and refuses unknown builds. |
+| Server and client | Same IWE build, protocol, generator and world profile |
+| Anti-cheat | EAC off |
+| Client packages | Bound to one server world; install the package made for that server |
+| Build tools | Linux, Bash, Mono with `mcs`, Python 3 |
+| Shader bundles | Python environment with UnityPy and lz4 |
+
+After a game update, IWE needs a new reviewed game profile before it will run. See
+[VERSION_COMPATIBILITY.md](VERSION_COMPATIBILITY.md).
+
+## Quick start
+
+### Join a server
+
+Use the client package supplied by the server operator and follow the
+[multiplayer client installation guide](docs/MULTIPLAYER_CLIENT_INSTALLATION.md). The first load
+of a world can freeze the game for several minutes; about 260 seconds was measured in PP15.
+
+### Build from source
 
 ```bash
-bash tools/build.sh
-bash tools/test-integration-unit.sh
-bash tools/test-milestone3.sh
-bash tools/build-mods.sh
+cp config/local.env.example config/local.env
+# Edit config/local.env: CLIENT_DIR, SERVER_DIR, FRAMEWORK_REFERENCE_DIR, SQLITE_PROVIDER_DLL
+source config/local.env
+
+bash tools/build.sh                    # core libraries and core tests
+bash tools/build-mods.sh               # server and client bridge mods
+bash tools/build-terrain-experiment.sh # terrain mod
+bash tools/build-world-bootstrap.sh    # world creation tool
+bash tools/build-world-manager.sh      # dashboard world tool
 ```
 
-Der Build nutzt vorhandenes Mono und den regulären C#-Compiler aus einer lokalen Proton-Installation; alternativ `MCS_PATH` setzen. Core-/Hostingtests verwenden Framework-4.7.2-Referenzen, die Bridges die echten jeweiligen V3.4.0-b9-Spiel-/Mono-Assemblies. Keine Downloads oder Assemblymanipulationen. Ein .NET-SDK-/MSBuild-Build wurde mangels SDK nicht durchgeführt.
+Useful variables are `IWE_BUILD_ROLE=server|client|both`, `IWE_RELEASE_BUILD=1` for a production
+build, and `IWE_ASSET_PYTHON` for the Python environment that builds the shader bundles.
 
-Installierbare Ausgaben: `artifacts/mods/server/InfiniteWorldEngine/` und `artifacts/mods/client/InfiniteWorldEngine/`. Die Linux-Server-Mod benötigt Mono.Data.Sqlite und native `libsqlite3.so.0`; der Client benötigt keine Datenbank. Spielassemblies werden nicht verteilt. EAC wird für diese Tests deaktiviert.
+| Output under `artifacts/mods/` | Contents |
+|---|---|
+| `server/InfiniteWorldEngine`, `client/InfiniteWorldEngine` | Bridge mod |
+| `experiment/ZZ_InfiniteWorldTerrain`, `experiment-client/ZZ_InfiniteWorldTerrain` | Terrain mod for server and client |
 
-Der neue NativeRegionTracker hält IWE-Leases anhand von Chunk-/Spielerinteressen, erkennt abgetastete Regionswechsel und begrenzt Hintergrundarbeit. **2547 neue Assertions** ergänzen die bestehenden Tests. Ein isolierter Zwei-Regionen-Höhenfeldtest an X=3072 ist persistent und randkonsistent; er erzeugt keine nativen Terrainchunks. Die Originalweltgrenzen bleiben unverändert.
-
-## Dokumentation
-
-- [INSTALLATION_UBUNTU.md](INSTALLATION_UBUNTU.md): Werkzeuge, SteamCMD, Build, getrennte Testumgebungen und Installation.
-- [SERVER_INTEGRATION.md](SERVER_INTEGRATION.md): tatsächlicher Lifecycle, lesende Engine-Anbindung und Speicherhoheit.
-- [CLIENT_INTEGRATION.md](CLIENT_INTEGRATION.md): Clientpaket und präzise Testgrenzen.
-- [HARMONY_PATCHES.md](HARMONY_PATCHES.md): Standardpakete ohne IWE-Patches; optionaler Terrain-Prefix separat dokumentiert.
-- [ENGINE_ANALYSIS.md](ENGINE_ANALYSIS.md), [ARCHITECTURE.md](ARCHITECTURE.md), [ROADMAP.md](ROADMAP.md), [COMPATIBILITY.md](COMPATIBILITY.md).
-- [VALIDATION.md](VALIDATION.md): ausgeführte Prüfungen, Logbelege und offene Abnahmekriterien.
-
-Die Sandbox verweigert weiterhin Sockets/GPU-Zugriff. Die neue Verknüpfung ist automatisiert und im leeren Offline-Server getestet; eine reale Mehrspielerregression des neuen Builds steht aus. **Meilenstein 3 bleibt unvollständig**, bis ein echter Übergang mit neuem nativen Terrain, Physik, Darstellung und Persistenz nachgewiesen ist.
-
-Weitere Befunde und ausführbare Testschritte: [MILESTONE_3_VALIDATION.md](MILESTONE_3_VALIDATION.md), [WORLD_LIMITS_ANALYSIS.md](WORLD_LIMITS_ANALYSIS.md), [CHUNK_INTEGRATION.md](CHUNK_INTEGRATION.md), [FLOATING_ORIGIN_DESIGN.md](FLOATING_ORIGIN_DESIGN.md).
-
-## Dedicated Server Dashboard
-
-Neue separate, lokale Webverwaltung für **V3.4.0 b9**: Übersicht, Live-Spielerliste, native Administratorrechte, Regionskarte mit exakten Int64-Koordinaten, Chunk-/Performanceverläufe und IWE-Logs. Die Server-Mod stellt signierte Snapshots bereit; der Python-Prozess greift nicht auf Unity-Objekte zu. Kein zusätzlicher HTTP-Listener im Spiel und keine neuen Harmony-Patches.
+### Create and run a world
 
 ```bash
-bash tools/build-mods.sh
-bash tools/test-dashboard.sh
 bash tools/start-dashboard.sh --set-password
-bash tools/start-dashboard.sh --bridge-directory /ABSOLUTER/UserDataFolder/IWE/Admin
+bash tools/start-dashboard.sh          # http://127.0.0.1:8081
 ```
 
-Zuvor das aktualisierte Serverpaket in einer separaten Testinstallation installieren; der exakte Bridge-Pfad steht im Serverlog `ADMIN_BRIDGE_READY`. Browseradresse: **http://127.0.0.1:8080**. Installation, Konfiguration, Sicherheit, API und Live-Abnahme: **[DASHBOARD.md](DASHBOARD.md)**.
-
-Native Snapshots und direkte Offline-Adminänderungen wurden im originalen Server getestet. HTTP-/Browserbetrieb sowie effektive Rechteänderungen eines verbundenen Spielers sind hier wegen der Socket-Sperre noch nicht nachgewiesen. Der Dashboard-Meilenstein bleibt deshalb offen. Vorhandene Core-/Integrations-/Regionsverknüpfung bleibt erhalten; die vom Betreiber gemeldeten Live-Regionswechsel (1,1) → (2,1) → (3,1) sind der Ausgangsstand, kein neuer Dashboardnachweis. Neue native Terrainchunks außerhalb der Weltgrenzen stehen weiterhin aus.
-
-## RWG und natives Terrain – Meilenstein 3B/4
-
-Die originale **6144er-RWG-Welt** wurde mit festem Seed erzeugt und nach echtem Serverneustart wieder geladen. Ein separates, standardmäßig deaktiviertes Experiment erzeugt außerdem echte native Block-/Dichte-Chunks in zwei benachbarten IWE-Bereichen. Eine konkrete native Blockänderung wurde aus `.7rg` nach Prozessneustart wiederhergestellt. **Rendering, Kollision und echter Spielerübergang sind noch nicht geprüft; A/B/C bleiben offen.**
+Create and select a world in the dashboard, then run each role in its own terminal:
 
 ```bash
-bash tools/test-generation.sh
-bash tools/build-terrain-experiment.sh
-bash tools/prepare-generation-test.sh terrain artifacts/integration/NEUER_TERRAIN_TEST
-bash tools/run-generation-test.sh artifacts/integration/NEUER_TERRAIN_TEST offline first created
-bash tools/run-generation-test.sh artifacts/integration/NEUER_TERRAIN_TEST offline restart restored
+bash tools/run-selected-world.sh check
+bash tools/run-selected-world.sh server
+bash tools/run-selected-world.sh client opengl
 ```
 
-Keine Weltgrenzen erweitert. Normale Server-/Clientpakete enthalten den Harmony-Terrainadapter nicht. Analyse, Architektur, Experiment und Nachweisstufen: [RWG_ANALYSIS.md](RWG_ANALYSIS.md), [TERRAIN_GENERATION_ARCHITECTURE.md](TERRAIN_GENERATION_ARCHITECTURE.md), [NATIVE_TERRAIN_INTEGRATION.md](NATIVE_TERRAIN_INTEGRATION.md), [WORLD_GENERATION_VALIDATION.md](WORLD_GENERATION_VALIDATION.md).
+To package a client for other players:
 
-## Meilenstein 4A: gemeinsame Höhenquelle und dynamische Distant-Tiles
+```bash
+bash tools/build-multiplayer-client.sh --server-root /path/to/prepared/server
+```
 
-Die optionale neue **coherent-v2**-Variante verbindet native Float-Höhen, Dichten, Biome/Oberflächen und den tatsächlich verwendeten Client-Distant-Tile-Eingang. Originale Befüllung, Dekoration, Licht, Teil-/Resetlogik und native Speicherung bleiben erhalten. Vier Klimabiome, sechs Landschaftsformen, begrenzter LOD-Cache und Profilabgleich über den bestehenden Handshake sind implementiert. height-v1 bleibt erhalten; dessen Rendering/Erkundung wurde inzwischen vom Betreiber bestätigt.
+### Test
 
-Für **v2** ist die grafische Multiplayer-/LOD-Abnahme weiterhin offen. Originale Außenbounds/Strahlung werden nicht freigegeben. Neue Welt und passende optionale Server-/Clientpakete sind erforderlich. Tests, Grenzen und vollständige Startanleitung: **[MILESTONE_4A.md](MILESTONE_4A.md)**; tatsächlicher Clientdatenpfad: [DISTANT_TERRAIN_ANALYSIS.md](DISTANT_TERRAIN_ANALYSIS.md).
+```bash
+# Full regression in a new snapshot; the directory must not exist and must be outside the repository
+python3 tools/local-regression.py /path/to/new-directory
+```
 
-## M5 – experimentelle Außenchunks
+Individual suites include `tools/test-generation.sh`, `test-coherent.sh`, `test-hydrology.sh`,
+`test-m7.sh`, `test-m8.sh`, `test-pp14-roads.sh` and `test-dashboard.sh`. Releases must also pass
+`tools/test-production-policy.py`. Read [AGENTS.md](AGENTS.md) for the test and benchmark policy.
 
-Der neue isolierte Versuch prüft native coherent-v2-Chunks jenseits der tatsächlichen Bootstrap-Grenze **X=2048**, einschließlich nativer Neustartpersistenz. Samplinghülle und LOD-Datencache sind erweitert; die native Spielergrenze bleibt geschlossen. M5 ist noch nicht abgeschlossen. Start und genaue Abdeckung: [WORLD_EXPANSION_VALIDATION.md](WORLD_EXPANSION_VALIDATION.md).
+### HUD shortcuts
 
+| Keys | Action |
+|---|---|
+| `Ctrl+F8` | Show or hide the HUD |
+| `Ctrl+F9` | Write a JSON snapshot |
+| `Ctrl+F10` | Change the detail level |
+| `Ctrl+F11` | Toggle overlays |
 
-## M5B – serverautorisierter Testkorridor (2026-11-03)
+## Dashboard
 
-Die gezielte Grenz-/Strahlungsanbindung ist jetzt implementiert, aber im Survival-Multiplayer noch nicht abgenommen. Sie verlangt einen ausdrücklich aktivierten, separat gesperrten Korridormodus und echte native Bereitschaft plus individuelle Clientbestätigung. Ready ist keine Freigabe einer ganzen 512er-Region. Frühere Aussagen über unveränderte Grenzprüfungen gelten weiter für den normalen M5-Modus ohne `.iwe-playable`.
+The dashboard is a local web interface at `http://127.0.0.1:8081`. It accepts loopback connections
+only and requires a password of at least 14 characters. Its interface is currently in German.
 
-Details: [Ursachenanalyse](M5B_BOUNDARY_ANALYSIS.md), [Zulassungsarchitektur](M5B_PLAYABLE_AREAS.md), [Installation, Nachweise und Live-Abnahme](M5B_VALIDATION.md). Neue Dashboardwerte stammen aus signierten nativen Logs; `playableExpansionVerified` bleibt bis zur realen Abnahme false.
+A restart saves the world, shuts the server down normally and never force-kills it. Slots can be set
+from 1 to 64. That is an administrative range, not a tested player count; the game also disables
+crossplay above 8. Internals are described in the
+[dashboard code guide](InfiniteWorld.Admin.Server/README.md).
 
+## Code guide
 
-## M6 – allgemeines prozedurales Weltmodell
+```mermaid
+flowchart LR
+  Core[Core: coordinates and contracts] --> Gen[Generation: pure world planning]
+  Core --> Host[Server, Persistence, Hosting]
+  Host --> Bridge[Bridge mod: guard and handshake]
+  Gen --> Terrain[Terrain mod: chunks, LOD, map]
+  Bridge --> Terrain
+  Bridge <-->|signed files| Dash[Dashboard]
+  Gen --> Dash
+```
 
-M6 behandelt den Bootstrap nicht mehr als globale Weltgrenze und verwendet im eigenen Modus keinen M5B-Korridor. Globale Int64-Identitäten, dynamische chunkweise Interessen und native Datenbereitschaft sind getrennt. Native Regeln/RPC/TileEntities und Neustart wurden innen, unmittelbar außen und an entfernten positiven/negativen Teststellen geprüft. Echte Spielerplatzierung, vollständige native LOD-Grafik und globale Enginevirtualisierung bleiben offen.
+| Area | Directories | Guide |
+|---|---|---|
+| Coordinates, regions, storage, protocol | `InfiniteWorld.Core`, `.Server`, `.Persistence`, `.Hosting`, `.Protocol` | [Core](InfiniteWorld.Core/README.md) |
+| World planning and LOD data | `InfiniteWorld.Generation`, `.Bootstrap` | [Generation](InfiniteWorld.Generation/README.md) |
+| Game integration: chunks, water, POIs, rendering | `InfiniteWorld.Terrain.Experiment` | [Terrain mod](InfiniteWorld.Terrain.Experiment/README.md) |
+| Mod entry points, version guard, handshake | `InfiniteWorld.Bridge`, `.Bridge.Client`, `.Bridge.Server` | [Bridge](InfiniteWorld.Bridge/README.md) |
+| Web dashboard and admin channel | `InfiniteWorld.Admin.Server`, `.Admin.Core` | [Dashboard](InfiniteWorld.Admin.Server/README.md) |
+| Build, test and diagnostic scripts | `tools` | [Tools](tools/README.md) (German, partly outdated) |
+| Reviewed game builds and patch targets | `Compatibility` | [Version compatibility](VERSION_COMPATIBILITY.md) |
+| Test suites | `InfiniteWorld.*Tests` | [Test](#test) |
 
-Details: [Weltmodell](M6_WORLD_VIRTUALIZATION.md), [b10-Audit](M6_NATIVE_WORLD_AUDIT.md), [Blockinteraktionen](M6_BLOCK_INTERACTIONS.md), [Streaming](M6_STREAMING_ARCHITECTURE.md), [Nachweise und Start](M6_VALIDATION.md). Keine vollständig grenzenlose native Welt behauptet.
+## Milestones
 
-## Aktueller lokaler Einstieg: Thomas-PC
+Results are those recorded in the linked reports. Older reports describe the state at that time and
+may be superseded by later ones. Many are in German.
 
-Für die neue Linux-Umgebung zuerst `DEVELOPMENT_SETUP_THOMAS.md` lesen. Der
-sichere Einstieg ist `tools/local-regression.py` mit einem neuen Verzeichnis
-außerhalb des Repositorys. Aktuelle Ergebnisse und offene Abnahmen stehen in
-`M8_FULL_VALIDATION.md`; frühere absolute Startpfade in historischen Abschnitten
-sind keine lokale Konfiguration.
+### Foundation
+
+| Milestone | Result | Reports |
+|---|---|---|
+| **M1** Core | Coordinates, regions, persistence and tests | [Architecture](ARCHITECTURE.md), [validation](VALIDATION.md) |
+| **M2** Engine integration | Server and client mods, handshake | [Server](SERVER_INTEGRATION.md), [client](CLIENT_INTEGRATION.md) |
+| **M3** Region link | Native chunks and players mapped to IWE regions | [Validation](MILESTONE_3_VALIDATION.md) |
+| **3B/4** Native terrain | Analysis and first native terrain integration | [Generation validation](WORLD_GENERATION_VALIDATION.md), [integration](NATIVE_TERRAIN_INTEGRATION.md) |
+| **4A** Coherent terrain | Continuous, deterministic landscapes | [Report](MILESTONE_4A.md) |
+| **b10 port** | Move to V3.4.0 b10 with strict game profiles | [Migration](B10_MIGRATION.md) |
+| **4B** Standalone worlds | Own world format and bootstrap | [Format](IWE_WORLD_FORMAT.md), [bootstrap](IWE_WORLD_BOOTSTRAP.md), [validation](IWE_WORLD_GENERATION_VALIDATION.md) |
+
+### Beyond the map border
+
+| Milestone | Result | Reports |
+|---|---|---|
+| **M5** World expansion | First terrain outside the native map | [Report](MILESTONE_5.md) |
+| **M5B** Playable areas | Experimental corridor, superseded by M6 | [Validation](M5B_VALIDATION.md) |
+| **M6** World virtualization | Free travel outside the border, persistent blocks | [Validation](M6_VALIDATION.md), [design](M6_WORLD_VIRTUALIZATION.md) |
+| **M7** Distant terrain and persistence | Procedural LOD, rejoin outside the border | [Validation](M7_VALIDATION.md), [LOD](M7_LOD_V2.md), [persistence](M7_PLAYER_PERSISTENCE.md) |
+
+### M8: a complete world
+
+| Milestone | Result | Report |
+|---|---|---|
+| **M8A** | Biomes, surface materials and ores | [Validation](M8_VALIDATION.md) |
+| **M8B–M8E** | Historical notes; delivered through the previews below | [Vegetation](M8B_VEGETATION.md), [hydrology](M8C_HYDROLOGY.md), [roads](M8D_ROADS.md), [settlements](M8E_SETTLEMENTS.md) |
+| **Preview 1** | Streaming fix, native vegetation, first roads and huts | [PP1](M8_PLAYABLE_PREVIEW.md) |
+| **Preview 2** | Player authorization and damage fix, HUD, LOD seams | [PP2](M8_PLAYABLE_PREVIEW_2.md) |
+| **Preview 3** | Native material fix, first original POI | [PP3](M8_PLAYABLE_PREVIEW_3.md) |
+| **Preview 4** | Settlements, original POIs, native POI finder | [PP4](M8_PLAYABLE_PREVIEW_4.md) |
+| **Preview 5** | Correct prefab rotations, regional roads, settlement sizes | [PP5](M8_PLAYABLE_PREVIEW_5.md) |
+| **Preview 6** | Full prefab catalog, rural POIs, dynamic POI list | [PP6](M8_PLAYABLE_PREVIEW_6.md) |
+| **Preview 7** | Distant buildings, global map | [PP7](M8_PLAYABLE_PREVIEW_7.md) |
+| **Preview 8** | Rotation and LOD fixes, distant trees | [PP8](M8_PLAYABLE_PREVIEW_8.md) |
+| **Preview 9** | Refined distant materials, safer region reads | [PP9](M8_PLAYABLE_PREVIEW_9.md) |
+| **Preview 10** | Vegetation catalog, wilderness POIs, dashboard world creation | [PP10](M8_PLAYABLE_PREVIEW_10.md), [world creation fix](M8_PP10_WORLD_CREATION_FIX.md), [Vulkan](M8_PP10_VULKAN_COMPATIBILITY.md), [fullscreen](M8_PP10_VULKAN_FULLSCREEN_FIX.md) |
+| **Preview 11** | Faster LOD generation | [PP11](M8_PLAYABLE_PREVIEW_11.md) |
+| **Preview 12** | Renderer buffer reuse, gameplay-first budgets | No separate report; see [PP13](M8_PLAYABLE_PREVIEW_13.md) |
+| **Preview 13** | Native display settings, radial LOD boundary, private AMDVLK option | [PP13](M8_PLAYABLE_PREVIEW_13.md) |
+| **Preview 14** | Rivers, lakes, bridges, terrain-aware roads; **acceptance still open** | [PP14](M8_PLAYABLE_PREVIEW_14.md) |
+| **Preview 15** (current) | Server control in the dashboard, mods-only multiplayer client | [PP15](M8_PLAYABLE_PREVIEW_15.md) |
+
+### Open work
+
+These items follow from the open points in the reports; they are not a dated plan.
+
+- Smooth bridge ramps and accept vehicle driving
+- Natural shorelines, organic city outlines and road decoration
+- Test two or more simultaneous clients, and Windows
+- Accept sleepers, quests, traders and quest resets
+- Shorten the first world load and prove sustained frame rates
+- Travel beyond the signed 16-bit chunk range
+
+[ROADMAP.md](ROADMAP.md) contains the original plan, but ends at Preview 5.
+
+## Known limitations
+
+- **World size:** native chunk coordinates limit travel to blocks −524,288 to 524,287. Precision
+  far from the origin is also limited by the engine's floating-point positions.
+- **World upgrades:** a world is locked to its generator. Changing the generator requires a new world.
+- **First load:** a cold load can block the game's main thread for minutes.
+- **Performance:** no sustained 60 FPS claim is made.
+- **Visuals:** foliage can disappear at some camera angles. Wrong terrain tint was reported near
+  X/Z ≤ −10,000 and remains deferred.
+- **Vulkan:** fullscreen is unstable with the RADV driver. OpenGL is the accepted renderer.
+- **Gameplay:** see the ❌ entries under [Supported features](#supported-features).
+
+## Documentation
+
+| Topic | Documents |
+|---|---|
+| Installation | [Multiplayer client](docs/MULTIPLAYER_CLIENT_INSTALLATION.md), [Ubuntu](INSTALLATION_UBUNTU.md), [client release build](CLIENT_RELEASE_BUILD.md) |
+| Architecture | [Overview](ARCHITECTURE.md), [terrain](TERRAIN_GENERATION_ARCHITECTURE.md), [streaming](M6_STREAMING_ARCHITECTURE.md), [world generation](M8_WORLD_GENERATION_ARCHITECTURE.md) |
+| World generation | [Overview](M8_WORLD_GENERATION.md), [hydrology](M8_HYDROLOGY.md), [roads](M8_ROAD_NETWORK.md), [settlements](M8_SETTLEMENTS.md), [vegetation](M8_VEGETATION.md) |
+| Rendering | [LOD architecture](M7_LOD_ARCHITECTURE.md), [LOD integration](M8_LOD_INTEGRATION.md), [graphics settings](LOD_GRAPHICS_SETTINGS.md) |
+| Game internals | [Engine analysis](ENGINE_ANALYSIS.md), [Harmony patches](HARMONY_PATCHES.md), [world boundary](WORLD_BOUNDARY_ANALYSIS_B10.md) |
+| Contributing | [Development and benchmark policy](AGENTS.md) |
+
+Some reports refer to files under `artifacts/`. These are generated locally and are not part of
+this source tree.
+
+## License
+
+This repository does not currently contain a license file. 7 Days to Die and its assets belong to
+their respective owners.

@@ -146,12 +146,12 @@ namespace InfiniteWorld.Persistence
         private void RequireWritable() { if (damaged != null) throw new PersistenceFault("database refused after damage: " + damaged, true, null); ServerHealth.Current.RequireWrites("database write"); }
         private T Guard<T>(string operation, Func<T> work)
         {
-            try { var result = work(); if (operation != "load") ServerHealth.Current.PersistenceSucceeded(); return result; }
+            try { var result = work(); ServerHealth.Current.PersistenceSucceeded(operation == "load"); return result; }
             catch (DbException error)
             {
                 int code = PrimaryCode(error); bool corrupt = code == 11 || code == 26;
                 if (corrupt) lock (gate) if (damaged == null) damaged = operation;
-                ServerHealth.Current.PersistenceFailed();
+                ServerHealth.Current.PersistenceFailed(operation == "load");
                 throw new PersistenceFault(operation + " sqlite=" + code.ToString(CultureInfo.InvariantCulture), corrupt, error);
             }
         }

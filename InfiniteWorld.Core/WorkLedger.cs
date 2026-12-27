@@ -82,12 +82,14 @@ namespace InfiniteWorld.Core
   public int Recover(){lock(gate){int n=0;foreach(var e in entries.Values)if(e.State==WorkState.Quarantined||e.State==WorkState.Failed){e.State=WorkState.RetryPending;e.Failures=e.Round=0;e.Until=0;n++;}return n;}}
   public Row[] Problems(int limit=64){lock(gate){var rows=new List<Row>();foreach(var p in entries)if(p.Value.State==WorkState.Quarantined||p.Value.State==WorkState.Failed||p.Value.State==WorkState.RetryPending){if(rows.Count>=limit)break;rows.Add(new Row{Key=p.Key,State=p.Value.State,Failures=p.Value.Failures,Until=p.Value.Until,Error=p.Value.Error});}return rows.ToArray();}}
   public void Clear(){lock(gate)entries.Clear();}
-  // Healthy entries make room first; a full table of failures is itself refused, never grown.
+  // Healthy entries make room first, then the failures that are cheapest to forget: waiting ones, quarantined ones and last the given up ones.
+  // A table full of failures must not keep new, healthy work from starting. Work in progress leaves only when a failure has to be recorded.
+  private static int Rank(WorkState s){switch(s){case WorkState.Ready:case WorkState.Active:return 0;case WorkState.RetryPending:return 1;case WorkState.Quarantined:return 2;case WorkState.Failed:return 3;default:return 4;}}
   private bool Room(bool force=false)
   {
-   if(entries.Count<capacity)return true;TKey victim=default(TKey);bool found=false;long oldest=long.MaxValue;
-   foreach(var p in entries)if((p.Value.State==WorkState.Ready||p.Value.State==WorkState.Active||force)&&p.Value.Since<oldest){oldest=p.Value.Since;victim=p.Key;found=true;}
-   if(!found)return false;entries.Remove(victim);evicted++;return true;
+   if(entries.Count<capacity)return true;TKey victim=default(TKey);int best=force?5:4;long oldest=long.MaxValue;
+   foreach(var p in entries){int rank=Rank(p.Value.State);if(rank<best||rank==best&&best<(force?5:4)&&p.Value.Since<oldest){best=rank;oldest=p.Value.Since;victim=p.Key;}}
+   if(best==(force?5:4))return false;entries.Remove(victim);evicted++;return true;
   }
  }
 }

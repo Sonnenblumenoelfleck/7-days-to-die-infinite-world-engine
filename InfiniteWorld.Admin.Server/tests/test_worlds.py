@@ -44,6 +44,14 @@ class TestWorlds(unittest.TestCase):
   with patch.object(self.service,'selected',return_value={'id':'a'*32}),patch('worlds.subprocess.Popen') as launch:
    with self.assertRaises(Problem):self.service.start()
    launch.assert_not_called()
+ def test_damaged_state_files_do_not_prevent_the_start(self):
+  state=self.root/'state';bad=('[]','null','7','"x"','{"id":5}','{"state":"Ready"}','','{')
+  for i,text in enumerate(bad):(state/('job-%032x.json'%i)).write_text(text);(state/('world-%032x.json'%i)).write_text(text)
+  for text in bad:
+   (state/'server-lifecycle.json').write_text(text);other=Worlds({'WorldStateDirectory':str(state)},Bridge(),Audit(private_dir(self.root/'audit')))
+   try:self.assertIn(other.lifecycle.job.get('state'),(None,'Failed','Ready'));self.assertIsInstance(other.list()['worlds'],list)
+   finally:other.close()
+  self.assertEqual((state/('job-%032x.json'%0)).read_text(),'[]')
  def test_damaged_selection_and_failing_preview(self):
   path=self.service.root/'selected.json'
   for text in ('{"id":','[]','{}'):

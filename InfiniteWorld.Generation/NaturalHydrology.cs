@@ -33,7 +33,9 @@ namespace InfiniteWorld.Generation
   private readonly Dictionary<ChunkCoordinate,Lazy<RiverLink>> links=new Dictionary<ChunkCoordinate,Lazy<RiverLink>>();private readonly Queue<ChunkCoordinate> linkOrder=new Queue<ChunkCoordinate>();private readonly object stageGate=new object();
   private T Stage<T>(Dictionary<ChunkCoordinate,Lazy<T>> cache,Queue<ChunkCoordinate> order,int limit,long cx,long cz,Func<T> build)
   {
-   Lazy<T> found;var key=new ChunkCoordinate(cx,cz);lock(stageGate){if(!cache.TryGetValue(key,out found)){found=new Lazy<T>(build,LazyThreadSafetyMode.ExecutionAndPublication);if(cache.Count==limit)cache.Remove(order.Dequeue());cache.Add(key,found);order.Enqueue(key);}}return found.Value;
+   Lazy<T> found;var key=new ChunkCoordinate(cx,cz);lock(stageGate){if(!cache.TryGetValue(key,out found)){found=new Lazy<T>(build,LazyThreadSafetyMode.ExecutionAndPublication);if(cache.Count==limit)cache.Remove(order.Dequeue());cache.Add(key,found);order.Enqueue(key);}}
+   // Lazy keeps an error for good. The next caller gets a fresh attempt instead; its place in the order stays, so the limit holds.
+   try{return found.Value;}catch{lock(stageGate){Lazy<T> current;if(cache.TryGetValue(key,out current)&&ReferenceEquals(current,found))cache[key]=new Lazy<T>(build,LazyThreadSafetyMode.ExecutionAndPublication);}throw;}
   }
   private Basin BasinAt(long cx,long cz){return Stage(basins,basinOrder,BasinCache,cx,cz,()=>BuildBasin(cx,cz));}
   private RiverLink LinkFrom(long cx,long cz){return Stage(links,linkOrder,LinkCache,cx,cz,()=>BuildLink(cx,cz));}

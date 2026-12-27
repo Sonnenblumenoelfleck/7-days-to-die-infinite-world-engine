@@ -91,6 +91,8 @@ class Program
         var store=new MemoryStore();var config=Config(1);var log=new TestLog();var events=new WorldEvents(log);var manager=new WorldManager(config,new TestRegionGenerator(),store,events,log);var tracker=new NativeRegionTracker(manager,config,events,log,_=>{});
         await Fails<InvalidOperationException>(()=>tracker.Submit(Snap(1,new[]{new ChunkCoordinate(0,0),new ChunkCoordinate(32,0)})));
         await tracker.Submit(Snap(2,new[]{new ChunkCoordinate(32,0)}));Check(manager.ResidentCount==1,"Capacity pressure can recover on next sample");
+        // Only changed data needs the write that fails here.
+        var changed=await manager.AcquireAsync(new RegionCoordinate(1,0));manager.UpdatePayload(changed,new byte[]{9});changed.Dispose();
         store.FailSave=true;await Fails<IOException>(()=>tracker.Submit(Snap(3,None)));
         Check(manager.ResidentCount==1 && manager.GetState(new RegionCoordinate(1,0))==RegionState.Inactive,"Failed save retains region data");
         store.FailSave=false;await tracker.Submit(Snap(4,None));await tracker.StopAsync();Check(manager.ResidentCount==0 && log.Errors>=2,"Failures logged, next snapshot retries");

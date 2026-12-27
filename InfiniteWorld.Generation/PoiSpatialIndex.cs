@@ -9,6 +9,7 @@ namespace InfiniteWorld.Generation
  {
   public string Id,Prefab,Tags,QuestTags;public long X,Z;public int Y,Width,Height,Depth,NativeId;public byte Tier,Rotation;
   public GlobalPoiRecord Copy(){return (GlobalPoiRecord)MemberwiseClone();}
+  public bool Same(GlobalPoiRecord b){return Id==b.Id&&Prefab==b.Prefab&&(Tags??"")==(b.Tags??"")&&(QuestTags??"")==(b.QuestTags??"")&&X==b.X&&Z==b.Z&&Y==b.Y&&Width==b.Width&&Height==b.Height&&Depth==b.Depth&&NativeId==b.NativeId&&Tier==b.Tier&&Rotation==b.Rotation;}
   public void Validate(){if(string.IsNullOrEmpty(Id)||Id.Length>256||string.IsNullOrEmpty(Prefab)||Prefab.Length>128||(Tags??"").Length>2048||(QuestTags??"").Length>2048||Width<1||Width>512||Depth<1||Depth>512||Height<1||Height>256||Y<0||Y+Height>256||Rotation>3||Tier>10||NativeId<0)throw new InvalidDataException("Invalid global POI record");}
  }
  /// <summary>Disk-partitioned POI metadata. Never opens native region/chunk files.
@@ -49,7 +50,7 @@ namespace InfiniteWorld.Generation
   private static ChunkCoordinate Key(long x,long z){return new ChunkCoordinate(CoordinateConverter.FloorDivide(x,RegionSize),CoordinateConverter.FloorDivide(z,RegionSize));}
   public void Put(GlobalPoiRecord record)
   {
-   record.Validate();lock(gate){var key=Key(record.X,record.Z);var old=Read(key);var list=old.ToList();int at=list.FindIndex(p=>p.Id==record.Id);if(at>=0){var prior=list[at];if(prior.Prefab!=record.Prefab||prior.X!=record.X||prior.Z!=record.Z||prior.Y!=record.Y||prior.NativeId!=record.NativeId||prior.Rotation!=record.Rotation)throw new InvalidDataException("POI identity cannot move or change prefab");list[at]=record.Copy();}else list.Add(record.Copy());if(list.Count>MaxRegionRecords)throw new InvalidOperationException("POI region metadata budget exceeded");
+   record.Validate();lock(gate){var key=Key(record.X,record.Z);var old=Read(key);var list=old.ToList();int at=list.FindIndex(p=>p.Id==record.Id);if(at>=0){var prior=list[at];if(prior.Prefab!=record.Prefab||prior.X!=record.X||prior.Z!=record.Z||prior.Y!=record.Y||prior.NativeId!=record.NativeId||prior.Rotation!=record.Rotation)throw new InvalidDataException("POI identity cannot move or change prefab");if(prior.Same(record)&&File.Exists(PathFor(key)))return;list[at]=record.Copy();}else list.Add(record.Copy());if(list.Count>MaxRegionRecords)throw new InvalidOperationException("POI region metadata budget exceeded");
     AtomicFile.Write(PathFor(key),stream=>{using(var w=new BinaryWriter(stream,System.Text.Encoding.UTF8,true)){w.Write("IWE-POI-REGION-1");w.Write(identity);w.Write(list.Count);foreach(var p in list.OrderBy(p=>p.Id,StringComparer.Ordinal)){w.Write(p.Id);w.Write(p.Prefab);w.Write(p.Tags??"");w.Write(p.QuestTags??"");w.Write(p.X);w.Write(p.Z);w.Write(p.Y);w.Write(p.Width);w.Write(p.Height);w.Write(p.Depth);w.Write(p.NativeId);w.Write(p.Tier);w.Write(p.Rotation);}}});Remember(key,list.ToArray());
    }
   }

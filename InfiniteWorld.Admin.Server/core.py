@@ -27,7 +27,7 @@ def atomic_write(path,data):
  path=pathlib.Path(path);temp=path.with_name(path.name+'.'+uuid.uuid4().hex+'.tmp')
  fd=os.open(temp,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)
  try:
-  with os.fdopen(fd,'wb') as f:f.write(data);f.flush()
+  with os.fdopen(fd,'wb') as f:f.write(data);f.flush();os.fsync(f.fileno())
   os.replace(temp,path)
  finally:
   if temp.exists():temp.unlink()

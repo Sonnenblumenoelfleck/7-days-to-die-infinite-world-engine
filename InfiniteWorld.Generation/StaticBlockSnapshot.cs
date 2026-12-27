@@ -27,9 +27,13 @@ namespace InfiniteWorld.Generation
   /// <summary>Null when there is no usable entry. These files only repeat what the world already stores, so a damaged one is removed and built again.</summary>
   public StaticBlockSnapshot Read(ChunkCoordinate c,long? revision=null){lock(gate){string p=PathFor(c);if(!File.Exists(p)){Misses++;return null;}StaticBlockSnapshot s;
    try{if(new FileInfo(p).Length>2097152)throw new InvalidDataException("Snapshot disk budget");s=StaticBlockSnapshot.Decode(File.ReadAllBytes(p),identity);if(!s.Chunk.Equals(c))throw new InvalidDataException("Snapshot coordinate mismatch");}
-   catch(Exception e)when(FaultPolicy.Handleable(e)&&!FaultPolicy.Transient(e)){Discarded++;Misses++;ServerHealth.Current.CacheFailed();AtomicFile.Discard(p);return null;}
+   catch(Exception e)when(FaultPolicy.Handleable(e)&&!FaultPolicy.Transient(e)){Discarded++;Misses++;ServerHealth.Current.CacheFailed();AtomicFile.Discard(p);total=-1;return null;}
    if(revision.HasValue&&s.Revision!=revision.Value){RevisionMismatches++;return null;}Hits++;try{File.SetLastWriteTimeUtc(p,DateTime.UtcNow);}catch(IOException){}catch(UnauthorizedAccessException){}return s;}}
-  public void Write(StaticBlockSnapshot snapshot){lock(gate){var bytes=snapshot.Encode(identity);AtomicFile.Write(PathFor(snapshot.Chunk),bytes);Trim();}}
-  private void Trim(){var files=new DirectoryInfo(root).GetFiles("*.blocks1");Array.Sort(files,(a,b)=>a.LastWriteTimeUtc.CompareTo(b.LastWriteTimeUtc));long total=0;foreach(var f in files)total+=f.Length;int count=files.Length;foreach(var f in files){if(total<=budget&&count<=4096)break;count--;long length=f.Length;if(AtomicFile.Discard(f.FullName))total-=length;}}
+  // Size and number are known after the first listing. The directory is listed again only when a limit is exceeded or a file was discarded.
+  private long total=-1;private int count;private const int MaximumFiles=4096;public int Listings{get;private set;}
+  public void Write(StaticBlockSnapshot snapshot){var bytes=snapshot.Encode(identity);lock(gate){string path=PathFor(snapshot.Chunk);if(total<0)Count();var old=new FileInfo(path);long before=old.Exists?old.Length:-1;AtomicFile.Write(path,bytes);total+=bytes.Length-Math.Max(0,before);if(before<0)count++;if(total>budget||count>MaximumFiles)Trim();}}
+  private FileInfo[] Count(){Listings++;var files=new DirectoryInfo(root).GetFiles("*.blocks1");total=0;foreach(var f in files)total+=f.Length;count=files.Length;return files;}
+  // Oldest first, down to nine tenths, so that a full cache is not listed for every further entry.
+  private void Trim(){var files=Count();Array.Sort(files,(a,b)=>a.LastWriteTimeUtc.CompareTo(b.LastWriteTimeUtc));long limit=budget/10*9;foreach(var f in files){if(total<=limit&&count<=MaximumFiles/10*9)break;long length=f.Length;if(AtomicFile.Discard(f.FullName)){total-=length;count--;}}}
  }
 }

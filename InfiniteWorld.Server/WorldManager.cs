@@ -133,8 +133,9 @@ namespace InfiniteWorld.Server
             }
             try
             {
-                await persistence.SaveAsync(entry.Data).ConfigureAwait(false);
-                lock (gate) { entry.State = RegionState.Saved; entries.Remove(coordinate); entry.State = RegionState.Unloaded; }
+                // Unchanged data is already stored. It can be released even while the database refuses writes.
+                if (entry.Dirty) await persistence.SaveAsync(entry.Data).ConfigureAwait(false);
+                lock (gate) { entry.Dirty = false; entry.State = RegionState.Saved; entries.Remove(coordinate); entry.State = RegionState.Unloaded; }
             }
             catch
             {

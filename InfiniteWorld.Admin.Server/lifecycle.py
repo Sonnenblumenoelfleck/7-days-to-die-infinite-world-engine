@@ -8,6 +8,7 @@ class Lifecycle:
   if self.journal.is_file() and self.journal.stat().st_size<8192:
    try:
     old=json.loads(self.journal.read_text())
+    if type(old) is not dict:raise ValueError()
     if old.get('state') not in ('Idle','Ready','Failed'):old.update(state='Failed',error='Dashboard während des Neustarts beendet; tatsächlichen Serverstatus prüfen. Kein automatischer zweiter Start.')
     self.job=old
    except (OSError,ValueError):self.job={'state':'Failed','error':'Neustartjournal ist nicht lesbar.'}

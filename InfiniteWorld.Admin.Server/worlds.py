@@ -45,7 +45,8 @@ class Worlds:
      if pid is not None:self.create_pool.submit(self.create_worker,job,pid)
      else:job.update(state='Failed',error=native_creation_error(tail_text(self.root/('creation-'+job['id']+'.log'))+'\n'+tail_text(REPO/'artifacts/integration'/('managed-'+job['id']+'-server')/'logs/bootstrap-first.log'))+' Dashboard interrupted; isolated output retained.');self.save_job(job)
     self.jobs[job['id']]=job
-   except (ValueError,KeyError):continue
+   # One damaged record must not keep the dashboard from starting. The file stays for inspection.
+   except (ValueError,KeyError,TypeError,AttributeError,OSError):continue
  def tool(self,payload,timeout=30,job=None):
   exe=REPO/'artifacts/IWE.WorldManager.exe'
   if not exe.is_file():raise Problem(503,'World manager not built. Run tools/build-world-bootstrap.sh and tools/build-world-manager.sh.')
@@ -172,7 +173,10 @@ class Worlds:
      if process is not None:process.wait(timeout=5)
      if job['state']=='Cancelled':self.save_job(job);return
      raise RuntimeError('World creation exceeded the 30-minute safety budget; isolated output retained.')
-    self.save_job(job);time.sleep(1)
+    # Progress only: a full disk must not declare a running creation as failed. The result itself is saved without this exception.
+    try:self.save_job(job)
+    except OSError:pass
+    time.sleep(1)
    if job['state']=='Cancelled':self.save_job(job);return
    if process is not None and process.returncode:
     raise RuntimeError(native_creation_error(tail_text(native)+'\n'+tail_text(log)))
@@ -216,7 +220,7 @@ class Worlds:
    for file in self.root.glob('world-*.json'):
     try:
      value=json.loads(file.read_text());managed[pathlib.Path(value['root'])]=value
-    except (ValueError,KeyError):continue
+    except (ValueError,KeyError,TypeError,OSError):continue
    candidates=list(REPO.glob('artifacts/integration/*-server/.iwe-world'))+list(REPO.glob('artifacts/releases/client/*/source/artifacts/integration/*-server/.iwe-world'))
    for configured in self.cfg.get('WorldSearchRoots',[]):
     base=pathlib.Path(configured).resolve();candidates+=list(base.glob('*-server/.iwe-world'))

@@ -204,11 +204,14 @@ internal static class Program
     {
         var store=new MemoryStore(); var generator=new FlakyGenerator(); var manager=Manager(store,generator,Config(capacity:1)); var r=new RegionCoordinate();
         await ThrowsAsync<InvalidOperationException>(async()=>{await manager.AcquireAsync(r);}); Check(manager.ResidentCount==0,"Failed entry evicted");
-        var lease=await manager.AcquireAsync(r); lease.Dispose(); store.FailSave=true;
+        // Unchanged data is already stored: releasing it needs no write.
+        var clean=await manager.AcquireAsync(r); clean.Dispose(); store.FailSave=true;
+        Check(await manager.TryUnloadAsync(r) && manager.ResidentCount==0,"Unchanged region unloads without a write"); store.FailSave=false;
+        var lease=await manager.AcquireAsync(r); manager.UpdatePayload(lease,new byte[]{4,5}); lease.Dispose(); store.FailSave=true;
         await ThrowsAsync<IOException>(async()=>{await manager.TryUnloadAsync(r);});
         Check(manager.ResidentCount==1 && manager.GetState(r)==RegionState.Inactive,"Failed save retains resident data");
         store.FailSave=false;
-        using(var reacquired=await manager.AcquireAsync(r)) Check(manager.GetState(r)==RegionState.Active,"Reacquired region is active again");
+        using(var reacquired=await manager.AcquireAsync(r)) Check(manager.GetState(r)==RegionState.Active && reacquired.Region.GetPayload().SequenceEqual(new byte[]{4,5}),"Reacquired region is active again with its change");
         Check(await manager.TryUnloadAsync(r),"Retry unload succeeds");
     }
     private static async Task Restart()

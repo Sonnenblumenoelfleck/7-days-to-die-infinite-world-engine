@@ -29,7 +29,7 @@ public sealed class XUiC_IweLodSettings : XUiController
  private void Populate()
  {
   loading=true;try{
-   nativeDistance.SelectedIndex=Math.Max(0,Math.Min(8,nativeDraft-NativeViewPolicy.Minimum));
+   nativeDistance.SelectedIndex=Math.Max(0,Math.Min(NativeViewPolicy.Maximum-NativeViewPolicy.Minimum,nativeDraft-NativeViewPolicy.Minimum));
    enabled.Value=draft.Enabled;profile.SelectedIndex=Array.IndexOf(new[]{"Performance","Balanced","Quality","Ultra","Custom"},draft.Profile);
    radius.SelectedIndex=Array.IndexOf(new[]{1024,2048,4096,8192,16384},draft.Radius);
    geometry.SelectedIndex=draft.Geometry;material.SelectedIndex=draft.Material;
@@ -41,7 +41,7 @@ public sealed class XUiC_IweLodSettings : XUiController
  }
  public override bool GetBindingValueInternal(ref string value,string bindingName)
  {
-  if(bindingName=="iweStatus"){value="Native requested="+GamePrefs.GetInt(EnumGamePrefs.OptionsGfxViewDistance)+" activeObserver="+(GameManager.Instance!=null&&GameManager.Instance.World!=null&&GameManager.Instance.World.GetPrimaryPlayer()!=null&&GameManager.Instance.World.GetPrimaryPlayer().ChunkObserver!=null?GameManager.Instance.World.GetPrimaryPlayer().ChunkObserver.viewDim.ToString():"not joined")+" serverReportedLimit="+GamePrefs.GetInt(EnumGamePrefs.ServerMaxAllowedViewDistance)+" supported=4..12 (b10 observer units); reconnect required. Larger radius increases CPU/RAM/chunk requests quadratically | "+ProceduralDistantRenderer.RegenerationStatus+" | "+Localization.Get(LodClientSettings.DebugOverrides?"iweLodDebug":statusKey);return true;}
+  if(bindingName=="iweStatus"){value="Native requested="+GamePrefs.GetInt(EnumGamePrefs.OptionsGfxViewDistance)+" activeObserver="+(GameManager.Instance!=null&&GameManager.Instance.World!=null&&GameManager.Instance.World.GetPrimaryPlayer()!=null&&GameManager.Instance.World.GetPrimaryPlayer().ChunkObserver!=null?GameManager.Instance.World.GetPrimaryPlayer().ChunkObserver.viewDim.ToString():"not joined")+" granted="+(GameManager.Instance!=null&&GameManager.Instance.World!=null&&GameManager.Instance.World.GetPrimaryPlayer()!=null?GameUtils.GetViewDistance().ToString():"not joined")+" supported=4..64 (native observer rings; server cap authoritative); reconnect required. Larger radius increases CPU/RAM/chunk requests quadratically | "+ProceduralDistantRenderer.RegenerationStatus+" | "+Localization.Get(LodClientSettings.DebugOverrides?"iweLodDebug":statusKey);return true;}
   return base.GetBindingValueInternal(ref value,bindingName);
  }
  private void Read()

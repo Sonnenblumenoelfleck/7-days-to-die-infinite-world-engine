@@ -95,7 +95,7 @@ def build(args):
     output=ROOT/'artifacts/releases/client'/token;output.mkdir(parents=True)
     source=output/'source';source.mkdir()
     for folder in ROOT.iterdir():
-        if folder.is_dir() and (folder.name.startswith('InfiniteWorld.') or folder.name in ('tools','Compatibility','Packaging')):
+        if folder.is_dir() and (folder.name.startswith('InfiniteWorld.') or folder.name in ('tools','Compatibility','Packaging','docs')):
             shutil.copytree(folder,source/folder.name,ignore=shutil.ignore_patterns('bin','obj','__pycache__'))
     if (ROOT/'config/dashboard.json').is_file():
         (source/'config').mkdir();shutil.copy2(ROOT/'config/dashboard.json',source/'config/dashboard.json')

@@ -6,7 +6,8 @@ class Packages(unittest.TestCase):
  @classmethod
  def setUpClass(cls):cls.archive=max((ROOT/'artifacts/releases').glob('IWE-Multiplayer-Client-v0.15.0-b10-*.zip'),key=lambda p:p.stat().st_mtime)
  def test_clean_candidate(self):
-  meta=validate(self.archive);self.assertEqual(meta['sourceBuild'],'daf8511fc1253c898c64db6e');self.assertFalse(meta['gpuDriverIncluded']);self.assertFalse(meta['windowsValidation'])
+  meta=validate(self.archive);self.assertRegex(meta['sourceBuild'],r'^[0-9a-f]{24}$');
+  with zipfile.ZipFile(self.archive) as package:self.assertEqual(meta['sourceBuild'],json.loads(package.read('Mods/InfiniteWorldEngine/IWE.Package.json'))['modBuild']);self.assertFalse(meta['gpuDriverIncluded']);self.assertFalse(meta['windowsValidation'])
  def test_unexpected_test_mod_rejected(self):
   with tempfile.TemporaryDirectory() as temp:
    p=pathlib.Path(temp)/'bad.zip';p.write_bytes(self.archive.read_bytes())

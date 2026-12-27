@@ -54,6 +54,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
    bridge=app['bridge']
    if path.startswith('/api/server/'):
     lifecycle=app['worlds'].lifecycle
+    if not write and path=='/api/server/terminal':return self.reply(200,lifecycle.terminal())
     if not write and path=='/api/server/settings':return self.reply(200,lifecycle.settings())
     if write and path=='/api/server/slots' and set(body)=={'maxPlayers'}:return self.reply(200,lifecycle.slots(body['maxPlayers']))
     if write and path=='/api/server/restart' and body=={'confirmed':True}:return self.reply(202,lifecycle.restart())

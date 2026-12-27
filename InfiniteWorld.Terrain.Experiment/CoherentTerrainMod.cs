@@ -80,6 +80,7 @@ namespace InfiniteWorld.Terrain.Experiment
    Patch(harmony,typeof(WorldBiomeProviderFromImage),"GetBiomeOrSubAt",new[]{typeof(int),typeof(int)},"Biome",true);
    Patch(harmony,typeof(WorldBiomeProviderFromImage),"GetTopmostBlockValue",new[]{typeof(int),typeof(int)},"Surface",true);
    InfiniteNativeWorldAdapter.Install(root,definition,harmony);
+   NativeChunkStreaming.Install(harmony);
    NativeBiomeConsistency.Install(harmony);
    NativePoiSync.Install();
 #if IWE_TERRAIN_CLIENT

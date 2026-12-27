@@ -1,6 +1,6 @@
 """Fixed local dedicated-server lifecycle. No caller-supplied paths, PIDs or commands."""
 import json,os,pathlib,re,socket,threading,time,uuid,xml.etree.ElementTree as ET
-from core import Problem,atomic_write
+from core import Problem,atomic_write,redact_text
 
 class Lifecycle:
  def __init__(self,worlds):
@@ -24,11 +24,11 @@ class Lifecycle:
  def identity(root,pid):
   try:
    proc=pathlib.Path('/proc')/str(pid)
-   if proc.stat().st_uid!=os.getuid():raise ValueError()
    fields=(proc/'stat').read_text().rsplit(')',1)[1].split()
-   if fields[0]=='Z':return None
+   if fields[0] in ('Z','X','x'):return None
    args=(proc/'cmdline').read_bytes().decode().split('\0')
-   if not args or '7DaysToDieServer' not in pathlib.Path(args[0]).name:raise ValueError()
+   if not args or not args[0]:return None
+   if proc.stat().st_uid!=os.getuid() or '7DaysToDieServer' not in pathlib.Path(args[0]).name:raise ValueError()
    user=next((a.split('=',1)[1] for a in args if a.lower().startswith('-userdatafolder=')),None)
    if user is None or pathlib.Path(user).resolve()!=root/'userdata':raise ValueError()
    return (int(pid),fields[19])
@@ -63,14 +63,43 @@ class Lifecycle:
    return world,{}
  def settings(self):
   try:
-   world,snap=self.configuration_target();root=pathlib.Path(world['root']);_,_,cfg=self.config(root);pending=int(cfg['ServerMaxPlayerCount']);active=snap.get('maxPlayers')
-   return {'available':True,'running':bool(snap),'world':world['name'],'worldId':world['worldId'],'active':active,'pending':pending,'restartRequired':active is not None and active!=pending,'min':1,'max':64,'restart':dict(self.job)}
+   world,snap=self.configuration_target();active_world=world;selected=self.worlds.selected()
+   if isinstance(selected,dict) and selected.get('id')!=world['id']:world=self.worlds.restart_target(world)
+   root=pathlib.Path(world['root']);_,_,cfg=self.config(root);pending=int(cfg['ServerMaxPlayerCount']);active=snap.get('maxPlayers')
+   return {'selectedWorld':selected.get('name') if isinstance(selected,dict) else None,'selectedId':selected.get('id') if isinstance(selected,dict) else None,'pendingWorld':world['name'],'activeWorld':active_world['name'] if snap else None,'activeWorldId':snap.get('worldId'),'available':True,'running':bool(snap),'world':active_world['name'] if snap else world['name'],'worldId':snap.get('worldId') if snap else world['worldId'],'pendingWorldId':world['worldId'],'active':active,'pending':pending,'restartRequired':bool(snap) and (active!=pending or pathlib.Path(active_world['root']).resolve()!=root.resolve()),'min':1,'max':64,'restart':dict(self.job)}
   except Problem as e:return {'available':False,'reason':e.message,'restart':dict(self.job)}
+ @staticmethod
+ def native_log(root,pid):
+  args=(pathlib.Path('/proc')/str(pid)/'cmdline').read_bytes().decode().split('\0')
+  if '-logfile' not in args:raise Problem(409,'Native Logquelle fehlt.')
+  path=pathlib.Path(args[args.index('-logfile')+1])
+  if path.is_symlink() or not path.resolve().is_relative_to(root/'logs'):raise Problem(409,'Native Logquelle gehört nicht zur aktiven Runtime.')
+  return path
+ def terminal(self):
+  # Each response belongs to exactly one verified live process; no retained file stream.
+  from core import redact_text,now_ms
+  result={'instance':None,'worldId':None,'world':None,'build':None,'rows':[],'error':self.job.get('error')}
+  try:
+   world,snapshot=self.current();root=pathlib.Path(world['root']);pid=snapshot['pid']
+   if self.identity(root,pid) is None:raise Problem(409,'Serverprozess ist beendet.')
+   path=self.native_log(root,pid)
+   from worlds import tail_text
+   lines=tail_text(path,65536).splitlines()[-500:]
+   # Raw platform authentication records do not belong in the web console.
+   lines=[redact_text(line) for line in lines if not re.search(r'(?i)ticket|authorization|\[auth\]|authenticat|platformid|crossid|ownerid|shared.key',line)]
+   with self.worlds.bridge.lock:
+    current=self.worlds.bridge.data or {}
+    if current.get('instance')!=snapshot['instance'] or self.worlds.bridge.root.resolve()!=root/'userdata/IWE/Admin':raise Problem(409,'Serverinstanz wechselt; alte Logantwort verworfen.')
+   result.update(instance=snapshot['instance'],worldId=snapshot['worldId'],world=snapshot['world'],build=world['serverBuild'],rows=[{'id':str(i),'utcMs':now_ms(),'level':'ERROR' if ' ERR ' in line or 'Exception' in line else 'INFO','component':'Native','message':line} for i,line in enumerate(lines)])
+  except (Problem,OSError,ValueError,IndexError) as e:result['error']=self.job.get('error') or (e.message if isinstance(e,Problem) else 'Native Logquelle nicht verfügbar.')
+  return result
  def slots(self,value):
   if type(value) is not int or not 1<=value<=64:raise Problem(400,'Playerslots müssen innerhalb des IWE-Verwaltungsbereichs 1–64 liegen.')
   if not self.lock.acquire(False):raise Problem(409,'Serversteuerung ist bereits aktiv.')
   try:
-   world,_=self.configuration_target();root=pathlib.Path(world['root']);path,tree,cfg=self.config(root)
+   world,_=self.configuration_target();selected=self.worlds.selected()
+   if isinstance(selected,dict) and selected.get('id')!=world['id']:world=self.worlds.restart_target(world)
+   root=pathlib.Path(world['root']);path,tree,cfg=self.config(root)
    if int(cfg['ServerMaxPlayerCount'])!=value:
     old=path.read_bytes();backup=path.with_name('serverconfig.xml.backup-'+time.strftime('%Y%m%dT%H%M%S')+'-'+uuid.uuid4().hex[:8]);atomic_write(backup,old)
     nodes=[n for n in tree.getroot() if n.get('name')=='ServerMaxPlayerCount']
@@ -88,8 +117,9 @@ class Lifecycle:
    _,_,cfg=self.config(root)
    if cfg.get('TelnetEnabled','').lower()!='true':raise Problem(409,'Lokale native Telnet-Konsole ist deaktiviert; kein Signal-Fallback.')
    if not self.owns_port(identity[0],int(cfg['TelnetPort'])):raise Problem(409,'Telnet-Port gehört nicht nachweislich zum verwalteten Serverprozess.')
-   self.job={'id':uuid.uuid4().hex,'state':'Saving','world':world['name'],'worldId':world['worldId'],'error':None};self.persist();self.worlds.audit.add('server_restart','requested')
-   threading.Thread(target=self.worker,args=(world,snap,identity,cfg),daemon=True,name='iwe-server-restart').start();return dict(self.job)
+   target=self.worlds.restart_target(world)
+   self.job={'id':uuid.uuid4().hex,'state':'Validating','world':target['name'],'worldId':target['worldId'],'sourceWorld':world['name'],'sourceWorldId':world['worldId'],'targetBuild':target.get('serverBuild'),'error':None};self.persist();self.worlds.audit.add('server_restart','requested')
+   threading.Thread(target=self.worker,args=(world,snap,identity,cfg,target),daemon=True,name='iwe-server-restart').start();return dict(self.job)
   except Exception:self.lock.release();raise
  def persist(self):atomic_write(self.journal,json.dumps(self.job).encode())
  def phase(self,state):self.job={**self.job,'state':state};self.persist()
@@ -116,8 +146,25 @@ class Lifecycle:
     if 'incorrect' in auth.lower() or 'failed' in auth.lower():raise Problem(409,'Native Konsolenauthentifizierung fehlgeschlagen.')
    stream.sendall((command+'\n').encode());reply=read(5)
    if command=='saveworld' and 'world saved' not in reply.lower():raise Problem(409,'Native Save-Anforderung wurde nicht bestätigt; Shutdown abgebrochen.')
- def worker(self,world,snap,identity,cfg):
+ def worker(self,world,snap,identity,cfg,target=None):
   try:
+   target=world if target is None else target
+   target_cfg=self.worlds.preflight_target(target)
+   # A destination listener owned by another process must not cost A its uptime.
+   for name in ('ServerPort','TelnetPort'):
+    if name not in target_cfg:continue
+    port=int(target_cfg[name])
+    with socket.socket() as probe:
+     probe.settimeout(.2)
+     if probe.connect_ex(('127.0.0.1',port))==0 and not self.owns_port(identity[0],port):raise Problem(409,'Zielport ist durch eine andere Instanz belegt; Quellwelt bleibt aktiv.')
+   if 'ServerPort' in target_cfg:
+    start=int(target_cfg['ServerPort']);old=int(cfg['ServerPort'])
+    for port in range(start,start+3):
+     if old<=port<=old+2:continue
+     with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as probe:
+      try:probe.bind(('0.0.0.0',port))
+      except OSError:raise Problem(409,'UDP-Zielport '+str(port)+' ist belegt; Quellwelt bleibt aktiv.')
+   self.phase('Saving')
    root=pathlib.Path(world['root'])
    if self.identity(root,identity[0])!=identity:raise Problem(409,'Serverprozess hat sich vor dem Save geändert.')
    if not self.owns_port(identity[0],int(cfg['TelnetPort'])):raise Problem(409,'Telnet-Prozesszuordnung hat sich geändert.')
@@ -136,7 +183,7 @@ class Lifecycle:
     if not occupied:break
     if time.monotonic()>deadline:raise Problem(409,'Serverports bleiben belegt; kein zweiter Server gestartet.')
     time.sleep(.5)
-   self.phase('Starting');result=self.worlds._start_world(world);self.phase('Initializing')
+   self.phase('Starting');result=self.worlds._start_world(target);root=pathlib.Path(target['root']);self.phase('Initializing')
    log=pathlib.Path(result['log']);deadline=time.monotonic()+600
    while time.monotonic()<deadline:
     if self.worlds.process.poll() is not None:raise Problem(409,'Neuer Serverprozess wurde vor SESSION_READY beendet. Log: '+log.name)
@@ -146,13 +193,21 @@ class Lifecycle:
     if matches:
      native=pathlib.Path(matches[-1]).resolve()
      if native.is_relative_to(root/'logs'):text+='\n'+tail_text(native,1048576)
-    if 'WORLD_START_FAILED' in text or 'Failed initializing ModAPI' in text:raise Problem(409,'Native Initialisierung fehlgeschlagen: '+log.name)
+    if 'WORLD_START_FAILED' in text or 'Failed initializing ModAPI' in text:
+     from worlds import native_creation_error
+     raise Problem(409,native_creation_error(text)+' · '+log.name)
     bridge=self.worlds.bridge;bridge.refresh();data=bridge.data or {}
-    if 'WORLD_MANAGER_INITIALIZED' in text and 'SESSION_READY' in text and bridge.online() and data.get('worldId')==world['worldId'] and data.get('instance')!=snap['instance'] and data.get('phase')=='world_ready':
-     if data.get('maxPlayers')!=int(cfg['ServerMaxPlayerCount']):raise Problem(409,'Aktive Playerslots entsprechen nicht der gespeicherten Konfiguration.')
-     self.phase('Ready');self.worlds.audit.add('server_restart','ready');return
+    if bridge.online() and data.get('worldId')==target['worldId'] and self.identity(root,data.get('pid')) is not None:
+     try:text+='\n'+tail_text(self.native_log(root,data['pid']),1048576)
+     except (OSError,ValueError,IndexError,Problem):pass
+    if 'WORLD_MANAGER_INITIALIZED' in text and 'SESSION_READY' in text and bridge.online() and data.get('worldId')==target['worldId'] and data.get('instance')!=snap['instance'] and data.get('phase')=='world_ready':
+     if data.get('world')!=target_cfg['GameWorld']+'/'+target_cfg['GameName']:raise Problem(409,'Aktiver Weltname/Spielstand entspricht nicht der Zielwelt.')
+     if self.identity(root,data.get('pid')) is None:raise Problem(409,'Neue Prozessidentität ist nicht bestätigt.')
+     if target.get('serverBuild') and 'modBuild='+target['serverBuild'] not in text:raise Problem(409,'Aktiver IWE-Build entspricht nicht der Ziel-Runtime.')
+     if data.get('maxPlayers')!=int(target_cfg['ServerMaxPlayerCount']):raise Problem(409,'Aktive Playerslots entsprechen nicht der gespeicherten Konfiguration.')
+     self.worlds.list_at=0;self.phase('Ready');self.worlds.audit.add('server_restart','ready');return
     time.sleep(1)
    raise Problem(409,'Neuer Server erreicht SESSION_READY nicht innerhalb von 600 Sekunden; kein erzwungenes Beenden.')
   except Exception as e:
-   self.job={**self.job,'state':'Failed','error':e.message if isinstance(e,Problem) else 'Lifecycle-Fehler: '+type(e).__name__};self.persist();self.worlds.audit.add('server_restart','failed')
+   self.job={**self.job,'state':'Failed','error':e.message if isinstance(e,Problem) else 'Lifecycle-Fehler: '+type(e).__name__+': '+redact_text(str(e))[:2000]};self.persist();self.worlds.audit.add('server_restart','failed')
   finally:self.lock.release()

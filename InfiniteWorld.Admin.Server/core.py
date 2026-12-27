@@ -118,7 +118,7 @@ class Audit:
 class Bridge:
  def __init__(self,cfg,audit):
   self.cfg=cfg;self.audit=audit;self.root=pathlib.Path(cfg['BridgeDirectory']).expanduser().absolute() if cfg['BridgeDirectory'] else None
-  self.lock=threading.RLock();self.data=None;self.error='Noch keine verifizierten Serverdaten.';self.key=None;self.signature=None
+  self.lock=threading.RLock();self.data=None;self.error='Noch keine verifizierten Serverdaten.';self.key=None;self.signature=None;self.awaiting_instance=False
   self.logs=collections.deque(maxlen=1000);self.seen_logs=set();self.seen_order=collections.deque();self.metrics={k:collections.deque(maxlen=2048) for k in ('captureMs','nativeScanMs','reconcileMs','logicalPrepareMs','logicalReleaseMs','logicalTerrainMs','generationQueueMs','generationPersistMs','nativeTerrainMs','nativeSaveRequestMs','nativeChunksProduced','terrainHeightReads','terrainBiomeReads','terrainDensityWrites','terrainErrors','terrainCacheHits','terrainCacheMisses','terrainActiveJobs','terrainGeneratedChunks','terrainTouchedRegions','lodTileRequests','lodCacheTiles','lodCacheHits','lodCacheMisses','lodCacheEvictions','lodLastBuildMs','nativeChunks','cpuPercent','ramBytes','playableNativeReady','playableRequired','playableGrantedChunks','playableActive','playableRequests','playableDenied','playableBoundaryOverrides','playableRadiationOverrides','region4ReadyChunks','regionRequiredChunks','m6Desired','m6Ready','m6Pending','m6Requests','m6BoundaryQueries','m6WaitingQueries','m6RadiationQueries')};self.commands=collections.OrderedDict();self.stop_event=threading.Event();self.thread=None;self.last_system_sample=0;self.player_terrain={};self.playable_state=None
  def start(self):
   self.thread=threading.Thread(target=self._loop,name='iwe-admin-snapshot-reader',daemon=True);self.thread.start()
@@ -149,27 +149,46 @@ class Bridge:
   if len(candidates)>1:raise ValueError('Mehrere aktive verifizierte Server: BridgeDirectory explizit konfigurieren.')
   if not candidates:raise ValueError('Keine aktive signierte Bridge gefunden. Server mit IWE starten oder BridgeDirectory prüfen.')
   return candidates[0]
+ def rebind(self,root):
+  with self.lock:
+   self.root=pathlib.Path(root);self.cfg['BridgeDirectory']=str(self.root)
+   self.data=None;self.key=None;self.signature=None;self.awaiting_instance=True;self.error='Neue Serverinstanz wird initialisiert.'
+   self.logs.clear();self.seen_logs.clear();self.seen_order.clear();self.player_terrain.clear();self.playable_state=None;self.commands.clear();self.last_system_sample=0
+   for series in self.metrics.values():series.clear()
  def refresh(self):
   if self.cfg.get('DemoMode'):
    with self.lock:self._accept(demo_snapshot());self.error=None
    return
+  discovering=False
   try:
-   if not self.cfg['BridgeDirectory'] and self.cfg.get('AutoDiscover',True):self.root=self.discover()
-   if self.root is None:raise ValueError('BridgeDirectory ist noch nicht konfiguriert.')
-   info=self.root.lstat()
+   with self.lock:discovering=not self.cfg['BridgeDirectory'] and self.cfg.get('AutoDiscover',True)
+   if discovering:
+    candidate=self.discover()
+    with self.lock:
+     if not self.cfg['BridgeDirectory']:self.root=candidate
+   with self.lock:root=self.root
+   if root is None:raise ValueError('BridgeDirectory ist noch nicht konfiguriert.')
+   info=root.lstat()
    if not stat.S_ISDIR(info.st_mode) or info.st_uid!=os.getuid() or info.st_mode&0o077:raise ValueError('Bridge-Verzeichnis muss privat (0700) und im Besitz dieses Benutzers sein.')
-   key=bytes.fromhex(private_read(self.root/'shared.key',128).decode().strip())
+   key=bytes.fromhex(private_read(root/'shared.key',128).decode().strip())
    if len(key)!=32:raise ValueError('Ungültiger Bridge-Schlüssel.')
-   raw=private_read(self.root/'snapshot.json');digest=hashlib.sha256(raw).digest()
+   raw=private_read(root/'snapshot.json');digest=hashlib.sha256(raw).digest()
    with self.lock:
+    if self.root!=root:return
     self.key=key
     if digest!=self.signature:
-     snapshot=validate_snapshot(verify(raw,key));self._accept(snapshot);self.signature=digest
+     snapshot=validate_snapshot(verify(raw,key))
+     if self.awaiting_instance and (not snapshot['online'] or not -2000<=now_ms()-snapshot['utcMs']<=5000):return
+     self.awaiting_instance=False;self._accept(snapshot);self.signature=digest
     self.error=None
   except FileNotFoundError:
-   with self.lock:self.error='Bridge-Pfad oder Snapshot fehlt: '+str(self.root)+'. Konfiguration und aktive Serverinstanz prüfen.'
+   with self.lock:
+    if ('root' in locals() and self.root!=root) or discovering and self.cfg['BridgeDirectory']:return
+    self.error='Bridge-Pfad oder Snapshot fehlt: '+str(self.root)+'. Konfiguration und aktive Serverinstanz prüfen.'
   except Exception as exc:
-   with self.lock:self.error='Bridge-Verifikation fehlgeschlagen ('+type(exc).__name__+'): '+redact_text(str(exc))
+   with self.lock:
+    if ('root' in locals() and self.root!=root) or discovering and self.cfg['BridgeDirectory']:return
+    self.error='Bridge-Verifikation fehlgeschlagen ('+type(exc).__name__+'): '+redact_text(str(exc))
  def _accept(self,s):
   previous=self.data
   if previous and previous['instance']!=s['instance']:

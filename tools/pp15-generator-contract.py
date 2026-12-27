@@ -8,6 +8,7 @@ def generation_source(path):
  text=path.read_bytes()
  if path.name!='CoherentTerrainMod.cs':return text
  replacements=[
+ (b'   NativeChunkStreaming.Install(harmony);\n',b''),
  (b'   MultiplayerClientContext.Prepare();\n',b''),
  (b'if(!MultiplayerClientContext.Owns(root)&&(string.IsNullOrEmpty(root)||!File.Exists(Path.Combine(root,".iwe-test-environment"))||!File.Exists(Path.Combine(root,".iwe-coherent-profile"))||Path.GetFullPath(GameIO.GetUserGameDataDir())!=Path.GetFullPath(Path.Combine(root,"userdata"))))',b'if(string.IsNullOrEmpty(root)||!File.Exists(Path.Combine(root,".iwe-test-environment"))||!File.Exists(Path.Combine(root,".iwe-coherent-profile"))||Path.GetFullPath(GameIO.GetUserGameDataDir())!=Path.GetFullPath(Path.Combine(root,"userdata")))'),
  (b'string lockDir=Path.Combine(MultiplayerClientContext.SessionData(root),"IWE")',b'string lockDir=Path.Combine(GameIO.GetUserGameDataDir(),"IWE")')]

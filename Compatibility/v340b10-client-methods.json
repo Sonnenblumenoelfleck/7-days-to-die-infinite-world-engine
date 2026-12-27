@@ -484,6 +484,46 @@
       "token": 100689129,
       "il_sha256": "6457e3a43c9c24f0612290bfcc949ba8a59f5aaf947dc1619f311117ad27aba4",
       "parameter_count": 2
+    },
+    {
+      "type": "GameManager",
+      "name": "RequestToSpawn",
+      "signature": "System.Void GameManager::RequestToSpawn(System.Int32)",
+      "token": 100700469,
+      "il_sha256": "1170366800085cddfed1f16be615bd3df0cd3123339776bb0de0cabd18f7bbed",
+      "parameter_count": 1
+    },
+    {
+      "type": "GameManager",
+      "name": "RequestToSpawnPlayer",
+      "signature": "System.Void GameManager::RequestToSpawnPlayer(ClientInfo,System.Int32,PlayerProfile,System.Int32)",
+      "token": 100700472,
+      "il_sha256": "239954489aa695bffcf55ab14801c6cd768ab04739ef60b7fbc1834342269992",
+      "parameter_count": 4
+    },
+    {
+      "type": "GameManager",
+      "name": "PlayerId",
+      "signature": "System.Void GameManager::PlayerId(System.Int32,System.Int32,PlayerDataFile,System.Int32)",
+      "token": 100700475,
+      "il_sha256": "6005b526da3e99405edae385b92397e023ffe5dca6b8e35eefef322d6c9f3dd9",
+      "parameter_count": 4
+    },
+    {
+      "type": "ChunkManager",
+      "name": ".ctor",
+      "signature": "System.Void ChunkManager::.ctor()",
+      "token": 100685417,
+      "il_sha256": "fd16a15c90b9c10d11bc17a9caccccd2998b18292a6a3e390afe12511ad10d0e",
+      "parameter_count": 0
+    },
+    {
+      "type": "ChunkManager",
+      "name": "Init",
+      "signature": "System.Void ChunkManager::Init(World)",
+      "token": 100685352,
+      "il_sha256": "21f64018f10d161a15ca9979c1eda824d64e1fd9c987a38adeb536a6e320ebfc",
+      "parameter_count": 1
     }
   ]
 }

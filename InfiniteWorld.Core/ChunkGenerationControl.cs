@@ -9,7 +9,9 @@ namespace InfiniteWorld.Core
  {
   public const int PreparationAttempts=3,NativeStallMs=180000;
   public readonly WorkLedger<ChunkCoordinate> Ledger;private readonly Func<long> clock;private readonly StallWatch stall=new StallWatch(NativeStallMs);private long completed;private volatile HashSet<ChunkCoordinate> previous=new HashSet<ChunkCoordinate>();
-  public ChunkGenerationControl(Func<long> clock,RetryPolicy policy=null){this.clock=clock??throw new ArgumentNullException("clock");Ledger=new WorkLedger<ChunkCoordinate>(policy??new RetryPolicy(4,2000,30000,120000,3),4096,5000);}
+  public ChunkGenerationControl(Func<long> clock,RetryPolicy policy=null){this.clock=clock??throw new ArgumentNullException("clock");Ledger=new WorkLedger<ChunkCoordinate>(policy??new RetryPolicy(4,2000,30000,120000,3),8192,5000);}
+  /// <summary>Requests per pulse. Eight are enough for a few players; many moving ones need more. The length of the native queue limits the work itself.</summary>
+  public static int RequestBudget(int players){return Math.Max(8,Math.Min(64,players*2));}
   public bool MayRequest(ChunkCoordinate c){return Ledger.TryQueue(c,clock());}
   public void Began(ChunkCoordinate c){Ledger.Begin(c,clock());}
   public void Ended(ChunkCoordinate c){Interlocked.Increment(ref completed);Ledger.Complete(c);if(!previous.Contains(c))Ledger.Release(c);}

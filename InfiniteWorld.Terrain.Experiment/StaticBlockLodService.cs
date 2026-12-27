@@ -9,7 +9,8 @@ namespace InfiniteWorld.Terrain.Experiment
   private const int MaxResponses=256,MaxDirty=65536,StopLimitMs=15000;private static readonly Queue<Response> responses=new Queue<Response>();private static long droppedResponses,droppedChanges;private static int updateFaults;
 #if IWE_TERRAIN_SERVER
   private sealed class Request{public IweStaticBlocksPackage Packet;public ClientInfo Peer;public Guid Session;}
-  private static readonly Queue<Request> serverRequests=new Queue<Request>();
+  // Sixteen waiting requests per client; the readers serve the clients in turn.
+  private static readonly PeerInbox<ClientInfo,Request> serverRequests=new PeerInbox<ClientInfo,Request>(1024,16,1);
   // Changes whose revision could not be stored. They stay marked and are repeated with a delay; after the last attempt they are only counted.
   private static readonly WorkLedger<ChunkCoordinate> changes=new WorkLedger<ChunkCoordinate>(new RetryPolicy(4,2000,60000,300000,3),4096,0);
 #endif
@@ -19,6 +20,7 @@ namespace InfiniteWorld.Terrain.Experiment
 #endif
 private static readonly HashSet<ProceduralTile> nativeMetadata=new HashSet<ProceduralTile>();private static readonly Dictionary<ProceduralTile,DateTime> manifestReceived=new Dictionary<ProceduralTile,DateTime>();private static string lastRead="none";private static long replies;public static long Captured,Received,Invalidations,Requests,Errors,AvailabilityReplies;public static event Action<ChunkCoordinate> ChangedChunk;private static void Notify(ChunkCoordinate c){var callback=ChangedChunk;if(callback!=null)callback(c);}
   public void InitMod(Mod mod){
+   if(!RuntimeGuard.FirstStart(typeof(StaticBlockLodService),mod))return;
 #if IWE_TERRAIN_SERVER
    RuntimeGuard.Verify(mod,true,typeof(StaticBlockLodService).Assembly);
 #else
@@ -46,13 +48,13 @@ private static readonly HashSet<ProceduralTile> nativeMetadata=new HashSet<Proce
    bool finished=true;foreach(var task in pending)if(!Finish(task))finished=false;
    if(!finished)ServerHealth.Current.Report(FaultScope.Isolated,new FaultContext("static-lod-stop",recovery:"worker-left-behind"),new TimeoutException("Static block worker still busy"));
 #if IWE_TERRAIN_SERVER
-   ChunkCoordinate[] open;lock(gate)open=dirty.ToArray();int lost=0;Exception cause=null;
+   ChunkCoordinate[] open;lock(gate){Collect();open=dirty.ToArray();}int lost=0;Exception cause=null;
    if(revisions!=null&&finished)foreach(var c in open)try{revisions.Changed(c,true);}catch(Exception e)when(FaultPolicy.Handleable(e)){lost++;cause=e;}
    if(lost>0)ServerHealth.Current.Report(FaultScope.Isolated,new FaultContext("static-revision-save","chunks:"+lost,"distant-view-may-be-stale"),cause);
 #endif
    if(store!=null&&finished)foreach(var snapshot in diskWrites.Values.ToArray())try{store.Write(snapshot);}catch(Exception e)when(FaultPolicy.Handleable(e)){ServerHealth.Current.CacheFailed();break;}
    readers.Clear();io=null;updateFaults=0;
-   lock(gate){owner=null;waterChangesAt.Clear();store=null;revisions=null;manifests.Clear();nativeMetadata.Clear();manifestReceived.Clear();revisionViewDirty=true;revisionView=new KeyValuePair<ChunkCoordinate,long>[0];detailTiles.Clear();requested.Clear();outgoing.Clear();backgroundOutgoing.Clear();structuralChunks.Clear();dirty.Clear();observed.Clear();observedReady.Clear();observedOrder.Clear();memory.Clear();memoryOrder.Clear();diskWrites.Clear();lock(responses)responses.Clear();
+   lock(markGate){marked.Clear();waterChangesAt.Clear();observed.Clear();observedReady.Clear();observedOrder.Clear();}lock(gate){owner=null;store=null;revisions=null;manifests.Clear();nativeMetadata.Clear();manifestReceived.Clear();revisionViewDirty=true;revisionView=new KeyValuePair<ChunkCoordinate,long>[0];detailTiles.Clear();requested.Clear();outgoing.Clear();backgroundOutgoing.Clear();structuralChunks.Clear();dirty.Clear();memory.Clear();memoryOrder.Clear();diskWrites.Clear();lock(responses)responses.Clear();
 #if IWE_TERRAIN_SERVER
     serverRequests.Clear();changes.Clear();
 #endif
@@ -67,21 +69,27 @@ private static readonly HashSet<ProceduralTile> nativeMetadata=new HashSet<Proce
   }
   private static void Bind(World world){if(object.ReferenceEquals(owner,world))return;string identity=InfiniteNativeWorldAdapter.BoundWorldId+"/"+AdvancedWorldProfile.Fingerprint(AdvancedWorldAdapter.Source.Terrain.Profile,AdvancedWorldAdapter.Source.Features,AdvancedWorldAdapter.Source.CityDensity,AdvancedWorldAdapter.Source.Settings);string path=Path.Combine(GameIO.GetUserGameDataDir(),"IWE/StaticLod-v1",InfiniteNativeWorldAdapter.BoundWorldId);var snapshots=new StaticSnapshotStore(Path.Combine(path,"snapshots"),InfiniteNativeWorldAdapter.BoundWorldId,identity);var index=new StaticRevisionIndex(Path.Combine(path,"revisions"),identity);store=snapshots;revisions=index;owner=world;
 #if IWE_TERRAIN_SERVER
-   ServerHealth.Current.Track("staticChanges",changes);ServerHealth.Current.Gauge("staticRequests",()=>{lock(gate)return serverRequests.Count;});ServerHealth.Current.Gauge("staticDirty",()=>{lock(gate)return dirty.Count;});ServerHealth.Current.Gauge("staticResponses",()=>{lock(responses)return responses.Count;});ServerHealth.Current.Gauge("staticDroppedResponses",()=>System.Threading.Interlocked.Read(ref droppedResponses));ServerHealth.Current.Gauge("staticDroppedChanges",()=>System.Threading.Interlocked.Read(ref droppedChanges));
+   ServerHealth.Current.Track("staticChanges",changes);ServerHealth.Current.Gauge("staticRequests",()=>{return serverRequests.Count;});ServerHealth.Current.Gauge("staticDirty",()=>{lock(gate)return dirty.Count;});ServerHealth.Current.Gauge("staticResponses",()=>{lock(responses)return responses.Count;});ServerHealth.Current.Gauge("staticDroppedResponses",()=>System.Threading.Interlocked.Read(ref droppedResponses));ServerHealth.Current.Gauge("staticDroppedChanges",()=>System.Threading.Interlocked.Read(ref droppedChanges));
 #endif
   }
+  // Native code calls the three methods below, possibly while it holds locks of its own. They therefore take only this lock, and nothing else is
+  // locked while it is held. The game thread takes the marks over; waiting for it here could end in a deadlock.
+  private static readonly object markGate=new object();private static readonly HashSet<ChunkCoordinate> marked=new HashSet<ChunkCoordinate>();
+  // Caller holds the main lock.
+  private static void Collect(){ChunkCoordinate[] all;lock(markGate){if(marked.Count==0)return;all=marked.ToArray();marked.Clear();}foreach(var c in all)Mark(c);}
+  private static bool Note(ChunkCoordinate c){lock(markGate){if(marked.Count<MaxDirty||marked.Contains(c)){marked.Add(c);return true;}}System.Threading.Interlocked.Increment(ref droppedChanges);return false;}
   public static void Observe(ChunkCoordinate c){
 #if IWE_TERRAIN_SERVER
-   lock(gate){if(observed.Count>=4096||!observedReady.Add(c))return;observedOrder.Enqueue(c);while(observedOrder.Count>16384)observedReady.Remove(observedOrder.Dequeue());observed.Enqueue(c);}
+   lock(markGate){if(observed.Count>=4096||!observedReady.Add(c))return;observedOrder.Enqueue(c);while(observedOrder.Count>16384)observedReady.Remove(observedOrder.Dequeue());observed.Enqueue(c);}
 #endif
   }
   private static readonly Dictionary<ChunkCoordinate,long> waterChangesAt=new Dictionary<ChunkCoordinate,long>();private static long waterInvalidations;
-  public static void WaterChanged(Chunk __0){if(__0==null||owner==null||AdvancedWorldAdapter.Source==null||AdvancedWorldAdapter.Source.Hydrology==null||__0.NeedsDecoration||__0.InProgressDecorating)return;var c=new ChunkCoordinate(__0.X,__0.Z);long now=System.Diagnostics.Stopwatch.GetTimestamp();lock(gate){long previous;if(waterChangesAt.TryGetValue(c,out previous)&&now-previous<System.Diagnostics.Stopwatch.Frequency*20)return;if(waterChangesAt.Count>=512&&!waterChangesAt.ContainsKey(c))waterChangesAt.Remove(waterChangesAt.Keys.First());waterChangesAt[c]=now;if(Mark(c))waterInvalidations++;}}
+  public static void WaterChanged(Chunk __0){if(__0==null||owner==null||AdvancedWorldAdapter.Source==null||AdvancedWorldAdapter.Source.Hydrology==null||__0.NeedsDecoration||__0.InProgressDecorating)return;var c=new ChunkCoordinate(__0.X,__0.Z);long now=System.Diagnostics.Stopwatch.GetTimestamp();lock(markGate){long previous;if(waterChangesAt.TryGetValue(c,out previous)&&now-previous<System.Diagnostics.Stopwatch.Frequency*20)return;if(waterChangesAt.Count>=512&&!waterChangesAt.ContainsKey(c))waterChangesAt.Remove(waterChangesAt.Keys.First());waterChangesAt[c]=now;}if(Note(c))System.Threading.Interlocked.Increment(ref waterInvalidations);}
   // Caller holds the lock.
   private static bool Mark(ChunkCoordinate c){if(dirty.Count<MaxDirty||dirty.Contains(c)){dirty.Add(c);return true;}System.Threading.Interlocked.Increment(ref droppedChanges);return false;}
   // Runs inside the native block change. An error here concerns the distant view only and must not interrupt the player's change.
   public static void BlocksChanged(List<BlockChangeInfo> __1){try{MarkChanged(__1);}catch(Exception e)when(FaultPolicy.Handleable(e)){System.Threading.Interlocked.Increment(ref droppedChanges);ServerHealth.Current.Report(new FaultContext("static-block-change",recovery:"distant-view-may-be-stale"),e);}}
-  private static void MarkChanged(List<BlockChangeInfo> __1){if(__1==null||!InfiniteNativeWorldAdapter.DiagnosticScope)return;lock(gate)foreach(var change in __1){var p=change.blockValueRef.BlockPosition;var c=new ChunkCoordinate(CoordinateConverter.FloorDivide(p.x,16),CoordinateConverter.FloorDivide(p.z,16));var chunk=owner==null||owner.ChunkCache==null?null:owner.ChunkCache.GetChunkSync(WorldChunkCache.MakeChunkKey((int)c.X,(int)c.Z));if(chunk==null||chunk.NeedsDecoration||chunk.InProgressDecorating)continue;Mark(c);}}
+  private static void MarkChanged(List<BlockChangeInfo> __1){var world=owner;if(__1==null||world==null||world.ChunkCache==null||!InfiniteNativeWorldAdapter.DiagnosticScope)return;foreach(var change in __1){var p=change.blockValueRef.BlockPosition;var c=new ChunkCoordinate(CoordinateConverter.FloorDivide(p.x,16),CoordinateConverter.FloorDivide(p.z,16));var chunk=world.ChunkCache.GetChunkSync(WorldChunkCache.MakeChunkKey((int)c.X,(int)c.Z));if(chunk==null||chunk.NeedsDecoration||chunk.InProgressDecorating)continue;Note(c);}}
   public static StaticBlockSnapshot Capture(Chunk chunk,long revision,string source){var values=new StaticVoxel[65536];var biomes=new byte[256];ChunkCoordinate identity;chunk.EnterReadLock();try{identity=new ChunkCoordinate(chunk.X,chunk.Z);for(int z=0;z<16;z++)for(int x=0;x<16;x++){biomes[z*16+x]=chunk.GetBiomeId(x,z);for(int y=0;y<256;y++){var block=chunk.GetBlock(x,y,z);values[StaticBlockSnapshot.Index(x,y,z)]=new StaticVoxel{WaterMass=(ushort)chunk.GetWater(x,y,z).GetMass(),Raw=block.rawData,Damage=block.damage,Density=chunk.GetDensity(x,y,z),Textures=chunk.GetTextureFull(x,y,z,0)};}}}finally{chunk.ExitReadLock();}System.Threading.Interlocked.Increment(ref Captured);return new StaticBlockSnapshot(identity,values,biomes,revision,source);}
   private static void Remember(StaticBlockSnapshot snapshot){if(!memory.ContainsKey(snapshot.Chunk)){while(memory.Count>=32&&memoryOrder.Count>0)memory.Remove(memoryOrder.Dequeue());memoryOrder.Enqueue(snapshot.Chunk);}memory[snapshot.Chunk]=snapshot;if(memoryOrder.Count>64){memoryOrder.Clear();foreach(var key in memory.Keys)memoryOrder.Enqueue(key);}}
   public static void SelectionChanged(){lock(gate){outgoing.Clear();backgroundOutgoing.Clear();requested.Clear();}}
@@ -118,7 +126,7 @@ private static readonly HashSet<ProceduralTile> nativeMetadata=new HashSet<Proce
     Errors++;updateFaults++;ServerHealth.Current.Report(new FaultContext("static-lod-update",recovery:updateFaults>=UpdateFaultLimit?"service-off-until-next-world":"next-frame",attempt:updateFaults),e);
    }
   }
-  private static void Work(){var world=GameManager.Instance==null?null:GameManager.Instance.World;if(world==null||!AdvancedWorldAdapter.Enabled||!InfiniteNativeWorldAdapter.DiagnosticScope)return;lock(gate){Bind(world);if(io!=null&&io.IsCompleted){if(io.IsFaulted){Errors++;ServerHealth.Current.Report(new FaultContext("PP7_STATIC_IO_FAILED"),io.Exception);}io=null;}IweStaticBlocksPackage.Pump();
+  private static void Work(){var world=GameManager.Instance==null?null:GameManager.Instance.World;if(world==null||!AdvancedWorldAdapter.Enabled||!InfiniteNativeWorldAdapter.DiagnosticScope)return;lock(gate){Bind(world);Collect();if(io!=null&&io.IsCompleted){if(io.IsFaulted){Errors++;ServerHealth.Current.Report(new FaultContext("PP7_STATIC_IO_FAILED"),io.Exception);}io=null;}IweStaticBlocksPackage.Pump();
 #if IWE_TERRAIN_CLIENT
    if(io==null&&diskWrites.Count>0){var batch=diskWrites.Values.Take(8).ToArray();foreach(var snapshot in batch)diskWrites.Remove(snapshot.Chunk);var target=store;io=Task.Run(()=>{foreach(var snapshot in batch)target.Write(snapshot);});}// a failed batch is only a cache miss later
 #endif
@@ -126,7 +134,7 @@ private static readonly HashSet<ProceduralTile> nativeMetadata=new HashSet<Proce
 #if IWE_TERRAIN_SERVER
    if(DateTime.UtcNow>=reportAt){reportAt=DateTime.UtcNow.AddSeconds(5);GameLog.Info("PP7_STATIC_SERVICE readers="+readers.Count+" pending="+serverRequests.Count+" dirty="+dirty.Count+" lastRead="+lastRead+" "+Diagnostics);}
    foreach(var task in readers.Where(t=>t.IsCompleted).ToArray()){if(task.IsFaulted){Errors++;ServerHealth.Current.Report(new FaultContext("static-lod-reader"),task.Exception);}readers.Remove(task);}
-   while(readers.Count<Math.Max(1,Math.Min(4,Environment.ProcessorCount/4))&&serverRequests.Count>0){var request=serverRequests.Dequeue();if(IweHelloPackage.ValidationEpoch(request.Peer)!=request.Session)continue;readers.Add(Task.Run(()=>ComputePacket(request.Packet,request.Peer,request.Session)));}
+   while(readers.Count<Math.Max(1,Math.Min(4,Environment.ProcessorCount/4))){ClientInfo from;Request request;if(!serverRequests.TryTake(out from,out request))break;if(IweHelloPackage.ValidationEpoch(request.Peer)!=request.Session)continue;readers.Add(Task.Run(()=>ComputePacket(request.Packet,request.Peer,request.Session)));}
    Response[] ready;lock(responses){ready=responses.ToArray();responses.Clear();}
    foreach(var response in ready)
    {
@@ -155,7 +163,7 @@ private static readonly HashSet<ProceduralTile> nativeMetadata=new HashSet<Proce
   {
    long now=ServerHealth.ProcessClock();ChunkCoordinate c=default(ChunkCoordinate);bool changed=false;
    foreach(var d in dirty)if(changes.TryQueue(d,now)){c=d;changed=true;break;}
-   if(!changed){if(observed.Count==0)return;c=observed.Dequeue();}
+   if(!changed)lock(markGate){if(observed.Count==0)return;c=observed.Dequeue();}
    if(!Addressable(c)){dirty.Remove(c);changes.Release(c);return;}
    var chunk=world.ChunkCache.GetChunkSync(WorldChunkCache.MakeChunkKey((int)c.X,(int)c.Z));bool usable=chunk!=null&&!chunk.InProgressDecorating&&!chunk.InProgressUnloading&&!chunk.NeedsDecoration;
    if(!usable&&!changed)return;var index=revisions;var target=store;StaticBlockSnapshot snapshot=null;
@@ -186,7 +194,7 @@ private static readonly HashSet<ProceduralTile> nativeMetadata=new HashSet<Proce
   private static void Packet(IweStaticBlocksPackage packet,ClientInfo peer){if(owner==null)return;
 #if IWE_TERRAIN_SERVER
    if(peer==null)return;var player=owner.GetEntity(peer.entityId) as EntityPlayer;if(player==null)return;var pos=player.GetBlockPosition();if(packet.Payload.Length!=0||packet.Revision<0||packet.Kind==2&&packet.Level!=0||packet.Kind==0&&(packet.Revision>1||packet.Revision==1&&packet.Level>2))return;decimal bx=(decimal)packet.X*(packet.Kind==0?(128L<<packet.Level):16),bz=(decimal)packet.Z*(packet.Kind==0?(128L<<packet.Level):16);if(Math.Abs((decimal)bx-pos.x)>65536||Math.Abs((decimal)bz-pos.z)>65536)return;
-   Requests++;if(serverRequests.Count<128)serverRequests.Enqueue(new Request{Packet=packet,Peer=peer,Session=IweHelloPackage.ValidationEpoch(peer)});
+   Requests++;serverRequests.Enqueue(peer,new Request{Packet=packet,Peer=peer,Session=IweHelloPackage.ValidationEpoch(peer)});
 #else
    ComputePacket(packet,peer,Guid.Empty);
 #endif

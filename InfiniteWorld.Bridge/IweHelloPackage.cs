@@ -12,7 +12,7 @@ namespace InfiniteWorld.Bridge
         public static void MarkValidated(ClientInfo client,string world=null){lock(validationGate){if(client==null){serverValidated=true;ValidatedServerWorld=world;}else{validated.Add(client);epochs[client]=Guid.NewGuid();}}}
         public static Guid ValidationEpoch(ClientInfo client){lock(validationGate){Guid epoch;return client!=null&&epochs.TryGetValue(client,out epoch)?epoch:Guid.Empty;}}
         public static bool IsValidated(ClientInfo client){lock(validationGate)return client==null?serverValidated:validated.Contains(client);}
-        public static void ForgetValidated(ClientInfo client){lock(validationGate){if(client==null){serverValidated=false;ValidatedServerWorld=null;}else{validated.Remove(client);epochs.Remove(client);}}}
+        public static void ForgetValidated(ClientInfo client){lock(validationGate){if(client==null){serverValidated=false;ValidatedServerWorld=null;}else{validated.Remove(client);epochs.Remove(client);}}if(client==null)return;inbox.Forget(client);IwePlayablePackage.Forget(client);IweStaticBlocksPackage.Forget(client);}
         private static readonly GeneratorIdentityRegistry generators=new GeneratorIdentityRegistry();
         public static void RegisterGeneratorIdentity(string world,string version){generators.RegisterWorld(world,version);}
         private static readonly HandshakeInbox inbox=new HandshakeInbox();

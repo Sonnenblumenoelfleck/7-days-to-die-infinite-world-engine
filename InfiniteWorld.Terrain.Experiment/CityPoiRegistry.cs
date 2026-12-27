@@ -8,7 +8,9 @@ namespace InfiniteWorld.Terrain.Experiment
   private static readonly Dictionary<string,PrefabInstance> active=new Dictionary<string,PrefabInstance>();
   private static readonly Dictionary<string,Prefab> templates=new Dictionary<string,Prefab>();
   private static readonly Dictionary<ChunkCoordinate,Dictionary<string,PoiMetadataFrame>> regions=new Dictionary<ChunkCoordinate,Dictionary<string,PoiMetadataFrame>>();
-  private static readonly Queue<string> order=new Queue<string>();private static readonly Dictionary<ChunkCoordinate,ChunkCoordinate> pending=new Dictionary<ChunkCoordinate,ChunkCoordinate>();private static bool worker;private static Task running;private static int epoch;private static readonly Dictionary<ChunkCoordinate,long> requested=new Dictionary<ChunkCoordinate,long>();private static readonly Queue<ChunkCoordinate> requestOrder=new Queue<ChunkCoordinate>();private static volatile PoiMetadataFrame[] publicSnapshot=new PoiMetadataFrame[0];
+  private static readonly RecencyOrder<string> order=new RecencyOrder<string>();
+  // Places of cities where players are now must not displace each other. Vanilla maps register numbers of this size.
+  private const int MaximumActive=2048;private static readonly Dictionary<ChunkCoordinate,ChunkCoordinate> pending=new Dictionary<ChunkCoordinate,ChunkCoordinate>();private static bool worker;private static Task running;private static int epoch;private static readonly Dictionary<ChunkCoordinate,long> requested=new Dictionary<ChunkCoordinate,long>();private static readonly Queue<ChunkCoordinate> requestOrder=new Queue<ChunkCoordinate>();private static volatile PoiMetadataFrame[] publicSnapshot=new PoiMetadataFrame[0];
   public static long Version{get;private set;}
   public static int ActiveCount{get{lock(gate)return active.Count;}}
   public static PrefabInstance Find(string id){lock(gate){PrefabInstance p;return active.TryGetValue(id,out p)?p:null;}}
@@ -32,9 +34,11 @@ namespace InfiniteWorld.Terrain.Experiment
    for(int z=0;z<p.size.z;z++)for(int x=0;x<p.size.x;x++){int top=-1;string material="terrainFiller";for(int y=0;y<p.size.y;y++){var block=p.GetBlock(x,y,z);if(block.isTerrain){top=y;material=block.Block.GetBlockName();}}var expected=descriptor.Surface(x,z);if(top!=descriptor.TerrainOffset(x,z)||material!=(expected.HasValue?AdvancedWorldGenerator.BlockNames[(int)expected.Value]:"terrainFiller"))throw new InvalidDataException("Original city prefab terrain summary changed");}
    if(templates.Count>=24)templates.Remove(templates.Keys.OrderBy(k=>k,StringComparer.Ordinal).First());templates.Add(key,p);GameLog.Info("PP4_PREFAB_TEMPLATE name="+descriptor.Name+" rotation="+descriptor.Rotation+" tier="+descriptor.Tier+" savedTileEntities="+p.tileEntities.Count+" sleepers="+descriptor.SleeperVolumes+" originalTags="+p.tags);return p;
   }
+  // Caller holds the lock. Being asked for keeps a place registered.
+  private static bool Known(string id){if(!active.ContainsKey(id))return false;order.Touch(id);return true;}
   private static PrefabInstance Register(string id,long x,int y,long z,Prefab prefab,byte rotation)
   {
-   PrefabInstance instance;if(active.TryGetValue(id,out instance))return instance;
+   PrefabInstance instance;if(Known(id))return active[id];
    if(x<NativeCoordinateWindow.MinimumNativeBlock||z<NativeCoordinateWindow.MinimumNativeBlock||(decimal)x+prefab.size.x>NativeCoordinateWindow.NativeBlockLimit||(decimal)z+prefab.size.z>NativeCoordinateWindow.NativeBlockLimit)return null;
    var record=index.Find(id,x,z);int nativeId=record==null?Allocate():record.NativeId;var existing=owner.GetPrefab(nativeId);if(existing!=null&&(existing.location.Name!=prefab.location.Name||existing.boundingBoxPosition!=new Vector3i(checked((int)x),y,checked((int)z))||existing.rotation!=rotation))throw new InvalidOperationException("Native POI ID collision while loading "+id);owner.id=Math.Max(owner.id,checked(nativeId+1));
    instance=existing??new PrefabInstance(nativeId,prefab.location,new Vector3i(checked((int)x),y,checked((int)z)),rotation,prefab,0);
@@ -42,8 +46,8 @@ namespace InfiniteWorld.Terrain.Experiment
    // intentionally withheld until reset semantics are verified for this world.
    // Its record is durable before the engine knows the place: a failed write leaves no place without an identity.
    record=new GlobalPoiRecord{Id=id,Prefab=prefab.location.Name,Tags=prefab.tags.ToString(),QuestTags=prefab.questTags.ToString(),X=x,Z=z,Y=y,Width=prefab.size.x,Height=prefab.size.y,Depth=prefab.size.z,NativeId=nativeId,Tier=prefab.DifficultyTier,Rotation=rotation};index.Put(record);if(existing==null)owner.AddWorldPrefab(instance,false);
-   if(active.Count>=1024){string evict=order.Dequeue();var old=active[evict];owner.RemoveWorldPrefab(old);active.Remove(evict);var key=Region(old.boundingBoxPosition.x,old.boundingBoxPosition.z);Dictionary<string,PoiMetadataFrame> rows;if(regions.TryGetValue(key,out rows)){rows.Remove(evict);if(rows.Count==0)regions.Remove(key);}}
-   active.Add(id,instance);order.Enqueue(id);var region=Region(x,z);Dictionary<string,PoiMetadataFrame> entries;if(!regions.TryGetValue(region,out entries)){entries=new Dictionary<string,PoiMetadataFrame>();regions.Add(region,entries);}entries[id]=new PoiMetadataFrame{Id=id,Prefab=record.Prefab,Tags=record.Tags,QuestTags=record.QuestTags,X=x,Z=z,Y=y,Width=record.Width,Height=record.Height,Depth=record.Depth,Tier=record.Tier,Rotation=rotation};
+   if(active.Count>=MaximumActive){string evict;order.TryOldest(out evict);order.Remove(evict);var old=active[evict];owner.RemoveWorldPrefab(old);active.Remove(evict);var key=Region(old.boundingBoxPosition.x,old.boundingBoxPosition.z);Dictionary<string,PoiMetadataFrame> rows;if(regions.TryGetValue(key,out rows)){rows.Remove(evict);if(rows.Count==0)regions.Remove(key);}}
+   active.Add(id,instance);order.Touch(id);var region=Region(x,z);Dictionary<string,PoiMetadataFrame> entries;if(!regions.TryGetValue(region,out entries)){entries=new Dictionary<string,PoiMetadataFrame>();regions.Add(region,entries);}entries[id]=new PoiMetadataFrame{Id=id,Prefab=record.Prefab,Tags=record.Tags,QuestTags=record.QuestTags,X=x,Z=z,Y=y,Width=record.Width,Height=record.Height,Depth=record.Depth,Tier=record.Tier,Rotation=rotation};
    Version++;publicSnapshot=regions.Values.SelectMany(r=>r.Values).ToArray();
    GameLog.Info("PP4_POI_REGISTERED id="+id+" nativeId="+nativeId+" prefab="+prefab.location.Name+" tier="+prefab.DifficultyTier+" rotation="+rotation+" position="+instance.boundingBoxPosition+" questCandidates=false metadataPersisted=true");return instance;
   }
@@ -59,12 +63,12 @@ namespace InfiniteWorld.Terrain.Experiment
   }
   public static void Prepare(ChunkProviderGenerateWorld provider,long blockX,long blockZ)
   {
-   var source=AdvancedWorldAdapter.Source;if(source==null||!source.Features)return;lock(gate){Bind(provider);foreach(var rural in KnownRural(source,blockX,blockZ)){var lot=rural.Lot;var descriptor=VanillaPrefabCatalog.Choose(lot,source.Terrain.Profile.Seed);if(!active.ContainsKey(lot.Id))Register(lot.Id,lot.X-descriptor.Width/2,lot.GroundY+descriptor.YOffset+1,lot.Z-descriptor.Depth/2,Template(descriptor),(byte)descriptor.Rotation);}
+   var source=AdvancedWorldAdapter.Source;if(source==null||!source.Features)return;lock(gate){Bind(provider);foreach(var rural in KnownRural(source,blockX,blockZ)){var lot=rural.Lot;var descriptor=VanillaPrefabCatalog.Choose(lot,source.Terrain.Profile.Seed);if(!Known(lot.Id))Register(lot.Id,lot.X-descriptor.Width/2,lot.GroundY+descriptor.YOffset+1,lot.Z-descriptor.Depth/2,Template(descriptor),(byte)descriptor.Rotation);}
     var city=source.Settlements.Plan(CoordinateConverter.FloorDivide(blockX,IweSettlementPlanner.CellSize),CoordinateConverter.FloorDivide(blockZ,IweSettlementPlanner.CellSize));if(!city.Accepted)return;
     foreach(var lot in city.Lots.Where(l=>l.Occupied)){var descriptor=VanillaPrefabCatalog.Choose(lot,source.Terrain.Profile.Seed);long x=lot.X-descriptor.Width/2,z=lot.Z-descriptor.Depth/2;
      // Register the whole city's public identity once it is discovered, without
      // generating any remote blocks/chunks. Native copying remains chunk-clipped.
-     if(!active.ContainsKey(lot.Id))Register(lot.Id,x,lot.GroundY+descriptor.YOffset+1,z,Template(descriptor),(byte)descriptor.Rotation);
+     if(!Known(lot.Id))Register(lot.Id,x,lot.GroundY+descriptor.YOffset+1,z,Template(descriptor),(byte)descriptor.Rotation);
     }
    }
   }

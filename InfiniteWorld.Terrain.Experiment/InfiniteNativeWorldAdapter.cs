@@ -22,7 +22,7 @@ namespace InfiniteWorld.Terrain.Experiment
   private readonly InfiniteClientLease lease=new InfiniteClientLease();private long nextPulse,nextLog;private bool failed;
   private long boundaryQueries,radiationQueries;private long waitingQueries=0;
 #if IWE_TERRAIN_SERVER
-  private long requests;
+  private long requests,nextFull;
 #endif
 #if IWE_TERRAIN_SERVER
   private sealed class Peer{public string Id;public Guid Token,Validation;public long LastOffer;public ChunkCoordinate Previous;public bool Outside;}
@@ -67,6 +67,9 @@ namespace InfiniteWorld.Terrain.Experiment
    owner=null;
 #endif
    var terrainSource=new CoherentWorldSource(CoherentTerrainMod.Source,AdvancedWorldAdapter.Source);Model=new IweInfiniteWorld(definition.Id,definition.Seed,terrainSource.Fingerprint,terrain:terrainSource);StandaloneWorldIntegration.InfiniteWorld=Model;clock.Restart();nextPulse=nextLog=0;failed=false;
+#if IWE_TERRAIN_SERVER
+   nextFull=0;
+#endif
    GameLog.Info("M6_WORLD_START role="+RuntimeGuard.Current.Role+" eventWorldPresent="+(world!=null)+" binding="+(owner==null?"deferred":"bound"));
 #if IWE_TERRAIN_SERVER
    if(Environment.GetEnvironmentVariable("IWE_M6_PROBE")=="1")probe=new InfiniteNativeProbe();
@@ -128,14 +131,14 @@ namespace InfiniteWorld.Terrain.Experiment
   private void Offer(ChunkProviderGenerateWorldFromRaw raw,ChunkCoordinate c,ref int dispatched)
   {
    int x,z;if(!Model.NativeWindow.TryProject(c,out x,out z))return;CityPoiRegistry.Request(raw,c);bool ready=NativeReady(owner,x,z,false);Model.Observe(c,ready);generation.Observe(c,ready);
-   if(ready||failed||dispatched>=8)return;
+   if(ready||failed||dispatched>=ChunkGenerationControl.RequestBudget(peers.Count))return;
    lock(((System.Collections.ICollection)raw.m_ChunkQueue.list).SyncRoot){if(raw.m_ChunkQueue.list.Count>=128||!generation.MayRequest(c))return;raw.RequestChunk(x,z);}requests++;dispatched++;
   }
   private void Serve(ClientInfo c,long now,HashSet<ClientInfo> present)
   {
     if(!IweHelloPackage.IsValidated(c))return;var player=owner.GetEntity(c.entityId) as EntityPlayer;if(player==null)return;present.Add(c);Peer peer;
     if(peers.TryGetValue(c,out peer)&&peer.Validation!=IweHelloPackage.ValidationEpoch(c)){Model.RemoveActor(peer.Id);peers.Remove(c);}
-    var p=player.GetBlockPosition();if(!peers.TryGetValue(c,out peer)){if(peers.Count>=16)return;peer=new Peer{Id=Guid.NewGuid().ToString("N"),Validation=IweHelloPackage.ValidationEpoch(c)};peer.Token=Model.ConnectActor(peer.Id,new WorldPosition(p.x,p.z),definition.Id,Model.Profile);peers.Add(c,peer);}
+    var p=player.GetBlockPosition();if(!peers.TryGetValue(c,out peer)){if(peers.Count>=IweInfiniteWorld.MaximumActors){if(now>=nextFull){nextFull=now+30000;GameLog.Info("IWE_PLAYER_LIMIT limit="+IweInfiniteWorld.MaximumActors+" waitingEntity="+c.entityId+" movementGranted=false");}return;}peer=new Peer{Id=Guid.NewGuid().ToString("N"),Validation=IweHelloPackage.ValidationEpoch(c)};peer.Token=Model.ConnectActor(peer.Id,new WorldPosition(p.x,p.z),definition.Id,Model.Profile);peers.Add(c,peer);}
     var chunk=IweInfiniteWorld.ChunkAt(new WorldPosition(p.x,p.z));Model.SetActor(peer.Id,new WorldPosition(p.x,p.z),Math.Sign((decimal)chunk.X-peer.Previous.X),Math.Sign((decimal)chunk.Z-peer.Previous.Z));peer.Previous=chunk;
     // Beyond the native chunk range nothing is requested and no movement is granted. The position itself is left to its owner, the native server.
     int nx,nz;bool outside=!Model.NativeWindow.TryProject(chunk,out nx,out nz);if(outside!=peer.Outside){peer.Outside=outside;GameLog.Info("IWE_NATIVE_RANGE entity="+c.entityId+" outside="+outside+" x="+p.x+" z="+p.z+" limit="+NativeCoordinateWindow.NativeBlockLimit);}

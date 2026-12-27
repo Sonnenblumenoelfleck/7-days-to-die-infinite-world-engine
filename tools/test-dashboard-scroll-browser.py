@@ -4,11 +4,11 @@ import http.server,json,pathlib,socket,subprocess,tempfile,time,threading,sys
 REPO=pathlib.Path(__file__).resolve().parents[1];WEB=REPO/'InfiniteWorld.Admin.Server/web'
 FIXTURE='''<!doctype html><html><head><link rel="stylesheet" href="/style.css"></head><body><aside><nav id="nav"></nav><button id="logout"></button></aside><main><h1 id="title"></h1><span id="connection"></span><div id="notice"></div><div id="actionNotice"></div><section id="login"><form id="loginForm"><input id="password"></form></section><section id="content"></section></main><script>
 window.fetch=async(url,options)=>({ok:true,json:async()=>{if(url.endsWith('session'))return {csrf:'test',settings:{PlayerUpdateIntervalMs:100}};if(url.endsWith('players'))return {players:[],admins:[]};if(url.endsWith('status'))return {online:true,data:{phase:'world_ready',generatorProfile:'a'.repeat(300),worldId:'test',world:'test',serverName:'test',maxPlayers:8},metrics:{}};if(url.endsWith('world'))return {regions:[],chunks:[]};if(url.endsWith('logs'))return [];if(url.endsWith('server/settings'))return {available:true,world:'test',active:8,pending:16,restartRequired:true,restart:{state:'Idle'}};return {};}});
-</script><script src="/scroll.js"></script><script src="/app.js"></script></body></html>'''
+</script><script src="/scroll.js"></script><script src="/seasons.js"></script><script src="/app.js"></script></body></html>'''
 class Handler(http.server.BaseHTTPRequestHandler):
  def log_message(self,*args):pass
  def do_GET(self):
-  name=self.path.lstrip('/');raw=FIXTURE.encode() if name=='' else (WEB/name).read_bytes() if name in ('scroll.js','app.js','style.css') else b'';self.send_response(200);self.send_header('Content-Type','text/html' if name=='' else 'text/css' if name.endswith('css') else 'text/javascript');self.end_headers();self.wfile.write(raw)
+  name=self.path.lstrip('/');raw=FIXTURE.encode() if name=='' else (WEB/name).read_bytes() if name in ('scroll.js','seasons.js','app.js','style.css') else b'';self.send_response(200);self.send_header('Content-Type','text/html' if name=='' else 'text/css' if name.endswith('css') else 'text/javascript');self.end_headers();self.wfile.write(raw)
 with tempfile.TemporaryDirectory(prefix='iwe-pp15-firefox-') as temp:
  profile=pathlib.Path(temp);port=28365
  (profile/'user.js').write_text('user_pref("marionette.port", '+str(port)+');\nuser_pref("browser.shell.checkDefaultBrowser", false);\nuser_pref("browser.startup.homepage_override.mstone", "ignore");\n')

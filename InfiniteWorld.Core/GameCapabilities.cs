@@ -70,6 +70,7 @@ namespace InfiniteWorld.Core
    add(GameCapability.WorldMap,"InfiniteMapAdapter VanillaTerrainMap");
    add(GameCapability.Minimap,"HudMinimap NativeMapSymbols MinimapOptions XUiC_IweMinimapSettings");
    add(GameCapability.Gameplay,"NativeGameplay");
+   add(GameCapability.Seasons,"Seasons IweSeasonPackage SeasonServer NativeSeasons NativeWeather SeasonView");
    add(GameCapability.Fullscreen,"LinuxFullscreenCoordinator");
    add(GameCapability.ServerAdministration,"GameAdmin");
    add(GameCapability.Diagnostics,"IweDebugHud IweDebugHudMod DamageDiagnostics PlayerPositionDiagnostics BoundaryDiagnostics TerrainMod LodUiProbe");

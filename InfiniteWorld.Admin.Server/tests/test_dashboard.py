@@ -56,6 +56,16 @@ class TestDashboard(unittest.TestCase):
   r=self.bridge.submit({'action':'recover_quarantine','target':'IWE_quarantine','confirmed':True});self.assertEqual(verify(private_read(self.root/('request-'+r['id']+'.json')),self.key)['action'],'recover_quarantine')
   for bad in ({'target':'Steam_1'},{'entityId':4},{'confirmed':False}):
    with self.assertRaises(Problem):self.bridge.submit({'action':'recover_quarantine','target':'IWE_quarantine','confirmed':True}|bad)
+ def test_seasons(self):
+  base={'action':'season_configure','target':'IWE_seasons','seasonsEnabled':True,'seasonDays':28,'seasonRevision':3,'confirmed':True}
+  with self.assertRaises(Problem):self.bridge.submit(base)
+  good={'state':'Off','enabled':False,'cycleDays':28,'season':'Spring','progress':0,'seasonProgress':0,'dayOfCycle':1,'revision':3,'problem':None};self.s['seasons']=good;self.write();self.assertEqual(self.bridge.status()['data']['seasons'],good)
+  r=self.bridge.submit(base);sent=verify(private_read(self.root/('request-'+r['id']+'.json')),self.key);self.assertEqual((sent['seasonsEnabled'],sent['seasonDays'],sent['seasonRevision']),(True,28,3))
+  for action in ('season_reset','season_resync'):self.bridge.submit({'action':action,'target':'IWE_seasons','seasonRevision':3,'confirmed':True})
+  for bad in ({'seasonDays':3},{'seasonDays':1001},{'seasonDays':True},{'seasonDays':'28'},{'seasonsEnabled':1},{'seasonRevision':2},{'seasonRevision':-1},{'target':'Steam_1'},{'confirmed':False},{'entityId':4},{'action':'season_reset'},{'action':'kick'}):
+   with self.subTest(str(bad)),self.assertRaises(Problem):self.bridge.submit(base|bad)
+  for bad in (good|{'enabled':True},good|{'season':'Monsoon'},good|{'progress':2},good|{'cycleDays':0},[]):
+   with self.subTest(str(bad)):self.s['seasons']=bad;self.write();self.assertFalse(self.bridge.online())
  def test_permissions_are_queued_not_claimed(self):
   p=self.s['players'][0];r=self.bridge.submit({'action':'set_permission','target':p['platformId'],'entityId':p['entityId'],'permissionLevel':0,'confirmed':True});command=verify(private_read(self.root/('request-'+r['id']+'.json')),self.key);self.assertEqual(command['permissionLevel'],0);self.assertEqual(self.bridge.result(r['id'])['status'],'pending')
   atomic_write(self.root/('result-'+r['id']+'.json'),sign({'id':r['id'],'instance':self.s['instance'],'status':'simulated_verified','success':True},self.key));self.assertTrue(self.bridge.result(r['id'])['success'])

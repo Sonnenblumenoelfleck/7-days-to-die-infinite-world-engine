@@ -70,10 +70,15 @@ def validate_snapshot(s):
  if health is not None and (type(health) is not dict or health.get('state') not in HEALTH or not isinstance(health.get('reason'),str) or type(health.get('gauges')) is not list or len(health['gauges'])>64):raise ValueError('Invalid health record.')
  compatibility=s.get('compatibility')
  if compatibility is not None and not compatibility_valid(compatibility):raise ValueError('Invalid compatibility record.')
+ seasons=s.get('seasons')
+ if seasons is not None and not seasons_valid(seasons):raise ValueError('Invalid season record.')
  for row in s['logs']:
   if not isinstance(row.get('id'),str) or type(row.get('utcMs')) is not int or not isinstance(row.get('message'),str):raise ValueError('Invalid log record.')
  return s
 
+SEASON_STATES=('NotStarted','Off','Active','Faulted','Stopped')
+def seasons_valid(v):
+ return type(v) is dict and v.get('state') in SEASON_STATES and type(v.get('enabled')) is bool and v['enabled']==(v['state']=='Active') and v.get('season') in ('Spring','Summer','Autumn','Winter') and type(v.get('cycleDays')) is int and 4<=v['cycleDays']<=1000 and type(v.get('revision')) is int and v['revision']>=0 and type(v.get('dayOfCycle')) is int and all(type(v.get(k)) in (int,float) and 0<=v[k]<=1 for k in ('progress','seasonProgress')) and (v.get('problem') is None or isinstance(v['problem'],str))
 class Auth:
  def __init__(self,state):
   self.path=state/'credentials.json';self.sessions={};self.failures=collections.deque(maxlen=64);self.lock=threading.RLock()
@@ -261,11 +266,15 @@ class Bridge:
  def log_rows(self):
   with self.lock:return list(self.logs)
  def submit(self,request):
-  allowed={'action','target','entityId','permissionLevel','confirmed','acknowledgeLastAdmin'}
+  allowed={'action','target','entityId','permissionLevel','confirmed','acknowledgeLastAdmin','seasonsEnabled','seasonDays','seasonRevision'}
   if type(request) is not dict or set(request)-allowed:raise Problem(400,'Unbekannte Aktionsfelder.')
   action=request.get('action');target=request.get('target')
-  if action not in ('set_permission','kick','recover_quarantine'):raise Problem(400,'Diese Aktion wird noch nicht unterstützt.')
+  if action not in ('set_permission','kick','recover_quarantine','season_configure','season_reset','season_resync'):raise Problem(400,'Diese Aktion wird noch nicht unterstützt.')
   if action=='recover_quarantine' and (target!='IWE_quarantine' or request.get('entityId') is not None):raise Problem(400,'Ungültiges Ziel für die Quarantäne-Freigabe.')
+  season={k:request[k] for k in ('seasonsEnabled','seasonDays','seasonRevision') if request.get(k) is not None};expected={'season_configure':{'seasonsEnabled','seasonDays','seasonRevision'},'season_reset':{'seasonRevision'},'season_resync':{'seasonRevision'}}.get(action,set())
+  if set(season)!=expected:raise Problem(400,'Unpassende Jahreszeiten-Felder.')
+  if expected and (target!='IWE_seasons' or request.get('entityId') is not None or type(season['seasonRevision']) is not int or season['seasonRevision']<0):raise Problem(400,'Ungültiges Ziel für die Jahreszeiten.')
+  if action=='season_configure' and (type(season['seasonsEnabled']) is not bool or type(season['seasonDays']) is not int or not 4<=season['seasonDays']<=1000):raise Problem(400,'Der Zyklus muss 4 bis 1000 Tage haben.')
   if not isinstance(target,str) or not PLATFORM.fullmatch(target):raise Problem(400,'Ungültige kanonische Plattform-ID.')
   entity=request.get('entityId')
   if entity is not None and (type(entity) is not int or not 0<=entity<=2147483647):raise Problem(400,'Ungültige Entity-ID.')
@@ -277,10 +286,12 @@ class Bridge:
   with self.lock:
    if self.cfg.get('DemoMode') or (self.data and self.data.get('simulation')):raise Problem(409,'Demo-Modus führt keine Serveraktionen aus.')
    if not self.online() or self.data.get('phase')!='world_ready':raise Problem(409,'Server ist offline oder die Welt ist noch nicht bereit.')
+   if expected and not self.data.get('seasons'):raise Problem(409,'Der laufende Server hat kein Jahreszeiten-Modul.')
+   if expected and self.data['seasons']['revision']!=season['seasonRevision']:raise Problem(409,'Die Jahreszeiten wurden inzwischen geändert. Anzeige prüfen und erneut speichern.')
    if entity is not None and not any(p['entityId']==entity and target in (p.get('platformId'),p.get('crossplatformId')) and p.get('connected') for p in self.data['players']):raise Problem(409,'Spieler ist nicht mehr verbunden. Liste aktualisieren.')
    self._prune_commands()
    if sum(c['result'] is None for c in self.commands.values())>=32:raise Problem(429,'Befehlswarteschlange ist voll.')
-   ident=uuid.uuid4().hex;stamp=now_ms();command={'id':ident,'instance':self.data['instance'],'issuedUtcMs':stamp,'expiresUtcMs':stamp+15000,'actor':'admin','action':action,'target':target,'entityId':entity,'permissionLevel':level,'confirmed':True,'acknowledgeLastAdmin':request.get('acknowledgeLastAdmin',False)}
+   ident=uuid.uuid4().hex;stamp=now_ms();command={'id':ident,'instance':self.data['instance'],'issuedUtcMs':stamp,'expiresUtcMs':stamp+15000,'actor':'admin','action':action,'target':target,'entityId':entity,'permissionLevel':level,'confirmed':True,'acknowledgeLastAdmin':request.get('acknowledgeLastAdmin',False)}|season
    self.audit.add(action,'queued',target,ident)
    atomic_write(self.root/('request-'+ident+'.json'),sign(command,self.key));self.commands[ident]={'command':command,'result':None}
    return {'id':ident,'status':'queued'}

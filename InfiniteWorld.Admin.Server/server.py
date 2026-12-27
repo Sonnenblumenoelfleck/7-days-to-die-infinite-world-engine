@@ -39,9 +39,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
     try:body=json.loads(self.rfile.read(length))
     except (ValueError,UnicodeError):raise Problem(400,'Ungültiges JSON.')
     if type(body) is not dict:raise Problem(400,'JSON-Objekt erforderlich.')
-   if not write and path in ('/','/app.js','/worlds.js','/scroll.js','/style.css'):
-    file={'/':'index.html','/app.js':'app.js','/style.css':'style.css','/worlds.js':'worlds.js','/scroll.js':'scroll.js'}[path]
-    return self.reply(200,(WEB/file).read_bytes(),{'index.html':'text/html; charset=utf-8','app.js':'text/javascript; charset=utf-8','style.css':'text/css; charset=utf-8','worlds.js':'text/javascript; charset=utf-8','scroll.js':'text/javascript; charset=utf-8'}[file])
+   if not write and path in ('/','/app.js','/worlds.js','/seasons.js','/scroll.js','/style.css'):
+    file={'/':'index.html','/app.js':'app.js','/style.css':'style.css','/worlds.js':'worlds.js','/seasons.js':'seasons.js','/scroll.js':'scroll.js'}[path]
+    return self.reply(200,(WEB/file).read_bytes(),{'index.html':'text/html; charset=utf-8','app.js':'text/javascript; charset=utf-8','style.css':'text/css; charset=utf-8','worlds.js':'text/javascript; charset=utf-8','seasons.js':'text/javascript; charset=utf-8','scroll.js':'text/javascript; charset=utf-8'}[file])
    if write and path=='/api/login':
     try:token,csrf=app['auth'].login(body.get('password'));app['audit'].add('login','accepted')
     except Problem:app['audit'].add('login','rejected');raise

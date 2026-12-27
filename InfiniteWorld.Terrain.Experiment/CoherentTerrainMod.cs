@@ -97,6 +97,7 @@ namespace InfiniteWorld.Terrain.Experiment
    if(RuntimeGuard.Enabled(GameCapability.DistantView))BuildingLodOwnership.Install(harmony);
    if(RuntimeGuard.Enabled(GameCapability.WorldMap))InfiniteMapAdapter.Install(harmony);
    if(RuntimeGuard.Enabled(GameCapability.Minimap))HudMinimap.Install();
+   if(RuntimeGuard.Enabled(GameCapability.Seasons))SeasonView.Install();
 #endif
    if(RuntimeGuard.Enabled(GameCapability.Diagnostics))DamageDiagnostics.Install(harmony);
    if(!InfiniteNativeWorldAdapter.Enabled)PlayableCorridorAdapter.Install(root,definition,harmony);
@@ -281,6 +282,7 @@ nextMetric=DateTime.UtcNow.AddSeconds(2);Part("terrain-report",AdvancedWorldAdap
 #if IWE_TERRAIN_CLIENT
 if(RuntimeGuard.Enabled(GameCapability.WorldMap))InfiniteMapAdapter.Reset();
 if(RuntimeGuard.Enabled(GameCapability.Minimap))HudMinimap.Reset();
+SeasonView.Reset();
 #endif
    // State is reset first: an error in one component must not carry this world over into the next.
    worldReady=false;targetBound=false;terrainProviders=0;biomeProviders=0;updateFaults=0;Interlocked.Exchange(ref failures,0);

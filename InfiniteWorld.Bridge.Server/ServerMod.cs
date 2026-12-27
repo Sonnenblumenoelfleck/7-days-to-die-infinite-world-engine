@@ -139,7 +139,7 @@ namespace InfiniteWorld.Bridge.Server
                 identity=IweHelloPackage.Identity(definition==null?key:definition.Id);
                 ServerHealth.Current.Log.World=config.WorldId;ServerHealth.Current.Log.Profile=generator==null?"fixture-v1":generator.Version;
                 session=new ServerWorldSession(config,()=>WorldStoreGuard.Open(decision,create=>new SqliteWorldPersistence(()=>new SqliteConnection(new SqliteConnectionStringBuilder{DataSource=database,Pooling=false,FailIfMissing=!create}.ToString()),config,generator==null?"fixture-v1":generator.Version,create),ex=>Fault("WORLD_JOURNAL_FAILED",ex,"next-start")),sessionLog,GameLog.Info,generator,definition);
-                observer=new NativeWorldObserver();nextSample=DateTime.MinValue;
+                observer=new NativeWorldObserver();nextSample=DateTime.MinValue;Step("SEASONS_START_FAILED",()=>SeasonServer.Start(folder,world));
                 Vector3i min=default(Vector3i),max=default(Vector3i);bool bounds=world.GetWorldExtent(out min,out max);
                 GameLog.Info("WORLD_START name="+name+" seed="+world.Seed+" bounded="+bounds+" min="+min+" max="+max+" database="+database);
                 ObserveStart(session,start,ServerHealth.Current.Epoch,session.StartAsync());
@@ -175,6 +175,7 @@ namespace InfiniteWorld.Bridge.Server
         {
             if(!enabled)return;
             Step("HANDSHAKE_DISPATCH_FAILED",IweHelloPackage.Pump);
+            if(!worldEnding)Step("SEASONS_UPDATE_FAILED",()=>SeasonServer.Update(GameManager.Instance.World));
             DateTime now=DateTime.UtcNow;
             if(now>=testStopAt){testStopAt=DateTime.MaxValue;GameLog.Info("TEST_REQUEST_NATIVE_SHUTDOWN");UnityEngine.Application.Quit();return;}
             if(now>=quitAt){quitAt=DateTime.MaxValue;GameLog.Info("IWE_CONTROLLED_SHUTDOWN reason="+FaultLog.Value(ServerHealth.Current.CriticalReason));UnityEngine.Application.Quit();return;}
@@ -211,7 +212,7 @@ namespace InfiniteWorld.Bridge.Server
             try
             {
                 if(!response || !awaiting.ContainsKey(sender))throw new InvalidOperationException("Unexpected IWE handshake response.");
-                identity.RequireCompatible(peer);awaiting.Remove(sender);IweHelloPackage.MarkValidated(sender);GameLog.Info("HANDSHAKE_ACCEPTED client="+sender.ClientNumber+" mod="+peer.ModVersion+" peerBuild="+WorldContract.Build(peer.GeneratorVersion)+" contract="+WorldContract.Current);
+                identity.RequireCompatible(peer);awaiting.Remove(sender);IweHelloPackage.MarkValidated(sender);Step("SEASONS_JOIN_FAILED",()=>SeasonServer.Joined(sender));GameLog.Info("HANDSHAKE_ACCEPTED client="+sender.ClientNumber+" mod="+peer.ModVersion+" peerBuild="+WorldContract.Build(peer.GeneratorVersion)+" contract="+WorldContract.Current);
             }
             catch(Exception ex){awaiting.Remove(sender);log.Error("HANDSHAKE_REJECTED",ex);ConnectionManager.Instance.DisconnectClient(sender,false,false);}
         }
@@ -219,7 +220,7 @@ namespace InfiniteWorld.Bridge.Server
         {worldEnding=true;GameLog.Info("WORLD_END");StopSession();if(admin!=null)try{admin.Pulse(null,null,true);}catch(Exception ex){log.Error("ADMIN_FINAL_CAPTURE_FAILED",ex);}}
         private void StopSession()
         {
-            worldEnding=true;StandaloneWorldIntegration.Session.Stop();observer=null;identity=null;awaiting.Clear();IweHelloPackage.ClearReceipts();
+            worldEnding=true;Step("SEASONS_STOP_FAILED",SeasonServer.Stop);StandaloneWorldIntegration.Session.Stop();observer=null;identity=null;awaiting.Clear();IweHelloPackage.ClearReceipts();
             var current=session;if(current==null){ServerHealth.Current.EndWorld();return;}
             var stop=current.StopAsync();
             try

@@ -52,7 +52,21 @@ namespace InfiniteWorld.Admin.Core
         [DataMember(Name="failedOperations")] public long FailedOperations;
         [DataMember(Name="health",EmitDefaultValue=false)] public Health Health;
         [DataMember(Name="compatibility",EmitDefaultValue=false)] public Compatibility Compatibility;
+        [DataMember(Name="seasons",EmitDefaultValue=false)] public SeasonStatus Seasons;
         [DataMember(Name="logs")] public LogEntry[] Logs;
+    }
+    /// <summary>Optional seasons as the server runs them. Missing if the server does not have the module.</summary>
+    [DataContract] public sealed class SeasonStatus
+    {
+        [DataMember(Name="state")] public string State;
+        [DataMember(Name="enabled")] public bool Enabled;
+        [DataMember(Name="cycleDays")] public int CycleDays;
+        [DataMember(Name="season")] public string Season;
+        [DataMember(Name="progress")] public double Progress;
+        [DataMember(Name="seasonProgress")] public double SeasonProgress;
+        [DataMember(Name="dayOfCycle")] public int DayOfCycle;
+        [DataMember(Name="revision")] public long Revision;
+        [DataMember(Name="problem")] public string Problem;
     }
     /// <summary>The decision the running mod made at start, not a second opinion. Optional: older servers do not send it.</summary>
     [DataContract] public sealed class Compatibility
@@ -174,6 +188,9 @@ namespace InfiniteWorld.Admin.Core
         [DataMember(Name="target")] public string Target;
         [DataMember(Name="entityId")] public int? EntityId;
         [DataMember(Name="permissionLevel")] public int? PermissionLevel;
+        [DataMember(Name="seasonsEnabled",EmitDefaultValue=false)] public bool? SeasonsEnabled;
+        [DataMember(Name="seasonDays",EmitDefaultValue=false)] public int? SeasonDays;
+        [DataMember(Name="seasonRevision",EmitDefaultValue=false)] public long? SeasonRevision;
         [DataMember(Name="confirmed")] public bool Confirmed;
         [DataMember(Name="acknowledgeLastAdmin")] public bool AcknowledgeLastAdmin;
     }

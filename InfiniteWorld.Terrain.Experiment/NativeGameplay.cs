@@ -19,7 +19,7 @@ namespace InfiniteWorld.Terrain.Experiment
    harmony.Patch(extent,postfix:Handler("Extent"));foreach(var m in asks)harmony.Patch(m,prefix:Handler("Begin"),finalizer:Handler("End"));
 #if IWE_TERRAIN_SERVER
    var spawn=typeof(World).GetMethod("SpawnEntityInWorld",all,null,new[]{typeof(Entity)},null);RuntimeGuard.RequirePatchTarget(spawn);harmony.Patch(spawn,prefix:Handler("Spawning"));
-   ServerHealth.Current.Gauge("spawnsEnemies",()=>Interlocked.Read(ref enemies));ServerHealth.Current.Gauge("spawnsAnimals",()=>Interlocked.Read(ref animals));ServerHealth.Current.Gauge("spawnsRaised",()=>Interlocked.Read(ref raised));ServerHealth.Current.Gauge("spawnsRefused",()=>Interlocked.Read(ref refused));ServerHealth.Current.Gauge("animalsMovedToHabitat",()=>Interlocked.Read(ref moved));
+   ServerHealth.Current.Gauge("spawnsEnemies",()=>Interlocked.Read(ref enemies));ServerHealth.Current.Gauge("spawnsAnimals",()=>Interlocked.Read(ref animals));ServerHealth.Current.Gauge("animalsAbsentBySeason",()=>Interlocked.Read(ref resting));ServerHealth.Current.Gauge("spawnsRaised",()=>Interlocked.Read(ref raised));ServerHealth.Current.Gauge("spawnsRefused",()=>Interlocked.Read(ref refused));ServerHealth.Current.Gauge("animalsMovedToHabitat",()=>Interlocked.Read(ref moved));
 #endif
    Installed=true;GameLog.Info("IWE_GAMEPLAY_ARMED extentScopes="+asks.Length);
   }
@@ -33,7 +33,7 @@ namespace InfiniteWorld.Terrain.Experiment
    if(asking==0||!__result||!InfiniteNativeWorldAdapter.DiagnosticScope)return;int reach=TraderPlanner.Reach;__0=new Vector3i(-reach,__0.y,-reach);__1=new Vector3i(reach,__1.y,reach);Interlocked.Increment(ref widened);
   }
 #if IWE_TERRAIN_SERVER
-  private static long raised,refused,moved,enemies,animals;private static MethodInfo origin;private static bool originResolved;
+  private static long resting,raised,refused,moved,enemies,animals;private static MethodInfo origin;private static bool originResolved;
   // Which part of the game created the entity. Unknown counts as "not a wild animal", and nothing is moved.
   private static bool Wild(Entity e){if(!originResolved){originResolved=true;origin=typeof(EntityAlive).GetMethod("GetSpawnerSource",Type.EmptyTypes);}var v=origin==null?null:origin.Invoke(e,null);return v!=null&&v.ToString()=="Biome";}
   private static int Floor(float v){return (int)Math.Floor((double)v);}
@@ -49,9 +49,10 @@ namespace InfiniteWorld.Terrain.Experiment
     if(verdict==SpawnVerdict.Raise&&loaded){Move(__instance,__0,x,z);Interlocked.Increment(ref raised);}
     if(__0 is EntityAnimal)
     {
+     bool wild=Wild(__0);if(wild&&loaded&&!NativeSeasons.Appears(__instance,__0)){Interlocked.Increment(ref resting);UnityEngine.Object.Destroy(__0.gameObject);return false;}
      Interlocked.Increment(ref animals);var source=AdvancedWorldAdapter.Source;long nx=x,nz=z;
      // Only animals the game places in the open near a player. Those of buildings and quests have a purpose at their place.
-     if(loaded&&__instance.GetPOIAtPosition(p,null,null)==null&&Wild(__0)&&Habitats.Better(source,ref nx,ref nz,(ax,az)=>Open(__instance,ax,az))){Move(__instance,__0,(int)nx,(int)nz);Interlocked.Increment(ref moved);}
+     if(loaded&&__instance.GetPOIAtPosition(p,null,null)==null&&wild&&Habitats.Better(source,ref nx,ref nz,(ax,az)=>Open(__instance,ax,az))){Move(__instance,__0,(int)nx,(int)nz);Interlocked.Increment(ref moved);}
     }
     else Interlocked.Increment(ref enemies);
    }

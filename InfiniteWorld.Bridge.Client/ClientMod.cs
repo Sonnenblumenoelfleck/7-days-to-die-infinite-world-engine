@@ -40,7 +40,7 @@ namespace InfiniteWorld.Bridge.Client
             enabled=true;GameLog.Info("MOD_INITIALIZED client renderingUnchanged=true handshake=unconfirmed");
         }
         private void NetworkUpdate(ref ModEvents.SUnityUpdateData data)
-        {if(enabled)try{IweHelloPackage.Pump();}catch(Exception ex){log.Error("HANDSHAKE_DISPATCH_FAILED",ex);}}
+        {if(enabled)try{IweHelloPackage.Pump();IweSeasonPackage.Pump();}catch(Exception ex){log.Error("HANDSHAKE_DISPATCH_FAILED",ex);}}
         private void TestUpdate(ref ModEvents.SUnityUpdateData data)
         {if(enabled && DateTime.UtcNow>=testStopAt){testStopAt=DateTime.MaxValue;GameLog.Info("CLIENT_TEST_REQUEST_NATIVE_SHUTDOWN");UnityEngine.Application.Quit();}}
         private void Receive(CompatibilityIdentity peer,bool response,ClientInfo sender)
@@ -69,8 +69,8 @@ namespace InfiniteWorld.Bridge.Client
             try{observer.Sample(GameManager.Instance.World);}catch(Exception ex){log.Error("CLIENT_OBSERVATION_FAILED",ex);}
         }
         private void WorldEnding(ref ModEvents.SWorldShuttingDownData data)
-        {observer=null;IweHelloPackage.ClearReceipts();GameLog.Info("CLIENT_WORLD_END");}
+        {observer=null;IweSeasonPackage.Clear();IweHelloPackage.ClearReceipts();GameLog.Info("CLIENT_WORLD_END");}
         private void Shutdown(ref ModEvents.SGameShutdownData data)
-        {observer=null;enabled=false;IweHelloPackage.ClearReceipts();IweHelloPackage.Received=null;GameLog.Info("CLIENT_SHUTDOWN_COMPLETE");}
+        {observer=null;enabled=false;IweSeasonPackage.Clear();IweHelloPackage.ClearReceipts();IweHelloPackage.Received=null;GameLog.Info("CLIENT_SHUTDOWN_COMPLETE");}
     }
 }

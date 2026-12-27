@@ -42,13 +42,13 @@ namespace InfiniteWorld.Terrain.Experiment
  /// </summary>
  public sealed class HudMinimap:MonoBehaviour
  {
-  private const int Segments=96;private static HudMinimap shared;private readonly MinimapTiles<Color32> tiles=new MinimapTiles<Color32>(Convert,new Color32(17,20,19,235));private readonly List<NativeMapSymbols.Symbol> symbols=new List<NativeMapSymbols.Symbol>();private readonly List<Vector2> places=new List<Vector2>();
+  private const int Segments=96;private static HudMinimap shared;private readonly MinimapTiles<Color32> tiles=new MinimapTiles<Color32>(Convert,new Color32(17,20,19,235));private readonly List<NativeMapSymbols.Symbol> symbols=new List<NativeMapSymbols.Symbol>();private readonly List<Vector2> places=new List<Vector2>(),landmarks=new List<Vector2>();
   private NativeMapSymbols native;private Texture2D texture;private Material material;private IMapChunkDatabase database;private float nextMap,nextSymbols,nextLayout;private bool failed,visible;private double pixels;private Rect disc;private double updateMs;private GUIStyle north;
   public static string Status{get{return shared==null?"Minimap not started":"Minimap enabled="+MinimapOptions.Current.Enabled+" visible="+shared.visible+" failed="+shared.failed+" tilesWritten="+shared.tiles.Written+" tilesCompared="+shared.tiles.Compared+" symbols="+shared.symbols.Count+" updateMs="+shared.updateMs.ToString("F2");}}
   public static void Install(){if(shared!=null)return;var go=new GameObject("IWE Minimap");DontDestroyOnLoad(go);shared=go.AddComponent<HudMinimap>();}
   /// <summary>A world was left. Nothing of its map may appear in the next one.</summary>
   public static void Reset(){if(shared!=null)shared.Forget();}
-  private void Forget(){tiles.Clear();symbols.Clear();places.Clear();database=null;visible=false;nextMap=nextSymbols=nextLayout=0;failed=false;}
+  private void Forget(){tiles.Clear();symbols.Clear();places.Clear();landmarks.Clear();database=null;visible=false;nextMap=nextSymbols=nextLayout=0;failed=false;}
   private static readonly Func<ushort,Color32> nativeColor=FindColor();
   private static Func<ushort,Color32> FindColor(){var utils=typeof(GameManager).Assembly.GetType("Utils",false);var m=utils==null?null:utils.GetMethod("FromColor5To32",BindingFlags.Public|BindingFlags.Static,null,new[]{typeof(ushort)},null);return m!=null&&m.ReturnType==typeof(Color32)?(Func<ushort,Color32>)Delegate.CreateDelegate(typeof(Func<ushort,Color32>),m):null;}
   private static Color32 Convert(ushort c){Color32 v;if(nativeColor!=null)v=nativeColor(c);else{byte r,g,b;MapColor.Decode(c,out r,out g,out b);v=new Color32(r,g,b,255);}v.a=255;return v;}
@@ -75,7 +75,10 @@ namespace InfiniteWorld.Terrain.Experiment
   }
   private void Places(IMapChunkDatabase db,Vector3i at,MinimapSettings settings)
   {
-   places.Clear();if(!settings.Shows(MinimapSymbols.Places))return;foreach(var row in NativePoiSync.LodInstances()){var p=row.Value;int x=p.boundingBoxPosition.x+p.boundingBoxSize.x/2,z=p.boundingBoxPosition.z+p.boundingBoxSize.z/2;if(Math.Abs((long)x-at.x)>settings.Range||Math.Abs((long)z-at.z)>settings.Range||!db.Contains(WorldChunkCache.MakeChunkKey(x>>4,z>>4)))continue;places.Add(new Vector2(x,z));if(places.Count>=64)return;}
+   places.Clear();landmarks.Clear();if(!settings.Shows(MinimapSymbols.Places))return;
+   // Volcano, crater, canyon and the like: shown once their middle has been explored, like every other place.
+   foreach(var mark in RegionalCharacter.Landmarks(AdvancedWorldAdapter.Source.Terrain,(long)at.x-settings.Range,(long)at.z-settings.Range,(long)at.x+settings.Range,(long)at.z+settings.Range))if(db.Contains(WorldChunkCache.MakeChunkKey((int)(mark.X>>4),(int)(mark.Z>>4))))landmarks.Add(new Vector2(mark.X,mark.Z));
+foreach(var row in NativePoiSync.LodInstances()){var p=row.Value;int x=p.boundingBoxPosition.x+p.boundingBoxSize.x/2,z=p.boundingBoxPosition.z+p.boundingBoxSize.z/2;if(Math.Abs((long)x-at.x)>settings.Range||Math.Abs((long)z-at.z)>settings.Range||!db.Contains(WorldChunkCache.MakeChunkKey(x>>4,z>>4)))continue;places.Add(new Vector2(x,z));if(places.Count>=64)return;}
   }
   private static MethodInfo hudEnabled;private static bool hudResolved;
   // An open window releases the mouse pointer. Then, and when the HUD itself is switched off, the map is hidden like the rest of the HUD.
@@ -115,6 +118,7 @@ namespace InfiniteWorld.Terrain.Experiment
     GL.End();m.mainTexture=Texture2D.whiteTexture;m.SetPass(0);GL.Begin(GL.TRIANGLES);
     var clear=new Color(0,0,0,0);var dark=new Color(.05f,.055f,.05f,.95f);var light=new Color(.47f,.45f,.39f,.9f);Ring(center,radius-3*px,radius-1.5f*px,clear,dark);Ring(center,radius-1.5f*px,radius+1.5f*px,light,light);Ring(center,radius+1.5f*px,radius+3*px,dark,dark);Ring(center,radius+3*px,radius+4.5f*px,dark,clear);
     foreach(var p in places)Mark(p.x-pos.x,p.y-pos.z,center,radius,heading,settings,false,2.6f*px,4,new Color(.82f,.82f,.78f,.95f));
+    foreach(var p in landmarks)Mark(p.x-pos.x,p.y-pos.z,center,radius,heading,settings,false,5.5f*px,3,new Color(.79f,.71f,1));
     foreach(var s in symbols){if(!settings.Shows(s.Kind))continue;var c=s.Kind==MinimapSymbols.Quests?new Color(1,.82f,.2f):s.Kind==MinimapSymbols.Traders?new Color(.55f,.85f,1):s.Kind==MinimapSymbols.Party?new Color(.45f,.9f,.45f):new Color(.95f,.95f,.95f);Mark(s.Position.x-pos.x,s.Position.z-pos.z,center,radius,heading,settings,s.Kind!=MinimapSymbols.Traders,4.5f*px,s.Kind==MinimapSymbols.Party?12:s.Kind==MinimapSymbols.Quests?3:4,c);}
     Arrow(center,(float)MinimapGeometry.Arrow(heading,settings.Rotate),px);GL.End();
    }

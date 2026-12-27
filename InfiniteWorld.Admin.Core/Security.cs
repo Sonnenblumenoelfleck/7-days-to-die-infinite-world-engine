@@ -77,6 +77,8 @@ namespace InfiniteWorld.Admin.Core
             if(c.Action=="set_permission")
             {if(!c.PermissionLevel.HasValue || c.PermissionLevel<0 || c.PermissionLevel>1000)throw new ArgumentException("Permission level must be 0..1000.");}
             else if(c.Action=="kick"){if(!c.EntityId.HasValue)throw new ArgumentException("Kick requires an online entity ID.");}
+            else if(c.Action=="season_configure"||c.Action=="season_reset"||c.Action=="season_resync")
+            {if(c.Target!="IWE_seasons"||!c.SeasonRevision.HasValue||c.SeasonRevision<0||c.Action=="season_configure"&&(!c.SeasonsEnabled.HasValue||!c.SeasonDays.HasValue||c.SeasonDays<4||c.SeasonDays>1000))throw new ArgumentException("Invalid season settings.");}
             else if(c.Action!="recover_quarantine")throw new ArgumentException("Unsupported administrator action.");
         }
     }

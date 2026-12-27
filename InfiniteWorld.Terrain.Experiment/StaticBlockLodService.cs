@@ -4,10 +4,12 @@ namespace InfiniteWorld.Terrain.Experiment
  public sealed class StaticLodPendingException:Exception{}
  public sealed class StaticBlockLodService:IModApi
  {
-  private static World owner;private static StaticSnapshotStore store;private static StaticRevisionIndex revisions;private static readonly object gate=new object();private static readonly Dictionary<ProceduralTile,Dictionary<ChunkCoordinate,long>> manifests=new Dictionary<ProceduralTile,Dictionary<ChunkCoordinate,long>>();private static readonly Dictionary<ProceduralTile,HashSet<ChunkCoordinate>> detailTiles=new Dictionary<ProceduralTile,HashSet<ChunkCoordinate>>();private static readonly Dictionary<string,DateTime> requested=new Dictionary<string,DateTime>();private static readonly Queue<IweStaticBlocksPackage> outgoing=new Queue<IweStaticBlocksPackage>();private static readonly Queue<IweStaticBlocksPackage> backgroundOutgoing=new Queue<IweStaticBlocksPackage>();[ThreadStatic]public static bool BackgroundReads=false;private static long identityRetries=0;private static readonly HashSet<ChunkCoordinate> structuralChunks=new HashSet<ChunkCoordinate>();private static readonly HashSet<ChunkCoordinate> dirty=new HashSet<ChunkCoordinate>();private static readonly HashSet<ChunkCoordinate> observedReady=new HashSet<ChunkCoordinate>();private static readonly Queue<ChunkCoordinate> observedOrder=new Queue<ChunkCoordinate>();private static readonly Queue<ChunkCoordinate> observed=new Queue<ChunkCoordinate>();private static readonly Dictionary<ChunkCoordinate,StaticBlockSnapshot> memory=new Dictionary<ChunkCoordinate,StaticBlockSnapshot>();private static readonly Queue<ChunkCoordinate> memoryOrder=new Queue<ChunkCoordinate>();private static readonly List<Task> readers=new List<Task>();// Answers belong to one world and, unless they are for everybody, to one validated connection. Late ones are dropped.
-  private sealed class Response{public IweStaticBlocksPackage Packet;public ClientInfo Peer;public Guid Session;public World World;}
-  private const int MaxResponses=256,MaxDirty=65536,StopLimitMs=15000;private static readonly Queue<Response> responses=new Queue<Response>();private static long droppedResponses,droppedChanges;private static int updateFaults;
+  private static World owner;private static StaticSnapshotStore store;private static StaticRevisionIndex revisions;private static readonly object gate=new object();private static readonly Dictionary<ProceduralTile,Dictionary<ChunkCoordinate,long>> manifests=new Dictionary<ProceduralTile,Dictionary<ChunkCoordinate,long>>();private static readonly Dictionary<ProceduralTile,HashSet<ChunkCoordinate>> detailTiles=new Dictionary<ProceduralTile,HashSet<ChunkCoordinate>>();private static readonly Dictionary<string,DateTime> requested=new Dictionary<string,DateTime>();private static readonly Queue<IweStaticBlocksPackage> outgoing=new Queue<IweStaticBlocksPackage>();private static readonly Queue<IweStaticBlocksPackage> backgroundOutgoing=new Queue<IweStaticBlocksPackage>();[ThreadStatic]public static bool BackgroundReads=false;private static long identityRetries=0;private static readonly HashSet<ChunkCoordinate> structuralChunks=new HashSet<ChunkCoordinate>();private static readonly HashSet<ChunkCoordinate> dirty=new HashSet<ChunkCoordinate>();private static readonly HashSet<ChunkCoordinate> observedReady=new HashSet<ChunkCoordinate>();private static readonly Queue<ChunkCoordinate> observedOrder=new Queue<ChunkCoordinate>();private static readonly Queue<ChunkCoordinate> observed=new Queue<ChunkCoordinate>();private static readonly Dictionary<ChunkCoordinate,StaticBlockSnapshot> memory=new Dictionary<ChunkCoordinate,StaticBlockSnapshot>();private static readonly Queue<ChunkCoordinate> memoryOrder=new Queue<ChunkCoordinate>();private static readonly List<Task> readers=new List<Task>();
+  private const int MaxDirty=65536,StopLimitMs=15000;private static long droppedChanges;private static int updateFaults;
 #if IWE_TERRAIN_SERVER
+  // Answers belong to one world and, unless they are for everybody, to one validated connection. Late ones are dropped.
+  private sealed class Response{public IweStaticBlocksPackage Packet;public ClientInfo Peer;public Guid Session;public World World;}
+  private const int MaxResponses=256;private static readonly Queue<Response> responses=new Queue<Response>();private static long droppedResponses,replies;
   private sealed class Request{public IweStaticBlocksPackage Packet;public ClientInfo Peer;public Guid Session;}
   // Sixteen waiting requests per client; the readers serve the clients in turn.
   private static readonly PeerInbox<ClientInfo,Request> serverRequests=new PeerInbox<ClientInfo,Request>(1024,16,1);
@@ -18,7 +20,7 @@ namespace InfiniteWorld.Terrain.Experiment
 #if IWE_TERRAIN_SERVER
   private static DateTime reportAt;
 #endif
-private static readonly HashSet<ProceduralTile> nativeMetadata=new HashSet<ProceduralTile>();private static readonly Dictionary<ProceduralTile,DateTime> manifestReceived=new Dictionary<ProceduralTile,DateTime>();private static string lastRead="none";private static long replies;public static long Captured,Received,Invalidations,Requests,Errors,AvailabilityReplies;public static event Action<ChunkCoordinate> ChangedChunk;private static void Notify(ChunkCoordinate c){var callback=ChangedChunk;if(callback!=null)callback(c);}
+private static readonly HashSet<ProceduralTile> nativeMetadata=new HashSet<ProceduralTile>();private static readonly Dictionary<ProceduralTile,DateTime> manifestReceived=new Dictionary<ProceduralTile,DateTime>();private static string lastRead="none";public static long Captured,Received,Invalidations,Requests,Errors,AvailabilityReplies;public static event Action<ChunkCoordinate> ChangedChunk;private static void Notify(ChunkCoordinate c){var callback=ChangedChunk;if(callback!=null)callback(c);}
   public void InitMod(Mod mod){
    if(!RuntimeGuard.FirstStart(typeof(StaticBlockLodService),mod))return;
 #if IWE_TERRAIN_SERVER
@@ -28,7 +30,8 @@ private static readonly HashSet<ProceduralTile> nativeMetadata=new HashSet<Proce
 #endif
    if(RuntimeGuard.Enabled(GameCapability.DistantView))Attach();else GameLog.Info("STATIC_BLOCK_LOD_DISABLED reason=game-interface-changed");
   }
-  private static void Attach(){
+  // Update belongs to this object. The event keeps it alive until the process ends; FirstStart lets only one object of the process get here.
+  private void Attach(){
 #if IWE_TERRAIN_SERVER
    var regionLoad=typeof(ChunkSnapshotUtil).GetMethod("LoadChunk",new[]{typeof(string),typeof(long)});RuntimeGuard.RequirePatchTarget(regionLoad);
    new Harmony("iwe.static-region-reader").Patch(regionLoad,prefix:new HarmonyMethod(typeof(StaticBlockLodService).GetMethod("BeginRegionRead")),finalizer:new HarmonyMethod(typeof(StaticBlockLodService).GetMethod("EndRegionRead")));
@@ -54,9 +57,9 @@ private static readonly HashSet<ProceduralTile> nativeMetadata=new HashSet<Proce
 #endif
    if(store!=null&&finished)foreach(var snapshot in diskWrites.Values.ToArray())try{store.Write(snapshot);}catch(Exception e)when(FaultPolicy.Handleable(e)){ServerHealth.Current.CacheFailed();break;}
    readers.Clear();io=null;updateFaults=0;
-   lock(markGate){marked.Clear();waterChangesAt.Clear();observed.Clear();observedReady.Clear();observedOrder.Clear();}lock(gate){owner=null;store=null;revisions=null;manifests.Clear();nativeMetadata.Clear();manifestReceived.Clear();revisionViewDirty=true;revisionView=new KeyValuePair<ChunkCoordinate,long>[0];detailTiles.Clear();requested.Clear();outgoing.Clear();backgroundOutgoing.Clear();structuralChunks.Clear();dirty.Clear();memory.Clear();memoryOrder.Clear();diskWrites.Clear();lock(responses)responses.Clear();
+   lock(markGate){marked.Clear();waterChangesAt.Clear();observed.Clear();observedReady.Clear();observedOrder.Clear();}lock(gate){owner=null;store=null;revisions=null;manifests.Clear();nativeMetadata.Clear();manifestReceived.Clear();revisionViewDirty=true;revisionView=new KeyValuePair<ChunkCoordinate,long>[0];detailTiles.Clear();requested.Clear();outgoing.Clear();backgroundOutgoing.Clear();structuralChunks.Clear();dirty.Clear();memory.Clear();memoryOrder.Clear();diskWrites.Clear();
 #if IWE_TERRAIN_SERVER
-    serverRequests.Clear();changes.Clear();
+    lock(responses)responses.Clear();serverRequests.Clear();changes.Clear();
 #endif
    }
    IweStaticBlocksPackage.Clear();
@@ -114,7 +117,12 @@ private static readonly HashSet<ProceduralTile> nativeMetadata=new HashSet<Proce
   public static bool IsStructural(ChunkCoordinate chunk){lock(gate)return structuralChunks.Contains(chunk);}
   public static KeyValuePair<ChunkCoordinate,long>[] KnownModified(){lock(gate){var needed=new HashSet<ChunkCoordinate>(detailTiles.Values.SelectMany(d=>d));return manifests.Values.SelectMany(m=>m).Where(r=>needed.Contains(r.Key)).GroupBy(r=>r.Key).Select(g=>g.OrderByDescending(r=>r.Value).First()).ToArray();}}
 
-  public static string Diagnostics{get{lock(gate)return "Static LOD waterInvalidations="+waterInvalidations+" requests="+Requests+" replies="+replies+" lastAuthorityRead="+lastRead+" transportDrops="+IweStaticBlocksPackage.Dropped+" revisionIndex="+(revisions!=null)+" snapshots="+memory.Count+" snapshotPayloadBytes="+((long)memory.Count*65536*System.Runtime.InteropServices.Marshal.SizeOf(typeof(StaticVoxel)))+" pendingDiskSnapshots="+diskWrites.Count+" captured="+Captured+" received="+Received+" availabilityReplies="+AvailabilityReplies+" manifestTiles="+manifests.Count+" queued="+outgoing.Count+" backgroundQueued="+backgroundOutgoing.Count+" sourceIdentityRetries="+identityRetries+" invalidations="+Invalidations+" errors="+Errors+" cacheHits="+(store==null?0:store.Hits)+" cacheMisses="+(store==null?0:store.Misses)+" revisionMismatches="+(store==null?0:store.RevisionMismatches);}}
+  public static string Diagnostics{get{lock(gate)return "Static LOD waterInvalidations="+waterInvalidations+" requests="+Requests+ServerDiagnostics+" lastAuthorityRead="+lastRead+" transportDrops="+IweStaticBlocksPackage.Dropped+" revisionIndex="+(revisions!=null)+" snapshots="+memory.Count+" snapshotPayloadBytes="+((long)memory.Count*65536*System.Runtime.InteropServices.Marshal.SizeOf(typeof(StaticVoxel)))+" pendingDiskSnapshots="+diskWrites.Count+" captured="+Captured+" received="+Received+" availabilityReplies="+AvailabilityReplies+" manifestTiles="+manifests.Count+" queued="+outgoing.Count+" backgroundQueued="+backgroundOutgoing.Count+" sourceIdentityRetries="+identityRetries+" invalidations="+Invalidations+" errors="+Errors+" cacheHits="+(store==null?0:store.Hits)+" cacheMisses="+(store==null?0:store.Misses)+" revisionMismatches="+(store==null?0:store.RevisionMismatches);}}
+#if IWE_TERRAIN_SERVER
+  private static string ServerDiagnostics{get{return " replies="+System.Threading.Interlocked.Read(ref replies);}}
+#else
+  private const string ServerDiagnostics="";
+#endif
   private const int UpdateFaultLimit=40;
   private void Update(ref ModEvents.SUnityUpdateData data)
   {
@@ -186,7 +194,7 @@ private static readonly HashSet<ProceduralTile> nativeMetadata=new HashSet<Proce
     }
     if(changed){changes.Activate(c);changes.Release(c);}
     // Clients learn the new revision even if the copy below cannot be cached.
-    if(notify)Reply(null,Guid.Empty,new IweStaticBlocksPackage().Setup(4,c.X,c.Z,(byte)(detailed?1:0),actual));
+    if(notify)Reply(world,null,Guid.Empty,new IweStaticBlocksPackage().Setup(4,c.X,c.Z,(byte)(detailed?1:0),actual));
     if(snapshot!=null)target.Write(new StaticBlockSnapshot(snapshot.Chunk,snapshot.Blocks,snapshot.Biomes,actual,"native-server"));
    });
   }
@@ -201,7 +209,7 @@ private static readonly HashSet<ProceduralTile> nativeMetadata=new HashSet<Proce
   }
 #if IWE_TERRAIN_SERVER
   // Bounded: a refused answer is asked for again by the client, a refused notice is replaced by the client's own periodic manifest request.
-  private static void Reply(ClientInfo peer,Guid session,IweStaticBlocksPackage packet){System.Threading.Interlocked.Increment(ref replies);lock(responses){if(responses.Count>=MaxResponses){System.Threading.Interlocked.Increment(ref droppedResponses);return;}responses.Enqueue(new Response{Packet=packet,Peer=peer,Session=session,World=owner});}}
+  private static void Reply(World world,ClientInfo peer,Guid session,IweStaticBlocksPackage packet){System.Threading.Interlocked.Increment(ref replies);lock(responses){if(responses.Count>=MaxResponses){System.Threading.Interlocked.Increment(ref droppedResponses);return;}responses.Enqueue(new Response{Packet=packet,Peer=peer,Session=session,World=world});}}
 #endif
 #if IWE_TERRAIN_SERVER
   // Copy immutable native save-queue bytes while its queue lock prevents recycling.
@@ -209,23 +217,57 @@ private static readonly HashSet<ProceduralTile> nativeMetadata=new HashSet<Proce
   private static StaticBlockSnapshot ReadPending(RegionFileManager manager,long key,ChunkCoordinate coordinate,long revision)
   {
    byte[] bytes=null;lock(manager.chunkMemoryStreamsToSave){IRegionFileChunkSnapshot queued;if(manager.chunkMemoryStreamsToSave.TryGetValue(key,out queued)){var native=queued as RegionFileChunkSnapshot;if(native!=null&&native.stream!=null){if(native.stream.Length>16777216)throw new InvalidDataException("Native snapshot source byte budget");bytes=native.stream.ToArray();}}}
-   if(bytes==null)return null;using(var stream=new MemoryStream(bytes,false))using(var reader=MemoryPools.poolBinaryReader.AllocSync(false)){reader.SetBaseStream(stream);if(reader.ReadByte()!=116||reader.ReadByte()!=116||reader.ReadByte()!=99||reader.ReadByte()!=0)throw new InvalidDataException("Native snapshot header");uint version=reader.ReadUInt32();var temporary=new Chunk();try{temporary.load(reader,version);if(temporary.X!=coordinate.X||temporary.Z!=coordinate.Z)throw new InvalidDataException("Native snapshot coordinate mismatch");return revision==0&&temporary.NeedsDecoration?StaticBlockSource.Generate(coordinate,AdvancedWorldAdapter.Source,System.Threading.CancellationToken.None):Capture(temporary,revision,"native-save-snapshot-readonly");}finally{temporary.Cleanup();}}
+   if(bytes==null)return null;using(var stream=new MemoryStream(bytes,false))using(var reader=MemoryPools.poolBinaryReader.AllocSync(false)){reader.SetBaseStream(stream);if(reader.ReadByte()!=116||reader.ReadByte()!=116||reader.ReadByte()!=99||reader.ReadByte()!=0)throw new InvalidDataException("Native snapshot header");uint version=reader.ReadUInt32();return Build(reader,version,coordinate,revision,"native-save-snapshot-readonly");}
   }
   public static StaticBlockSnapshot ReadDiskReadonly(ChunkSnapshotUtil util,string directory,ChunkCoordinate coordinate,long revision)
   {
    // Never call LoadChunk here: Vanilla removes stored chunks in its error path.
-   lock(util.regionFileAccess){uint version;var reader=util.chunkReader.readIntoLoadStream(directory,checked((int)coordinate.X),checked((int)coordinate.Z),"7rg",out version);if(reader==null)return null;var temporary=new Chunk();try{temporary.load(reader,version);if(temporary.X!=coordinate.X||temporary.Z!=coordinate.Z)throw new InvalidDataException("Native disk coordinate mismatch");return revision==0&&temporary.NeedsDecoration?StaticBlockSource.Generate(coordinate,AdvancedWorldAdapter.Source,System.Threading.CancellationToken.None):Capture(temporary,revision,"native-persisted-readonly");}finally{temporary.Cleanup();}}
+   // Under the reader's lock the bytes are only fetched and copied. Building the chunk calls back into the game and happens afterwards.
+   byte[] bytes;uint version;int start;var sync=util.regionFileAccess;if(!System.Threading.Monitor.TryEnter(sync,RegionReadLimitMs))throw new TimeoutException("Native region reader busy");
+   try{var native=util.chunkReader.readIntoLoadStream(directory,checked((int)coordinate.X),checked((int)coordinate.Z),"7rg",out version);if(native==null)return null;var loaded=util.chunkReader.loadChunkMemoryStream;if(loaded.Length>16777216||loaded.Position<1||loaded.Position>=loaded.Length)throw new InvalidDataException("Native region source byte budget");start=(int)loaded.Position;bytes=loaded.ToArray();}
+   finally{System.Threading.Monitor.Exit(sync);}
+   using(var stream=new MemoryStream(bytes,false))using(var reader=MemoryPools.poolBinaryReader.AllocSync(false)){stream.Position=start;reader.SetBaseStream(stream);return Build(reader,version,coordinate,revision,"native-persisted-readonly");}
+  }
+  private const int RegionReadLimitMs=5000;
+  // No lock is held here. The temporary chunk belongs to this thread and is never handed to the world.
+  private static StaticBlockSnapshot Build(PooledBinaryReader reader,uint version,ChunkCoordinate coordinate,long revision,string source)
+  {
+   var temporary=new Chunk();try{temporary.load(reader,version);if(temporary.X!=coordinate.X||temporary.Z!=coordinate.Z)throw new InvalidDataException("Native chunk coordinate mismatch");return revision==0&&temporary.NeedsDecoration?StaticBlockSource.Generate(coordinate,AdvancedWorldAdapter.Source,System.Threading.CancellationToken.None):Capture(temporary,revision,source);}finally{temporary.Cleanup();}
   }
   // Read-only API: no cache consumption, native subscriptions, World.OnLoad or block writes.
-  public static StaticBlockSnapshot ReadAuthoritative(ChunkCoordinate c){var owner=StaticBlockLodService.owner;var revisions=StaticBlockLodService.revisions;var store=StaticBlockLodService.store;if(owner==null||revisions==null||store==null||owner.ChunkCache==null)return null;long revision=revisions.Revision(c);var chunk=owner.ChunkCache.GetChunkSync(WorldChunkCache.MakeChunkKey(checked((int)c.X),checked((int)c.Z)));StaticBlockSnapshot snapshot=null;bool pristineIncomplete=revision==0&&chunk!=null&&chunk.NeedsDecoration;if(chunk!=null&&!chunk.InProgressUnloading&&!chunk.InProgressDecorating&&!chunk.NeedsDecoration)snapshot=Capture(chunk,revision,"native-server");else snapshot=store.Read(c,revision);if(snapshot==null){var provider=owner.ChunkCache.ChunkProvider as ChunkProviderGenerateWorld;var manager=provider==null?null:provider.m_RegionFileManager;if(manager!=null){long key=WorldChunkCache.MakeChunkKey((int)c.X,(int)c.Z);manager.sync.EnterReadLock();try{Chunk cached;if(manager.chunks.dict.TryGetValue(key&72057594037927935L,out cached)){if(revision==0&&cached.NeedsDecoration)pristineIncomplete=true;else snapshot=Capture(cached,revision,"native-region-cache-readonly");}}finally{manager.sync.ExitReadLock();}if(snapshot==null)snapshot=ReadPending(manager,key,c,revision);bool pending;lock(manager.chunkMemoryStreamsToSave)pending=manager.chunkMemoryStreamsToSave.ContainsKey(key);lock(manager.chunksToSave){Chunk queued;if(manager.chunksToSave.TryGetValue(key,out queued)){if(revision==0&&queued.NeedsDecoration)pristineIncomplete=true;else snapshot=Capture(queued,revision,"native-save-queue-readonly");}pending|=manager.chunkKeyCurrentlySaved==key;}if(snapshot==null&&!pending&&manager.ContainsChunkSync(key)){bool inSave;lock(manager.chunksInSaveDir)inSave=manager.chunksInSaveDir.ContainsKey(key);var util=manager.snapshotUtil as ChunkSnapshotUtil;if(util==null)throw new InvalidOperationException("Unsupported native region reader implementation");snapshot=ReadDiskReadonly(util,inSave?manager.saveDirectory:manager.loadDirectory,c,revision);}}}if(snapshot==null&&pristineIncomplete)snapshot=StaticBlockSource.Generate(c,AdvancedWorldAdapter.Source,System.Threading.CancellationToken.None);if(snapshot!=null&&!snapshot.Chunk.Equals(c)){System.Threading.Interlocked.Increment(ref identityRetries);snapshot=null;}lastRead=c.X+":"+c.Z+" revision="+revision+" source="+(snapshot==null?"unavailable":snapshot.Source)+" loaded="+(chunk!=null)+" decorating="+(chunk!=null&&chunk.NeedsDecoration);return snapshot;}
+  // The game's locks are held only to find an object. It is read without them and counts only if it was not replaced meanwhile.
+  public static StaticBlockSnapshot ReadAuthoritative(ChunkCoordinate c)
+  {
+   var world=owner;var index=revisions;var cache=store;if(world==null||index==null||cache==null||world.ChunkCache==null)return null;
+   // A change during the read makes the result worthless; the client asks again after the second attempt.
+   var snapshot=SnapshotRead.Versioned(()=>index.Revision(c),revision=>ReadAt(world,cache,c,revision));return object.ReferenceEquals(world,owner)?snapshot:null;
+  }
+  private static StaticBlockSnapshot ReadAt(World world,StaticSnapshotStore cache,ChunkCoordinate c,long revision)
+  {
+   long key=WorldChunkCache.MakeChunkKey(checked((int)c.X),checked((int)c.Z));bool incomplete=false;StaticBlockSnapshot snapshot=null;
+   var chunk=world.ChunkCache.GetChunkSync(key);if(revision==0&&chunk!=null&&chunk.NeedsDecoration)incomplete=true;
+   if(chunk!=null&&!chunk.InProgressUnloading&&!chunk.InProgressDecorating&&!chunk.NeedsDecoration)SnapshotRead.Try(()=>world.ChunkCache.GetChunkSync(key),found=>Capture(found,revision,"native-server"),out snapshot);else snapshot=cache.Read(c,revision);
+   var provider=world.ChunkCache.ChunkProvider as ChunkProviderGenerateWorld;var manager=provider==null?null:provider.m_RegionFileManager;
+   if(snapshot==null&&manager!=null)
+   {
+    Func<Chunk,string,StaticBlockSnapshot> take=(found,source)=>{if(revision!=0||!found.NeedsDecoration)return Capture(found,revision,source);incomplete=true;return null;};
+    SnapshotRead.Try(()=>{manager.sync.EnterReadLock();try{Chunk found;return manager.chunks.dict.TryGetValue(key&72057594037927935L,out found)?found:null;}finally{manager.sync.ExitReadLock();}},found=>take(found,"native-region-cache-readonly"),out snapshot);
+    if(snapshot==null)snapshot=ReadPending(manager,key,c,revision);bool pending;lock(manager.chunkMemoryStreamsToSave)pending=manager.chunkMemoryStreamsToSave.ContainsKey(key);
+    StaticBlockSnapshot waiting;if(SnapshotRead.Try(()=>{lock(manager.chunksToSave){Chunk found;return manager.chunksToSave.TryGetValue(key,out found)?found:null;}},found=>take(found,"native-save-queue-readonly"),out waiting)&&waiting!=null)snapshot=waiting;
+    lock(manager.chunksToSave)pending|=manager.chunksToSave.ContainsKey(key)||manager.chunkKeyCurrentlySaved==key;
+    if(snapshot==null&&!pending&&manager.ContainsChunkSync(key)){bool inSave;lock(manager.chunksInSaveDir)inSave=manager.chunksInSaveDir.ContainsKey(key);var util=manager.snapshotUtil as ChunkSnapshotUtil;if(util==null)throw new InvalidOperationException("Unsupported native region reader implementation");snapshot=ReadDiskReadonly(util,inSave?manager.saveDirectory:manager.loadDirectory,c,revision);}
+   }
+   if(snapshot==null&&incomplete)snapshot=StaticBlockSource.Generate(c,AdvancedWorldAdapter.Source,System.Threading.CancellationToken.None);if(snapshot!=null&&!snapshot.Chunk.Equals(c)){System.Threading.Interlocked.Increment(ref identityRetries);snapshot=null;}
+   lastRead=c.X+":"+c.Z+" revision="+revision+" source="+(snapshot==null?"unavailable":snapshot.Source)+" loaded="+(chunk!=null)+" decorating="+(chunk!=null&&chunk.NeedsDecoration);return snapshot;
+  }
 #endif
   // Beyond the native range a cast would silently name a different, nearby chunk.
   private static readonly NativeCoordinateWindow nativeRange=new NativeCoordinateWindow(new ChunkCoordinate(0,0),1);private static bool Addressable(ChunkCoordinate c){int x,z;return nativeRange.TryProject(c,out x,out z);}
   private static void ComputePacket(IweStaticBlocksPackage packet,ClientInfo peer,Guid session){if(owner==null)return;try{
 #if IWE_TERRAIN_SERVER
-
-   if(packet.Kind==0){var tile=new ProceduralTile(packet.X,packet.Z,packet.Level);var rows=revisions.Query(tile,1).ToDictionary(r=>r.Key,r=>r.Value);if(tile.Level==0||packet.Revision==1&&tile.Level<=2){var provider=owner.ChunkCache.ChunkProvider as ChunkProviderGenerateWorld;for(long cz=tile.OriginZ/16;cz<(tile.OriginZ+tile.Size)/16;cz++)for(long cx=tile.OriginX/16;cx<(tile.OriginX+tile.Size)/16;cx++){var key=new ChunkCoordinate(cx,cz);if(!Addressable(key))continue;var native=owner.ChunkCache.GetChunkSync(WorldChunkCache.MakeChunkKey((int)cx,(int)cz));bool complete=native!=null&&!native.NeedsDecoration&&!native.InProgressDecorating;if(complete)Observe(key);if(!rows.ContainsKey(key)&&(complete||native==null&&provider!=null&&provider.m_RegionFileManager.ContainsChunkSync(WorldChunkCache.MakeChunkKey((int)cx,(int)cz))))rows[key]=0;}}using(var output=new MemoryStream()){using(var w=new BinaryWriter(output,System.Text.Encoding.UTF8,true)){w.Write(rows.Count);foreach(var row in rows){w.Write(row.Key.X);w.Write(row.Key.Z);w.Write(row.Value);w.Write(revisions.Detailed(row.Key));}}Reply(peer,session,new IweStaticBlocksPackage().Setup(1,packet.X,packet.Z,packet.Level,packet.Revision,output.ToArray()));}}
-   else if(packet.Kind==2){var c=new ChunkCoordinate(packet.X,packet.Z);if(!Addressable(c))return;var snapshot=ReadAuthoritative(c);if(snapshot!=null)Reply(peer,session,new IweStaticBlocksPackage().Setup(3,c.X,c.Z,(byte)(StaticBlockSource.HasStructures(snapshot)?1:0),snapshot.Revision,snapshot.Encode(store.Identity)));}
+   var world=owner;var revisions=StaticBlockLodService.revisions;var store=StaticBlockLodService.store;if(world==null||revisions==null||store==null)return;
+   if(packet.Kind==0){var tile=new ProceduralTile(packet.X,packet.Z,packet.Level);var rows=revisions.Query(tile,1).ToDictionary(r=>r.Key,r=>r.Value);if(tile.Level==0||packet.Revision==1&&tile.Level<=2){var provider=world.ChunkCache.ChunkProvider as ChunkProviderGenerateWorld;for(long cz=tile.OriginZ/16;cz<(tile.OriginZ+tile.Size)/16;cz++)for(long cx=tile.OriginX/16;cx<(tile.OriginX+tile.Size)/16;cx++){var key=new ChunkCoordinate(cx,cz);if(!Addressable(key))continue;var native=world.ChunkCache.GetChunkSync(WorldChunkCache.MakeChunkKey((int)cx,(int)cz));bool complete=native!=null&&!native.NeedsDecoration&&!native.InProgressDecorating;if(complete)Observe(key);if(!rows.ContainsKey(key)&&(complete||native==null&&provider!=null&&provider.m_RegionFileManager.ContainsChunkSync(WorldChunkCache.MakeChunkKey((int)cx,(int)cz))))rows[key]=0;}}using(var output=new MemoryStream()){using(var w=new BinaryWriter(output,System.Text.Encoding.UTF8,true)){w.Write(rows.Count);foreach(var row in rows){w.Write(row.Key.X);w.Write(row.Key.Z);w.Write(row.Value);w.Write(revisions.Detailed(row.Key));}}Reply(world,peer,session,new IweStaticBlocksPackage().Setup(1,packet.X,packet.Z,packet.Level,packet.Revision,output.ToArray()));}}
+   else if(packet.Kind==2){var c=new ChunkCoordinate(packet.X,packet.Z);if(!Addressable(c))return;var snapshot=ReadAuthoritative(c);if(snapshot!=null)Reply(world,peer,session,new IweStaticBlocksPackage().Setup(3,c.X,c.Z,(byte)(StaticBlockSource.HasStructures(snapshot)?1:0),snapshot.Revision,snapshot.Encode(store.Identity)));}
 #else
    lock(gate){revisionViewDirty=true;
    if(packet.Kind==1){var incoming=new ProceduralTile(packet.X,packet.Z,packet.Level);if(packet.Revision>1||packet.Revision==1&&packet.Level>2)throw new InvalidDataException("Native metadata scope budget");if(packet.Revision==0&&packet.Level>0&&nativeMetadata.Contains(incoming))return;using(var r=new BinaryReader(new MemoryStream(packet.Payload))){int count=r.ReadInt32();if(count<0||count>65536)throw new InvalidDataException("Static manifest budget");var rows=new Dictionary<ChunkCoordinate,long>();var details=new HashSet<ChunkCoordinate>();for(int i=0;i<count;i++){var key=new ChunkCoordinate(r.ReadInt64(),r.ReadInt64());rows.Add(key,r.ReadInt64());if(r.ReadBoolean())details.Add(key);}while(manifests.Count>0&&(manifests.Count>=4096||manifests.Values.Sum(m=>m.Count)+rows.Count>131072)){var evicted=manifests.Keys.First();manifests.Remove(evicted);detailTiles.Remove(evicted);nativeMetadata.Remove(evicted);manifestReceived.Remove(evicted);}var tile=new ProceduralTile(packet.X,packet.Z,packet.Level);manifests[tile]=rows;detailTiles[tile]=details;manifestReceived[tile]=DateTime.UtcNow;if(packet.Revision==1)nativeMetadata.Add(tile);}}

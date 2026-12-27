@@ -25,6 +25,8 @@ class SupervisorTests(unittest.TestCase):
    with self.subTest(marker):self.make('printf "SESSION_READY\\n'+marker+'\\n" >$log; exit 1',5).run();self.assertEqual(self.report()['restart'],'consistency-error-needs-operator');self.assertEqual(self.pauses,[])
  def test_refused_game_version_blocks_restart(self):
   self.assertEqual(self.make('printf "SESSION_READY\\nIWE_COMPATIBILITY_REJECTED status=Incompatible component=TerrainGeneration\\n" >$log; exit 78',5).run(),78);r=self.report();self.assertEqual((r['restart'],self.pauses),('game-version-not-compatible',[]));self.assertIn('TerrainGeneration',r['compatibilityRefusal'][0])
+ def test_lost_database_waits_for_operator(self):
+  self.assertEqual(self.make('printf "IWE_WORLD_START_REFUSED reason=World_a:_the_IWE_database_is_missing existingData=unchanged\n" >$log; exit 78',5).run(),78);self.assertEqual((self.report()['restart'],self.pauses),('world-database-needs-operator',[]))
  def test_never_ready_blocks_restart(self):self.make('echo start >$log; exit 1',5).run();self.assertEqual(self.report()['restart'],'server-never-became-ready')
  def test_missing_log_blocks_restart(self):self.make('exit 1',5).run();self.assertEqual(self.report()['restart'],'no-server-log')
  def test_crash_loop_stops(self):

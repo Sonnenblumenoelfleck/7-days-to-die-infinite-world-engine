@@ -10,7 +10,7 @@ namespace InfiniteWorld.Terrain.Experiment
   public static int DiagnosticMode=0;private readonly Dictionary<Material,Material> individualMaterials=new Dictionary<Material,Material>();private string shaderInventory="not loaded";private float nextInventory,nextStatus;
   private struct SourceKey:IEquatable<SourceKey>{public ChunkCoordinate Chunk;public int Span;public SourceKey(ChunkCoordinate c,int span){Chunk=c;Span=span;}public bool Equals(SourceKey b){return Span==b.Span&&Chunk.Equals(b.Chunk);}public override bool Equals(object b){return b is SourceKey&&Equals((SourceKey)b);}public override int GetHashCode(){unchecked{return Chunk.GetHashCode()*397^Span;}}}
   internal struct Root{public int X,Y,Z;public uint Raw;public int Kind;}
-  private sealed class Cell{public Root[] Roots;public long Revision;public bool Wide;public int Span=1,MinY,MaxY,Kinds;public Vector3 RenderOffset;public int RenderFrame;}
+  private sealed class Cell{public Root[] Roots;public long Revision;public int Span=1,MinY,MaxY,Kinds;public Vector3 RenderOffset;public int RenderFrame;}
   private struct RootKey:IEquatable<RootKey>{public long X,Z;public int Y;public bool Equals(RootKey b){return X==b.X&&Y==b.Y&&Z==b.Z;}public override bool Equals(object b){return b is RootKey&&Equals((RootKey)b);}public override int GetHashCode(){unchecked{return X.GetHashCode()*397^Z.GetHashCode()*17^Y;}}}
   private struct RootPose{public Quaternion Rotation;public Vector3 Offset;}private readonly Dictionary<uint,RootPose> rootPoses=new Dictionary<uint,RootPose>();private long poseHits,poseMisses;
   private struct PartPose{public Matrix4x4 Matrix;public Bounds Bounds;public float Extent;}

@@ -13,6 +13,7 @@ namespace InfiniteWorld.Generation
   /// <summary>Counts the change on disk first. When the write fails, memory still shows the previous revision and the caller can repeat the change.</summary>
   public long Changed(ChunkCoordinate c,bool? needsDetailed=null)
   {
+   ServerHealth.Current.RequireWrites("chunk revision");
    lock(gate)
    {
     var cell=Cell(c);var region=new Dictionary<ChunkCoordinate,long>(Region(cell));var details=new HashSet<ChunkCoordinate>(detailed[cell]);long revision;region.TryGetValue(c,out revision);revision=checked(revision+1);region[c]=revision;

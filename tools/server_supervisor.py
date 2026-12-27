@@ -75,6 +75,7 @@ class Supervisor:
   """Reason why no restart is allowed, or None."""
   if report['stopRequested']:return 'stop-requested'
   if report['expected']:return 'regular-end'
+  if any('database' in l for l in report['compatibilityRefusal'] if 'IWE_WORLD_START_REFUSED' in l):return 'world-database-needs-operator'
   if report['exitCode']==REFUSED or report['compatibilityRefusal']:return 'game-version-not-compatible'
   if self.restarts==0:return 'automatic-restart-disabled'
   if report['consistencyMarkers']:return 'consistency-error-needs-operator'

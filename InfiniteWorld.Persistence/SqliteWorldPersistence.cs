@@ -18,7 +18,7 @@ namespace InfiniteWorld.Persistence
         private readonly string generatorVersion;
         private bool disposed;
         private string damaged;
-        public SqliteWorldPersistence(Func<DbConnection> connectionFactory, WorldConfiguration config, string generatorVersion)
+        public SqliteWorldPersistence(Func<DbConnection> connectionFactory, WorldConfiguration config, string generatorVersion, bool mayInitialize = true)
         {
             this.config = config ?? throw new ArgumentNullException("config");
             if (connectionFactory == null) throw new ArgumentNullException("connectionFactory");
@@ -30,13 +30,27 @@ namespace InfiniteWorld.Persistence
             {
                 connection.Open();
                 // The check comes first: switching the journal mode already writes to the file.
-                Execute("PRAGMA busy_timeout=5000");
-                using (var command = Command("PRAGMA quick_check"))
-                    if (Convert.ToString(command.ExecuteScalar(), CultureInfo.InvariantCulture) != "ok") throw new InvalidOperationException("SQLite integrity check failed.");
+                Execute("PRAGMA busy_timeout=5000"); CheckIntegrity();
+                // An existing world is recognised before anything is written. Without its own row it is not turned into a new one.
+                if (!mayInitialize) RequireWorldRow();
                 Execute("PRAGMA journal_mode=WAL"); Execute("PRAGMA synchronous=FULL");
                 Initialize();
             }
             catch { connection.Dispose(); throw; }
+        }
+        // Only for Verify: reads, never sets anything up.
+        private SqliteWorldPersistence(DbConnection connection) { this.connection = connection; connection.Open(); Execute("PRAGMA busy_timeout=5000"); CheckIntegrity(); RequireWorldRow(); }
+        /// <summary>Readable, undamaged and with a world identity? Throws otherwise. SQLite completes an interrupted transaction from its own log while doing so.</summary>
+        public static void Verify(Func<DbConnection> connectionFactory)
+        {
+            using (var connection = connectionFactory())
+                try { new SqliteWorldPersistence(connection); }
+                catch (DbException error) { throw new PersistenceFault("verify sqlite=" + PrimaryCode(error).ToString(CultureInfo.InvariantCulture), true, error); }
+        }
+        private void CheckIntegrity()
+        {
+            using (var command = Command("PRAGMA quick_check"))
+                if (Convert.ToString(command.ExecuteScalar(), CultureInfo.InvariantCulture) != "ok") throw new InvalidOperationException("SQLite integrity check failed.");
         }
         private DbCommand Command(string sql, DbTransaction transaction = null)
         {
@@ -47,6 +61,13 @@ namespace InfiniteWorld.Persistence
             var p = command.CreateParameter(); p.ParameterName = name; p.DbType = type; p.Value = value; command.Parameters.Add(p);
         }
         private void Execute(string sql) { using (var command = Command(sql)) command.ExecuteNonQuery(); }
+        private void RequireWorldRow()
+        {
+            using (var command = Command("SELECT count(*) FROM sqlite_master WHERE type='table' AND name='iwe_world'"))
+                if (Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture) != 1) throw new PersistenceFault("the database of an existing world is empty; it was left unchanged", true, null);
+            using (var command = Command("SELECT count(*) FROM iwe_world"))
+                if (Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture) != 1) throw new PersistenceFault("the database has no world identity; it was left unchanged", true, null);
+        }
         private void Initialize()
         {
             using (var tx = connection.BeginTransaction())

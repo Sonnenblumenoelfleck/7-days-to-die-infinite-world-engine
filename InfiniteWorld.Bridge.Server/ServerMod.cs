@@ -58,7 +58,41 @@ namespace InfiniteWorld.Bridge.Server
             if(!RuntimeGuard.Enabled(GameCapability.ServerAdministration))GameLog.Info("ADMIN_BRIDGE_DISABLED reason=game-interface-changed");else try{admin=new GameAdmin(mod.Path);ModEvents.UnityUpdate.RegisterHandler(AdminUpdate);}catch(Exception ex){log.Error("ADMIN_BRIDGE_DISABLED; original server continues.",ex);}
             GameLog.Info("MOD_INITIALIZED server lifecycleHandlers=7 coreLoaded=true");
         }
-        private static void WorldOpening(ref ModEvents.SGameStartingData data){RuntimeGuard.WorldStarting();}
+        private static void WorldOpening(ref ModEvents.SGameStartingData data)
+        {
+            // The barrier must work even where the details below no longer fit the game.
+            if(RuntimeGuard.WorldRequested&&RuntimeGuard.Current!=null)try{InspectStore();}catch(Exception ex)when(FaultPolicy.Handleable(ex)){Fault("WORLD_STORE_CHECK_FAILED",ex);RuntimeGuard.RefuseWorld("the world database is damaged or its state cannot be determined; restore the backup, nothing was changed");}
+            RuntimeGuard.WorldStarting();
+        }
+        private static WorldStoreDecision openingStore;
+        private static string StoreFolder(out string name,out string key)
+        {
+            name=GamePrefs.GetString(EnumGamePrefs.GameWorld)+"/"+GamePrefs.GetString(EnumGamePrefs.GameName);
+            using(var sha=SHA256.Create())key=BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(name))).Replace("-","").ToLowerInvariant();
+            return Path.Combine(GameIO.GetUserGameDataDir(),"IWE",key);
+        }
+        // Before the game opens the world: later its own first chunks would look like an older run.
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static void InspectStore()
+        {
+            string name,key,folder=StoreFolder(out name,out key),root=Environment.GetEnvironmentVariable("IWE_TEST_ROOT");var definition=IweWorldDefinition.FromRoot(root);
+            var traces=new List<KeyValuePair<string,Func<bool>>>();
+            if(definition!=null)
+            {
+                Action<string,string,string> trace=(label,directory,pattern)=>traces.Add(new KeyValuePair<string,Func<bool>>(label,()=>{if(!Directory.Exists(directory))return false;foreach(string file in Directory.EnumerateFiles(directory,pattern,SearchOption.AllDirectories))return true;return false;}));
+                trace("saved-chunks",GameIO.GetSaveGameRegionDir(),"*.7rg");trace("registered-places",Path.Combine(root,"userdata/IWE/poi-index-v2"),"*.pois");trace("chunk-revisions",Path.Combine(GameIO.GetUserGameDataDir(),"IWE/StaticLod-v1",definition.Id,"revisions"),"*");
+            }
+            var decision=WorldStoreGuard.Inspect(folder,definition==null?name:definition.Id,traces);GameLog.Info(decision.Line());
+            if(!decision.MayOpen){Fault("WORLD_DATABASE_"+decision.State.ToString().ToUpperInvariant(),new WorldStoreException(decision),decision.World);RuntimeGuard.RefuseWorld(new WorldStoreException(decision).Message);return;}
+            if(decision.MayCreate)
+            {
+                // From here an interrupted first start can be repeated. The order of an operator is used up only once.
+                if(decision.Authorized)GameLog.Info("IWE_WORLD_STORE_ORDER_USED world="+FaultLog.Value(decision.World)+" previousState="+decision.State);
+                WorldStoreGuard.Begin(decision);decision=WorldStoreGuard.Inspect(folder,decision.World,traces);
+            }
+            else SqliteWorldPersistence.Verify(()=>new SqliteConnection(new SqliteConnectionStringBuilder{DataSource=decision.Database,Pooling=false,FailIfMissing=true}.ToString()));
+            openingStore=decision;
+        }
         private static void Fault(string component,Exception error,string subject=null){ServerHealth.Current.Report(new FaultContext(component,subject),error);}
         /// <summary>One step of the update. Its failure is reported and does not keep the following steps from running.</summary>
         private static void Step(string component,Action work){try{work();}catch(Exception ex)when(FaultPolicy.Handleable(ex)){Fault(component,ex);}}
@@ -89,22 +123,22 @@ namespace InfiniteWorld.Bridge.Server
                 worldEnding=false;
                 World world=GameManager.Instance.World;
                 if(world==null)throw new InvalidOperationException("GameStartDone has no native World.");
-                string name=GamePrefs.GetString(EnumGamePrefs.GameWorld)+"/"+GamePrefs.GetString(EnumGamePrefs.GameName);
-                string key;using(var sha=SHA256.Create())key=BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(name))).Replace("-","").ToLowerInvariant();
-                string folder=Path.Combine(GameIO.GetUserGameDataDir(),"IWE",key);Directory.CreateDirectory(folder);
-                string database=Path.Combine(folder,"world.sqlite");
+                string name,key,folder=StoreFolder(out name,out key);var definition=IweWorldDefinition.FromRoot(Environment.GetEnvironmentVariable("IWE_TEST_ROOT"));
+                string worldKey=definition==null?name:definition.Id,database=Path.Combine(folder,WorldStoreGuard.DatabaseName);
+                // An IWE world was judged before it was opened. Without that judgement only the files beside the database are asked, which can refuse but not guess.
+                var decision=openingStore;openingStore=null;if(decision==null||decision.Folder!=folder||decision.World!=worldKey){decision=WorldStoreGuard.Inspect(folder,worldKey);GameLog.Info(decision.Line());if(definition!=null&&decision.State==WorldStoreState.New)decision.State=WorldStoreState.Unclear;}
+                if(!decision.MayOpen){Fault("WORLD_DATABASE_"+decision.State.ToString().ToUpperInvariant(),new WorldStoreException(decision),worldKey);throw new WorldStoreException(decision);}
+                Directory.CreateDirectory(folder);
                 // The game converts its own saves. The operator should know when that can happen for the first time.
                 string history=Path.Combine(folder,"game-versions.log");
-                Step("RUNTIME_HISTORY_FAILED",()=>{if(WorldRuntimeHistory.DatabaseMissing(history,database))Fault("WORLD_DATABASE_MISSING",new FileNotFoundException("This world has run before, but its IWE database is missing. A new one is created. The saves of the game are not affected. Restore the backup if the file was not removed on purpose.",database));});
                 Step("RUNTIME_HISTORY_FAILED",()=>{string before=WorldRuntimeHistory.Note(history,RuntimeGuard.GameVersion,RuntimeGuard.Current.AssemblyHash,BuildIdentity.Id);if(before!=null)Log.Warning("[IWE] IWE_COMPATIBILITY_WARNING component=ChunkAccess state=Changed subject=world-last-run-with-"+FaultLog.Value(before)+" reason=\"back up this world before continuing\"");});
-                var definition=IweWorldDefinition.FromRoot(Environment.GetEnvironmentVariable("IWE_TEST_ROOT"));
-                var config=new WorldConfiguration(definition==null?name:definition.Id,definition==null?world.Seed:definition.Seed,maxResidentRegions:256);
+                var config=new WorldConfiguration(worldKey,definition==null?world.Seed:definition.Seed,maxResidentRegions:256);
                 if(definition!=null)GameLog.Info("IWE_STANDALONE_WORLD id="+definition.Id+" format=1 terrainSeed="+definition.Seed+" nativeSeed="+world.Seed+" size="+definition.Size+" profile="+definition.ProfileFingerprint);
                 IWorldGenerator generator=null;if(definition!=null){if(StandaloneWorldIntegration.GeneratorFactory==null)throw new InvalidOperationException("Standalone terrain integration not registered.");generator=StandaloneWorldIntegration.GeneratorFactory(config);}
 
                 identity=IweHelloPackage.Identity(definition==null?key:definition.Id);
                 ServerHealth.Current.Log.World=config.WorldId;ServerHealth.Current.Log.Profile=generator==null?"fixture-v1":generator.Version;
-                session=new ServerWorldSession(config,()=>new SqliteWorldPersistence(()=>new SqliteConnection(new SqliteConnectionStringBuilder{DataSource=database,Pooling=false}.ToString()),config,generator==null?"fixture-v1":generator.Version),sessionLog,GameLog.Info,generator,definition);
+                session=new ServerWorldSession(config,()=>WorldStoreGuard.Open(decision,create=>new SqliteWorldPersistence(()=>new SqliteConnection(new SqliteConnectionStringBuilder{DataSource=database,Pooling=false,FailIfMissing=!create}.ToString()),config,generator==null?"fixture-v1":generator.Version,create),ex=>Fault("WORLD_JOURNAL_FAILED",ex,"next-start")),sessionLog,GameLog.Info,generator,definition);
                 observer=new NativeWorldObserver();nextSample=DateTime.MinValue;
                 Vector3i min=default(Vector3i),max=default(Vector3i);bool bounds=world.GetWorldExtent(out min,out max);
                 GameLog.Info("WORLD_START name="+name+" seed="+world.Seed+" bounded="+bounds+" min="+min+" max="+max+" database="+database);

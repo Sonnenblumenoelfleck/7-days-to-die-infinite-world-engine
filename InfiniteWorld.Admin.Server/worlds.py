@@ -290,6 +290,31 @@ class Worlds:
    if world is None or not world['compatible']:raise Problem(409,'Selected runtime is incompatible.')
    return self._start_world(world)
   finally:self.lifecycle.lock.release()
+ def restart_target(self,current):
+  selected=self.selected()
+  if selected is None:return dict(current)
+  self.list_at=0
+  target=next((w for w in self.list()['worlds'] if w['id']==selected['id']),None)
+  if target is None or not target['compatible']:raise Problem(409,'Gewählte Zielwelt fehlt oder ist inkompatibel; aktive Welt wurde nicht gestoppt.')
+  return dict(target)
+ def preflight_target(self,target):
+  root=pathlib.Path(target['root']);source=runtime_source(root)
+  fields=dict(line.split('=',1) for line in (root/'.iwe-world').read_text().splitlines() if '=' in line)
+  _,_,cfg=self.lifecycle.config(root)
+  if cfg.get('GameWorld')!=fields['name'] or cfg.get('GameName')!='IWE_'+fields['profile'][:16]:raise Problem(409,'GameWorld/GameName passen nicht zur Zielwelt.')
+  env=os.environ.copy();env.update(IWE_WORLD_SERVER=str(root),IWE_WORLD_CLIENT=target['clientRoot'])
+  log_path=self.root/('preflight-'+secrets.token_hex(8)+'.log')
+  with log_path.open('w') as log:
+   try:
+    process=subprocess.Popen(['bash',str(source/'tools/run-iwe-world.sh'),'check'],cwd=source,env=env,stdout=log,stderr=subprocess.STDOUT,start_new_session=True)
+    process.wait(timeout=900)
+   except subprocess.TimeoutExpired:
+    os.killpg(process.pid,signal.SIGTERM)
+    try:process.wait(timeout=10)
+    except subprocess.TimeoutExpired:os.killpg(process.pid,signal.SIGKILL);process.wait()
+    raise Problem(409,'Readonly-Zielweltprüfung überschreitet 900 Sekunden; aktive Welt bleibt erhalten. Log: '+log_path.name)
+  if process.returncode:raise Problem(409,'Zielweltprüfung fehlgeschlagen; kein Ersatzstart. '+tail_text(log_path,3000))
+  return cfg
  def _start_world(self,selection):
   with self.lock:
    if self.bridge.online() or self.process is not None and self.process.poll() is None:raise Problem(409,'A server is running; no second process started.')
@@ -305,7 +330,8 @@ class Worlds:
    from client_graphics import isolate_test_components
    env=isolate_test_components(root,env)
    log_path=self.root/('server-'+secrets.token_hex(8)+'.log');log=log_path.open('w')
+   self.bridge.rebind(root/'userdata/IWE/Admin');self.list_at=0
    try:self.process=subprocess.Popen([sys.executable,str(REPO/'tools/server_supervisor.py'),'--root',str(root),'--','bash',str(source/'tools/run-iwe-world.sh'),'server','live'],cwd=source,env=env,stdout=log,stderr=subprocess.STDOUT,start_new_session=True)
    finally:log.close()
-   self.bridge.cfg['BridgeDirectory']=str(root/'userdata/IWE/Admin');self.bridge.root=root/'userdata/IWE/Admin';self.bridge.refresh();self.audit.add('world_start','requested');return {'state':'Starting','name':selection['name'],'log':str(log_path)}
+   self.bridge.refresh();self.audit.add('world_start','requested');return {'state':'Starting','name':selection['name'],'log':str(log_path)}
  def close(self):self.preview_pool.shutdown(wait=False,cancel_futures=True);self.create_pool.shutdown(wait=False,cancel_futures=True)

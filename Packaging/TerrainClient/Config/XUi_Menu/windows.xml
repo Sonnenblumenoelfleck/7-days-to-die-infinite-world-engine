@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <configs>
   <setattribute xpath="/windows/window[@name='optionsVideo']//options_combo_intindex[@name='ViewDistance']" name="controller">IweNativeViewOption, InfiniteWorld.Terrain.Experiment</setattribute>
-  <set xpath="/windows/window[@name='optionsVideo']//options_combo_intindex[@name='ViewDistance']/@values">4,5,6,7,8,9,10,11,12</set>
+  <set xpath="/windows/window[@name='optionsVideo']//options_combo_intindex[@name='ViewDistance']/@values">4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64</set>
   <set xpath="/windows/window[@name='optionsVideo']//options_combo_intindex[@name='ViewDistance']/@localization_prefix">iweNativeChunkValue</set>
   <append xpath="/windows/window[@name=&quot;optionsVideo&quot;]//rect[@name=&quot;tabsContents&quot;]">
     <rect name="iweLodTab" controller="TabSelectorTab" tab_key="iweLodTitle">
@@ -29,7 +29,7 @@
           </rect>
           <rect width="1000" height="42">
             <label pos="0,0" width="485" height="40" text_key="iweLodWorkers" tooltip_key="iweLodWorkersTip" font_size="28" pivot="topleft" />
-            <combobox name="iweWorkers" pos="495,0" width="320" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" tooltip_key="iweLodWorkersTip" values="Auto Maximum FPS,Auto Balanced,Auto Fast Generation,Auto Maximum Generation Speed,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24" />
+            <combobox name="iweWorkers" pos="495,0" width="320" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" tooltip_key="iweLodWorkersTip" values="Auto Maximum FPS,Auto Balanced,Auto Fast Generation,Auto Maximum Generation Speed,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,13,14,15,16,17,18,19,20,21,22,23,24" />
           </rect>
           <rect width="1000" height="42">
             <label pos="0,0" width="280" height="40" text_key="iweLodUploads" tooltip_key="iweLodUploadsTip" font_size="26" pivot="topleft" />
@@ -51,7 +51,7 @@
           </rect>
           <rect width="1000" height="42">
             <label pos="0,0" width="485" height="40" text="Native Chunk Render Distance" tooltip="b10 observer units 4..12, step 1. Apply and reconnect. Native server limit remains authoritative; large values increase CPU and RAM cost quadratically." font_size="28" pivot="topleft" />
-            <combobox name="iweNativeDistance" pos="495,0" width="320" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" values="4,5,6,7,8,9,10,11,12" />
+            <combobox name="iweNativeDistance" pos="495,0" width="320" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" values="4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64" />
           </rect>
         </grid>
         <button name="iweApply" controller="SimpleButton" pos="495,-515" width="320" height="45" style="hover,press" sprite="menu_empty" defaultcolor="40,40,40,255" hovercolor="80,80,80,255" type="sliced" gamepad_selectable="true">
@@ -88,7 +88,7 @@
           </rect>
           <rect width="1000" height="42">
             <label pos="0,0" width="485" height="40" text_key="iweLodWorkers" tooltip_key="iweLodWorkersTip" font_size="28" pivot="topleft" />
-            <combobox name="iweWorkers" pos="495,0" width="320" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" tooltip_key="iweLodWorkersTip" values="Auto Maximum FPS,Auto Balanced,Auto Fast Generation,Auto Maximum Generation Speed,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24" />
+            <combobox name="iweWorkers" pos="495,0" width="320" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" tooltip_key="iweLodWorkersTip" values="Auto Maximum FPS,Auto Balanced,Auto Fast Generation,Auto Maximum Generation Speed,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,13,14,15,16,17,18,19,20,21,22,23,24" />
           </rect>
           <rect width="1000" height="42">
             <label pos="0,0" width="280" height="40" text_key="iweLodUploads" tooltip_key="iweLodUploadsTip" font_size="26" pivot="topleft" />
@@ -110,7 +110,7 @@
           </rect>
           <rect width="1000" height="42">
             <label pos="0,0" width="485" height="40" text="Native Chunk Render Distance" tooltip="b10 observer units 4..12, step 1. Apply and reconnect. Native server limit remains authoritative; large values increase CPU and RAM cost quadratically." font_size="28" pivot="topleft" />
-            <combobox name="iweNativeDistance" pos="495,0" width="320" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" values="4,5,6,7,8,9,10,11,12" />
+            <combobox name="iweNativeDistance" pos="495,0" width="320" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" values="4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64" />
           </rect>
         </grid>
         <button name="iweApply" controller="SimpleButton" pos="495,-515" width="320" height="45" style="hover,press" sprite="menu_empty" defaultcolor="40,40,40,255" hovercolor="80,80,80,255" type="sliced" gamepad_selectable="true">

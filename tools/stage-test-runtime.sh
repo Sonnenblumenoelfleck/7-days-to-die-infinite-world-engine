@@ -27,7 +27,7 @@ for name in ('0_TFP_Harmony','TFP_CommandExtensions'):
  if (source/'Mods'/name).is_dir():shutil.copytree(source/'Mods'/name,mods/name)
 for name in ('home','userdata','logs'):(dest/name).mkdir()
 tree=ET.parse(source/'serverconfig.xml');root=tree.getroot()
-values={'ServerName':'IWE isolated integration','ServerDescription':'Disposable local IWE test','ServerVisibility':'0','ServerPort':'26910','ServerMaxPlayerCount':'2','EACEnabled':'false','TelnetEnabled':'true','TelnetPort':'18091','TelnetPassword':'','WebDashboardEnabled':'false','GameWorld':'Navezgane','GameName':'IWE_Phase2','UserDataFolder':str(dest/'userdata')}
+values={'ServerName':'IWE isolated integration','ServerDescription':'Disposable local IWE test','ServerVisibility':'0','ServerPort':'26910','ServerMaxPlayerCount':'2','ServerMaxAllowedViewDistance':'64','EACEnabled':'false','TelnetEnabled':'true','TelnetPort':'18091','TelnetPassword':'','WebDashboardEnabled':'false','GameWorld':'Navezgane','GameName':'IWE_Phase2','UserDataFolder':str(dest/'userdata')}
 for name,value in values.items():
  el=next((x for x in root.findall('property') if x.get('name')==name),None)
  if el is None:el=ET.SubElement(root,'property',name=name)

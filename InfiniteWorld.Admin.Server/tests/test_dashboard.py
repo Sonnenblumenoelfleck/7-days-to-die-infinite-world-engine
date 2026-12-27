@@ -97,6 +97,25 @@ class TestDashboard(unittest.TestCase):
    self.assertEqual(self.request('/api/server/restart',{'confirmed':True,'pid':1},token=token,csrf=csrf)[0],400)
    self.assertEqual(self.request('/api/server/slots',{'maxPlayers':True},token=token,csrf=csrf)[0],400)
   finally:service.close()
+ def test_rebind_discards_old_terminal_and_snapshot(self):
+  self.bridge.refresh();self.assertTrue(self.bridge.data)
+  self.bridge.rebind(self.state/'new-instance')
+  self.assertIsNone(self.bridge.data);self.assertIsNone(self.bridge.key);self.assertIsNone(self.bridge.signature);self.assertEqual(list(self.bridge.logs),[]);self.assertFalse(self.bridge.online())
+ def test_delayed_autodiscovery_cannot_overwrite_rebind(self):
+  from unittest.mock import patch
+  old=self.bridge.root;new=self.state/'new-instance';self.bridge.cfg['BridgeDirectory']='';self.bridge.cfg['AutoDiscover']=True
+  def delayed():self.bridge.rebind(new);return old
+  with patch.object(self.bridge,'discover',side_effect=delayed):self.bridge.refresh()
+  self.assertEqual(self.bridge.root,new);self.assertIsNone(self.bridge.data);self.assertEqual(list(self.bridge.logs),[])
+ def test_delayed_old_snapshot_is_discarded_after_rebind(self):
+  from unittest.mock import patch
+  import core
+  old=self.bridge.root;new=self.state/'new-instance';read=core.private_read
+  def delayed(path,*args):
+   if path==old/'snapshot.json':self.bridge.rebind(new)
+   return read(path,*args)
+  with patch('core.private_read',side_effect=delayed):self.bridge.refresh()
+  self.assertEqual(self.bridge.root,new);self.assertIsNone(self.bridge.data);self.assertIsNone(self.bridge.key);self.assertEqual(list(self.bridge.logs),[])
  def test_auth_http_csrf_and_host(self):
   self.auth.set_password('correct horse battery staple')
   self.assertEqual(self.request('/api/status')[0],401)

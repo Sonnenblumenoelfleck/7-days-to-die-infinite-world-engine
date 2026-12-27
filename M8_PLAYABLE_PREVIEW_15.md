@@ -245,3 +245,42 @@ driver remains in either active Mod path. Server settings can also be prepared
 for an offline, explicitly selected compatible world; active slots remain unknown
 until native telemetry arrives. An online identity mismatch never falls back to
 editing a different selected world.
+
+## Follow-up: selected-world restart correction (2026-11-18)
+
+The former "captured current world regardless of pending selection" behavior was
+incorrect for the next-start world selector. See `M8_PP15_WORLD_SWITCH_FIX.md` for
+the fix, target preflight, process/terminal race handling, native A→B→A evidence,
+playerslot destination semantics, and remaining PP15 view-distance/LOD/load-time
+acceptance limits. This supersedes the earlier restart-target description.
+
+Native Folgetest `artifacts/analysis/pp15/world-switch-06/result.json`: bestanden,
+inklusive verbundenem God-geschütztem Normalspieler, A→B→A, separaten Builds/Ports,
+Terminalidentität und anschließend 16 aktiven Slots. Beide Server und Dashboard
+kontrolliert beendet, Client beendet, Testhelper außerhalb Mods geparkt. Ports frei.
+60 Dashboardtests und 10 Produktionsrichtlinientests bestanden; 6 Clientassemblies
+ohne Testkontamination. Details: `M8_PP15_WORLD_SWITCH_FIX.md`.
+
+## Native 4–64 / square LOD continuation
+
+The requested maximum is now 64, including native spawn negotiation, 67 manager
+ring slots and conservative shared observer-budget admission. New server profiles
+allow 64; existing server configs/world runtimes are preserved. Native64 on the
+final matching build c0f63ff7ef58a869416f9b77 delivered 16,356 resident chunks and
+15,348 active meshes, with 17,161 server chunks and a complete visual core radius
+61 (max62; native halo retained). This is expensive: roughly 22 FPS in the 4K
+probe scene, not stable-60 acceptance. Terrain/water clipping now uses four square
+planes and the quadtree uses Chebyshev bounds. Exact 12-way yaw/pitch coverage tests
+passed; planning hysteresis remains 64 blocks and is documented. No worldgen or
+city algorithm was changed.
+
+Normal original-Steam startup without test helpers remained in the main menu for
+147 seconds, with no connection. Preference64 persisted across restart; afterward
+the original user's pre-test PlayerPrefs were restored byte-for-byte. Production
+server restart passed both native readiness markers. Full evidence, limits and
+new matching launch commands: `M8_PP15_NATIVE_DISTANCE_SQUARE_LOD.md`.
+
+New Mods-only client artifact:
+`artifacts/releases/IWE-Multiplayer-Client-v0.15.0-b10-c0f63ff7ef58a869416f9b77-native64.zip`.
+Linux/OpenGL single-client validated; Windows, two clients, new Vulkan64, vehicle
+and new water/bridge visual acceptance remain open. PP15 is not universally closed.

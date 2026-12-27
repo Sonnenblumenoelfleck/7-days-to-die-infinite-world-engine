@@ -30,10 +30,12 @@ class Sources(unittest.TestCase):
   self.assertTrue(all(a==b for a,b in pinned));self.assertEqual(used,{a for a,_ in pinned})
   literals=set(re.findall(r'"MarchingCubes::(\w+)"',read('InfiniteWorld.Core/GameContract.cs')));self.assertEqual({v for p in NATIVE for v in re.findall(r'\bMarchingCubes\.(Density\w+)',code(p))},literals)
  def test_every_patch_asks_the_guard(self):
+  self.assertEqual({p[1] for p in PATCHES if p[0]=='ViewDistance'},{'true'})
   for path in NATIVE:
    text=code(path)
    if re.search(r'\.Patch\(',text):self.assertIn('RuntimeGuard.RequirePatchTarget(',text,path.name)
-   self.assertNotRegex(text,r'PatchAll|HarmonyTranspiler|transpiler:',path.name)
+   # Replacing instructions is limited to the view distance, whose patches are strict: unknown code switches the capability off.
+   self.assertNotRegex(text,r'PatchAll|HarmonyTranspiler'+('' if path.name=='NativeChunkStreaming.cs' else '|transpiler:'),path.name)
    if path.name!='RuntimeGuard.cs':self.assertNotRegex(text,r'RuntimeGuard\.Current\.Build|"3\.4\.0 b\d+"',path.name)
  def test_every_package_is_in_the_network_contract(self):
   text=read('tools/generate-build-identity.py');network=text[text.index('NETWORK=['):text.index('RULES=[')]

@@ -6,7 +6,7 @@ namespace InfiniteWorld.Core
  public enum GameCapability
  {
   ModRuntime,NetworkSync,TerrainGeneration,WorldCoordinates,ChunkAccess,PrefabPlacement,
-  DistantView,TerrainRendering,WorldMap,PoiMenu,Fullscreen,ServerAdministration,Diagnostics
+  DistantView,ViewDistance,TerrainRendering,WorldMap,PoiMenu,Fullscreen,ServerAdministration,Diagnostics
  }
  /// <summary>One native method IWE attaches to. Strict: IWE relies on what the original body does, or replaces it, so changed code
  /// needs a review. Otherwise only the call, its arguments and its result matter.</summary>
@@ -25,7 +25,7 @@ namespace InfiniteWorld.Core
  public static class GameCapabilities
  {
   /// <summary>Raised whenever the meaning of the checks or the catalogue changes.</summary>
-  public const int AdapterVersion=1;
+  public const int AdapterVersion=2;
   /// <summary>Always used by the bridge. Without a single comparison for them the check itself has failed.</summary>
   public static readonly GameCapability[] Evidence={GameCapability.NetworkSync,GameCapability.ChunkAccess};
   public static bool Critical(GameCapability c){return c<GameCapability.DistantView;}
@@ -40,6 +40,7 @@ namespace InfiniteWorld.Core
     case GameCapability.ChunkAccess:return "chunk identity, loaded chunks and block access";
     case GameCapability.PrefabPlacement:return "prefab loading, placement and point of interest records";
     case GameCapability.DistantView:return "distant terrain, buildings and changed blocks beyond the loaded chunks";
+    case GameCapability.ViewDistance:return "loaded chunk distances above 12: spawn negotiation and chunk rings";
     case GameCapability.TerrainRendering:return "near terrain colours outside the finite splat map";
     case GameCapability.WorldMap:return "map window outside the finite world";
     case GameCapability.PoiMenu:return "list and teleport entry of IWE places";
@@ -60,6 +61,7 @@ namespace InfiniteWorld.Core
    add(GameCapability.ChunkAccess,"NativeWorldObserver");
    add(GameCapability.PrefabPlacement,"CityPoiRegistry NativeVanillaPoi");
    add(GameCapability.DistantView,"StaticBlockLodService StaticLodPendingException StaticBlockSource StaticObjectLod StaticBlockProxies StaticMeshCache StaticTerrainVolume VanillaLodMaterials HydrologyLodRendering ProceduralDistantRenderer CoherentDistantAdapter BuildingLodOwnership LodClientSettings LodGraphicsController XUiC_IweLodSettings NativeViewOption XUiC_IweNativeViewOption");
+   add(GameCapability.ViewDistance,"NativeChunkStreaming");
    add(GameCapability.TerrainRendering,"NativeTerrainRendering NativeTerrainMaskBinding");
    add(GameCapability.WorldMap,"InfiniteMapAdapter VanillaTerrainMap");
    add(GameCapability.Fullscreen,"LinuxFullscreenCoordinator");
@@ -104,6 +106,11 @@ namespace InfiniteWorld.Core
    P(GameCapability.DistantView,false,"both","System.Void WaterSimulationApplyChanges::ApplyChanges(Chunk,System.Collections.Generic.Dictionary`2<System.Int32,WaterValue>)"),
    P(GameCapability.DistantView,false,"client","System.Void PrefabLODManager::UpdatePrefabsAround(System.Collections.Generic.Dictionary`2<System.Int32,PrefabInstance>,System.Collections.Generic.Dictionary`2<System.Int32,PrefabInstance>)"),
    P(GameCapability.DistantView,false,"client","System.Void PrefabLODManager::FrameUpdate()"),
+   P(GameCapability.ViewDistance,true,"both","System.Void GameManager::RequestToSpawn(System.Int32)"),
+   P(GameCapability.ViewDistance,true,"both","System.Void GameManager::RequestToSpawnPlayer(ClientInfo,System.Int32,PlayerProfile,System.Int32)"),
+   P(GameCapability.ViewDistance,true,"both","System.Void GameManager::PlayerId(System.Int32,System.Int32,PlayerDataFile,System.Int32)"),
+   P(GameCapability.ViewDistance,true,"both","System.Void ChunkManager::.ctor()"),
+   P(GameCapability.ViewDistance,true,"both","System.Void ChunkManager::Init(World)"),
    P(GameCapability.TerrainRendering,true,"client","System.Void VoxelMeshTerrain::GetColorForTexId(Transvoxel/BuildVertex&)"),
    P(GameCapability.TerrainRendering,true,"client","System.Int32 ChunkGameObject::copyToMesh(System.Int32)"),
    P(GameCapability.WorldMap,true,"client","System.Void XUiC_MapArea::PositionMapAt(UnityEngine.Vector3)"),

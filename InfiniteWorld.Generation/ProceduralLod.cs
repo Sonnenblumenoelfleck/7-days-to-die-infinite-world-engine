@@ -37,7 +37,7 @@ namespace InfiniteWorld.Generation
    for(int dz=-2;dz<=2;dz++)for(int dx=-2;dx<=2;dx++)Visit(new ProceduralTile(checked(cx+dx),checked(cz+dz),level),x,z,distance,tiles,budget);
    return tiles.OrderBy(t=>Distance(t,x,z)).ThenBy(t=>t.Level).ThenBy(t=>t.X).ThenBy(t=>t.Z).ToArray();
   }
-  private static double Distance(ProceduralTile t,long x,long z){decimal a=t.OriginX,b=t.OriginZ;decimal dx=Math.Max(0,Math.Max(a-x,(decimal)x-(a+t.Size))),dz=Math.Max(0,Math.Max(b-z,(decimal)z-(b+t.Size)));return (double)(dx*dx+dz*dz);}
+  private static double Distance(ProceduralTile t,long x,long z){decimal a=t.OriginX,b=t.OriginZ;decimal dx=Math.Max(0,Math.Max(a-x,(decimal)x-(a+t.Size))),dz=Math.Max(0,Math.Max(b-z,(decimal)z-(b+t.Size)));return (double)(Math.Max(dx,dz)*Math.Max(dx,dz));}
   private static void Visit(ProceduralTile t,long x,long z,int radius,List<ProceduralTile> result,int budget)
   {
    checked{long endX=t.OriginX+t.Size,endZ=t.OriginZ+t.Size;if(endX<=t.OriginX||endZ<=t.OriginZ)throw new OverflowException();}

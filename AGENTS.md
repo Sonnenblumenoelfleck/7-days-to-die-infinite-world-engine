@@ -33,3 +33,10 @@ instances started or retained for that task. Do not leave test services running
 or keep allocating new ports to work around accumulated instances. Verify process
 exit and port release, preserve logs/saves, and report any cleanup failure. Do not
 stop unrelated processes. Leave services running only if the user explicitly asks.
+
+Build retention: keep only the latest distributable build after successful validation.
+Run `python3 tools/prune-old-builds.py` to preview and
+`python3 tools/prune-old-builds.py --apply` to remove obsolete test binaries and
+older multiplayer ZIPs. Preserve all saves, world rasters, preferences, logs,
+registered/selected world runtimes and their pinned dependencies. Older retired
+testroots retain their data but require runtime preparation before reuse.

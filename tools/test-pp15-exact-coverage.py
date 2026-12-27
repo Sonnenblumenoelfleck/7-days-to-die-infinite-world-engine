@@ -1,0 +1,7 @@
+#!/usr/bin/env python3
+"""Pose requests consumed only by the explicitly installed isolated test probe."""
+import pathlib,json,time,re
+repo=pathlib.Path(__file__).resolve().parents[1];folder=repo/'artifacts/releases/client/20261118T205225Z-40bdb09c/source/artifacts/integration/pp15-native-square-01-client/logs/native-distance-restart';case=repo/'artifacts/analysis/pp15/native-distance-square-01';records=[]
+for yaw,pitch in [(n,0) for n in (0,45,90,135,180,225,270,315)]+[(0,n) for n in (-60,-30,30,60)]:
+ (folder/'pose').write_text(str(-pitch)+','+str(yaw));time.sleep(5);d=json.loads((folder/'latest.json').read_text());assert d['god'] and not d['menuBackground'] and not d['loadingScreen'];angles=list(map(float,re.findall(r'-?\d+\.\d+',d['rotation'])));actualPitch=(angles[0]+180)%360-180;actualYaw=angles[1];entry={'targetYaw':yaw,'targetPitch':pitch,'actual':d['rotation'],'accurate':abs((actualYaw-yaw+180)%360-180)<1 and abs(actualPitch-pitch)<1,'utc':d['utc'],'square':'coverageShape=square' in d['lod'],'noHoles':'uncoveredPlanTiles=0' in d['lod'],'position':d['position'],'loaded':d['loaded'],'meshes':d['meshes'],'width':d['width'],'height':d['height'],'renderer':d['renderer']};records.append(entry);(case/'exact-camera-coverage-v2.json').write_text(json.dumps(records,indent=2));(folder/'capture').write_text('exact-v2-'+str(yaw)+'-'+str(pitch).replace('-','minus'));print(entry,flush=True);time.sleep(3)
+assert all(r['accurate'] and r['square'] and r['noHoles'] for r in records)

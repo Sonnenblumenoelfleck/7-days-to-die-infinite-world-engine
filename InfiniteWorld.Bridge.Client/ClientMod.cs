@@ -14,7 +14,7 @@ namespace InfiniteWorld.Bridge.Client
         private DateTime testStopAt=DateTime.MaxValue;
         public void InitMod(Mod mod)
         {
-            try{RuntimeGuard.Verify(mod,false,typeof(ClientMod).Assembly);Attach();}
+            try{if(!RuntimeGuard.FirstStart(typeof(ClientMod),mod))return;RuntimeGuard.Verify(mod,false,typeof(ClientMod).Assembly);Attach();}
             catch(Exception ex){log.Error("CLIENT_INIT_FAILED; IWE disabled.",ex);}
         }
         private void Attach()

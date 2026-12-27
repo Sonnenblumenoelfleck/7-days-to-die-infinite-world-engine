@@ -26,6 +26,8 @@ namespace InfiniteWorld.Core
  {
   /// <summary>Raised whenever the meaning of the checks or the catalogue changes.</summary>
   public const int AdapterVersion=1;
+  /// <summary>Always used by the bridge. Without a single comparison for them the check itself has failed.</summary>
+  public static readonly GameCapability[] Evidence={GameCapability.NetworkSync,GameCapability.ChunkAccess};
   public static bool Critical(GameCapability c){return c<GameCapability.DistantView;}
   public static string Requirement(GameCapability c)
   {

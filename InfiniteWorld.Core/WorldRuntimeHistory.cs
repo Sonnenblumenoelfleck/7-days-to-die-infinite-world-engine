@@ -5,6 +5,8 @@ namespace InfiniteWorld.Core
  public static class WorldRuntimeHistory
  {
   private const int Limit=200;
+  /// <summary>The world has run before, but its database is gone. A new one would start silently at the first run.</summary>
+  public static bool DatabaseMissing(string path,string database){return !File.Exists(database)&&File.Exists(path)&&File.ReadAllLines(path).Any(l=>l.Split('\t').Length==4);}
   /// <summary>Adds a line when the game file changed. Returns the previous version then, otherwise null.</summary>
   public static string Note(string path,string version,string assemblyHash,string build)
   {

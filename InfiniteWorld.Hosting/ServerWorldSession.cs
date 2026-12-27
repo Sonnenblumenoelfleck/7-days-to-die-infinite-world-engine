@@ -19,7 +19,7 @@ namespace InfiniteWorld.Hosting
         private readonly Action<string> info;
         private readonly List<WorldManager.RegionLease> leases = new List<WorldManager.RegionLease>();
         private IWorldPersistenceProvider store;
-        private Task startup, shutdown;
+        private Task startup, shutdown;private bool started;
         private volatile NativeRegionTracker nativeRegions;
         public int RegionSize{get{return configuration.RegionSize;}}
         public int ChunkSize{get{return configuration.ChunkSize;}}
@@ -69,6 +69,7 @@ namespace InfiniteWorld.Hosting
             Manager.UpdatePayload(leases[0], Encoding.UTF8.GetBytes(prefix + CurrentRun.ToString(CultureInfo.InvariantCulture)));
             }
             nativeRegions = new NativeRegionTracker(Manager,configuration,Events,log,info);
+            started = true;
             info("SESSION_READY restoredRun=" + CommittedRunAtStart + " currentRun=" + CurrentRun + " regions="+Manager.ResidentCount+" nativeChunksUntouched=true");
         }
         public Task SubmitNativeSnapshot(NativeWorldSnapshot snapshot)
@@ -101,6 +102,8 @@ namespace InfiniteWorld.Hosting
                     foreach (var coordinate in new[] { new RegionCoordinate(0, 0), new RegionCoordinate(1, 0) })
                         if (!await Manager.TryUnloadAsync(coordinate).ConfigureAwait(false)) throw new InvalidOperationException("IWE shutdown found an unexpected active region owner.");
                 if(nativeError!=null)throw new InvalidOperationException("Native region links could not all be persisted.",nativeError);
+                // A run that never began is not counted. Its cause has been reported by the start itself.
+                if(!started){info("SESSION_CLOSED committed=false reason=start-incomplete");return;}
                 if(definition!=null)((IWorldMetadataPersistence)store).CommitRun(CommittedRunAtStart,CurrentRun);
                 info("SESSION_SAVED committedRun=" + CurrentRun + " residentRegions=" + (Manager == null ? 0 : Manager.ResidentCount));
             }

@@ -48,7 +48,7 @@ namespace InfiniteWorld.Core
   private sealed class Link{public MemberInfo Member;public GameCapability Capability;}
   private readonly GameIdentity identity;private readonly Assembly game;private readonly GameBuildProfile profile;private readonly GamePatch[] patches;private readonly Func<string,GameCapability?> owner;private readonly Func<GameIdentity,GameBuildProfile> reviewed;private GameContract contract;
   private readonly List<CompatibilityFinding> findings=new List<CompatibilityFinding>();private readonly Dictionary<GameCapability,int> checks=new Dictionary<GameCapability,int>();private readonly HashSet<string> seen=new HashSet<string>(StringComparer.Ordinal);
-  private readonly Dictionary<MethodBase,GameCapability> accepted=new Dictionary<MethodBase,GameCapability>();private readonly HashSet<string> compared=new HashSet<string>(StringComparer.Ordinal);private readonly HashSet<string> pinned=new HashSet<string>(StringComparer.Ordinal);
+  private bool complete;private readonly Dictionary<MethodBase,GameCapability> accepted=new Dictionary<MethodBase,GameCapability>();private readonly HashSet<string> compared=new HashSet<string>(StringComparer.Ordinal);private readonly HashSet<string> pinned=new HashSet<string>(StringComparer.Ordinal);
   /// <summary>asUnreviewed: compare with the contract even if the file is reviewed. Shows that the contract fits its own reference.</summary>
   public CompatibilityCheck(GameIdentity identity,Assembly game,Func<GameIdentity,GameBuildProfile> reviewed=null,GamePatch[] patches=null,Func<string,GameCapability?> owner=null,bool asUnreviewed=false)
   {this.identity=identity;this.game=game;this.reviewed=reviewed??VerifiedGameProfiles.Find;this.patches=patches??GameCapabilities.Patches;this.owner=owner??GameCapabilities.Owner;profile=asUnreviewed?null:this.reviewed(identity);}
@@ -75,9 +75,11 @@ namespace InfiniteWorld.Core
    foreach(var literal in contract.Literals)
    {
     // Densities are compiled into the terrain mod; the others describe the saves the game writes itself.
-    bool compiled=GameContract.Compiled(literal.Key);var c=compiled?GameCapability.TerrainGeneration:GameCapability.ChunkAccess;Count(c);string now=Literal(game,literal.Key);
-    if(now!=literal.Value)Report(c,compiled?ApiState.Incompatible:ApiState.Changed,literal.Key,"was "+literal.Value+", is "+(now??"missing"));
+    bool compiled=GameContract.Compiled(literal.Key);var c=compiled?GameCapability.TerrainGeneration:GameCapability.ChunkAccess;Count(c);string now=Literal(game,literal.Key)??GameContract.Missing;
+    if(now!=literal.Value)Report(c,compiled?ApiState.Incompatible:ApiState.Changed,literal.Key,"was "+literal.Value+", is "+now);
    }
+   // What the contract leaves out was not compared. That must not look like agreement.
+   foreach(string name in GameContract.WatchedLiterals)if(!contract.Literals.ContainsKey(name))Report(GameContract.Compiled(name)?GameCapability.TerrainGeneration:GameCapability.ChunkAccess,ApiState.Unclear,name,"not recorded in the game contract");
   }
   private static string Generation(string unity){var parts=(unity??"").Split('.');return parts.Length<2?unity:parts[0]+"."+parts[1];}
   private void Count(GameCapability c){int n;checks.TryGetValue(c,out n);checks[c]=n+1;}
@@ -148,7 +150,7 @@ namespace InfiniteWorld.Core
   /// <summary>Checks one mod assembly: everything it refers to outside itself, its base classes and copied constants.</summary>
   public void Add(Assembly mod,bool withPatches,InlinedValue[] inlined)
   {
-   if(withPatches)AddPatches();
+   if(withPatches){AddPatches();complete=true;}
    foreach(var value in inlined??new InlinedValue[0])
    {
     pinned.Add(value.Type);Count(value.Capability);string now=null;var type=game.GetType(value.Type.Replace('/','+'),false);if(type!=null){var field=type.GetField(value.Name,GameSignature.Declared);if(field!=null)now=field.IsLiteral?Convert.ToInt64(field.GetRawConstantValue(),CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture):value.Value.ToString(CultureInfo.InvariantCulture);}
@@ -161,7 +163,7 @@ namespace InfiniteWorld.Core
     foreach(var type in EnumTypes(use.Member))if(!pinned.Contains(GameSignature.Name(type))&&compared.Add(use.Capability+"|enum|"+GameSignature.Name(type)))
     {
      string name=GameSignature.Name(type);Count(use.Capability);SortedDictionary<string,long> expected;if(!contract.Enums.TryGetValue(name,out expected)){Report(use.Capability,ApiState.Unclear,name,"values not recorded in the game contract");continue;}
-     var now=Values(type);foreach(var v in expected){long actual;if(!now.TryGetValue(v.Key,out actual)||actual!=v.Value){Report(use.Capability,ApiState.Incompatible,name+"."+v.Key,"enum value changed");break;}}
+     var now=Values(type);if(expected.Count==0&&now.Count>0){Report(use.Capability,ApiState.Unclear,name,"values not recorded in the game contract");continue;}foreach(var v in expected){long actual;if(!now.TryGetValue(v.Key,out actual)||actual!=v.Value){Report(use.Capability,ApiState.Incompatible,name+"."+v.Key,"enum value changed");break;}}
     }
    }
   }
@@ -226,6 +228,8 @@ namespace InfiniteWorld.Core
   public bool Accepts(MethodBase method,CompatibilityDecision decision){GameCapability c;return method!=null&&accepted.TryGetValue(method,out c)&&decision.Enabled(c);}
   public CompatibilityDecision Decide(string approval)
   {
+   // No finding means agreement only where something was compared.
+   if(profile==null){if(checks.Count==0)Report(GameCapability.ModRuntime,ApiState.Unclear,"compatibility check","nothing was compared");if(complete)foreach(var c in GameCapabilities.Evidence){int n;if(!checks.TryGetValue(c,out n)||n==0)Report(c,ApiState.Unclear,"compatibility check","nothing was compared");}}
    var d=new CompatibilityDecision{Game=identity,Reference=contract!=null?contract.Reference.ToString():profile!=null?identity.Version.ToString():null,Findings=findings.OrderByDescending(f=>GameCapabilities.Critical(f.Capability)).ThenByDescending(f=>f.State).ThenBy(f=>f.Subject,StringComparer.Ordinal).ToArray()};
    d.Capabilities=checks.Keys.Concat(findings.Select(f=>f.Capability)).Distinct().OrderBy(c=>c).Select(c=>
    {
@@ -264,7 +268,7 @@ namespace InfiniteWorld.Core
    var errors=new List<string>();foreach(var mod in mods)foreach(var use in Links(mod,owner??GameCapabilities.Owner,(c,subject,reason)=>errors.Add(subject+": "+reason),c=>{}))
    {var method=use.Member as MethodBase;if(method!=null)add(method,null);foreach(var type in EnumTypes(use.Member))r.Enums[GameSignature.Name(type)]=Values(type);}
    if(errors.Count>0)throw new InvalidOperationException("Mod does not fit its own reference: "+string.Join("; ",errors.Take(10)));
-   foreach(string name in GameContract.WatchedLiterals){string value=Literal(game,name);if(value!=null)r.Literals[name]=value;}return r;
+   foreach(string name in GameContract.WatchedLiterals){r.Literals[name]=Literal(game,name)??GameContract.Missing;}return r;
   }
  }
 }

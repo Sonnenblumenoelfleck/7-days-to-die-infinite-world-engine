@@ -46,6 +46,10 @@ def main():
  if wrong or set(actual)!=set(contract['digests']):raise SystemExit('FAIL release landscapes changed: '+', '.join(wrong or sorted(set(actual)^set(contract['digests']))))
  if sys.argv[1]=='review':contract['reviewedAdvanced'],contract['reviewedTerrain']=sources();contract['reviewedNatural']=natural_source(*sources());CONTRACT.write_text(json.dumps(contract,indent=1)+'\n')
  a,t=sources();reviewed=contract['reviewedAdvanced']==a and contract['reviewedTerrain']==t and contract['reviewedNatural']==natural_source(a,t)
+ # A stale generated file would declare existing worlds foreign. After a review it has to be generated again.
+ if sys.argv[1]=='verify' and reviewed:
+  generated=(ROOT/'InfiniteWorld.Core/BuildIdentity.Generated.cs').read_text();stale=[k for k in ('releaseAdvanced','releaseTerrain','recordedNatural') if '"'+contract[k]+'"' not in generated]
+  if stale:raise SystemExit('FAIL BuildIdentity.Generated.cs is stale ('+', '.join(stale)+'); run tools/generate-build-identity.py')
  print('PASS landscapes identical in '+str(sum('natural' not in k for k in actual))+' release and '+str(sum('natural' in k for k in actual))+' natural-v1 digests; reviewed sources='+str(reviewed).lower())
  return 0 if reviewed else 1
 if __name__=='__main__':sys.exit(main())

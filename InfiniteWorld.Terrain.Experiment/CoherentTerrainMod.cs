@@ -39,7 +39,7 @@ namespace InfiniteWorld.Terrain.Experiment
    bool dedicated=true;
 #endif
    // The next method names many game members. It is entered only after all of them were found.
-   try{RuntimeGuard.Verify(mod,dedicated,typeof(CoherentTerrainMod).Assembly);Install(dedicated);RuntimeGuard.WorldPrepared=true;}
+   try{if(!RuntimeGuard.FirstStart(typeof(CoherentTerrainMod),mod))return;RuntimeGuard.Verify(mod,dedicated,typeof(CoherentTerrainMod).Assembly);Install(dedicated);RuntimeGuard.WorldPrepared=true;}
    catch(Exception error)when(FaultPolicy.Handleable(error)){Source=null;RuntimeGuard.RefuseWorld("terrain integration: "+error.GetType().Name+": "+error.Message);throw;}
   }
   private void Install(bool dedicated)

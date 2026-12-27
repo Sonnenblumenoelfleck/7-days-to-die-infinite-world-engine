@@ -13,6 +13,8 @@ namespace InfiniteWorld.Core
  public sealed class GameContract
  {
   public const string FileName="IWE.GameContract",Header="IWE-GAME-CONTRACT 1";
+  /// <summary>Recorded value of a constant the reference does not have.</summary>
+  public const string Missing="missing";
   public string Role,ReferenceHash,Unity;public GameVersionNumber Reference;
   public sealed class Method{public bool Static;public readonly HashSet<string> Prints=new HashSet<string>(StringComparer.Ordinal);}
   public readonly SortedDictionary<string,Method> Methods=new SortedDictionary<string,Method>(StringComparer.Ordinal);
@@ -23,6 +25,7 @@ namespace InfiniteWorld.Core
   /// <summary>Constants whose value the compiler copied into the mod.</summary>
   public static bool Compiled(string literal){return literal.StartsWith("MarchingCubes::",StringComparison.Ordinal);}
   public string Digest{get{return Hash(Body());}}
+  private static bool Hex(string text){return text!=null&&text.Length==64&&text.All(x=>x>='0'&&x<='9'||x>='a'&&x<='f');}
   private static string Hash(string text){using(var sha=SHA256.Create())return BitConverter.ToString(sha.ComputeHash(new UTF8Encoding(false).GetBytes(text))).Replace("-","").ToLowerInvariant();}
   private string Body()
   {
@@ -49,17 +52,17 @@ namespace InfiniteWorld.Core
    {
     foreach(string line in lines.Skip(1))
     {
-     var f=line.Split('\t');
+     var f=line.Split('\t');if(f.Length!=(f[0]=="reference"?5:f[0]=="method"?4:f[0]=="role"||f[0]=="unity"?2:3)||(f[0]=="role"&&r.Role!=null)||(f[0]=="unity"&&r.Unity!=null)||(f[0]=="reference"&&r.ReferenceHash!=null))throw new FormatException(f[0]);
      switch(f[0])
      {
       case "role":r.Role=f[1];break;case "unity":r.Unity=f[1];break;case "reference":r.ReferenceHash=f[1];r.Reference=new GameVersionNumber(int.Parse(f[2],c),int.Parse(f[3],c),int.Parse(f[4],c));break;
-      case "method":r.Add(f[3],f[1]=="S",f[2]);break;case "literal":r.Literals.Add(f[1],f[2]);break;
+      case "method":if(f[1]!="S"&&f[1]!="I"||f[2]!="-"&&!Hex(f[2]))throw new FormatException(f[3]);r.Add(f[3],f[1]=="S",f[2]);break;case "literal":r.Literals.Add(f[1],f[2]);break;
       case "enum":var values=new SortedDictionary<string,long>(StringComparer.Ordinal);foreach(string v in f[2].Split(new[]{','},StringSplitOptions.RemoveEmptyEntries)){int at=v.IndexOf('=');values.Add(v.Substring(0,at),long.Parse(v.Substring(at+1),c));}r.Enums.Add(f[1],values);break;
       default:throw new FormatException(f[0]);
      }
     }
    }catch(Exception e)when(e is FormatException||e is IndexOutOfRangeException||e is ArgumentException||e is OverflowException){throw new InvalidDataException("Game contract is not readable.",e);}
-   if(r.Role==null||r.ReferenceHash==null||r.Unity==null)throw new InvalidDataException("Game contract is incomplete.");return r;
+   if(r.Role!="server"&&r.Role!="client"||!Hex(r.ReferenceHash)||string.IsNullOrEmpty(r.Unity)||r.Methods.Count==0)throw new InvalidDataException("Game contract is incomplete.");return r;
   }
  }
 }

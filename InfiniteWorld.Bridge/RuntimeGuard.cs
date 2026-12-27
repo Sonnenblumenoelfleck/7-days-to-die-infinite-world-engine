@@ -16,6 +16,8 @@ namespace InfiniteWorld.Bridge
         public static CompatibilityDecision Decision{get;private set;}
         public static string GameVersion{get{if(Current==null)throw new InvalidOperationException("Game compatibility not established.");return Current.Version.ToString();}}
         public static bool Enabled(GameCapability capability){return Decision!=null&&Decision.Enabled(capability);}
+        /// <summary>False when this part has already been started from the same folder. Throws for a second copy in another folder.</summary>
+        public static bool FirstStart(Type part,Mod mod){if(StartGuard.Process.Enter(part.FullName,mod==null?null:mod.Path))return true;GameLog.Info("INIT_REPEATED part="+part.Name+" ignored=true");return false;}
         /// <summary>Set by the terrain mod after its last required patch. Without it an IWE world must not start.</summary>
         public static volatile bool WorldPrepared;
         public static bool WorldRequested
@@ -70,7 +72,7 @@ namespace InfiniteWorld.Bridge
         /// <summary>Last barrier, raised by the game before it opens the world.</summary>
         public static void WorldStarting()
         {
-            if(!GameManager.IsDedicatedServer||!WorldRequested||WorldPrepared&&Current!=null)return;
+            if(!GameManager.IsDedicatedServer||!WorldRequested||!refusing&&WorldPrepared&&Current!=null)return;
             RefuseWorld("IWE terrain integration did not finish its start");Environment.Exit(RefusedExitCode);
         }
         /// <summary>Only listed, unambiguous methods whose capability passed the check may be patched.</summary>

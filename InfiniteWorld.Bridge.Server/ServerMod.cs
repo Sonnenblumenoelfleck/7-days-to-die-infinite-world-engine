@@ -32,13 +32,18 @@ namespace InfiniteWorld.Bridge.Server
         private readonly Dictionary<ClientInfo, DateTime> awaiting = new Dictionary<ClientInfo, DateTime>();
         public void InitMod(Mod mod)
         {
+            try{if(!RuntimeGuard.FirstStart(typeof(ServerMod),mod))return;}
+            catch(Exception ex){log.Error("SERVER_INIT_REFUSED",ex);RuntimeGuard.RefuseWorld("IWE is installed twice");return;}
+            // The barrier comes before every check, so that a failed check cannot leave the world start unguarded.
+            try{Guard();}catch(Exception ex){log.Error("WORLD_BARRIER_FAILED",ex);RuntimeGuard.RefuseWorld("the world start cannot be guarded");}
             // Nothing of the game beyond the guard is named here: on another game version this method must still run to refuse the world.
             try{RuntimeGuard.Verify(mod,true,typeof(ServerMod).Assembly);Attach(mod);}
             catch(Exception ex) { log.Error("SERVER_INIT_FAILED; IWE disabled, no native world changes.",ex);RuntimeGuard.RefuseWorld("server integration did not start"); }
         }
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static void Guard(){ModEvents.GameStarting.RegisterHandler(WorldOpening);}
         private void Attach(Mod mod)
         {
-            ModEvents.GameStarting.RegisterHandler(WorldOpening);
             IweHelloPackage.RequireDiscovery(); IweHelloPackage.Received = Receive;
             ModEvents.GameStartDone.RegisterHandler(WorldStarted);
             ModEvents.WorldShuttingDown.RegisterHandler(WorldEnding);
@@ -69,18 +74,19 @@ namespace InfiniteWorld.Bridge.Server
         // Vanilla saving is not touched. Ending the server is left to the operator unless requested explicitly.
         private void EnterSafeState(string reason)
         {
-            StandaloneWorldIntegration.ServerSessionFailed=true;StandaloneWorldIntegration.ServerSessionReady=false;
+            StandaloneWorldIntegration.Session.Fail();
             bool quit=Environment.GetEnvironmentVariable("IWE_SHUTDOWN_ON_CRITICAL")=="1";if(quit)quitAt=DateTime.UtcNow.AddSeconds(10);
             GameLog.Info("IWE_SAFE_STATE reason="+FaultLog.Value(reason)+" iweWrites=blocked newChunks=blocked controlledShutdown="+(quit?"in10Seconds":"operator"));
         }
         private void WorldStarted(ref ModEvents.SGameStartDoneData data)
         {
             if(!enabled)return;
+            var start=new object();StandaloneWorldIntegration.Session.Starting(start);
             try
             {
                 if(session!=null)throw new InvalidOperationException("Previous world session has not shut down.");
                 ServerHealth.Current.BeginWorld(null,null,Guid.NewGuid().ToString("N"));quitAt=DateTime.MaxValue;
-                worldEnding=false;StandaloneWorldIntegration.ServerSessionReady=false;StandaloneWorldIntegration.ServerSessionFailed=false;
+                worldEnding=false;
                 World world=GameManager.Instance.World;
                 if(world==null)throw new InvalidOperationException("GameStartDone has no native World.");
                 string name=GamePrefs.GetString(EnumGamePrefs.GameWorld)+"/"+GamePrefs.GetString(EnumGamePrefs.GameName);
@@ -88,9 +94,11 @@ namespace InfiniteWorld.Bridge.Server
                 string folder=Path.Combine(GameIO.GetUserGameDataDir(),"IWE",key);Directory.CreateDirectory(folder);
                 string database=Path.Combine(folder,"world.sqlite");
                 // The game converts its own saves. The operator should know when that can happen for the first time.
-                Step("RUNTIME_HISTORY_FAILED",()=>{string before=WorldRuntimeHistory.Note(Path.Combine(folder,"game-versions.log"),RuntimeGuard.GameVersion,RuntimeGuard.Current.AssemblyHash,BuildIdentity.Id);if(before!=null)Log.Warning("[IWE] IWE_COMPATIBILITY_WARNING component=ChunkAccess state=Changed subject=world-last-run-with-"+FaultLog.Value(before)+" reason=\"back up this world before continuing\"");});
+                string history=Path.Combine(folder,"game-versions.log");
+                Step("RUNTIME_HISTORY_FAILED",()=>{if(WorldRuntimeHistory.DatabaseMissing(history,database))Fault("WORLD_DATABASE_MISSING",new FileNotFoundException("This world has run before, but its IWE database is missing. A new one is created. The saves of the game are not affected. Restore the backup if the file was not removed on purpose.",database));});
+                Step("RUNTIME_HISTORY_FAILED",()=>{string before=WorldRuntimeHistory.Note(history,RuntimeGuard.GameVersion,RuntimeGuard.Current.AssemblyHash,BuildIdentity.Id);if(before!=null)Log.Warning("[IWE] IWE_COMPATIBILITY_WARNING component=ChunkAccess state=Changed subject=world-last-run-with-"+FaultLog.Value(before)+" reason=\"back up this world before continuing\"");});
                 var definition=IweWorldDefinition.FromRoot(Environment.GetEnvironmentVariable("IWE_TEST_ROOT"));
-                var config=new WorldConfiguration(definition==null?name:definition.Id,definition==null?world.Seed:definition.Seed,maxResidentRegions:64);
+                var config=new WorldConfiguration(definition==null?name:definition.Id,definition==null?world.Seed:definition.Seed,maxResidentRegions:256);
                 if(definition!=null)GameLog.Info("IWE_STANDALONE_WORLD id="+definition.Id+" format=1 terrainSeed="+definition.Seed+" nativeSeed="+world.Seed+" size="+definition.Size+" profile="+definition.ProfileFingerprint);
                 IWorldGenerator generator=null;if(definition!=null){if(StandaloneWorldIntegration.GeneratorFactory==null)throw new InvalidOperationException("Standalone terrain integration not registered.");generator=StandaloneWorldIntegration.GeneratorFactory(config);}
 
@@ -100,7 +108,7 @@ namespace InfiniteWorld.Bridge.Server
                 observer=new NativeWorldObserver();nextSample=DateTime.MinValue;
                 Vector3i min=default(Vector3i),max=default(Vector3i);bool bounds=world.GetWorldExtent(out min,out max);
                 GameLog.Info("WORLD_START name="+name+" seed="+world.Seed+" bounded="+bounds+" min="+min+" max="+max+" database="+database);
-                ObserveStart(session,session.StartAsync());
+                ObserveStart(session,start,ServerHealth.Current.Epoch,session.StartAsync());
                 int seconds;string testRoot=Environment.GetEnvironmentVariable("IWE_TEST_ROOT");
                 if(int.TryParse(Environment.GetEnvironmentVariable("IWE_TEST_SHUTDOWN_SECONDS"),out seconds) && seconds>=10 && seconds<=300)
                 {
@@ -110,16 +118,15 @@ namespace InfiniteWorld.Bridge.Server
                     testStopAt=DateTime.UtcNow.AddSeconds(seconds);GameLog.Info("TEST_AUTOSHUTDOWN_ARMED seconds="+seconds);
                 }
             }
-            catch(Exception ex)when(FaultPolicy.Handleable(ex)){StandaloneWorldIntegration.ServerSessionFailed=true;StandaloneWorldIntegration.ServerSessionReady=false;ServerHealth.Current.Report(FaultScope.Critical,new FaultContext("WORLD_START_FAILED"),ex);}
+            catch(Exception ex)when(FaultPolicy.Handleable(ex)){StandaloneWorldIntegration.Session.Fail();ServerHealth.Current.Report(FaultScope.Critical,new FaultContext("WORLD_START_FAILED"),ex);}
         }
         // Without its own database IWE must not run a world. A result for a world that has ended meanwhile is ignored.
-        private async void ObserveStart(ServerWorldSession started,Task operation)
+        private async void ObserveStart(ServerWorldSession started,object start,long world,Task operation)
         {
             try
             {
-                await operation.ConfigureAwait(false);if(!ReferenceEquals(session,started)||worldEnding||StandaloneWorldIntegration.ServerSessionFailed||started.NativeRegions==null)return;
-                var regions=started.NativeRegions;ServerHealth.Current.Track("regions",regions.Ledger);ServerHealth.Current.Gauge("residentRegions",()=>regions.Statistics.Regions);
-                StandaloneWorldIntegration.ServerSessionReady=true;ServerHealth.Current.WorldReady();
+                await operation.ConfigureAwait(false);var regions=started.NativeRegions;if(regions==null||!StandaloneWorldIntegration.Session.TryReady(start))return;
+                ServerHealth.Current.Track("regions",regions.Ledger,world);ServerHealth.Current.Gauge("residentRegions",()=>regions.Statistics.Regions,world);ServerHealth.Current.WorldReady(world);
             }
             catch(Exception ex)when(FaultPolicy.Handleable(ex)){if(ReferenceEquals(session,started)&&!worldEnding)ServerHealth.Current.Report(FaultScope.Critical,new FaultContext("SESSION_START_FAILED"),ex);else Fault("SESSION_START_FAILED",ex,"ended-world");}
         }
@@ -178,8 +185,8 @@ namespace InfiniteWorld.Bridge.Server
         {worldEnding=true;GameLog.Info("WORLD_END");StopSession();if(admin!=null)try{admin.Pulse(null,null,true);}catch(Exception ex){log.Error("ADMIN_FINAL_CAPTURE_FAILED",ex);}}
         private void StopSession()
         {
-            worldEnding=true;StandaloneWorldIntegration.ServerSessionReady=false;observer=null;identity=null;awaiting.Clear();IweHelloPackage.ClearReceipts();
-            var current=session;if(current==null)return;
+            worldEnding=true;StandaloneWorldIntegration.Session.Stop();observer=null;identity=null;awaiting.Clear();IweHelloPackage.ClearReceipts();
+            var current=session;if(current==null){ServerHealth.Current.EndWorld();return;}
             var stop=current.StopAsync();
             try
             {

@@ -21,7 +21,7 @@ namespace InfiniteWorld.Terrain.Experiment
         public void InitMod(Mod mod)
         {
             if(Environment.GetEnvironmentVariable("IWE_NATIVE_TERRAIN")!="height-v1")return;
-            RuntimeGuard.Verify(mod,true,typeof(TerrainMod).Assembly);
+            if(!RuntimeGuard.FirstStart(typeof(TerrainMod),mod))return;RuntimeGuard.Verify(mod,true,typeof(TerrainMod).Assembly);
             string root=Environment.GetEnvironmentVariable("IWE_TEST_ROOT");
             if(string.IsNullOrEmpty(root)||!File.Exists(Path.Combine(root,".iwe-test-environment"))||!File.Exists(Path.Combine(root,".iwe-terrain-experiment")))throw new InvalidOperationException("Marked isolated terrain environment required.");
             if(!File.ReadAllText(Path.Combine(root,".iwe-terrain-experiment")).StartsWith("height-fixture-v1;",StringComparison.Ordinal))throw new InvalidOperationException("Experiment algorithm profile mismatch.");

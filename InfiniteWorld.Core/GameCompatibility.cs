@@ -114,7 +114,8 @@ namespace InfiniteWorld.Core
     if(profile!=null)
     {
      // Identical file: the reviewed raw code must be found again, otherwise the check itself is not trustworthy.
-     var expected=profile.Methods.FirstOrDefault(m=>m.Signature==patch.Signature);if(expected==null){Report(patch.Capability,ApiState.Unclear,patch.Signature,"not part of the reviewed profile");continue;}
+     var expected=profile.Methods.FirstOrDefault(m=>m.Signature==patch.Signature);if(expected==null&&!patch.Recorded){Report(patch.Capability,ApiState.Compatible,patch.Signature,"exact signature found; native code not reviewed yet");accepted[method]=patch.Capability;continue;}
+     if(expected==null){Report(patch.Capability,ApiState.Unclear,patch.Signature,"not part of the reviewed profile");continue;}
      string raw;using(var sha=SHA256.Create())raw=BitConverter.ToString(sha.ComputeHash(method.GetMethodBody().GetILAsByteArray())).Replace("-","").ToLowerInvariant();
      if(raw!=expected.IlHash||method.MetadataToken!=expected.Token){Report(patch.Capability,ApiState.Incompatible,patch.Signature,"differs from the reviewed profile");continue;}
      accepted[method]=patch.Capability;continue;
@@ -264,7 +265,7 @@ namespace InfiniteWorld.Core
    var r=new GameContract{Role=identity.Role,Reference=identity.Version,ReferenceHash=identity.AssemblyHash,Unity=identity.Unity};var done=new HashSet<MethodBase>();
    Action<MethodBase,ICollection<MethodBase>> add=(m,callees)=>{var d=Definition(m);if(d.IsAbstract)return;if(done.Add(d)||callees!=null)r.Add(GameSignature.Of(d),d.IsStatic,IlFingerprint.Of(d,callees));};
    foreach(var patch in patches.Where(p=>p.For(identity.Role)))
-   {string problem;var method=Find(game,patch.Signature,out problem);if(method==null)throw new InvalidOperationException(patch.Signature+": "+problem);var callees=new List<MethodBase>();add(method,callees);if(patch.Strict)foreach(var c in callees.Where(m=>m.Module.Assembly==game&&!m.IsAbstract))add(c,null);}
+   {string problem;var method=Find(game,patch.Signature,out problem);if(method==null){if(!patch.Recorded)continue;throw new InvalidOperationException(patch.Signature+": "+problem);}var callees=new List<MethodBase>();add(method,callees);if(patch.Strict)foreach(var c in callees.Where(m=>m.Module.Assembly==game&&!m.IsAbstract))add(c,null);}
    var errors=new List<string>();foreach(var mod in mods)foreach(var use in Links(mod,owner??GameCapabilities.Owner,(c,subject,reason)=>errors.Add(subject+": "+reason),c=>{}))
    {var method=use.Member as MethodBase;if(method!=null)add(method,null);foreach(var type in EnumTypes(use.Member))r.Enums[GameSignature.Name(type)]=Values(type);}
    if(errors.Count>0)throw new InvalidOperationException("Mod does not fit its own reference: "+string.Join("; ",errors.Take(10)));

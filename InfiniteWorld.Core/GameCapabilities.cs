@@ -6,14 +6,15 @@ namespace InfiniteWorld.Core
  public enum GameCapability
  {
   ModRuntime,NetworkSync,TerrainGeneration,WorldCoordinates,ChunkAccess,PrefabPlacement,
-  DistantView,ViewDistance,TerrainRendering,WorldMap,PoiMenu,Fullscreen,ServerAdministration,Diagnostics
+  DistantView,ViewDistance,TerrainRendering,WorldMap,Minimap,PoiMenu,Gameplay,Seasons,Fullscreen,ServerAdministration,Diagnostics
  }
  /// <summary>One native method IWE attaches to. Strict: IWE relies on what the original body does, or replaces it, so changed code
  /// needs a review. Otherwise only the call, its arguments and its result matter.</summary>
  public sealed class GamePatch
  {
-  public readonly GameCapability Capability;public readonly bool Strict;public readonly string Roles,Signature;
-  public GamePatch(GameCapability capability,bool strict,string roles,string signature){Capability=capability;Strict=strict;Roles=roles;Signature=signature;}
+  public readonly GameCapability Capability;public readonly bool Strict,Recorded;public readonly string Roles,Signature;
+  /// <summary>recorded: the native code was reviewed and its fingerprint is part of the profile of the reviewed game versions.</summary>
+  public GamePatch(GameCapability capability,bool strict,string roles,string signature,bool recorded=true){Recorded=recorded;Capability=capability;Strict=strict;Roles=roles;Signature=signature;}
   public bool For(string role){return Roles=="both"||Roles==role;}
  }
  /// <summary>A value the compiler copied from the game into the mod. It is wrong without any error if the game renumbers it.</summary>
@@ -25,7 +26,7 @@ namespace InfiniteWorld.Core
  public static class GameCapabilities
  {
   /// <summary>Raised whenever the meaning of the checks or the catalogue changes.</summary>
-  public const int AdapterVersion=2;
+  public const int AdapterVersion=3;
   /// <summary>Always used by the bridge. Without a single comparison for them the check itself has failed.</summary>
   public static readonly GameCapability[] Evidence={GameCapability.NetworkSync,GameCapability.ChunkAccess};
   public static bool Critical(GameCapability c){return c<GameCapability.DistantView;}
@@ -43,6 +44,9 @@ namespace InfiniteWorld.Core
     case GameCapability.ViewDistance:return "loaded chunk distances above 12: spawn negotiation and chunk rings";
     case GameCapability.TerrainRendering:return "near terrain colours outside the finite splat map";
     case GameCapability.WorldMap:return "map window outside the finite world";
+    case GameCapability.Minimap:return "round map in the HUD";
+    case GameCapability.Gameplay:return "hordes, animals, vehicles and water outside the finite world";
+    case GameCapability.Seasons:return "optional seasons: temperature, weather and animal activity";
     case GameCapability.PoiMenu:return "list and teleport entry of IWE places";
     case GameCapability.Fullscreen:return "Linux window mode";
     case GameCapability.ServerAdministration:return "dashboard bridge";
@@ -64,6 +68,8 @@ namespace InfiniteWorld.Core
    add(GameCapability.ViewDistance,"NativeChunkStreaming");
    add(GameCapability.TerrainRendering,"NativeTerrainRendering NativeTerrainMaskBinding");
    add(GameCapability.WorldMap,"InfiniteMapAdapter VanillaTerrainMap");
+   add(GameCapability.Minimap,"HudMinimap NativeMapSymbols MinimapOptions XUiC_IweMinimapSettings");
+   add(GameCapability.Gameplay,"NativeGameplay");
    add(GameCapability.Fullscreen,"LinuxFullscreenCoordinator");
    add(GameCapability.ServerAdministration,"GameAdmin");
    add(GameCapability.Diagnostics,"IweDebugHud IweDebugHudMod DamageDiagnostics PlayerPositionDiagnostics BoundaryDiagnostics TerrainMod LodUiProbe");
@@ -76,6 +82,8 @@ namespace InfiniteWorld.Core
    if(owners.TryGetValue(name,out c))return c;if(name.EndsWith("Probe",StringComparison.Ordinal))return GameCapability.Diagnostics;return null;
   }
   private static GamePatch P(GameCapability c,bool strict,string roles,string signature){return new GamePatch(c,strict,roles,signature);}
+  // New: found by its exact signature, but its native code has not been reviewed yet. Never for a critical capability.
+  private static GamePatch N(GameCapability c,string roles,string signature){return new GamePatch(c,false,roles,signature,false);}
   /// <summary>Every native method IWE may attach to. RuntimeGuard refuses all others.</summary>
   public static readonly GamePatch[] Patches=
   {
@@ -113,6 +121,12 @@ namespace InfiniteWorld.Core
    P(GameCapability.ViewDistance,true,"both","System.Void ChunkManager::Init(World)"),
    P(GameCapability.TerrainRendering,true,"client","System.Void VoxelMeshTerrain::GetColorForTexId(Transvoxel/BuildVertex&)"),
    P(GameCapability.TerrainRendering,true,"client","System.Int32 ChunkGameObject::copyToMesh(System.Int32)"),
+   N(GameCapability.Gameplay,"both","System.Boolean World::GetWorldExtent(Vector3i&,Vector3i&)"),
+   N(GameCapability.Gameplay,"both","System.Boolean World::AdjustBoundsForPlayers(UnityEngine.Vector3&,System.Single)"),
+   N(GameCapability.Gameplay,"both","System.Boolean AIDirectorHordeComponent::FindOnGroundPos(UnityEngine.Vector3&)"),
+   N(GameCapability.Gameplay,"both","System.Void EntityVehicle::CheckPosition()"),
+   N(GameCapability.Gameplay,"both","System.Boolean WaterSimulationNative::IsChunkInWorldBounds(Chunk)"),
+   N(GameCapability.Gameplay,"server","System.Void World::SpawnEntityInWorld(Entity)"),
    P(GameCapability.WorldMap,true,"client","System.Void XUiC_MapArea::PositionMapAt(UnityEngine.Vector3)"),
    P(GameCapability.WorldMap,true,"client","System.Void XUiC_MapArea::DragMap(UnityEngine.Vector2)"),
    P(GameCapability.WorldMap,true,"client","System.Void XUiC_MapArea::updateFullMap()"),

@@ -103,3 +103,24 @@ iweNativeChunkValue61,UI,,true,true,61,61
 iweNativeChunkValue62,UI,,true,true,62,62
 iweNativeChunkValue63,UI,,true,true,63,63
 iweNativeChunkValue64,UI,,true,true,64,64
+iweMapTitle,UI,,true,false,IWE – Minimap,IWE – Minimap
+iweMapEnabled,UI,,true,false,Show round minimap,Kreisförmige Minimap anzeigen
+iweMapSize,UI,,true,false,Minimap size,Minimap-Größe
+iweMapMode,UI,,true,false,Orientation,Ausrichtung
+iweMapZoom,UI,,true,false,Zoom,Zoom
+iweMapOffset,UI,,true,false,Additional distance from the top,Zusätzlicher Abstand von oben
+iweMapQuests,UI,,true,false,Show quest targets,Questziele anzeigen
+iweMapTraders,UI,,true,false,Show traders,Trader anzeigen
+iweMapPlaces,UI,,true,false,Show discovered places,Entdeckte Orte anzeigen
+iweMapParty,UI,,true,false,Show group members,Gruppenmitglieder anzeigen
+iweMapWaypoints,UI,,true,false,Show waypoints,Wegpunkte anzeigen
+iweMapNote,UI,,true,false,Takes effect at once and is saved. Unexplored areas stay hidden.,Wirkt sofort und wird gespeichert. Unentdeckte Gebiete bleiben verborgen.
+iweMapSaveFailed,UI,,true,false,Active now but could not be saved. See the log.,Jetzt aktiv konnte aber nicht gespeichert werden. Siehe Protokoll.
+iweMapValueSmall,UI,,true,false,Small,Klein
+iweMapValueMedium,UI,,true,false,Medium,Mittel
+iweMapValueLarge,UI,,true,false,Large,Groß
+iweMapValueNorthUp,UI,,true,false,North up,Norden oben
+iweMapValueRotate,UI,,true,false,Turns with the player,Mit Spieler rotieren
+iweMapValueNear,UI,,true,false,Near,Nah
+iweMapValueNormal,UI,,true,false,Normal,Normal
+iweMapValueFar,UI,,true,false,Far,Weit

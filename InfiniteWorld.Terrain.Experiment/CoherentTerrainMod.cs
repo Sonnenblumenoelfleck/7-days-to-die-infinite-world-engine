@@ -87,6 +87,8 @@ namespace InfiniteWorld.Terrain.Experiment
    Patch(harmony,typeof(WorldBiomeProviderFromImage),"GetTopmostBlockValue",new[]{typeof(int),typeof(int)},"Surface",true);
    InfiniteNativeWorldAdapter.Install(root,definition,harmony);
    NativeChunkStreaming.Install(harmony);
+   // Without it the world runs, but hordes, vehicles and water keep the limits of the start world.
+   try{NativeGameplay.Install(harmony);}catch(Exception e)when(FaultPolicy.Handleable(e)){new GameLog().Error("IWE_GAMEPLAY_UNAVAILABLE",e);}
    NativeBiomeConsistency.Install(harmony);
    NativePoiSync.Install();
 #if IWE_TERRAIN_CLIENT
@@ -94,6 +96,7 @@ namespace InfiniteWorld.Terrain.Experiment
    if(RuntimeGuard.Enabled(GameCapability.Fullscreen)&&AdvancedWorldAdapter.Enabled)LinuxFullscreenCoordinator.Install(harmony);
    if(RuntimeGuard.Enabled(GameCapability.DistantView))BuildingLodOwnership.Install(harmony);
    if(RuntimeGuard.Enabled(GameCapability.WorldMap))InfiniteMapAdapter.Install(harmony);
+   if(RuntimeGuard.Enabled(GameCapability.Minimap))HudMinimap.Install();
 #endif
    if(RuntimeGuard.Enabled(GameCapability.Diagnostics))DamageDiagnostics.Install(harmony);
    if(!InfiniteNativeWorldAdapter.Enabled)PlayableCorridorAdapter.Install(root,definition,harmony);
@@ -277,6 +280,7 @@ nextMetric=DateTime.UtcNow.AddSeconds(2);Part("terrain-report",AdvancedWorldAdap
   private void Stop(ref ModEvents.SWorldShuttingDownData data){
 #if IWE_TERRAIN_CLIENT
 if(RuntimeGuard.Enabled(GameCapability.WorldMap))InfiniteMapAdapter.Reset();
+if(RuntimeGuard.Enabled(GameCapability.Minimap))HudMinimap.Reset();
 #endif
    // State is reset first: an error in one component must not carry this world over into the next.
    worldReady=false;targetBound=false;terrainProviders=0;biomeProviders=0;updateFaults=0;Interlocked.Exchange(ref failures,0);

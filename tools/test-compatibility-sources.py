@@ -11,6 +11,9 @@ def code(path):return re.sub(r'//[^\n]*|/\*[\s\S]*?\*/','',path.read_text())
 class Sources(unittest.TestCase):
  def test_catalogue_equals_reviewed_manifests(self):
   self.assertEqual(len(PATCHES),CATALOGUE.count('   P(GameCapability.'))
+  # Patches without a recorded fingerprint: never critical, and moved to the other list as soon as they are recorded.
+  new=re.findall(r'N\(GameCapability\.(\w+),"(?:both|server|client)","([^"]+)"\)',CATALOGUE);order=re.search(r'enum GameCapability\s*\{([^}]+)\}',CATALOGUE)[1].replace('\n','').replace(' ','').split(',')
+  self.assertEqual(len(new),CATALOGUE.count('   N(GameCapability.'));self.assertTrue(all(order.index(c)>order.index('DistantView') for c,_ in new));self.assertFalse({s for _,s in new}&{p[3] for p in PATCHES})
   for role in ('server','client'):
    manifest=[m['signature'] for m in json.loads(read('Compatibility/v340b10-'+role+'-methods.json'))['methods']];mine=[p[3] for p in PATCHES if p[2] in ('both',role)]
    self.assertEqual(len(mine),len(set(mine)));self.assertEqual(sorted(set(manifest)),sorted(mine),role)

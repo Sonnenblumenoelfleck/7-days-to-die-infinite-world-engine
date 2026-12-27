@@ -95,6 +95,7 @@ position and settings. Run each case three times, with Vulkan and OpenGL:
 3. Two clients 50 km apart, both moving, for 15 minutes.
 4. One client leaves, the other changes blocks at that place, the first rejoins.
 5. Server restart with both clients; save, rejoin, compare.
+6. Leave the server to the main menu and join again, five times without restarting the client. The distant view returns each time and no message is repeated in the log.
 
 ## 8. Server stability
 
@@ -107,6 +108,11 @@ Use a **copy** of the test world. Background: [Stability](../M8_STABILITY.md).
 5. Disconnect in the middle of chunk loading, rejoin; repeat five times.
 6. Stop the server while chunks are being generated. `SHUTDOWN_COMPLETE` appears, the ports are free, restart works.
 7. Kill the test server process once (`kill -9`). `logs/crash-*.json` exists, nothing restarts by itself, the next start works.
+
+8. Set 17 or more player slots if enough clients are available: the 17th player can move. If not, mark it as not tested.
+9. Copy the mod folder to a second name inside `Mods` of the **test** server: the start is refused with both folders in the log. Remove the copy.
+10. In the copy of the world, with the server stopped, move `world.sqlite` away: the log shows `WORLD_DATABASE_MISSING`; blocks, chests and players are unchanged. Stop the server and move the old file back.
+11. Fell trees and place blocks for five minutes while the server saves (`saveworld` every 30 s). The server must not freeze: this checks the order of the engine's save locks.
 
 If the server crashes at a teleport: keep the server log and `logs/crash-*.json` before the next start. The native cause of the earlier
 crash at (50000, 150, 0) is still unknown, so this evidence matters.

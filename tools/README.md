@@ -61,3 +61,8 @@ Für die aktuelle b10-Portierung die Schritte in `../B10_MIGRATION.md` verwenden
 - `setup-local-mono.sh NEUER_ORDNER` entpackt Mono, Compiler und Mono.Cecil aus den Ubuntu-Paketen in einen Ordner, ohne Root.
 - `game_compatibility.py` verbindet Startskripte und Launcher mit derselben Prüfung.
 - `SignatureCrossCheck.cs` vergleicht die Methodennamen mit Mono.Cecil an einer beliebigen Assembly.
+
+## Stabilität
+
+- `test-stability.sh [ABSCHNITTE]` prüft Fehlerbehandlung, Dateien, Datenbank, Netzwerk, Start/Stopp (`runtime`) und abgebrochene Schreibvorgänge (`kill`).
+- `test-soak.sh [SEKUNDEN] [SEED] [SPIELER]` ist der Dauerlauf mit simulierten Spielern, Fehlern und Neustarts; `test-soak.sh scale` misst die Kosten eines Serverdurchlaufs für 2 bis 64 Spieler. Beides ohne Spiel. Ergebnisse: [Zweites Stabilitätsaudit](../docs/STABILITY_AUDIT_2.md).

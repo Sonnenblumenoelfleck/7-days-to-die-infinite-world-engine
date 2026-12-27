@@ -5,6 +5,8 @@ and real network peers still need the [in-game test](docs/INGAME_TEST_PLAN.md).
 
 The rule behind everything here: a server that stops safely is better than one that keeps running and damages its save.
 
+A second review with a thread model, limits, a long run and further fixes: [Second stability audit](docs/STABILITY_AUDIT_2.md).
+
 ## Error classes
 
 | Class | Examples | Reaction |
@@ -113,5 +115,5 @@ tools/test-stability.sh                       # all sections and the supervisor,
 tools/test-stability.sh "teleport regions"    # selected sections
 ```
 
-Sections: `faults ledger teleport regions files database network lod disklimit`. `MONO_CECIL_DLL` and `SQLITE_PROVIDER_DLL` name these
+Sections: `faults ledger teleport regions files database network lod disklimit runtime kill`. The long run is `tools/test-soak.sh`. `MONO_CECIL_DLL` and `SQLITE_PROVIDER_DLL` name these
 libraries if they are not installed system-wide.

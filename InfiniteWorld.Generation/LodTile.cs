@@ -92,7 +92,7 @@ namespace InfiniteWorld.Generation
    }
    foreach(var road in roads.Values){token.ThrowIfCancellationRequested();for(int i=1;i<road.X.Length;i++){if(Math.Max(road.X[i-1],road.X[i])<x0-16||Math.Min(road.X[i-1],road.X[i])>x1+16||Math.Max(road.Z[i-1],road.Z[i])<z0-16||Math.Min(road.Z[i-1],road.Z[i])>z1+16)continue;any=true;
     if(road.BridgeDeck!=null&&road.BridgeDeck[i-1]&&road.BridgeDeck[i]){long mx=(road.X[i-1]+road.X[i])/2,mz=(road.Z[i-1]+road.Z[i])/2;if(mx>=x0&&mz>=z0&&mx<x1&&mz<z1)decks.Add(new LodStructures.Deck{X0=road.X[i-1]-x0,Z0=road.Z[i-1]-z0,Y0=(float)road.Y[i-1],X1=road.X[i]-x0,Z1=road.Z[i]-z0,Y1=(float)road.Y[i]});}
-    else if(paint)canvas.Line(road.X[i-1]-x0,road.Z[i-1]-z0,road.X[i]-x0,road.Z[i]-z0,12,false);}}
+    else if(paint)canvas.Line(road.X[i-1]-x0,road.Z[i-1]-z0,road.X[i]-x0,road.Z[i]-z0,2*RegionalCharacter.HalfWidth(road.Class),road.Class==RoadClass.Track);}}
    foreach(var place in places.Values){build(place.Lot);if(paint&&place.HasAccess){any=true;canvas.Line(place.JunctionX-x0,place.JunctionZ-z0,place.EntranceX-x0,place.EntranceZ-z0,6,true);}}
    structures=sites.Count==0&&decks.Count==0?LodStructures.Empty:new LodStructures(sites.ToArray(),decks.ToArray());if(!any||!paint)return;paving=new byte[canvas.N*canvas.N];material=new byte[paving.Length];
    for(int i=0;i<paving.Length;i++){float a=Math.Min(1,canvas.Asphalt[i]),d=Math.Min(1-a,canvas.Dirt[i]);bool asphalt=a>=d;paving[i]=(byte)(255*Math.Min(1,a+d)+.5f);material[i]=(byte)(asphalt?GroundMaterial.Asphalt:GroundMaterial.Dirt);}

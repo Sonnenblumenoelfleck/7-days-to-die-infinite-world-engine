@@ -24,13 +24,14 @@ namespace InfiniteWorld.Generation
   private sealed class Block{public int Side,Row,Column;public double U0,U1,V0,V1;public bool Active,Outer;public SettlementZone Zone;public double U{get{return (U0+U1)/2;}}public double V{get{return (V0+V1)/2;}}}
   private sealed class Run{public int A,B,Width;public double U0,V0,U1,V1;public bool Cross,Main,Kept=true;public double Drop;}
   public readonly CityStreet[] Streets;public readonly SettlementLot[] Lots;public readonly int Blocks,MissingStreets;
-  private readonly long minX,minZ;private readonly int n;private readonly short[][] streetIndex,lotIndex;private readonly float[] distance;private readonly long centerX,centerZ;private readonly bool turned;private readonly ulong key;private readonly SettlementKind kind;private readonly double half;
+  private readonly long minX,minZ;private readonly int n;private readonly short[][] streetIndex,lotIndex;private readonly float[] distance;private readonly long centerX,centerZ;private readonly bool turned;private readonly ulong key;private readonly SettlementKind kind;private readonly SettlementCharacter? character;private readonly double half;
 
-  internal CityLayout(string id,long x,long z,SettlementKind kind,int half,int orientation,ulong key,int density,Func<long,long,double> ground)
+  internal CityLayout(string id,long x,long z,SettlementKind kind,int half,int orientation,ulong key,int density,Func<long,long,double> ground,SettlementCharacter? character=null)
   {
+   this.character=character;
    centerX=x;centerZ=z;turned=orientation==90;this.key=key;this.kind=kind;this.half=half;
    var blocks=new List<Block>();var runs=new List<Run>();for(int side=-1;side<=1;side+=2)Side(side,blocks);Outline(blocks);Zones(blocks);int missing;Connect(blocks,runs,out missing);MissingStreets=missing;blocks.RemoveAll(b=>!b.Active);Blocks=blocks.Count;
-   Streets=runs.Where(r=>r.Kept).Select(r=>{long x0,z0,x1,z1;World(r.U0,r.V0,out x0,out z0);World(r.U1,r.V1,out x1,out z1);bool dirt=!r.Main&&(kind==SettlementKind.Hamlet||kind==SettlementKind.Village&&r.Cross&&Unit((int)r.U0,(int)r.V0,7)<.45);return new CityStreet(x0,z0,x1,z1,r.Width,dirt,r.Main);}).ToArray();
+   Streets=runs.Where(r=>r.Kept).Select(r=>{long x0,z0,x1,z1;World(r.U0,r.V0,out x0,out z0);World(r.U1,r.V1,out x1,out z1);bool dirt=!r.Main&&(kind==SettlementKind.Hamlet||kind==SettlementKind.Village&&r.Cross&&Unit((int)r.U0,(int)r.V0,7)<.45||character.HasValue&&kind<=SettlementKind.SmallTown&&Unit((int)r.U0,(int)r.V0,7)<RegionalCharacter.Dirt(character.Value));return new CityStreet(x0,z0,x1,z1,r.Width,dirt,r.Main);}).ToArray();
    var lots=new List<SettlementLot>();foreach(var block in blocks)Divide(id,block,density,ground,lots);Lots=lots.ToArray();
    // Square buckets for the per-column lookup and the distance to the built-up area.
    int reach=half+IweSettlementPlanner.BlendWidth+Bucket;n=2*((reach+Bucket-1)/Bucket);minX=checked(x-n/2*Bucket);minZ=checked(z-n/2*Bucket);var streets=new List<short>[n*n];var own=new List<short>[n*n];distance=new float[n*n];for(int i=0;i<distance.Length;i++)distance[i]=1e6f;
@@ -53,7 +54,7 @@ namespace InfiniteWorld.Generation
    var cuts=new List<double>{0};foreach(int direction in new[]{-1,1}){double u=0;for(int i=0;;i++){double pick=Unit(side*direction,i,1);int length=pick<.34?104:pick<.78?152:200;if(u+length>half-4){if(half-4-u<104)break;length=104;}u+=length;cuts.Add(direction*u);}}cuts.Sort();
    for(int row=1;row<lines.Count;row++)for(int column=1;column<cuts.Count;column++)blocks.Add(new Block{Side=side,Row=row-1,Column=column-1,U0=cuts[column-1],U1=cuts[column],V0=side*lines[row-1],V1=side*lines[row]});
   }
-  private double Radius(Block b){double u=b.U/half,v=b.V/(half*.92);return Math.Sqrt(u*u+v*v);}
+  private double Radius(Block b){double u=b.U/half,v=b.V/(half*(character.HasValue?RegionalCharacter.Breadth(character.Value):.92));return Math.Sqrt(u*u+v*v);}
   private void Outline(List<Block> blocks)
   {
    foreach(var b in blocks)b.Active=Radius(b)+(Unit(b.Side*(b.Row+1),b.Column,2)-.5)*.34<.86||b.Row==0&&Math.Abs(b.U)<half*.55;
@@ -71,6 +72,7 @@ namespace InfiniteWorld.Generation
     if(kind<=SettlementKind.Village)b.Zone=r<.45?SettlementZone.MixedUse:r<.80?SettlementZone.Residential:SettlementZone.Outskirts;
     else if(kind==SettlementKind.SmallTown)b.Zone=b.Side==side&&along>.42?SettlementZone.Industrial:b.Row==0&&r<.50?SettlementZone.Commercial:r<.78?SettlementZone.MediumDensityResidential:r<.95?SettlementZone.LowDensityResidential:SettlementZone.Outskirts;
     else b.Zone=r<.30?SettlementZone.Downtown:b.Side==side&&along>.40?SettlementZone.Industrial:b.Row==0&&r<.72?SettlementZone.Commercial:r<.40?SettlementZone.Commercial:r<.66?SettlementZone.MediumDensityResidential:r<.88?SettlementZone.LowDensityResidential:SettlementZone.Outskirts;
+    if(character.HasValue)b.Zone=RegionalCharacter.Zone(character.Value,kind,b.Zone,r,along,b.Row==0,b.Side==side);
     if(kind>=SettlementKind.SmallTown&&b.Zone!=SettlementZone.Industrial&&b.Zone!=SettlementZone.Downtown){double score=Math.Abs(r-.38)+(b.Side==side?.3:0);if(score<best){best=score;civic=b;}}
    }
    if(civic!=null)civic.Zone=SettlementZone.Civic;
@@ -116,7 +118,7 @@ namespace InfiniteWorld.Generation
     if(row.Count==0)continue;double gap=(end-u-used)/row.Count;double at=u+gap/2;for(int i=0;i<row.Count;i++)
     {
      int size=row[i];int cu=(int)Math.Floor(at)+size/2,cv=atLow?front+size/2:rear-(size+1)/2;at+=size+gap;long x,z;World(cu,cv,out x,out z);int rotation=turned?(atLow?1:3):(atLow?0:2);
-     bool built=Unit(b.Side*(b.Row*8+edge+1),b.Column*32+i,9)<Built(b.Zone)*density/100.0;lots.Add(new SettlementLot(id+":lot:"+b.Side*(b.Row+1)+":"+b.Column+":"+edge+":"+i,x,z,(int)Math.Round(ground(x,z),MidpointRounding.AwayFromZero),size,size,rotation,b.Zone,built){Fill=true});
+     bool built=Unit(b.Side*(b.Row*8+edge+1),b.Column*32+i,9)<Built(b.Zone)*(character.HasValue?RegionalCharacter.Built(character.Value):1)*density/100.0;lots.Add(new SettlementLot(id+":lot:"+b.Side*(b.Row+1)+":"+b.Column+":"+edge+":"+i,x,z,(int)Math.Round(ground(x,z),MidpointRounding.AwayFromZero),size,size,rotation,b.Zone,built){Fill=true});
     }
    }
   }

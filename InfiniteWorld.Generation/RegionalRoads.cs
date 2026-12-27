@@ -3,10 +3,12 @@ using System.Collections.Generic;
 using InfiniteWorld.Core;
 namespace InfiniteWorld.Generation
 {
- public struct RegionalRoadSample {public bool Bridge;public double Distance,Along,Weight,Height;public bool Asphalt;public string Id;}
+ public struct RegionalRoadSample {public RoadClass Class;public bool Dirt,Bridge;public double Distance,Along,Weight,Height;public bool Asphalt;public string Id;}
  public sealed class RegionalRoadPlan
  {
   public readonly bool[] BridgeDeck;public readonly string Id;public readonly long[] X,Z;public readonly double[] Y;public readonly double MaximumGrade;public readonly double MaximumEarthwork;public readonly string Rejection;public readonly int ExpandedNodes;public readonly double PlanningMilliseconds,MaximumFill,MaximumCut;
+  /// <summary>Highway in all worlds without region character, which is the width they have always had.</summary>
+  public RoadClass Class{get;internal set;}
   internal RegionalRoadPlan(string id,long[] x,long[] z,double[] y,double grade,double earthwork,string rejection=null,int expanded=0,double planning=0,double maximumFill=double.NaN,double maximumCut=double.NaN,bool[] bridgeDeck=null){if(bridgeDeck!=null&&bridgeDeck.Length!=x.Length)throw new ArgumentException("Bridge deck dimensions");BridgeDeck=bridgeDeck;MaximumFill=maximumFill;MaximumCut=maximumCut;Rejection=rejection;ExpandedNodes=expanded;PlanningMilliseconds=planning;Id=id;X=x;Z=z;Y=y;MaximumGrade=grade;MaximumEarthwork=earthwork;}
  }
  // An infinite four-neighbor backbone. A rejected settlement is a junction,
@@ -23,6 +25,10 @@ namespace InfiniteWorld.Generation
   }
   // Different edges are independent and may be planned by several workers.
   private RegionalRoadPlan BuildEdge(EdgeKey key)
+  {
+   var plan=RouteEdge(key);if(RegionalCharacter.Enabled(terrain))plan.Class=RegionalCharacter.Road(settlements.Plan(key.X,key.Z),settlements.Plan(checked(key.X+(key.North?0:1)),checked(key.Z+(key.North?1:0))),terrain.Profile.Seed);return plan;
+  }
+  private RegionalRoadPlan RouteEdge(EdgeKey key)
   {
    long cx=key.X,cz=key.Z;bool north=key.North;string id="regional-v1:"+cx+":"+cz+":"+(north?"N":"E");
     if(terrain.Profile.Options!=null){var stored=planStore==null?null:planStore.Read(id);if(stored!=null){System.Threading.Interlocked.Increment(ref diskHits);return stored;}stored=BuildTerrainEdge(cx,cz,north,id);lock(gate)planningMilliseconds+=stored.PlanningMilliseconds;if(planStore!=null)planStore.Write(stored);return stored;}
@@ -109,7 +115,7 @@ namespace InfiniteWorld.Generation
    foreach(var segment in Segments(x,z)){var p=segment.Plan;int i=segment.Index;
     if(x<Math.Min(p.X[i-1],p.X[i])-24||x>Math.Max(p.X[i-1],p.X[i])+24||z<Math.Min(p.Z[i-1],p.Z[i])-24||z>Math.Max(p.Z[i-1],p.Z[i])+24)continue;
     double dx=p.X[i]-p.X[i-1],dz=p.Z[i]-p.Z[i-1],px=(double)((decimal)x-p.X[i-1]),pz=(double)((decimal)z-p.Z[i-1]);double t=Math.Max(0,Math.Min(1,(px*dx+pz*dz)/Math.Max(1,dx*dx+dz*dz)));double distance=Math.Sqrt((px-t*dx)*(px-t*dx)+(pz-t*dz)*(pz-t*dz));
-    if(distance>=nearest)continue;nearest=distance;double v=Math.Max(0,Math.Min(1,(24-distance)/18));result=new RegionalRoadSample{Bridge=p.BridgeDeck!=null&&(p.BridgeDeck[i-1]&&p.BridgeDeck[i]),Distance=distance,Along=(i-1)*8+t*Math.Sqrt(dx*dx+dz*dz),Weight=v*v*(3-2*v),Height=p.Y[i-1]+t*(p.Y[i]-p.Y[i-1]),Asphalt=distance<=6,Id=p.Id};
+    if(distance>=nearest)continue;nearest=distance;bool bridge=p.BridgeDeck!=null&&(p.BridgeDeck[i-1]&&p.BridgeDeck[i]);bool paved=distance<=(bridge?6:RegionalCharacter.HalfWidth(p.Class)),track=p.Class==RoadClass.Track&&!bridge;double v=Math.Max(0,Math.Min(1,(24-distance)/18));result=new RegionalRoadSample{Class=p.Class,Dirt=paved&&track,Bridge=bridge,Distance=distance,Along=(i-1)*8+t*Math.Sqrt(dx*dx+dz*dz),Weight=v*v*(3-2*v),Height=p.Y[i-1]+t*(p.Y[i]-p.Y[i-1]),Asphalt=paved&&!track,Id=p.Id};
    }return result;
   }
  }

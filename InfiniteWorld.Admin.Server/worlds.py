@@ -101,7 +101,7 @@ class Worlds:
    self.trader_cache=dict(value,at=time.monotonic());return self.trader_cache
  def preview(self,body):
   layers=body.get("layers",{})
-  if not isinstance(layers,dict) or set(layers)-{"biomes","elevation","shading","roads","cities","pois","wilderness","grid","rivers","bridges","traders","quests"} or any(type(v) is not bool for v in layers.values()):raise Problem(400,"Invalid preview layers.")
+  if not isinstance(layers,dict) or set(layers)-{"biomes","elevation","shading","roads","cities","pois","wilderness","grid","rivers","bridges","traders","quests","landmarks"} or any(type(v) is not bool for v in layers.values()):raise Problem(400,"Invalid preview layers.")
   draft=self.draft({k:v for k,v in body.items() if k!="layers"})
   draft["wilderness"]=layers.get("wilderness",False);draft["quests"]=layers.get("quests",False)
   for key in ('x','z'):
@@ -110,7 +110,7 @@ class Worlds:
    draft[key]=value
   level=body.get('level',3)
   if type(level) is not int or not 0<=level<=7:raise Problem(400,'Preview zoom is 0..7.')
-  draft.update(op='preview',level=level);key=hashlib.sha256(json.dumps({'renderer':'world-preview-v3-traders','generator':self.schema()['generation'],'natural':self.schema().get('naturalGeneration'),'terrain':self.schema()['terrain'],'catalog':self.schema()['catalog'],'draft':draft},sort_keys=True).encode()).hexdigest()
+  draft.update(op='preview',level=level);key=hashlib.sha256(json.dumps({'renderer':'world-preview-v4-regions','generator':self.schema()['generation'],'natural':self.schema().get('naturalGeneration'),'terrain':self.schema()['terrain'],'catalog':self.schema()['catalog'],'draft':draft},sort_keys=True).encode()).hexdigest()
   with self.lock:
    if key in self.cache:self.hits+=1;value=self.cache.pop(key);self.cache[key]=value;return {'state':'Ready','data':value,'cacheHit':True}
    for job in self.jobs.values():

@@ -123,7 +123,7 @@ namespace InfiniteWorld.Generation
   }
 
   public enum LandmarkKind{None,Volcano,Crater,Domes,Escarpment,Basin,Canyon}
-  private const int LandmarkCell=7168;
+  public const int LandmarkCell=7168;
   /// <summary>One optional, recognisable landform per 7 km cell. It lies completely inside its cell.</summary>
   public LandmarkKind LandmarkAt(long x,long z,out long centerX,out long centerZ)
   {

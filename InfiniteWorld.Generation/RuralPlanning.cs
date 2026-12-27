@@ -14,8 +14,8 @@ namespace InfiniteWorld.Generation
   /// <summary>Null without planned traders. Their places are part of Nearby, Touching and Sample.</summary>
   public readonly TraderPlanner Traders;
   public RuralPoiPlan[] Plan(long cx,long cz){return cache.Get(new ChunkCoordinate(cx,cz));}
-  private RuralPoiPlan[] Build(long cx,long cz){var result=new List<RuralPoiPlan>();for(int candidate=0;candidate<16;candidate++){
-   if(candidate%2==1&&!roads.HasNorthEdge(cx,cz))continue;ulong hash=AdvancedWorldGenerator.Hash(cx,cz,terrain.Profile.Seed,460+candidate);if(hash%100>=(ulong)settings.WildernessPoiDensity)continue;var road=roads.Edge(cx,cz,candidate%2==1);if(road.X.Length<2)continue;int at=Math.Max(1,Math.Min(road.X.Length-2,road.X.Length*(candidate/2+1)/9));long jx=road.X[at],jz=road.Z[at];double jy=road.Y[at];double dx=road.X[at+1]-road.X[at-1],dz=road.Z[at+1]-road.Z[at-1];bool acrossX=Math.Abs(dz)>Math.Abs(dx);int side=((hash>>16)&1)==0?-1:1;
+  private RuralPoiPlan[] Build(long cx,long cz){var result=new List<RuralPoiPlan>();bool regions=RegionalCharacter.Enabled(terrain);int share=regions&&RegionalCharacter.Wild(terrain.Profile.Seed,cx,cz)?35:100;for(int candidate=0;candidate<16;candidate++){
+   if(candidate%2==1&&!roads.HasNorthEdge(cx,cz))continue;ulong hash=AdvancedWorldGenerator.Hash(cx,cz,terrain.Profile.Seed,460+candidate);if(hash%100>=(ulong)(settings.WildernessPoiDensity*share/100))continue;var road=roads.Edge(cx,cz,candidate%2==1);if(road.X.Length<2)continue;int at=Math.Max(1,Math.Min(road.X.Length-2,road.X.Length*(candidate/2+1)/9));long jx=road.X[at],jz=road.Z[at];double jy=road.Y[at];double dx=road.X[at+1]-road.X[at-1],dz=road.Z[at+1]-road.Z[at-1];bool acrossX=Math.Abs(dz)>Math.Abs(dx);int side=((hash>>16)&1)==0?-1:1;
    for(int attempt=0;attempt<6;attempt++){int distance=128+attempt*32;long x=checked(jx+(acrossX?side*distance:0)),z=checked(jz+(acrossX?0:side*distance));double mean=0,low=255,high=0;bool valid=true;
     for(int iz=-1;iz<=1;iz++)for(int ix=-1;ix<=1;ix++){long px=x+ix*48,pz=z+iz*48;double h=terrain.Height(px,pz);mean+=h;low=Math.Min(low,h);high=Math.Max(high,h);if(cities.Sample(px,pz).Weight>0||roads.Sample(px,pz).Weight>0)valid=false;}mean/=9;if(!valid||high-low>10||mean<32||mean>170)continue;
     if(hydrology!=null&&hydrology.Intersects(Math.Min(jx,x-64),Math.Min(jz,z-64),Math.Max(jx,x+64),Math.Max(jz,z+64)))continue;
@@ -24,7 +24,7 @@ namespace InfiniteWorld.Generation
 
    }
   }
-   if(terrain.Natural!=null){NaturalWilderness(cx,cz,result);return result.ToArray();}
+   if(terrain.Natural!=null){if(regions)LandmarkPlaces(cx,cz,result);NaturalWilderness(cx,cz,result,share);return result.ToArray();}
    var options=terrain.Profile.Options;if(options!=null)for(int candidate=0;candidate<64;candidate++){
     ulong hash=AdvancedWorldGenerator.Hash(cx,cz,terrain.Profile.Seed,1800+candidate);if(hash%100>=(ulong)options["wildernessDensity"])continue;long x=checked(cx*4096+128+(long)((hash>>8)%3840)),z=checked(cz*4096+128+(long)((hash>>24)%3840));double center=terrain.Height(x,z);
     var candidateLot=new SettlementLot("wilderness-v2:"+cx+":"+cz+":"+candidate,x,z,(int)Math.Round(center),96,96,(int)((hash>>48)&3),SettlementZone.Outskirts);candidateLot.FarmFrequency=options["farmFrequency"];candidateLot.Rural=true;candidateLot.Kind=SettlementKind.Hamlet;candidateLot.Biome=AdvancedWorldGenerator.SampleBiome(terrain,x,z);candidateLot.PreferredCategory=(hash>>52)%3==0?"Cabin":"Wilderness";var prefab=VanillaPrefabCatalog.Choose(candidateLot,terrain.Profile.Seed);if(prefab==null)continue;
@@ -36,14 +36,33 @@ namespace InfiniteWorld.Generation
 
    }
    return result.ToArray();}
+  // A place worth the way at a landmark: the best view that has level ground for a building. The rules for ground, water and access are the usual ones.
+  private void LandmarkPlaces(long cx,long cz,List<RuralPoiPlan> result)
+  {
+   var near=new List<RegionalRoadPlan>();foreach(var road in new[]{roads.Edge(cx,cz,false),roads.HasNorthEdge(cx,cz)?roads.Edge(cx,cz,true):null,roads.Edge(cx-1,cz,false),roads.HasNorthEdge(cx,cz-1)?roads.Edge(cx,cz-1,true):null})if(road!=null&&road.X.Length>1)near.Add(road);
+   foreach(var mark in RegionalCharacter.Landmarks(terrain,cx*4096,cz*4096,cx*4096+4095,cz*4096+4095))
+   {
+    ulong hash=AdvancedWorldGenerator.Hash(mark.X,mark.Z,terrain.Profile.Seed,2102);var spots=new List<KeyValuePair<double,RoutePlace>>();
+    for(int ring=0;ring<4;ring++)for(int i=0;i<12;i++){double angle=(i+ring*.5)*Math.PI/6,distance=260+ring*250;long x=mark.X+(long)Math.Round(Math.Cos(angle)*distance),z=mark.Z+(long)Math.Round(Math.Sin(angle)*distance);if(CoordinateConverter.FloorDivide(x-64,4096)!=cx||CoordinateConverter.FloorDivide(x+64,4096)!=cx||CoordinateConverter.FloorDivide(z-64,4096)!=cz||CoordinateConverter.FloorDivide(z+64,4096)!=cz)continue;spots.Add(new KeyValuePair<double,RoutePlace>(-terrain.Height(x,z)+(double)i/1000+ring/100.0,new RoutePlace{X=x,Z=z}));}
+    spots.Sort((a,b)=>a.Key.CompareTo(b.Key));bool done=false;foreach(var spot in spots){for(int turn=0;turn<4&&!done;turn++){long x=spot.Value.X,z=spot.Value.Z;
+     var draft=new SettlementLot(mark.Id,x,z,(int)Math.Round(terrain.Height(x,z)),96,96,(int)((hash+(ulong)turn)&3),SettlementZone.Outskirts){FarmFrequency=0,Rural=true,Kind=SettlementKind.Hamlet,Biome=AdvancedWorldGenerator.SampleBiome(terrain,x,z),PreferredCategory=turn<2?"Wilderness":"Cabin"};var prefab=VanillaPrefabCatalog.Choose(draft,terrain.Profile.Seed);if(prefab==null)continue;
+     int halfX=Math.Max(8,prefab.Width/2+4),halfZ=Math.Max(8,prefab.Depth/2+4);if(hydrology!=null&&hydrology.Intersects(x-halfX,z-halfZ,x+halfX,z+halfZ)||CrossesRoad(x,z,halfX,halfZ))break;double mean=0,low=255,high=0;bool valid=true;
+     for(int iz=-1;iz<=1;iz++)for(int ix=-1;ix<=1;ix++){long px=x+ix*halfX,pz=z+iz*halfZ;double h=terrain.Height(px,pz);mean+=h/9;low=Math.Min(low,h);high=Math.Max(high,h);if(cities.Sample(px,pz).Weight>0||roads.Sample(px,pz).Weight>0)valid=false;}if(!valid||high-low>8||mean<34||mean>200)continue;
+     var lot=new SettlementLot(mark.Id,x,z,(int)Math.Round(mean),prefab.Width+8,prefab.Depth+8,draft.Rotation,SettlementZone.Outskirts){FarmFrequency=0,Rural=true,Kind=SettlementKind.Hamlet,Biome=draft.Biome,PreferredCategory=draft.PreferredCategory,Selection=prefab,SelectionReady=true,SelectionSeed=terrain.Profile.Seed};
+     RuralPoiPlan connected=null;foreach(var road in near){int best=-1;double shortest=1024.0*1024;for(int i=0;i<road.X.Length;i+=4){double dx=road.X[i]-x,dz=road.Z[i]-z,d=dx*dx+dz*dz;if(d<shortest){shortest=d;best=i;}}for(int offset=0;best>=0&&offset<=48&&connected==null;offset+=8)foreach(int sign in new[]{1,-1}){int i=best+sign*offset;if(i>=0&&i<road.X.Length&&TryConnect(lot,prefab,road,road.X[i],road.Z[i],road.Y[i],hash>>24,out connected))break;}if(connected!=null)break;}
+     // Without a possible track only buildings that the game itself places far from roads are left.
+     if(connected==null&&PrefabAccess.AllowsIsolated(prefab))connected=new RuralPoiPlan(lot,x,z,mean,x,z,0,high-low,hash>>24,null);if(connected==null)continue;result.Add(connected);done=true;}if(done)break;}
+   }
+  }
+  private struct RoutePlace{public long X,Z;}
   // natural-v1: the same prefab, ground and access rules as above, but buildings
   // face the nearest road and remote candidates move within reach of it.
-  private void NaturalWilderness(long cx,long cz,List<RuralPoiPlan> result)
+  private void NaturalWilderness(long cx,long cz,List<RuralPoiPlan> result,int share)
   {
    var options=terrain.Profile.Options;var near=new List<RegionalRoadPlan>();foreach(var road in new[]{roads.Edge(cx,cz,false),roads.HasNorthEdge(cx,cz)?roads.Edge(cx,cz,true):null,roads.Edge(cx-1,cz,false),roads.HasNorthEdge(cx,cz-1)?roads.Edge(cx,cz-1,true):null})if(road!=null&&road.X.Length>1)near.Add(road);
    for(int candidate=0;candidate<64;candidate++)
    {
-    ulong hash=AdvancedWorldGenerator.Hash(cx,cz,terrain.Profile.Seed,1800+candidate);if(hash%100>=(ulong)options["wildernessDensity"])continue;long x=checked(cx*4096+128+(long)((hash>>8)%3840)),z=checked(cz*4096+128+(long)((hash>>24)%3840));
+    ulong hash=AdvancedWorldGenerator.Hash(cx,cz,terrain.Profile.Seed,1800+candidate);if(hash%100>=(ulong)(options["wildernessDensity"]*share/100))continue;long x=checked(cx*4096+128+(long)((hash>>8)%3840)),z=checked(cz*4096+128+(long)((hash>>24)%3840));
     RegionalRoadPlan owner=null;int at=0;double nearest=double.PositiveInfinity;foreach(var road in near)for(int i=0;i<road.X.Length;i+=4){double dx=road.X[i]-x,dz=road.Z[i]-z,d=dx*dx+dz*dz;if(d<nearest){nearest=d;owner=road;at=i;}}nearest=Math.Sqrt(nearest);
     // Most places belong to the road network, every fourth stays truly remote.
     if(owner!=null&&nearest>640&&(hash>>58)%4!=0){double target=130+(hash>>40)%420;x=checked(owner.X[at]+(long)Math.Round((x-owner.X[at])*target/nearest));z=checked(owner.Z[at]+(long)Math.Round((z-owner.Z[at])*target/nearest));if(CoordinateConverter.FloorDivide(x,4096)!=cx||CoordinateConverter.FloorDivide(z,4096)!=cz)continue;}

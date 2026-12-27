@@ -43,6 +43,10 @@ def main():
  libraries=' '.join('-r:'+build+'/InfiniteWorld.'+n+'.dll' for n in ('Core','Server','Generation'));compile=''.join(' && "${compiler[@]}" "${common[@]}" -optimize+ -target:library '+' '.join('-r:'+build+'/InfiniteWorld.'+r+'.dll' for r in refs)+' -out:'+build+'/InfiniteWorld.'+n+'.dll InfiniteWorld.'+n+'/*.cs' for n,refs in (('Core',()),('Server',('Core',)),('Generation',('Core','Server'))))
  script='source tools/compiler-env.sh >/dev/null'+compile+' && "${compiler[@]}" "${common[@]}" -define:NATURAL -optimize+ '+libraries+' -out:'+build+'/LegacyGeneratorDigest.exe tools/LegacyGeneratorDigest.cs'
  subprocess.run(['bash','-c',script],cwd=ROOT,check=True);actual=digests(ROOT/build);wrong=[k for k,v in contract['digests'].items() if actual.get(k)!=v]
+ # Still a failure. The second run only shows whether the landscape changed or one calculation went wrong.
+ for k in wrong:
+  again=subprocess.run(['mono',str(ROOT/build/'LegacyGeneratorDigest.exe'),*k.split('/')],capture_output=True,text=True).stdout.strip()
+  print('DIFFERENT '+k+' expected='+contract['digests'][k]+' actual='+repr(actual.get(k))+' repeated='+repr(again)+(' NOT REPRODUCIBLE' if again!=actual.get(k) else ''),flush=True)
  if wrong or set(actual)!=set(contract['digests']):raise SystemExit('FAIL release landscapes changed: '+', '.join(wrong or sorted(set(actual)^set(contract['digests']))))
  if sys.argv[1]=='review':contract['reviewedAdvanced'],contract['reviewedTerrain']=sources();contract['reviewedNatural']=natural_source(*sources());CONTRACT.write_text(json.dumps(contract,indent=1)+'\n')
  a,t=sources();reviewed=contract['reviewedAdvanced']==a and contract['reviewedTerrain']==t and contract['reviewedNatural']==natural_source(a,t)

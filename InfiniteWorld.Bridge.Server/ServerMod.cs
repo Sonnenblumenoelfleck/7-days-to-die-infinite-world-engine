@@ -32,25 +32,28 @@ namespace InfiniteWorld.Bridge.Server
         private readonly Dictionary<ClientInfo, DateTime> awaiting = new Dictionary<ClientInfo, DateTime>();
         public void InitMod(Mod mod)
         {
-            try
-            {
-                RuntimeGuard.Verify(mod,true);
-                IweHelloPackage.RequireDiscovery(); IweHelloPackage.Received = Receive;
-                ModEvents.GameStartDone.RegisterHandler(WorldStarted);
-                ModEvents.WorldShuttingDown.RegisterHandler(WorldEnding);
-                ModEvents.GameShutdown.RegisterHandler(Shutdown);
-                ModEvents.GameUpdate.RegisterHandler(Update);
-                ModEvents.PlayerJoinedGame.RegisterHandler(PlayerJoined);
-                ModEvents.PlayerDisconnected.RegisterHandler(PlayerLeft);
-                ModEvents.UnityUpdate.RegisterHandler(Heartbeat);
-                var health=new ServerHealth((line,error)=>log.Error(line,error),ServerHealth.ProcessClock);health.BecameCritical+=EnterSafeState;ServerHealth.Install(health);
-                watchdog=new System.Threading.Timer(Watch,null,5000,5000);
-                enabled = true;
-                try{admin=new GameAdmin(mod.Path);ModEvents.UnityUpdate.RegisterHandler(AdminUpdate);}catch(Exception ex){log.Error("ADMIN_BRIDGE_DISABLED; original server continues.",ex);}
-                GameLog.Info("MOD_INITIALIZED server lifecycleHandlers=6 coreLoaded=true");
-            }
-            catch(Exception ex) { log.Error("SERVER_INIT_FAILED; IWE disabled, no native world changes.",ex); }
+            // Nothing of the game beyond the guard is named here: on another game version this method must still run to refuse the world.
+            try{RuntimeGuard.Verify(mod,true,typeof(ServerMod).Assembly);Attach(mod);}
+            catch(Exception ex) { log.Error("SERVER_INIT_FAILED; IWE disabled, no native world changes.",ex);RuntimeGuard.RefuseWorld("server integration did not start"); }
         }
+        private void Attach(Mod mod)
+        {
+            ModEvents.GameStarting.RegisterHandler(WorldOpening);
+            IweHelloPackage.RequireDiscovery(); IweHelloPackage.Received = Receive;
+            ModEvents.GameStartDone.RegisterHandler(WorldStarted);
+            ModEvents.WorldShuttingDown.RegisterHandler(WorldEnding);
+            ModEvents.GameShutdown.RegisterHandler(Shutdown);
+            ModEvents.GameUpdate.RegisterHandler(Update);
+            ModEvents.PlayerJoinedGame.RegisterHandler(PlayerJoined);
+            ModEvents.PlayerDisconnected.RegisterHandler(PlayerLeft);
+            ModEvents.UnityUpdate.RegisterHandler(Heartbeat);
+            var health=new ServerHealth((line,error)=>log.Error(line,error),ServerHealth.ProcessClock);health.BecameCritical+=EnterSafeState;ServerHealth.Install(health);
+            watchdog=new System.Threading.Timer(Watch,null,5000,5000);
+            enabled = true;
+            if(!RuntimeGuard.Enabled(GameCapability.ServerAdministration))GameLog.Info("ADMIN_BRIDGE_DISABLED reason=game-interface-changed");else try{admin=new GameAdmin(mod.Path);ModEvents.UnityUpdate.RegisterHandler(AdminUpdate);}catch(Exception ex){log.Error("ADMIN_BRIDGE_DISABLED; original server continues.",ex);}
+            GameLog.Info("MOD_INITIALIZED server lifecycleHandlers=7 coreLoaded=true");
+        }
+        private static void WorldOpening(ref ModEvents.SGameStartingData data){RuntimeGuard.WorldStarting();}
         private static void Fault(string component,Exception error,string subject=null){ServerHealth.Current.Report(new FaultContext(component,subject),error);}
         /// <summary>One step of the update. Its failure is reported and does not keep the following steps from running.</summary>
         private static void Step(string component,Action work){try{work();}catch(Exception ex)when(FaultPolicy.Handleable(ex)){Fault(component,ex);}}
@@ -84,6 +87,8 @@ namespace InfiniteWorld.Bridge.Server
                 string key;using(var sha=SHA256.Create())key=BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(name))).Replace("-","").ToLowerInvariant();
                 string folder=Path.Combine(GameIO.GetUserGameDataDir(),"IWE",key);Directory.CreateDirectory(folder);
                 string database=Path.Combine(folder,"world.sqlite");
+                // The game converts its own saves. The operator should know when that can happen for the first time.
+                Step("RUNTIME_HISTORY_FAILED",()=>{string before=WorldRuntimeHistory.Note(Path.Combine(folder,"game-versions.log"),RuntimeGuard.GameVersion,RuntimeGuard.Current.AssemblyHash,BuildIdentity.Id);if(before!=null)Log.Warning("[IWE] IWE_COMPATIBILITY_WARNING component=ChunkAccess state=Changed subject=world-last-run-with-"+FaultLog.Value(before)+" reason=\"back up this world before continuing\"");});
                 var definition=IweWorldDefinition.FromRoot(Environment.GetEnvironmentVariable("IWE_TEST_ROOT"));
                 var config=new WorldConfiguration(definition==null?name:definition.Id,definition==null?world.Seed:definition.Seed,maxResidentRegions:64);
                 if(definition!=null)GameLog.Info("IWE_STANDALONE_WORLD id="+definition.Id+" format=1 terrainSeed="+definition.Seed+" nativeSeed="+world.Seed+" size="+definition.Size+" profile="+definition.ProfileFingerprint);
@@ -165,7 +170,7 @@ namespace InfiniteWorld.Bridge.Server
             try
             {
                 if(!response || !awaiting.ContainsKey(sender))throw new InvalidOperationException("Unexpected IWE handshake response.");
-                identity.RequireCompatible(peer);awaiting.Remove(sender);IweHelloPackage.MarkValidated(sender);GameLog.Info("HANDSHAKE_ACCEPTED client="+sender.ClientNumber+" mod="+peer.ModVersion);
+                identity.RequireCompatible(peer);awaiting.Remove(sender);IweHelloPackage.MarkValidated(sender);GameLog.Info("HANDSHAKE_ACCEPTED client="+sender.ClientNumber+" mod="+peer.ModVersion+" peerBuild="+WorldContract.Build(peer.GeneratorVersion)+" contract="+WorldContract.Current);
             }
             catch(Exception ex){awaiting.Remove(sender);log.Error("HANDSHAKE_REJECTED",ex);ConnectionManager.Instance.DisconnectClient(sender,false,false);}
         }

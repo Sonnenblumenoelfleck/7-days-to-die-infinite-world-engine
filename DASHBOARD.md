@@ -74,6 +74,10 @@ Das Beenden des Dashboards beendet weder den Mod noch den Server. Der Mod öffne
 
 ## Daten und Grenzen
 
+Die Übersicht zeigt unter „Spielversion“ die Entscheidung des laufenden Servers mit Zustand, Referenz und jedem Bereich. Die
+Serververwaltung zeigt zusätzlich die letzte Prüfung vor einem Start. „Im Spiel ungetestet“ bleibt stehen, auch wenn alle
+Schnittstellen passen. Siehe [VERSION_COMPATIBILITY.md](VERSION_COMPATIBILITY.md).
+
 Die sieben Ansichten enthalten Übersicht, Spieler, Welt/Regionen, Chunks, Performance, Logs und Einstellungen. Admin- und Spielerdaten stammen aus der nativen Verwaltung, logische Regionen aus `WorldManager.Inspect()` und dem vorhandenen `NativeRegionTracker`. Regionen sind derzeit **logische Testdaten**, keine neu bereitgestellten Terrainchunks. Native Chunkdeltas sind beobachtete Snapshot-Differenzen, keine lückenlosen Ladeereignisse oder Ladezeitmessungen.
 
 Globale X/Z-, Regions- und Chunkkoordinaten sind exakte Int64-Dezimalstrings. Native Spielerpositionen X/Y/Z werden als Float-Roundtrip-Strings angezeigt; globale X/Z sind aktuell die native Blockposition ohne IWE-Origin-Versatz. Lokale Unity-Positionen bleiben nicht verfügbar. Die Karte bildet BigInt-Differenzen relativ zum Fokus ab; weit entfernte Regionen werden außerhalb des Sichtfensters übersprungen. Spieler können einzeln fokussiert werden. Kartendaten sind auf 4096 native Chunks begrenzt; Kürzung wird angezeigt. Die direkte Admin-Tabelle zeigt maximal 2048 Einträge; die native Rechteprüfung berücksichtigt weiterhin die vollständige Verwaltung. Eine Region umfasst aktuell 512 Blöcke, ein Chunk 16; Größen werden im Snapshot mitgeliefert.

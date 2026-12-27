@@ -1,6 +1,6 @@
 """Fixed local dedicated-server lifecycle. No caller-supplied paths, PIDs or commands."""
 import json,os,pathlib,re,socket,threading,time,uuid,xml.etree.ElementTree as ET
-from core import Problem,atomic_write
+from core import Problem,atomic_write,compatibility_valid
 
 class Lifecycle:
  def __init__(self,worlds):
@@ -64,8 +64,16 @@ class Lifecycle:
  def settings(self):
   try:
    world,snap=self.configuration_target();root=pathlib.Path(world['root']);_,_,cfg=self.config(root);pending=int(cfg['ServerMaxPlayerCount']);active=snap.get('maxPlayers')
-   return {'available':True,'running':bool(snap),'world':world['name'],'worldId':world['worldId'],'active':active,'pending':pending,'restartRequired':active is not None and active!=pending,'min':1,'max':64,'restart':dict(self.job),'lastExit':self.last_exit(root)}
+   return {'available':True,'running':bool(snap),'world':world['name'],'worldId':world['worldId'],'active':active,'pending':pending,'restartRequired':active is not None and active!=pending,'min':1,'max':64,'restart':dict(self.job),'lastExit':self.last_exit(root),'compatibility':self.last_compatibility(root)}
   except Problem as e:return {'available':False,'reason':e.message,'restart':dict(self.job)}
+ @staticmethod
+ def last_compatibility(root):
+  """Result of the last check before a start, made by the same code as in the mod."""
+  path=root/'logs/compatibility-last.json'
+  try:
+   if path.is_symlink() or path.stat().st_size>262144:return None
+   value=json.loads(path.read_text());return {k:value.get(k) for k in ('status','tested','worldAllowed','approved','approvalRequired','reason','gameVersion','reference','unity','adapterVersion','components')} if compatibility_valid(value) else None
+  except (OSError,ValueError,AttributeError):return None
  @staticmethod
  def last_exit(root):
   """Report of the server supervisor without paths and log text."""

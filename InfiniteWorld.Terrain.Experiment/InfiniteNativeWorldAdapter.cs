@@ -39,7 +39,7 @@ namespace InfiniteWorld.Terrain.Experiment
   public static void Install(string root,IweWorldDefinition definition,Harmony harmony)
   {
    bool active=Environment.GetEnvironmentVariable("IWE_INFINITE_WORLD")=="1";string marker=Path.Combine(root,".iwe-infinite");if(File.Exists(marker)!=active)throw new InvalidOperationException("Infinite world marker and activation differ.");if(!active)return;
-   if(definition==null||RuntimeGuard.Current.Build!=10||Environment.GetEnvironmentVariable("IWE_PLAYABLE_CORRIDOR")=="1"||Environment.GetEnvironmentVariable("IWE_WORLD_EXPANSION")=="1"||File.Exists(Path.Combine(root,".iwe-playable"))||File.Exists(Path.Combine(root,".iwe-expansion"))||File.ReadAllText(marker)!=IweInfiniteWorld.Configuration)throw new InvalidOperationException("M6 requires a separate independent b10 world profile, not an M5 corridor.");
+   if(definition==null||Environment.GetEnvironmentVariable("IWE_PLAYABLE_CORRIDOR")=="1"||Environment.GetEnvironmentVariable("IWE_WORLD_EXPANSION")=="1"||File.Exists(Path.Combine(root,".iwe-playable"))||File.Exists(Path.Combine(root,".iwe-expansion"))||File.ReadAllText(marker)!=IweInfiniteWorld.Configuration)throw new InvalidOperationException("M6 requires a separate independent b10 world profile, not an M5 corridor.");
    string saved=Path.Combine(root,"userdata/IWE/infinite-mode.lock");if(File.Exists(saved)&&File.ReadAllText(saved)!=IweInfiniteWorld.Configuration)throw new InvalidOperationException("Saved world mode differs.");
    using(var sha=SHA256.Create())using(var stream=File.OpenRead(Path.Combine(root,"runtime/Data/Worlds",definition.Name,"radiation.png")))if(BitConverter.ToString(sha.ComputeHash(stream)).Replace("-","").ToLowerInvariant()!="b044152915ed6e34cd342174a7d462451ea9089d252ea369c566dfa50ba27ffe")throw new InvalidOperationException("Unknown radiation data; refusing to replace gameplay hazards.");
    IwePlayablePackage.RequireDiscovery();Current=new InfiniteNativeWorldAdapter(definition);IwePlayablePackage.Received=Current.Receive;
@@ -48,8 +48,7 @@ namespace InfiniteWorld.Terrain.Experiment
    Patch(harmony,typeof(EntityPlayerLocal),"WorldBoundsUpdate",Type.EmptyTypes,"BoundsUpdate",true);Patch(harmony,typeof(EntityPlayerLocal),"canEntityMove",Type.EmptyTypes,"CanMove",false);
 #endif
    Patch(harmony,typeof(World),"ClampToValidWorldPos",new[]{typeof(Vector3)},"SpawnPosition",true);
-   PlayerPositionDiagnostics.Install(harmony);
-   BoundaryDiagnostics.Install(root,definition,harmony);
+   if(RuntimeGuard.Enabled(GameCapability.Diagnostics)){PlayerPositionDiagnostics.Install(harmony);if(RuntimeGuard.Enabled(GameCapability.DistantView))BoundaryDiagnostics.Install(root,definition,harmony);}
    if(!File.Exists(saved))AtomicFile.WriteText(saved,IweInfiniteWorld.Configuration);StandaloneWorldIntegration.InfiniteWorldEnabled=true;GameLog.Info("M6_ARMED build="+BuildIdentity.Id+" bootstrapAuthoritative=false mapping=identity-int16 finiteCorridor=false");
   }
   private static void Patch(Harmony harmony,Type type,string name,Type[] args,string handler,bool prefix){var target=type.GetMethod(name,BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic,null,args,null);RuntimeGuard.RequirePatchTarget(target);var method=new HarmonyMethod(typeof(InfiniteNativeWorldAdapter).GetMethod(handler));harmony.Patch(target,prefix:prefix?method:null,postfix:prefix?null:method);BoundaryDiagnostics.Audit(target,typeof(InfiniteNativeWorldAdapter).GetMethod(handler));}

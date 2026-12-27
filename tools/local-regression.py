@@ -32,7 +32,7 @@ def main():
         "build", "test-integration-unit", "test-milestone3", "test-generation",
         "test-coherent", "test-version-compatibility", "test-dashboard",
         "test-world-bootstrap", "test-m8", "test-natural-worldgen", "test-lod",
-        "test-server-streaming", "test-stability")]
+        "test-server-streaming", "test-stability", "test-compatibility")]
     if args.client:
         # Role-specific compilation is independent of an installed server.
         env["IWE_BUILD_ROLE"] = "client"

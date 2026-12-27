@@ -46,6 +46,12 @@ class TestDashboard(unittest.TestCase):
   self.s['health']={'state':'Critical','reason':'persistence-failing','gauges':[{'name':'nativeQueue','value':3}]};self.write();self.assertEqual(self.bridge.status()['health']['reason'],'persistence-failing')
   self.s['utcMs']=now_ms()-20000;self.write();self.assertEqual(self.bridge.status()['health']['state'],'Unknown')
   self.s['utcMs']=now_ms();self.s['health']={'state':'Fine','reason':'x','gauges':[]};self.write();self.assertFalse(self.bridge.online())
+ def test_compatibility_is_shown_as_reported_and_never_upgraded(self):
+  self.assertIsNone(self.bridge.status()['data'].get('compatibility'))
+  good={'status':'CompatibleCandidate','tested':False,'worldAllowed':True,'gameVersion':'3.4.0 b11','components':[{'name':'WorldMap','critical':False,'enabled':False,'state':'Incompatible','reason':'method missing'}]}
+  self.s['compatibility']=good;self.write();self.assertEqual(self.bridge.status()['data']['compatibility'],good);self.assertTrue(self.bridge.online())
+  for bad in (good|{'tested':True},good|{'status':'Fine'},good|{'components':None},good|{'worldAllowed':'yes'},[]):
+   with self.subTest(str(bad)):self.s['compatibility']=bad;self.write();self.assertFalse(self.bridge.online())
  def test_quarantine_release_has_one_fixed_target(self):
   r=self.bridge.submit({'action':'recover_quarantine','target':'IWE_quarantine','confirmed':True});self.assertEqual(verify(private_read(self.root/('request-'+r['id']+'.json')),self.key)['action'],'recover_quarantine')
   for bad in ({'target':'Steam_1'},{'entityId':4},{'confirmed':False}):

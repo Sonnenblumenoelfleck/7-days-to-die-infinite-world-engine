@@ -1,6 +1,9 @@
 # IWE Client – Linux-Testrelease für 7 Days to Die V3.4.0 b10
 
-Erforderlich sind der unveränderte b10-Linuxclient, dessen originale
+Geprüft ist b10. Der Launcher untersucht andere Spielversionen und startet nur bei
+passenden Schnittstellen. Nach einem Spielupdate einen neuen Client-Root verwenden.
+
+Erforderlich sind der unveränderte Linuxclient, dessen originale
 `Mods/0_TFP_Harmony`-Installation, Python 3 und Mono. Windows und DirectX sind
 nicht abgenommen. Harmony und Originalassemblies werden nicht mitgeliefert.
 EAC muss ausgeschaltet sein; die Mod patcht verwalteten Spielcode und ist mit
@@ -9,8 +12,8 @@ EAC muss ausgeschaltet sein; die Mod patcht verwalteten Spielcode und ist mit
 1. ZIP in einen eigenen neuen Ordner entpacken und die beigefügte ZIP-Prüfsumme
    mit `sha256sum -c DATEINAME.zip.sha256` prüfen.
 2. Vom Serverbetreiber das öffentliche IWE-Weltprofil beziehen. Es enthält Seed
-   und Generatoridentität, keine Saves oder Zugangsdaten. Das Release muss exakt
-   zum IWE-Source-Build des Servers passen, nicht nur zur Modversionsnummer.
+   und Generatoridentität, keine Saves oder Zugangsdaten. Das Release muss
+   denselben IWE-Build oder denselben Netzwerk- und Regelvertrag haben wie der Server.
 3. Den isolierten Launcher aufrufen:
 
 ```bash

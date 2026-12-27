@@ -53,6 +53,9 @@ def exact_coordinate(value):
  if not isinstance(value,str) or not re.fullmatch(r'0|-?[1-9][0-9]*',value) or not -(1<<63)<=int(value)<(1<<63):raise ValueError('Coordinates must be exact Int64 decimal strings.')
  return value
 
+COMPATIBILITY={'Verified','CompatibleCandidate','PartiallyCompatible','Incompatible','Unknown'}
+def compatibility_valid(c):
+ return type(c) is dict and c.get('status') in COMPATIBILITY and all(type(c.get(k)) is bool for k in ('tested','worldAllowed')) and c['tested']==(c['status']=='Verified') and isinstance(c.get('gameVersion'),str) and type(c.get('components')) is list and len(c['components'])<=32 and all(type(r) is dict and isinstance(r.get('name'),str) and type(r.get('enabled')) is bool for r in c['components'])
 def validate_snapshot(s):
  if type(s) is not dict or s.get('schema')!=1 or not ID.fullmatch(s.get('instance','')) or type(s.get('online')) is not bool or type(s.get('utcMs')) is not int:raise ValueError('Unsupported snapshot schema.')
  for field,limit in [('players',4096),('regions',256),('chunks',4096),('admins',2048),('logs',256)]:
@@ -65,6 +68,8 @@ def validate_snapshot(s):
   for row in s[field]:exact_coordinate(row['x']);exact_coordinate(row['z'])
  health=s.get('health')
  if health is not None and (type(health) is not dict or health.get('state') not in HEALTH or not isinstance(health.get('reason'),str) or type(health.get('gauges')) is not list or len(health['gauges'])>64):raise ValueError('Invalid health record.')
+ compatibility=s.get('compatibility')
+ if compatibility is not None and not compatibility_valid(compatibility):raise ValueError('Invalid compatibility record.')
  for row in s['logs']:
   if not isinstance(row.get('id'),str) or type(row.get('utcMs')) is not int or not isinstance(row.get('message'),str):raise ValueError('Invalid log record.')
  return s

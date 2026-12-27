@@ -2,7 +2,7 @@
 <xml>
   <Name value="InfiniteWorldEngine_Client" />
   <DisplayName value="Infinite World Engine Client" />
-  <Description value="V3.4.0 b10 client, verified IWE handshake" />
+  <Description value="Client part. Built and reviewed for V3.4.0 b10; other versions are examined at start" />
   <Author value="IWE Project" />
   <Version value="0.1.0" />
   <SkipWithAntiCheat value="true" />

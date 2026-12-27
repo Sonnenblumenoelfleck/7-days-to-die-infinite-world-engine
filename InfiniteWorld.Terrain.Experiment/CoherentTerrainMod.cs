@@ -38,10 +38,16 @@ namespace InfiniteWorld.Terrain.Experiment
 #else
    bool dedicated=true;
 #endif
-   RuntimeGuard.Verify(mod,dedicated);string root=Environment.GetEnvironmentVariable("IWE_TEST_ROOT");
+   // The next method names many game members. It is entered only after all of them were found.
+   try{RuntimeGuard.Verify(mod,dedicated,typeof(CoherentTerrainMod).Assembly);Install(dedicated);RuntimeGuard.WorldPrepared=true;}
+   catch(Exception error)when(FaultPolicy.Handleable(error)){Source=null;RuntimeGuard.RefuseWorld("terrain integration: "+error.GetType().Name+": "+error.Message);throw;}
+  }
+  private void Install(bool dedicated)
+  {
+   string root=Environment.GetEnvironmentVariable("IWE_TEST_ROOT");
    if(!MultiplayerClientContext.Owns(root)&&(string.IsNullOrEmpty(root)||!File.Exists(Path.Combine(root,".iwe-test-environment"))||!File.Exists(Path.Combine(root,".iwe-coherent-profile"))||Path.GetFullPath(GameIO.GetUserGameDataDir())!=Path.GetFullPath(Path.Combine(root,"userdata"))))throw new InvalidOperationException("Marked isolated coherent test data required.");
    var definition=IweWorldDefinition.FromRoot(root);
-   if(definition!=null&&RuntimeGuard.Current.Build!=10)throw new InvalidOperationException("Standalone world format requires verified V3.4.0 b10.");standalone=definition!=null;if(definition!=null){WorldName=definition.Name;saveName=definition.NativeSaveName;}
+   standalone=definition!=null;if(definition!=null){WorldName=definition.Name;saveName=definition.NativeSaveName;}
    if(dedicated&&(GamePrefs.GetString(EnumGamePrefs.GameWorld)!=WorldName||GamePrefs.GetString(EnumGamePrefs.GameName)!=saveName))throw new InvalidOperationException("Coherent experiment refuses another world/save.");
    var spec=CoherentProfile.Parse(File.ReadAllText(Path.Combine(root,".iwe-coherent-profile")));Source=new CoherentTerrainProvider(spec);
    if(definition!=null){if(definition.Seed!=spec.Seed||definition.ProfileFingerprint!=spec.Fingerprint||spec.MinX!= -definition.Size/2||spec.MinZ!= -definition.Size/2||spec.MaxX!=definition.Size/2||spec.MaxZ!=definition.Size/2)throw new InvalidOperationException("Standalone world profile differs from immutable identity.");
@@ -56,7 +62,7 @@ namespace InfiniteWorld.Terrain.Experiment
    }
    string expansionFile=Path.Combine(root,".iwe-expansion");bool expand=Environment.GetEnvironmentVariable("IWE_WORLD_EXPANSION")=="1";
    if(File.Exists(expansionFile)!=expand)throw new InvalidOperationException("Expansion marker and explicit activation must agree.");
-   if(expand){if(definition==null||RuntimeGuard.Current.Build!=10)throw new InvalidOperationException("Expansion requires an independent b10 world.");Expansion=new WorldExpansionWindow(spec,File.ReadAllText(expansionFile));}
+   if(expand){if(definition==null)throw new InvalidOperationException("Expansion requires an independent world.");Expansion=new WorldExpansionWindow(spec,File.ReadAllText(expansionFile));}
    string lockDir=Path.Combine(MultiplayerClientContext.SessionData(root),"IWE");Directory.CreateDirectory(lockDir);string lockFile=Path.Combine(lockDir,"coherent-profile.lock");
    if(File.Exists(lockFile)){if(File.ReadAllText(lockFile)!=spec.Canonical)throw new InvalidOperationException("Saved coherent profile differs; use a fresh test world.");}
    else AtomicFile.WriteText(lockFile,spec.Canonical);
@@ -83,15 +89,16 @@ namespace InfiniteWorld.Terrain.Experiment
    NativeBiomeConsistency.Install(harmony);
    NativePoiSync.Install();
 #if IWE_TERRAIN_CLIENT
-   NativeTerrainRendering.Install(harmony);
-   BuildingLodOwnership.Install(harmony);
-   InfiniteMapAdapter.Install(harmony);
+   if(RuntimeGuard.Enabled(GameCapability.TerrainRendering))NativeTerrainRendering.Install(harmony);
+   if(RuntimeGuard.Enabled(GameCapability.Fullscreen)&&AdvancedWorldAdapter.Enabled)LinuxFullscreenCoordinator.Install(harmony);
+   if(RuntimeGuard.Enabled(GameCapability.DistantView))BuildingLodOwnership.Install(harmony);
+   if(RuntimeGuard.Enabled(GameCapability.WorldMap))InfiniteMapAdapter.Install(harmony);
 #endif
-   DamageDiagnostics.Install(harmony);
+   if(RuntimeGuard.Enabled(GameCapability.Diagnostics))DamageDiagnostics.Install(harmony);
    if(!InfiniteNativeWorldAdapter.Enabled)PlayableCorridorAdapter.Install(root,definition,harmony);
 #if IWE_TERRAIN_CLIENT
-   CoherentDistantAdapter.Install(harmony);
-   ProceduralDistantRenderer.Install(harmony);
+   if(RuntimeGuard.Enabled(GameCapability.DistantView)){CoherentDistantAdapter.Install(harmony);ProceduralDistantRenderer.Install(harmony);}
+   else Environment.SetEnvironmentVariable("IWE_PROCEDURAL_LOD","0");
    if(Environment.GetEnvironmentVariable("IWE_COHERENT_PROBE")=="1")CoherentDistantAdapter.Probe();
 #endif
    #if !IWE_TERRAIN_CLIENT
@@ -200,7 +207,7 @@ namespace InfiniteWorld.Terrain.Experiment
     if(worldReady&&PlayableCorridorAdapter.Current!=null)PlayableCorridorAdapter.Current.Update(Interlocked.Read(ref failures)>0);
     if(DateTime.UtcNow>=nextMetric){
 #if IWE_TERRAIN_CLIENT
-     CoherentDistantAdapter.Report();
+     if(RuntimeGuard.Enabled(GameCapability.DistantView))CoherentDistantAdapter.Report();
 #endif
 nextMetric=DateTime.UtcNow.AddSeconds(2);Part("terrain-report",AdvancedWorldAdapter.Report);
 #if !IWE_TERRAIN_CLIENT
@@ -238,9 +245,15 @@ nextMetric=DateTime.UtcNow.AddSeconds(2);Part("terrain-report",AdvancedWorldAdap
   private void Begin()
   {worldReady=true;if(InfiniteNativeWorldAdapter.Current!=null)InfiniteNativeWorldAdapter.Current.Start(GameManager.Instance.World);if(PlayableCorridorAdapter.Current!=null)PlayableCorridorAdapter.Current.Start(GameManager.Instance.World);GameLog.Info("COHERENT_WORLD_READY terrainProviders="+terrainProviders+" biomeProviders="+biomeProviders);
 #if IWE_TERRAIN_CLIENT
-   if(HasTargetBindings){var driver=UnityDistantTerrainTest.Instance;if(driver!=null&&driver.unityTerrain!=null&&!(driver.unityTerrain.terrainHeights is CoherentDistantAdapter))throw new InvalidOperationException("Coherent world loaded without the required LOD adapter.");}
+   if(HasTargetBindings&&RuntimeGuard.Enabled(GameCapability.DistantView))RequireDistantAdapter();
 #endif
   }
+#if IWE_TERRAIN_CLIENT
+  private static void RequireDistantAdapter()
+  {
+   var driver=UnityDistantTerrainTest.Instance;if(driver!=null&&driver.unityTerrain!=null&&!(driver.unityTerrain.terrainHeights is CoherentDistantAdapter))throw new InvalidOperationException("Coherent world loaded without the required LOD adapter.");
+  }
+#endif
   private void Probe()
   {
    if(!worldReady||verified||Environment.GetEnvironmentVariable("IWE_COHERENT_PROBE")!="1"||GameManager.Instance.World==null)return;
@@ -259,7 +272,7 @@ nextMetric=DateTime.UtcNow.AddSeconds(2);Part("terrain-report",AdvancedWorldAdap
   }
   private void Stop(ref ModEvents.SWorldShuttingDownData data){
 #if IWE_TERRAIN_CLIENT
-InfiniteMapAdapter.Reset();
+if(RuntimeGuard.Enabled(GameCapability.WorldMap))InfiniteMapAdapter.Reset();
 #endif
    // State is reset first: an error in one component must not carry this world over into the next.
    worldReady=false;targetBound=false;terrainProviders=0;biomeProviders=0;updateFaults=0;Interlocked.Exchange(ref failures,0);
@@ -267,7 +280,7 @@ InfiniteMapAdapter.Reset();
    // Weak provider bindings remain valid for already-running native jobs until those providers are collected.
 #if IWE_TERRAIN_CLIENT
    NativeTerrainRendering.Active=false;if(proceduralLod!=null){proceduralLod.Stop();proceduralLod=null;}lodFailed=false;
-   CoherentDistantAdapter.ClearCaches();
+   if(RuntimeGuard.Enabled(GameCapability.DistantView))CoherentDistantAdapter.ClearCaches();
 #endif
 }
   private sealed class NativeScope

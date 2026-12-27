@@ -23,16 +23,22 @@ if not sys.platform.startswith('linux'):parser.error('Only Linux is supported by
 game=args.game.resolve();root=args.root.resolve()
 if args.world_profile.stat().st_size>32768:parser.error('Public world profile is too large')
 metadata=json.loads((RELEASE/'RELEASE.json').read_text());profile=json.loads(args.world_profile.read_text())
-if profile.get('schema')!=1 or profile.get('target_game')!='3.4.0 b10' or profile.get('source_build')!=metadata['source_build']:parser.error('Server profile and release build differ; obtain a matching release')
+own=metadata['compatibility']['contract']
+if profile.get('schema')!=1 or profile.get('source_build')!=metadata['source_build'] and profile.get('contract')!=own:parser.error('Server profile and release build differ; obtain a matching release')
 markers=profile.get('markers',{})
 if set(markers)!={'.iwe-world','.iwe-coherent-profile','.iwe-advanced-profile','.iwe-infinite'} or any(not isinstance(v,str) or len(v)>4096 for v in markers.values()):parser.error('Invalid bounded public world profile')
 for line in (RELEASE/'FILE_SHA256SUMS').read_text().splitlines():
  sha,name=line.split('  ',1)
  if name.startswith('/') or '..' in Path(name).parts or hashlib.sha256((RELEASE/name).read_bytes()).hexdigest()!=sha:parser.error('Release integrity check failed')
-actual=hashlib.sha256((game/'7DaysToDie_Data/Managed/Assembly-CSharp.dll').read_bytes()).hexdigest()
-if actual!=metadata['client_profile']['sha256']:parser.error('Client assembly differs from reviewed b10 profile')
 if root==game or game in root.parents or root==RELEASE or RELEASE in root.parents:parser.error('Choose an independent client data directory')
 if not shutil.which('mono'):parser.error('Mono is required for deterministic client bootstrap')
+# The same check runs again inside the game. A different version number alone is no reason to refuse.
+from game_compatibility import approval,decide,describe
+try:decision=decide('client',game,[RELEASE/'Mods/InfiniteWorldEngine',RELEASE/'Mods/ZZ_InfiniteWorldTerrain'],approval(root))
+except (OSError,ValueError,KeyError,subprocess.TimeoutExpired) as error:parser.error(str(error))
+if not decision['worldAllowed']:parser.error('IWE start refused, '+describe(decision))
+if decision['gameVersion']!=profile.get('target_game'):parser.error('Server runs V'+str(profile.get('target_game'))+', this client V'+decision['gameVersion'])
+print('Compatibility:',describe(decision))
 if root.exists():
  if not (root/'.iwe-release-profile.json').is_file() or json.loads((root/'.iwe-release-profile.json').read_text())!=profile:parser.error('Existing directory does not belong to this release/world; never overwrite it')
 else:
@@ -66,7 +72,7 @@ if args.amdvlk_archive is not None or (args.renderer=='vulkan' and os.environ.ge
 if args.prepare_only:
  print('Prepared isolated client:',root);raise SystemExit(0)
 env=os.environ.copy()
-launch_options={k:env[k] for k in ('IWE_VULKAN_BACKEND','IWE_CLIENT_PRESENTATION','IWE_VULKAN_DEVICE_INDEX') if k in env}
+launch_options={k:env[k] for k in ('IWE_VULKAN_BACKEND','IWE_CLIENT_PRESENTATION','IWE_VULKAN_DEVICE_INDEX','IWE_COMPATIBILITY_APPROVAL','IWE_COMPATIBILITY_STRICT') if k in env}
 debug={key:env[key] for key in ('IWE_LOD_DEBUG_OVERRIDES','IWE_LOD_QUALITY','IWE_LOD_RADIUS','IWE_LOD_V2','IWE_PROCEDURAL_LOD') if key in env} if env.get('IWE_LOD_DEBUG_OVERRIDES')=='1' else {}
 for key in tuple(env):
  if key.startswith('IWE_'):env.pop(key)

@@ -14,7 +14,7 @@ namespace InfiniteWorld.Terrain.Experiment
    if(Environment.GetEnvironmentVariable("IWE_LOD_UI_PROBE")!="1")return;
    string root=Environment.GetEnvironmentVariable("IWE_TEST_ROOT");
    if(string.IsNullOrEmpty(root)||!File.Exists(Path.Combine(root,".iwe-test-environment"))||Path.GetFullPath(GameIO.GetUserGameDataDir())!=Path.GetFullPath(Path.Combine(root,"userdata")))throw new InvalidOperationException("Isolated UI probe root required");
-   RuntimeGuard.Verify(mod,false);GameLog.Info("IWE_LOD_UI_PROBE_ARMED");deadline=DateTime.UtcNow.AddSeconds(90);ModEvents.UnityUpdate.RegisterHandler(Update);
+   RuntimeGuard.Verify(mod,false,typeof(LodUiProbe).Assembly);GameLog.Info("IWE_LOD_UI_PROBE_ARMED");deadline=DateTime.UtcNow.AddSeconds(90);ModEvents.UnityUpdate.RegisterHandler(Update);
   }
   private void Update(ref ModEvents.SUnityUpdateData data)
   {

@@ -38,5 +38,8 @@ XML
  fi
  if [[ "${IWE_RELEASE_BUILD:-0}" == 1 ]]; then python3 tools/release_policy.py "$out"; fi
  python3 tools/package-profile.py write "$role" "$game" "$out"
+ core="artifacts/mods/$role/InfiniteWorldEngine"
+ mono artifacts/IWE.Compatibility.exe record "$role" "$game" "$out" --with "$core"
+ mono artifacts/IWE.Compatibility.exe check "$role" "$game" "$core" "$out" --as-unreviewed --text
  python3 tools/package_manifest.py write "$out"
 done

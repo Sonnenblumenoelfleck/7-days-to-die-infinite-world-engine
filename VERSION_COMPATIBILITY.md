@@ -1,4 +1,110 @@
-# Verifizierte Versionsmatrix
+# Spielversionen und Kompatibilität
+
+Stand: 2026-12-24. Gebaut und geprüft gegen **7 Days to Die V3.4.0 b10**, Unity 2022.3.62f2. Der Mod startet auch mit
+einer anderen Spielversion, wenn alle benötigten Schnittstellen nachweislich passen. Eine andere Versionsnummer allein ist
+kein Ablehnungsgrund, eine passende Schnittstelle allein aber auch kein Spieltest. **b11, 3.5 und 4.x wurden nicht untersucht.**
+Diese Prüfung ist bisher nur ohne Spiel getestet, siehe [Grenzen](#grenzen).
+
+## Zustände
+
+| Zustand | Bedeutung | IWE-Welt startet |
+|---|---|---|
+| `Verified` | Genau diese Spieldatei (SHA-256) wurde geprüft | ja |
+| `CompatibleCandidate` | Alle geprüften Schnittstellen passen, im Spiel ungetestet | ja; bei offenen Punkten erst nach Freigabe |
+| `PartiallyCompatible` | Pflichtteile passen, einzelne Zusatzfunktionen sind abgeschaltet | ja |
+| `Incompatible` | Eine Pflichtschnittstelle fehlt oder ist anders | nein, auch nicht mit Freigabe |
+| `Unknown` | Eine Pflichtschnittstelle ist nicht beurteilbar | nein, auch nicht mit Freigabe |
+
+Pflicht sind Mod-Laufzeit, Mehrspieler-Abgleich, Geländeerzeugung, Weltkoordinaten, Chunks und Speicherung sowie
+Gebäudeplatzierung. Einzeln abschaltbar sind Fernsicht, Nahgelände-Darstellung, Karte, Ortsliste, Linux-Vollbild,
+Dashboard-Anbindung und Diagnose.
+
+**Freigabe.** Sie ist nötig, wenn sich aufgerufener Spielcode, die Hauptversion, die Unity-Generation oder das Speicherformat
+geändert hat. Die Meldung nennt dann einen Code. Er gilt nur für diese Spieldatei mit genau diesen Unterschieden und kommt nach einem
+Backup in `.iwe-compatibility-approval` im vorbereiteten Server- bzw. Clientordner, beim Steam-Client im Ordner `Mods`, oder in `IWE_COMPATIBILITY_APPROVAL`.
+
+**Kein Rückfall auf Vanilla-Gelände.** Kann IWE eine angeforderte IWE-Welt nicht übernehmen, beendet sich der Dedicated Server vor
+dem Öffnen der Welt mit Exitcode 78 und `IWE_WORLD_START_REFUSED`. Der Supervisor startet ihn dann nicht neu. Es werden keine Weltdateien
+umgewandelt. `game-versions.log` im IWE-Weltordner hält fest, mit welchen Spielversionen die Welt lief; beim Wechsel erscheint ein Backup-Hinweis.
+
+## Eine neue Spielversion prüfen
+
+1. Welt sichern und Server stoppen. Die alte Spielinstallation behalten.
+2. Beide Rollen untersuchen. Das liest nur und startet nichts:
+
+   ```bash
+   tools/check-game-version.sh server /pfad/zum/neuen/server
+   tools/check-game-version.sh client "/pfad/zum/neuen/client"
+   ```
+
+   Exitcode 0: Start erlaubt. 3: abgelehnt, mit Bauteil und Grund. 1 oder 2: Prüfung nicht durchgeführt.
+3. `CompatibleCandidate`: zuerst mit einer **neuen Testwelt**, dann mit einer **Kopie** der echten Welt den
+   [Testplan, Abschnitt 11](docs/INGAME_TEST_PLAN.md) durchgehen.
+4. Mit Freigabecode: vorher jeden genannten Unterschied im Spielcode ansehen.
+5. `Unknown` wegen geänderter Methode: Unterschied prüfen. Ist er unbedenklich, die Spieldatei als Profil aufnehmen (Schritt 6). Sonst Adapter anpassen.
+6. Nach bestandenem Test die Methodenliste unter `Compatibility/`, `game-profiles.json` und `compatibility-matrix.json` ergänzen. Erst damit
+   gilt die Version als `Verified`. Einträge entstehen nur aus tatsächlichen Prüfungen.
+
+## Wie geprüft wird
+
+Alle Stellen verwenden dieselbe Prüfung (`InfiniteWorld.Core/GameCompatibility.cs`): der laufende Mod, die Startskripte und der
+Client-Launcher. Das Dashboard zeigt die Entscheidung des laufenden Servers, ohne eine eigene zu treffen.
+
+- **Spielvertrag.** Beim Build entsteht aus der geprüften Spieldatei `IWE.GameContract` in jedem Modordner: alle verwendeten Methoden mit Signatur
+  und Codeabdruck, Enumwerte und einige Konstanten. Ein Vertrag aus einer ungeprüften Datei wird abgelehnt.
+- **Schnittstellen.** Jeder Verweis der Mod-DLLs auf Spiel und Unity wird so aufgelöst, wie es die Laufzeit täte, samt Sichtbarkeit, Basisklassen
+  und überschriebenen Methoden.
+- **Codeabdruck.** Er enthält Befehle und Namen statt Tokens und Adressen. Neu übersetzter, sonst gleicher Code bleibt daher gleich.
+- **Harmony-Ziele.** Nur 60 namentlich gelistete Methoden sind erlaubt, siehe [HARMONY_PATCHES.md](HARMONY_PATCHES.md).
+- **Einkopierte Werte.** Der Compiler kopiert Enumwerte und Konstanten in den Mod. Sie werden mit dem laufenden Spiel verglichen.
+
+Reflection läuft einmal beim Start, nicht während des Spiels. Gemessen wurden 0,13–0,28 ms je Methode auf Fremdassemblies, bei etwa
+2000 Methoden also grob eine halbe Sekunde. Der echte Wert ist im Spiel zu messen.
+
+Meldungen im Log: `IWE_COMPATIBILITY_CHECK`, `IWE_COMPATIBILITY_WARNING` und am Ende `IWE_COMPATIBILITY_ACCEPTED` oder `IWE_COMPATIBILITY_REJECTED`.
+`IWE_COMPATIBILITY_STRICT=1` behandelt auch b10 wie eine unbekannte Version und testet so die Prüfung selbst.
+
+## Mehrspieler
+
+| Angabe | Muss gleich sein |
+|---|---|
+| Spielversion einschließlich Build | ja, das native Protokoll wird nicht übersetzt |
+| Modversion, IWE-Protokollversion | ja |
+| Welt, Generatorprofil, Generatorimplementierung | ja |
+| Netzwerkvertrag (Paketformate) und Regelvertrag (gemeinsame Weltregeln) | ja |
+| IWE-Build | nein, er wird nur zur Diagnose genannt |
+
+Damit dürfen sich zwei IWE-Builds verbinden, die sich etwa nur im Dashboard unterscheiden. Gleiche Modversion mit anderem Paketformat wird abgelehnt.
+Ältere Mods ohne diese Angaben werden abgelehnt.
+
+## Bindungen an die Spielversion
+
+| Bindung | Früher | Jetzt |
+|---|---|---|
+| Spieldatei | SHA-256 zwingend | SHA-256 ergibt `Verified`, sonst Einzelprüfung |
+| Harmony-Ziele | Methodentoken und roher IL-Hash | bei b10 unverändert, sonst eindeutige Signatur und Codeabdruck |
+| Build 10 in fünf Adaptern | fest im Code | ersetzt durch die gemeinsame Entscheidung |
+| Unity | exakte Zeichenkette | gleiche Generation; sonst Freigabe, Fernsicht und Nahgelände am Client aus |
+| Handshake | Liste erlaubter Versionen, gleicher IWE-Build | gleiche Spielversion, gleiche Verträge |
+| natural-v1-Kennung | hing an Adapterquellen | an 16 geprüfte Landschaftsvergleiche gebunden, Kennung unverändert |
+| Startskripte, Launcher | exakt b10 | gemeinsame Prüfung |
+| Bauen der Pakete | nur geprüfte Spieldatei | unverändert, absichtlich |
+
+Versionsneutral, ohne Spieltypen: Core, Generation, Server, Hosting, Persistence, Protocol, Admin.Core und das Dashboard.
+Weiter an das Spiel gebunden: Bridge, Bridge.Server, Bridge.Client, Terrain.Experiment und die Shader-Bundles.
+Server- und Clientpaket bleiben getrennt, weil beide Spielassemblies verschieden sind.
+
+## Grenzen
+
+- Der Vertrag für b10 entsteht erst beim Build auf einem Rechner mit den Spieldateien. Dort prüft das Buildskript auch, ob er zu b10 passt.
+- Getestet ist mit erfundenen Spielassemblies: 19 simulierte Updates gegen eine unveränderte Mod-DLL. Das belegt die Prüfung, nicht eine echte Spielversion.
+- Nicht erkennbar: Verhalten tiefer als eine Aufrufebene unter den streng geprüften Harmony-Zielen, geänderte Standardwerte optionaler
+  Parameter, Änderungen in Spiel-XML und Assets sowie Fehler, die nur beim Spielen auftreten.
+- Eine neue Hauptversion braucht immer eine Freigabe und wahrscheinlich neue Adapter. Für 4.x gibt es keine Zusage.
+
+---
+
+# Geprüfte Spieldateien und b9-/b10-Vergleich
 
 Stand: 2026-11-02. Zielplattform ist **7 Days to Die V3.4.0 b10**, Unity **2022.3.62f2**, Ubuntu/Mono. Server- und Clientportierung sind kompiliert und im echten Offlinebetrieb geprüft. Grafischer Multiplayer bleibt separat abzunehmen.
 
@@ -19,7 +125,7 @@ Alle **15 konkret erfassten Terrain-/Biom-/LOD-Ziele** besitzen zwischen den bei
 
 Eine unabhängige Mono.Cecil-Prüfung bestätigt Versionskonstanten und Initializer, 13 grundlegende Integration-/Origin-/Chunk-/Netzwerk-/RWG-Signaturen und Chunkdimensionen 16×256×16. Servermod, NativeWorldObserver/NativeRegionLink, Admin-Bridge, Handshake und beide Terrainadapter wurden gegen die tatsächlichen b10-Referenzen kompiliert. Die nativen Offlineproben bestätigen deren ausgeführte Datenpfade; Clientverbindung und Spielerkollision benötigen einen echten Client.
 
-## Strikte Freigabe
+## Strikte Freigabe (bis Dezember 2026, ersetzt durch die Abschnitte oben)
 
 `Compatibility/game-profiles.json` enthält ausschließlich die drei tatsächlich geprüften Profile. Die generierte Runtime-Tabelle prüft Rolle, Versionskonstanten, vollständigen Assemblyhash und Unityversion. Jeder optionale Harmony-Patch prüft zusätzlich den profilspezifischen Token, Typ, Namen, Parameterzahl und IL-Hash; die Methodenauflösung nutzt konkrete Parametertypen. Keine Prüfung wurde deaktiviert. Unbekannte Hashes/Builds werden abgewiesen.
 

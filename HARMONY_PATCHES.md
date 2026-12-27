@@ -1,4 +1,28 @@
-# Harmony-Patchkatalog – V3.4.0 b9
+# Harmony-Patches
+
+Maßgeblich ist die Liste `Patches` in `InfiniteWorld.Core/GameCapabilities.cs`: 60 Methoden, davon 35 in beiden Rollen und 25 nur im Client.
+`tools/test-compatibility.sh` vergleicht sie mit den geprüften b10-Methodenlisten und stellt sicher, dass jede Datei mit einem Patch vorher `RuntimeGuard.RequirePatchTarget` fragt.
+
+| Bereich | Streng | Nur Schnittstelle | Bei Abweichung |
+|---|---|---|---|
+| Geländeerzeugung | 12 | 3 | Weltstart gesperrt |
+| Weltkoordinaten | 2 | 4 | Weltstart gesperrt |
+| Fernsicht | 2 | 4 | Funktion aus |
+| Karte | 11 | – | Funktion aus |
+| Nahgelände-Darstellung | 2 | – | Funktion aus |
+| Ortsliste | 2 | – | Funktion aus |
+| Linux-Vollbild | 1 | – | Funktion aus |
+| Diagnose | – | 17 | Funktion aus |
+
+- **Streng:** IWE ersetzt die Methode oder verlässt sich auf ihren Inhalt. Geänderter Code ist ungeklärt und braucht eine Prüfung.
+- **Nur Schnittstelle:** Aufruf, Parameter und Ergebnis zählen. Geänderter Code wird gemeldet; in Pflichtbereichen ist eine Freigabe nötig.
+- Auf b10 werden zusätzlich Methodentoken und roher IL-Hash verglichen, wie bisher.
+- Gesucht wird genau eine Methode mit genau dieser Signatur. Verschobene oder ähnlich benannte Methoden werden nicht erraten.
+- Es gibt nur Prefix-, Postfix- und Finalizer-Patches, kein `PatchAll` und keine Transpiler.
+
+---
+
+# Historischer Patchkatalog – V3.4.0 b9
 
 > M8A/b10: separat aktivierte, versionierte Material-/Biompolitik am bestehenden verifizierten Terrain-Dichtefüllpfad. Keine neuen ungeprüften Patchziele, keine Migration von M7-Saves. M8B–E bleiben offen. [M8-Abnahme](M8_VALIDATION.md).
 

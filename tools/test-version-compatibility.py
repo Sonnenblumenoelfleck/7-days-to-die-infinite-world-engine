@@ -50,5 +50,5 @@ class Profiles(unittest.TestCase):
    result=subprocess.run(cmd,cwd=ROOT,capture_output=True,text=True);self.assertEqual(result.returncode,0);self.assertFalse(json.loads(result.stdout)['native_changed_block_restart_proven'])
    client.write_text(client.read_text().replace('(b10)','(b9)'));self.assertNotEqual(subprocess.run(cmd,cwd=ROOT,capture_output=True).returncode,0)
  def test_b10_reviewed_unknown_build_not_trusted(self):
-  profiles=json.loads((ROOT/'Compatibility/game-profiles.json').read_text())['profiles'];self.assertTrue(any(p['build']==10 and p['role']=='server' for p in profiles));self.assertFalse(any(p['build']==11 for p in profiles))
+  profiles=json.loads((ROOT/'Compatibility/game-profiles.json').read_text())['profiles'];self.assertTrue(any(p['build']==10 and p['role']=='server' for p in profiles));self.assertFalse(any(p['build']==11 for p in profiles)) # may start only as an untested candidate, see test-compatibility.sh
 if __name__=='__main__':unittest.main()

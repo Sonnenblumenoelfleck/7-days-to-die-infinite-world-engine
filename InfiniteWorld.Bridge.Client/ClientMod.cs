@@ -14,30 +14,30 @@ namespace InfiniteWorld.Bridge.Client
         private DateTime testStopAt=DateTime.MaxValue;
         public void InitMod(Mod mod)
         {
-            try
-            {
-                RuntimeGuard.Verify(mod,false);
-#if IWE_NEGATIVE_HANDSHAKE_TEST
-                string negativeRoot=Environment.GetEnvironmentVariable("IWE_TEST_ROOT");
-                if(string.IsNullOrEmpty(negativeRoot) || !File.Exists(Path.Combine(negativeRoot,".iwe-test-environment")) ||
-                   !Path.GetFullPath(GameIO.GetUserGameDataDir()).StartsWith(Path.GetFullPath(negativeRoot)+Path.DirectorySeparatorChar,StringComparison.Ordinal))
-                    throw new InvalidOperationException("Negative handshake fixture requires isolated marked test data.");
-                GameLog.Info("NEGATIVE_HANDSHAKE_TEST_ENABLED: this fixture intentionally sends an incompatible version.");
-#endif
-                IweHelloPackage.RequireDiscovery();IweHelloPackage.Received=Receive;
-                ModEvents.GameStartDone.RegisterHandler(WorldStarted);
-                ModEvents.WorldShuttingDown.RegisterHandler(WorldEnding);
-                ModEvents.GameShutdown.RegisterHandler(Shutdown);
-                ModEvents.GameUpdate.RegisterHandler(Update);
-                ModEvents.UnityUpdate.RegisterHandler(NetworkUpdate);
-                int seconds;string root=Environment.GetEnvironmentVariable("IWE_TEST_ROOT");
-                if(int.TryParse(Environment.GetEnvironmentVariable("IWE_TEST_SHUTDOWN_SECONDS"),out seconds) && seconds>=10 && seconds<=300 &&
-                   !string.IsNullOrEmpty(root) && File.Exists(Path.Combine(root,".iwe-test-environment")) &&
-                   Path.GetFullPath(GameIO.GetUserGameDataDir()).StartsWith(Path.GetFullPath(root)+Path.DirectorySeparatorChar,StringComparison.Ordinal))
-                {testStopAt=DateTime.UtcNow.AddSeconds(seconds);ModEvents.UnityUpdate.RegisterHandler(TestUpdate);}
-                enabled=true;GameLog.Info("MOD_INITIALIZED client renderingUnchanged=true handshake=unconfirmed");
-            }
+            try{RuntimeGuard.Verify(mod,false,typeof(ClientMod).Assembly);Attach();}
             catch(Exception ex){log.Error("CLIENT_INIT_FAILED; IWE disabled.",ex);}
+        }
+        private void Attach()
+        {
+#if IWE_NEGATIVE_HANDSHAKE_TEST
+            string negativeRoot=Environment.GetEnvironmentVariable("IWE_TEST_ROOT");
+            if(string.IsNullOrEmpty(negativeRoot) || !File.Exists(Path.Combine(negativeRoot,".iwe-test-environment")) ||
+               !Path.GetFullPath(GameIO.GetUserGameDataDir()).StartsWith(Path.GetFullPath(negativeRoot)+Path.DirectorySeparatorChar,StringComparison.Ordinal))
+                throw new InvalidOperationException("Negative handshake fixture requires isolated marked test data.");
+            GameLog.Info("NEGATIVE_HANDSHAKE_TEST_ENABLED: this fixture intentionally sends an incompatible version.");
+#endif
+            IweHelloPackage.RequireDiscovery();IweHelloPackage.Received=Receive;
+            ModEvents.GameStartDone.RegisterHandler(WorldStarted);
+            ModEvents.WorldShuttingDown.RegisterHandler(WorldEnding);
+            ModEvents.GameShutdown.RegisterHandler(Shutdown);
+            ModEvents.GameUpdate.RegisterHandler(Update);
+            ModEvents.UnityUpdate.RegisterHandler(NetworkUpdate);
+            int seconds;string root=Environment.GetEnvironmentVariable("IWE_TEST_ROOT");
+            if(int.TryParse(Environment.GetEnvironmentVariable("IWE_TEST_SHUTDOWN_SECONDS"),out seconds) && seconds>=10 && seconds<=300 &&
+               !string.IsNullOrEmpty(root) && File.Exists(Path.Combine(root,".iwe-test-environment")) &&
+               Path.GetFullPath(GameIO.GetUserGameDataDir()).StartsWith(Path.GetFullPath(root)+Path.DirectorySeparatorChar,StringComparison.Ordinal))
+            {testStopAt=DateTime.UtcNow.AddSeconds(seconds);ModEvents.UnityUpdate.RegisterHandler(TestUpdate);}
+            enabled=true;GameLog.Info("MOD_INITIALIZED client renderingUnchanged=true handshake=unconfirmed");
         }
         private void NetworkUpdate(ref ModEvents.SUnityUpdateData data)
         {if(enabled)try{IweHelloPackage.Pump();}catch(Exception ex){log.Error("HANDSHAKE_DISPATCH_FAILED",ex);}}

@@ -22,7 +22,8 @@ namespace InfiniteWorld.Terrain.Experiment
   private sealed class LodIdentity{public string Id;}
   private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<PrefabInstance,LodIdentity> lodIdentities=new System.Runtime.CompilerServices.ConditionalWeakTable<PrefabInstance,LodIdentity>();
   private static DynamicPrefabDecorator owner;private static readonly Dictionary<string,PrefabInstance> entries=new Dictionary<string,PrefabInstance>();private static readonly Queue<string> fifo=new Queue<string>();public static int Count{get{return entries.Count;}}
-  public static void Install(){IwePoiPackage.Received=Apply;var target=typeof(XUiC_PoiList).GetMethod("OnOpen");RuntimeGuard.RequirePatchTarget(target);new Harmony("iwe.pp6.dynamic-poi-list").Patch(target,prefix:new HarmonyMethod(typeof(NativePoiSync).GetMethod("ListOpening")));var teleport=typeof(XUiC_PoiTeleportMenu).GetMethod("EntryPressed");RuntimeGuard.RequirePatchTarget(teleport);new Harmony("iwe.pp6.poi-entrance").Patch(teleport,prefix:new HarmonyMethod(typeof(NativePoiSync).GetMethod("TeleportEntry")));}
+  public static void Install(){IwePoiPackage.Received=Apply;if(RuntimeGuard.Enabled(GameCapability.PoiMenu))PatchMenu();}
+  private static void PatchMenu(){var target=typeof(XUiC_PoiList).GetMethod("OnOpen");RuntimeGuard.RequirePatchTarget(target);new Harmony("iwe.pp6.dynamic-poi-list").Patch(target,prefix:new HarmonyMethod(typeof(NativePoiSync).GetMethod("ListOpening")));var teleport=typeof(XUiC_PoiTeleportMenu).GetMethod("EntryPressed");RuntimeGuard.RequirePatchTarget(teleport);new Harmony("iwe.pp6.poi-entrance").Patch(teleport,prefix:new HarmonyMethod(typeof(NativePoiSync).GetMethod("TeleportEntry")));}
   // The native menu/console remains responsible for access permissions. Retain
   // EntityPlayer.Teleport (and its native respawn/network path); only adapt the
   // position of replicated IWE entries, whose bounding box may be underground.

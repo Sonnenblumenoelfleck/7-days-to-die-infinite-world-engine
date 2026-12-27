@@ -4,8 +4,8 @@ from release_policy import check_directory
 from assembly_inventory import Assembly
 REPO=pathlib.Path(__file__).resolve().parents[1]
 NAMES=('.iwe-world','.iwe-coherent-profile','.iwe-advanced-profile','.iwe-infinite')
-CORE=('ModInfo.xml','InfiniteWorld.Core.dll','InfiniteWorld.Protocol.dll','InfiniteWorld.Bridge.dll','InfiniteWorld.Bridge.Client.dll','IWE.Package.json','SHA256SUMS')
-TERRAIN=('ModInfo.xml','InfiniteWorld.Generation.dll','InfiniteWorld.Terrain.Experiment.dll','IWE.Package.json','SHA256SUMS','Config/blocks.xml','Config/Localization.txt','Config/XUi_Menu/windows.xml','Rendering/terrain.bundle','Rendering/terrain.json','Rendering/lod-forward.bundle')
+CORE=('ModInfo.xml','InfiniteWorld.Core.dll','InfiniteWorld.Protocol.dll','InfiniteWorld.Bridge.dll','InfiniteWorld.Bridge.Client.dll','IWE.Package.json','IWE.GameContract','SHA256SUMS')
+TERRAIN=('ModInfo.xml','InfiniteWorld.Generation.dll','InfiniteWorld.Terrain.Experiment.dll','IWE.Package.json','IWE.GameContract','SHA256SUMS','Config/blocks.xml','Config/Localization.txt','Config/XUi_Menu/windows.xml','Rendering/terrain.bundle','Rendering/terrain.json','Rendering/lod-forward.bundle')
 def sha(raw):return hashlib.sha256(raw).hexdigest()
 def verify_package(path,role):
  check_directory(path)
@@ -22,6 +22,8 @@ def validate(path):
   names=archive.namelist()
   if len(names)!=len(set(names)):raise ValueError('Duplicate ZIP entries')
   expected={'INSTALLATION.md','RELEASE.json','FILE_SHA256SUMS'}|{'Mods/InfiniteWorldEngine/'+n for n in CORE}|{'Mods/ZZ_InfiniteWorldTerrain/'+n for n in TERRAIN}|{'Mods/ZZ_InfiniteWorldTerrain/ClientWorld/'+n for n in (*NAMES,'radiation.png')}
+  # Older candidates were made without game contracts.
+  if 'compatibility' not in json.loads(archive.read('RELEASE.json') if 'RELEASE.json' in names else b'{}'):expected={n for n in expected if not n.endswith('/IWE.GameContract')}
   if set(names)!=expected:raise ValueError('Client file allowlist differs: '+str(set(names)^expected))
   files={n:archive.read(n) for n in names}
   for n,raw in files.items():
@@ -65,7 +67,7 @@ def build(root,output,acceptance=None):
  for folder in ('InfiniteWorldEngine','ZZ_InfiniteWorldTerrain'):
   prefix='Mods/'+folder+'/'
   files[prefix+'SHA256SUMS']=''.join(sha(raw)+'  '+n[len(prefix):]+'\n' for n,raw in sorted(files.items()) if n.startswith(prefix)).encode()
- meta={'milestone':'PP15','artifact':'multiplayer-client-candidate','sourceBuild':cm['modBuild'],'game':'3.4.0 b10','worldId':fields['id'],'worldProfile':fields['profile'],'protocol':'strict matching server/client build','nativeAcceptance':'PENDING; not a validated public release','windowsValidation':False,'gpuDriverIncluded':False}
+ meta={'milestone':'PP15','artifact':'multiplayer-client-candidate','sourceBuild':cm['modBuild'],'game':'3.4.0 b10','compatibility':{'reference':'3.4.0 b10','contract':cm['contract']},'worldId':fields['id'],'worldProfile':fields['profile'],'protocol':'strict matching server/client build','nativeAcceptance':'PENDING; not a validated public release','windowsValidation':False,'gpuDriverIncluded':False}
  instructions=(REPO/'docs/MULTIPLAYER_CLIENT_INSTALLATION.md').read_text()
  if acceptance is not None:
   proof=json.loads(acceptance.read_text())

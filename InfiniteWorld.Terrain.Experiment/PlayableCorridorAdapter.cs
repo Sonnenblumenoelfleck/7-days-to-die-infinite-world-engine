@@ -35,7 +35,7 @@ namespace InfiniteWorld.Terrain.Experiment
    string mode=enabled?PlayableAreaAuthority.Configuration:"disabled";string saved=Path.Combine(root,"userdata/IWE/playable-mode.lock");
    if(File.Exists(saved)&&File.ReadAllText(saved)!=mode)throw new InvalidOperationException("Saved playable mode differs; use a fresh world.");
    if(!enabled){if(!File.Exists(saved))File.WriteAllText(saved,mode);return;}
-   if(definition==null||definition.Size!=4096||RuntimeGuard.Current.Build!=10||CoherentTerrainMod.Expansion==null||File.ReadAllText(file)!=mode)throw new InvalidOperationException("Playable corridor requires the reviewed independent b10 expansion world.");
+   if(definition==null||definition.Size!=4096||CoherentTerrainMod.Expansion==null||File.ReadAllText(file)!=mode)throw new InvalidOperationException("Playable corridor requires the reviewed independent b10 expansion world.");
    // Only the exact synthetic border written by the IWE bootstrapper may be replaced.
    using(var sha=SHA256.Create())using(var stream=File.OpenRead(Path.Combine(root,"runtime/Data/Worlds",definition.Name,"radiation.png")))if(BitConverter.ToString(sha.ComputeHash(stream)).Replace("-","").ToLowerInvariant()!="b044152915ed6e34cd342174a7d462451ea9089d252ea369c566dfa50ba27ffe")throw new InvalidOperationException("Radiation raster differs from the reviewed artificial border; corridor disabled.");
    IwePlayablePackage.RequireDiscovery();Current=new PlayableCorridorAdapter(definition.Id,definition.ProfileFingerprint);IwePlayablePackage.Received=Current.Receive;

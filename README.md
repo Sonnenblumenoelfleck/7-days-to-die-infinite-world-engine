@@ -8,7 +8,7 @@ world seed and settings.
 | | |
 |---|---|
 | **Current milestone** | [Playable Preview 15](M8_PLAYABLE_PREVIEW_15.md) (mods-only multiplayer client, package 0.15.0) |
-| **Target game** | 7 Days to Die **V3.4.0 b10** (exact build) |
+| **Target game** | 7 Days to Die **V3.4.0 b10** (reviewed build; others are examined at start) |
 | **Tested platform** | Linux, OpenGL; Vulkan through a private AMDVLK setup is diagnostic only |
 | **Maturity** | Development preview, not a finished release |
 | **EAC** | Must be **off** on server and client |
@@ -111,15 +111,16 @@ Ranges and defaults are in the [generation guide](InfiniteWorld.Generation/READM
 
 | Component | Requirement |
 |---|---|
-| Game | V3.4.0 b10. The mod checks assembly hashes and method bodies, and refuses unknown builds. |
-| Server and client | Same IWE build, protocol, generator and world profile |
+| Game | Built and reviewed for V3.4.0 b10. Another build starts only if every required game interface matches; it then counts as an untested candidate. |
+| Server and client | Same game build, mod version, network format, world rules, generator and world profile |
 | Anti-cheat | EAC off |
 | Client packages | Bound to one server world; install the package made for that server |
 | Build tools | Linux, Bash, Mono with `mcs`, Python 3 |
 | Shader bundles | Python environment with UnityPy and lz4 |
 
-After a game update, IWE needs a new reviewed game profile before it will run. See
-[VERSION_COMPATIBILITY.md](VERSION_COMPATIBILITY.md).
+After a game update, run `tools/check-game-version.sh server|client GAME_DIRECTORY` before opening a world. It names every
+difference that matters. No version other than b10 has been examined yet, and this check itself still needs its first run in
+the game. See [VERSION_COMPATIBILITY.md](VERSION_COMPATIBILITY.md).
 
 ## Quick start
 
@@ -181,6 +182,7 @@ python3 tools/local-regression.py /path/to/new-directory
 
 Individual suites include `tools/test-generation.sh`, `test-coherent.sh`, `test-hydrology.sh`,
 `test-m7.sh`, `test-m8.sh`, `test-pp14-roads.sh`, `test-natural-worldgen.sh`, `test-lod.sh`, `test-stability.sh`,
+`test-compatibility.sh`,
 `test-server-streaming.sh` and `test-dashboard.sh`.
 World generation can be rendered and measured without the game with
 [`tools/headless-worldgen.sh`](M8_NATURAL_WORLDGEN.md#headless-tools). Releases must also pass
@@ -313,6 +315,7 @@ These items follow from the open points in the reports; they are not a dated pla
 | World generation | [Overview](M8_WORLD_GENERATION.md), [hydrology](M8_HYDROLOGY.md), [roads](M8_ROAD_NETWORK.md), [settlements](M8_SETTLEMENTS.md), [vegetation](M8_VEGETATION.md) |
 | Rendering | [LOD rework](M8_LOD_REWORK.md), [LOD architecture](M7_LOD_ARCHITECTURE.md), [LOD integration](M8_LOD_INTEGRATION.md), [graphics settings](LOD_GRAPHICS_SETTINGS.md) |
 | Game internals | [Engine analysis](ENGINE_ANALYSIS.md), [Harmony patches](HARMONY_PATCHES.md), [world boundary](WORLD_BOUNDARY_ANALYSIS_B10.md) |
+| Game versions | [Compatibility and update check](VERSION_COMPATIBILITY.md) |
 | Contributing | [Development and benchmark policy](AGENTS.md) |
 
 Some reports refer to files under `artifacts/`. These are generated locally and are not part of

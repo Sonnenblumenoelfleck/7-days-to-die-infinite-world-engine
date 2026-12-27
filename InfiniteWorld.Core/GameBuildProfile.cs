@@ -14,6 +14,8 @@ namespace InfiniteWorld.Core
  }
  public static partial class VerifiedGameProfiles
  {
+  /// <summary>The reviewed profile of exactly this assembly, or null.</summary>
+  public static GameBuildProfile Find(GameIdentity g){foreach(var p in All)if(p.Role==g.Role&&g.Version.Major==3&&g.Version.Minor==40&&p.Build==g.Version.Build&&p.AssemblyHash==g.AssemblyHash&&p.UnityVersion==g.Unity)return p;return null;}
   public static GameBuildProfile Require(string role,int major,int minor,int build,string hash)
   {
    foreach(var p in All)if(p.Role==role&&major==3&&minor==40&&p.Build==build&&p.AssemblyHash==hash)return p;

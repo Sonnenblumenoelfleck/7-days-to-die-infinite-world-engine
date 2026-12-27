@@ -67,6 +67,30 @@ namespace InfiniteWorld.Core
         Task<WorldRegion> LoadAsync(RegionCoordinate region);
         Task SaveAsync(WorldRegion region);
     }
+    /// <summary>What two IWE builds must have in common, sent inside the generator identity: the world with its generator, the packet formats
+    /// and the world rules both roles apply. The build itself is only named for diagnosis, so builds that differ
+    /// elsewhere, for example in the dashboard, can play together. Without a known contract everything must be equal.</summary>
+    public static class WorldContract
+    {
+        private const string Mark="~c:",BuildMark="~b:";public const int MaximumLength=128;
+        public static string Current{get{return BuildIdentity.NetworkContractId.Substring(0,12)+BuildIdentity.WorldRulesId.Substring(0,12);}}
+        public static string Compose(string generator){return Compose(generator,Current,BuildIdentity.Id);}
+        public static string Compose(string generator,string contract,string build)
+        {
+            if(string.IsNullOrWhiteSpace(generator)||generator.IndexOf('~')>=0||contract==null||contract.Length!=24)throw new ArgumentException("Generator identity and contract required.");
+            string text=generator+Mark+contract,named=text+BuildMark+build.Substring(0,Math.Min(12,build.Length));return named.Length<=MaximumLength?named:text;
+        }
+        private static string Required(string text){int at=text.IndexOf(BuildMark,StringComparison.Ordinal);return text.IndexOf(Mark,StringComparison.Ordinal)<0||at<0?text:text.Substring(0,at);}
+        /// <summary>First characters of the peer build, or "unknown".</summary>
+        public static string Build(string text){int at=text==null?-1:text.IndexOf(BuildMark,StringComparison.Ordinal);return at<0?"unknown":text.Substring(at+BuildMark.Length);}
+        public static void Require(string own,string peer)
+        {
+            if(string.IsNullOrWhiteSpace(own)||string.IsNullOrWhiteSpace(peer))throw new InvalidOperationException("IWE compatibility rejected: generator identity missing.");
+            string a=Required(own),b=Required(peer);if(a==b)return;int x=a.IndexOf(Mark,StringComparison.Ordinal),y=b.IndexOf(Mark,StringComparison.Ordinal);
+            string part=x<0||y<0||a.Substring(0,x)!=b.Substring(0,y)?"generator profile or generator implementation":a.Length!=b.Length||a.Substring(x+Mark.Length,12)!=b.Substring(y+Mark.Length,Math.Min(12,b.Length-y-Mark.Length))?"network format":"world rules";
+            throw new InvalidOperationException("IWE compatibility rejected: "+part+" differs (IWE builds "+Build(own)+" and "+Build(peer)+").");
+        }
+    }
     /// <summary>Shared contract only. No network transport or authenticated peer identity yet.</summary>
     public sealed class CompatibilityIdentity
     {
@@ -82,14 +106,15 @@ namespace InfiniteWorld.Core
         public void RequireCompatible(CompatibilityIdentity peer)
         {
             if(peer==null)throw new InvalidOperationException("IWE compatibility rejected: missing peer identity.");
-            if((GameVersion!=TargetGameVersion && GameVersion!="3.4.0 b9" && GameVersion!="3.4.0 b10") || peer.GameVersion!=GameVersion)
+            // Which game builds IWE runs on is decided locally at start. Between peers both sides must run the same one: IWE cannot translate
+            // the native protocol of different builds.
+            if(string.IsNullOrWhiteSpace(GameVersion) || peer.GameVersion!=GameVersion)
                 throw new InvalidOperationException("IWE compatibility rejected: game build expected "+GameVersion+", received "+peer.GameVersion+".");
             if(ModVersion!=CurrentModVersion || peer.ModVersion!=ModVersion)
                 throw new InvalidOperationException("IWE compatibility rejected: mod version differs.");
             if(ProtocolVersion!=CurrentProtocolVersion || peer.ProtocolVersion!=ProtocolVersion)
                 throw new InvalidOperationException("IWE compatibility rejected: protocol differs.");
-            if(string.IsNullOrWhiteSpace(GeneratorVersion) || peer.GeneratorVersion!=GeneratorVersion)
-                throw new InvalidOperationException("IWE compatibility rejected: generator profile or IWE source build differs.");
+            WorldContract.Require(GeneratorVersion,peer.GeneratorVersion);
             if(string.IsNullOrWhiteSpace(WorldId) || peer.WorldId!=WorldId)
                 throw new InvalidOperationException("IWE compatibility rejected: world identity differs.");
         }

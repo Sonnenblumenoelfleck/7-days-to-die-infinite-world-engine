@@ -6,6 +6,8 @@ those files although the release landscapes stay the same. The stored release
 identity is therefore reused only for source bytes that were reviewed here:
 the review runs the digest tool and requires results equal to those recorded
 from the release sources. Unreviewed edits get a new identity (fail closed).
+The same holds for natural-v1, recorded from commit f96a6ca: adapting the native
+code to another game version must not turn existing worlds into foreign ones.
 
   python3 tools/legacy-generator-contract.py verify    compare with the release
   python3 tools/legacy-generator-contract.py review    verify, then accept the current sources
@@ -21,26 +23,29 @@ NATURAL=[G+'NaturalTerrain.cs',G+'NaturalHydrology.cs',G+'NaturalVegetation.cs',
 def sources():
  advanced=hashlib.sha256(b''.join(normal(ROOT/p) for p in ADVANCED)).hexdigest()
  return advanced,hashlib.sha256((ROOT/TERRAIN).read_bytes()).hexdigest()
+def natural_source(advanced,terrain):return hashlib.sha256((advanced+terrain).encode()+b''.join((ROOT/p).read_bytes() for p in NATURAL)).hexdigest()
 def identities():
  """(advanced, terrain, natural) identities for BuildIdentity.Generated.cs."""
- advanced,terrain=sources();natural=hashlib.sha256((advanced+terrain).encode()+b''.join((ROOT/p).read_bytes() for p in NATURAL)).hexdigest();contract=json.loads(CONTRACT.read_text())
+ advanced,terrain=sources();natural=natural_source(advanced,terrain);contract=json.loads(CONTRACT.read_text())
+ if contract['reviewedNatural']==natural:natural=contract['recordedNatural']
  # Both hashes are reviewed together: the files call each other.
  if contract['reviewedAdvanced']==advanced and contract['reviewedTerrain']==terrain:return contract['releaseAdvanced'],contract['releaseTerrain'],natural
  return advanced,terrain,natural
 def digests(directory):
  cases=[(section,str(v)) for section in ('structures','water','plants','fields') for v in range(4)]
+ cases+=[(section,str(v),'natural-v1') for section in ('structures','water','plants','fields') for v in range(4)]
  def run(case):return '/'.join(case),subprocess.run(['mono',str(directory/'LegacyGeneratorDigest.exe'),*case],check=True,capture_output=True,text=True).stdout.strip()
- with concurrent.futures.ThreadPoolExecutor(max(1,min(4,(os.cpu_count() or 2)-1))) as pool:return dict(pool.map(run,cases))
+ with concurrent.futures.ThreadPoolExecutor(max(1,min(6,os.cpu_count() or 2))) as pool:return dict(pool.map(run,cases))
 def main():
  if len(sys.argv)!=2 or sys.argv[1] not in ('verify','review'):raise SystemExit(__doc__)
  contract=json.loads(CONTRACT.read_text());build='artifacts/legacy-contract';(ROOT/build).mkdir(parents=True,exist_ok=True)
  # Always compile the sources that are hashed below, never a stale artifact.
  libraries=' '.join('-r:'+build+'/InfiniteWorld.'+n+'.dll' for n in ('Core','Server','Generation'));compile=''.join(' && "${compiler[@]}" "${common[@]}" -optimize+ -target:library '+' '.join('-r:'+build+'/InfiniteWorld.'+r+'.dll' for r in refs)+' -out:'+build+'/InfiniteWorld.'+n+'.dll InfiniteWorld.'+n+'/*.cs' for n,refs in (('Core',()),('Server',('Core',)),('Generation',('Core','Server'))))
- script='source tools/compiler-env.sh >/dev/null'+compile+' && "${compiler[@]}" "${common[@]}" '+libraries+' -out:'+build+'/LegacyGeneratorDigest.exe tools/LegacyGeneratorDigest.cs'
+ script='source tools/compiler-env.sh >/dev/null'+compile+' && "${compiler[@]}" "${common[@]}" -define:NATURAL -optimize+ '+libraries+' -out:'+build+'/LegacyGeneratorDigest.exe tools/LegacyGeneratorDigest.cs'
  subprocess.run(['bash','-c',script],cwd=ROOT,check=True);actual=digests(ROOT/build);wrong=[k for k,v in contract['digests'].items() if actual.get(k)!=v]
  if wrong or set(actual)!=set(contract['digests']):raise SystemExit('FAIL release landscapes changed: '+', '.join(wrong or sorted(set(actual)^set(contract['digests']))))
- if sys.argv[1]=='review':contract['reviewedAdvanced'],contract['reviewedTerrain']=sources();CONTRACT.write_text(json.dumps(contract,indent=1)+'\n')
- a,t=sources();reviewed=contract['reviewedAdvanced']==a and contract['reviewedTerrain']==t
- print('PASS release landscapes identical in '+str(len(actual))+' digests; reviewed sources='+str(reviewed).lower())
+ if sys.argv[1]=='review':contract['reviewedAdvanced'],contract['reviewedTerrain']=sources();contract['reviewedNatural']=natural_source(*sources());CONTRACT.write_text(json.dumps(contract,indent=1)+'\n')
+ a,t=sources();reviewed=contract['reviewedAdvanced']==a and contract['reviewedTerrain']==t and contract['reviewedNatural']==natural_source(a,t)
+ print('PASS landscapes identical in '+str(sum('natural' not in k for k in actual))+' release and '+str(sum('natural' in k for k in actual))+' natural-v1 digests; reviewed sources='+str(reviewed).lower())
  return 0 if reviewed else 1
 if __name__=='__main__':sys.exit(main())

@@ -20,10 +20,13 @@ namespace InfiniteWorld.Terrain.Experiment
 private static readonly HashSet<ProceduralTile> nativeMetadata=new HashSet<ProceduralTile>();private static readonly Dictionary<ProceduralTile,DateTime> manifestReceived=new Dictionary<ProceduralTile,DateTime>();private static string lastRead="none";private static long replies;public static long Captured,Received,Invalidations,Requests,Errors,AvailabilityReplies;public static event Action<ChunkCoordinate> ChangedChunk;private static void Notify(ChunkCoordinate c){var callback=ChangedChunk;if(callback!=null)callback(c);}
   public void InitMod(Mod mod){
 #if IWE_TERRAIN_SERVER
-   RuntimeGuard.Verify(mod,true);
+   RuntimeGuard.Verify(mod,true,typeof(StaticBlockLodService).Assembly);
 #else
-   RuntimeGuard.Verify(mod,false);
+   RuntimeGuard.Verify(mod,false,typeof(StaticBlockLodService).Assembly);
 #endif
+   if(RuntimeGuard.Enabled(GameCapability.DistantView))Attach();else GameLog.Info("STATIC_BLOCK_LOD_DISABLED reason=game-interface-changed");
+  }
+  private static void Attach(){
 #if IWE_TERRAIN_SERVER
    var regionLoad=typeof(ChunkSnapshotUtil).GetMethod("LoadChunk",new[]{typeof(string),typeof(long)});RuntimeGuard.RequirePatchTarget(regionLoad);
    new Harmony("iwe.static-region-reader").Patch(regionLoad,prefix:new HarmonyMethod(typeof(StaticBlockLodService).GetMethod("BeginRegionRead")),finalizer:new HarmonyMethod(typeof(StaticBlockLodService).GetMethod("EndRegionRead")));

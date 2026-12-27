@@ -23,6 +23,8 @@ class SupervisorTests(unittest.TestCase):
  def test_consistency_error_blocks_restart(self):
   for marker in ('IWE_SAFE_STATE reason=store','IWE_FAULT severity=Critical component=store','SHUTDOWN_SAVE_FAILED x'):
    with self.subTest(marker):self.make('printf "SESSION_READY\\n'+marker+'\\n" >$log; exit 1',5).run();self.assertEqual(self.report()['restart'],'consistency-error-needs-operator');self.assertEqual(self.pauses,[])
+ def test_refused_game_version_blocks_restart(self):
+  self.assertEqual(self.make('printf "SESSION_READY\\nIWE_COMPATIBILITY_REJECTED status=Incompatible component=TerrainGeneration\\n" >$log; exit 78',5).run(),78);r=self.report();self.assertEqual((r['restart'],self.pauses),('game-version-not-compatible',[]));self.assertIn('TerrainGeneration',r['compatibilityRefusal'][0])
  def test_never_ready_blocks_restart(self):self.make('echo start >$log; exit 1',5).run();self.assertEqual(self.report()['restart'],'server-never-became-ready')
  def test_missing_log_blocks_restart(self):self.make('exit 1',5).run();self.assertEqual(self.report()['restart'],'no-server-log')
  def test_crash_loop_stops(self):

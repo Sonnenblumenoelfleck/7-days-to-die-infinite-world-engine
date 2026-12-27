@@ -2,7 +2,7 @@
 <xml>
   <Name value="InfiniteWorldEngine_Server" />
   <DisplayName value="Infinite World Engine Server" />
-  <Description value="V3.4.0 b9 read-only integration and private IWE lifecycle fixtures" />
+  <Description value="Dedicated server part. Built and reviewed for V3.4.0 b10; other versions are examined at start" />
   <Author value="IWE Project" />
   <Version value="0.1.0" />
   <SkipWithAntiCheat value="true" />

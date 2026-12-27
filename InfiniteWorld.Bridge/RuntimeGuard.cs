@@ -1,36 +1,83 @@
 using System;
 using System.IO;
 using System.Reflection;
-using System.Security.Cryptography;
 using InfiniteWorld.Core;
 
 namespace InfiniteWorld.Bridge
 {
+    /// <summary>Checks the running game once for every IWE assembly and keeps the single decision. Every native patch asks here.</summary>
     public static class RuntimeGuard
     {
-        public static GameBuildProfile Current { get; private set; }
-        public static string GameVersion{get{if(Current==null)throw new InvalidOperationException("Runtime profile not verified.");return Current.GameVersion;}}
-        private static string Hash(byte[] bytes){using(var sha=SHA256.Create())return BitConverter.ToString(sha.ComputeHash(bytes)).Replace("-","").ToLowerInvariant();}
-        public static void Verify(Mod mod, bool dedicated)
+        public const int RefusedExitCode=78;
+        private static readonly object gate=new object();private static readonly System.Collections.Generic.HashSet<Assembly> known=new System.Collections.Generic.HashSet<Assembly>();
+        private static CompatibilityCheck check;private static GameIdentity identity;private static bool refusing;
+        /// <summary>The running game once IWE may use it, otherwise null.</summary>
+        public static GameIdentity Current{get{var d=Decision;return d!=null&&d.WorldAllowed?d.Game:null;}}
+        public static CompatibilityDecision Decision{get;private set;}
+        public static string GameVersion{get{if(Current==null)throw new InvalidOperationException("Game compatibility not established.");return Current.Version.ToString();}}
+        public static bool Enabled(GameCapability capability){return Decision!=null&&Decision.Enabled(capability);}
+        /// <summary>Set by the terrain mod after its last required patch. Without it an IWE world must not start.</summary>
+        public static volatile bool WorldPrepared;
+        public static bool WorldRequested
+        {
+            get
+            {
+                string terrain=Environment.GetEnvironmentVariable("IWE_NATIVE_TERRAIN"),root=Environment.GetEnvironmentVariable("IWE_TEST_ROOT");
+                return terrain=="coherent-v2"||terrain=="height-v1"||!string.IsNullOrEmpty(root)&&File.Exists(Path.Combine(root,".iwe-world"));
+            }
+        }
+        // A Steam client has no prepared folder, so its approval lies beside the mods.
+        private static string Approval(string mods)
+        {
+            string text=Environment.GetEnvironmentVariable("IWE_COMPATIBILITY_APPROVAL")??"";
+            foreach(string folder in new[]{Environment.GetEnvironmentVariable("IWE_TEST_ROOT"),mods})
+            {
+                string file=string.IsNullOrEmpty(folder)?null:Path.Combine(folder,".iwe-compatibility-approval");
+                if(file!=null&&File.Exists(file)&&new FileInfo(file).Length<4096)text+=" "+File.ReadAllText(file);
+            }
+            return text;
+        }
+        public static void Verify(Mod mod,bool dedicated,Assembly component)
         {
             if(mod==null||mod.VersionString!=CompatibilityIdentity.CurrentModVersion)throw new InvalidOperationException("IWE ModInfo.xml version mismatch.");
             if(GameManager.IsDedicatedServer!=dedicated)throw new InvalidOperationException("Wrong IWE package role.");
-            var assembly=typeof(GameManager).Assembly;var constants=assembly.GetType("Constants",true);
-            var profile=VerifiedGameProfiles.Require(dedicated?"server":"client",Literal(constants,"cVersionMajor"),Literal(constants,"cVersionMinor"),Literal(constants,"cVersionBuild"),Hash(File.ReadAllBytes(assembly.Location)));
-            if(UnityEngine.Application.unityVersion!=profile.UnityVersion)throw new InvalidOperationException("Unity runtime differs from the reviewed game profile.");
-            Current=profile;
-            Log.Out("[IWE] PROFILE_ACCEPTED role="+profile.Role+" game=V"+profile.GameVersion.Replace(" ","-")+" mod="+mod.VersionString+" modBuild="+BuildIdentity.Id+" sha256="+profile.AssemblyHash);
+            lock(gate)
+            {
+                if(check==null)
+                {
+                    var game=typeof(GameManager).Assembly;identity=new GameIdentity(dedicated?"server":"client",CompatibilityCheck.Version(game),CompatibilityCheck.FileHash(game.Location),UnityEngine.Application.unityVersion);
+                    // IWE_COMPATIBILITY_STRICT=1 treats a reviewed game like an unknown one, to test the check itself.
+                    check=new CompatibilityCheck(identity,game,asUnreviewed:Environment.GetEnvironmentVariable("IWE_COMPATIBILITY_STRICT")=="1");known.Add(typeof(RuntimeGuard).Assembly);check.Use(mod.Path);check.Add(typeof(RuntimeGuard).Assembly);
+                    if(component!=typeof(RuntimeGuard).Assembly&&known.Add(component))check.Add(component);Decide(Path.GetDirectoryName(mod.Path.TrimEnd(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar)));
+                }
+                else if(known.Add(component)){check.Use(mod.Path);check.Add(component);Decide(Path.GetDirectoryName(mod.Path.TrimEnd(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar)));}
+            }
+            if(!Decision.WorldAllowed){RefuseWorld(Decision.Reason);throw new InvalidOperationException("IWE does not run on this game version: "+Decision.Reason+". See IWE_COMPATIBILITY_REJECTED.");}
+            Log.Out("[IWE] PROFILE_ACCEPTED role="+identity.Role+" game=V"+identity.Version.ToString().Replace(" ","-")+" mod="+mod.VersionString+" modBuild="+BuildIdentity.Id+" sha256="+identity.AssemblyHash+" compatibility="+Decision.Status);
         }
+        private static void Decide(string mods)
+        {
+            Decision=check.Decide(Approval(mods));
+            foreach(string line in Decision.Lines())if(line.StartsWith("IWE_COMPATIBILITY_REJECTED",StringComparison.Ordinal))Log.Error("[IWE] "+line);else if(line.StartsWith("IWE_COMPATIBILITY_WARNING",StringComparison.Ordinal))Log.Warning("[IWE] "+line);else GameLog.Info(line);
+        }
+        /// <summary>An IWE world must never continue with the vanilla generator. A dedicated server that was asked for one ends instead,
+        /// before the world is opened. Without an IWE world the original server simply continues without IWE.</summary>
+        public static void RefuseWorld(string reason)
+        {
+            if(!GameManager.IsDedicatedServer||!WorldRequested)return;
+            if(!refusing){refusing=true;Log.Error("[IWE] IWE_WORLD_START_REFUSED reason="+FaultLog.Value(reason)+" existingData=unchanged vanillaGeneration=prevented exitCode="+RefusedExitCode);UnityEngine.Application.Quit(RefusedExitCode);}
+        }
+        /// <summary>Last barrier, raised by the game before it opens the world.</summary>
+        public static void WorldStarting()
+        {
+            if(!GameManager.IsDedicatedServer||!WorldRequested||WorldPrepared&&Current!=null)return;
+            RefuseWorld("IWE terrain integration did not finish its start");Environment.Exit(RefusedExitCode);
+        }
+        /// <summary>Only listed, unambiguous methods whose capability passed the check may be patched.</summary>
         public static void RequirePatchTarget(MethodBase method)
         {
-            if(Current==null||method==null||method.DeclaringType.Assembly!=typeof(GameManager).Assembly)throw new InvalidOperationException("Patch has no verified game profile/target.");
-            foreach(var expected in Current.Methods)
-                if(expected.Token==method.MetadataToken&&expected.Type==method.DeclaringType.FullName.Replace('+','/')&&expected.Name==method.Name&&expected.Parameters==method.GetParameters().Length)
-                {var body=method.GetMethodBody();if(body==null||Hash(body.GetILAsByteArray())!=expected.IlHash)throw new InvalidOperationException("Patch IL differs: "+expected.Signature);return;}
-            throw new InvalidOperationException("Patch token/signature not reviewed for "+Current.GameVersion+" "+Current.Role+": "+method);
+            lock(gate)if(check==null||Decision==null||!check.Accepts(method,Decision))throw new InvalidOperationException("Native patch target not accepted for V"+(identity==null?"unknown":identity.Version.ToString()+" "+identity.Role)+": "+(method==null?"missing":GameSignature.Of(method)));
         }
-        private static int Literal(Type type, string name)
-        { return (int)type.GetField(name, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static).GetRawConstantValue(); }
     }
     public sealed class GameLog : IWorldLog
     {

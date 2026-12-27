@@ -27,10 +27,12 @@ CLEAN
 "${compiler[@]}" "${common[@]}" -target:library -r:artifacts/InfiniteWorld.Core.dll -out:artifacts/InfiniteWorld.Persistence.dll InfiniteWorld.Persistence/*.cs
 "${compiler[@]}" "${common[@]}" -target:library -r:artifacts/InfiniteWorld.Core.dll -r:artifacts/InfiniteWorld.Server.dll -out:artifacts/InfiniteWorld.Hosting.dll InfiniteWorld.Hosting/*.cs
 "${compiler[@]}" "${common[@]}" -target:library -r:artifacts/InfiniteWorld.Core.dll -out:artifacts/InfiniteWorld.Protocol.dll InfiniteWorld.Protocol/*.cs
+"${compiler[@]}" "${common[@]}" -r:artifacts/InfiniteWorld.Core.dll -out:artifacts/IWE.Compatibility.exe tools/GameCompatibility.cs
 serialization=System.Runtime.Serialization; xml=System.Xml
 if [[ -d "$framework_reference_dir" ]]; then serialization="$framework_reference_dir/System.Runtime.Serialization.dll"; xml="$framework_reference_dir/System.Xml.dll"; fi
 "${compiler[@]}" "${common[@]}" -target:library "-r:$serialization" "-r:$xml" -out:artifacts/InfiniteWorld.Admin.Core.dll InfiniteWorld.Admin.Core/*.cs
 for role in "${roles[@]}"; do
+    if [[ "$role" == server ]]; then install_dir="$server_dir"; else install_dir="$client_dir"; fi
     if [[ "$role" == server ]]; then game_dir="$server_dir/7DaysToDieServer_Data/Managed"; else game_dir="$client_dir/7DaysToDie_Data/Managed"; fi
     package="artifacts/mods/$role/InfiniteWorldEngine"
     game_common=(-langversion:7.2 -warnaserror+ "${version_args[@]}" -nostdlib "-r:$game_dir/mscorlib.dll" "-r:$game_dir/System.dll" "-r:$game_dir/System.Core.dll" "-r:$game_dir/System.Data.dll")
@@ -59,7 +61,10 @@ XML
         cp Packaging/Client/ModInfo.xml "$package/"
     fi
     if [[ "${IWE_RELEASE_BUILD:-0}" == 1 ]]; then python3 tools/release_policy.py "$package"; fi
-    python3 tools/package-profile.py write "$role" "$(if [[ "$role" == server ]]; then echo "$server_dir"; else echo "$client_dir"; fi)" "$package"
+    python3 tools/package-profile.py write "$role" "$install_dir" "$package"
+    # The contract describes the reviewed game this package was built from, so that later game versions can be compared with it.
+    mono artifacts/IWE.Compatibility.exe record "$role" "$install_dir" "$package"
+    mono artifacts/IWE.Compatibility.exe check "$role" "$install_dir" "$package" --as-unreviewed --text
     python3 tools/package_manifest.py write "$package"
 done
 printf '%s\n' 'Built reviewed role-specific packages in artifacts/mods/. Use check-b10-pair.py to verify the installed multiplayer pair; mismatched builds are refused.'

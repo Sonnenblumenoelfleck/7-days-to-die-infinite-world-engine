@@ -51,7 +51,33 @@ namespace InfiniteWorld.Admin.Core
         [DataMember(Name="lastSaveUtcMs")] public long? LastSaveUtcMs;
         [DataMember(Name="failedOperations")] public long FailedOperations;
         [DataMember(Name="health",EmitDefaultValue=false)] public Health Health;
+        [DataMember(Name="compatibility",EmitDefaultValue=false)] public Compatibility Compatibility;
         [DataMember(Name="logs")] public LogEntry[] Logs;
+    }
+    /// <summary>The decision the running mod made at start, not a second opinion. Optional: older servers do not send it.</summary>
+    [DataContract] public sealed class Compatibility
+    {
+        [DataMember(Name="status")] public string Status;
+        [DataMember(Name="tested")] public bool Tested;
+        [DataMember(Name="worldAllowed")] public bool WorldAllowed;
+        [DataMember(Name="approved")] public bool Approved;
+        [DataMember(Name="reason")] public string Reason;
+        [DataMember(Name="gameVersion")] public string GameVersion;
+        [DataMember(Name="reference")] public string Reference;
+        [DataMember(Name="unity")] public string Unity;
+        [DataMember(Name="adapterVersion")] public int AdapterVersion;
+        [DataMember(Name="protocol")] public int Protocol;
+        [DataMember(Name="contract")] public string Contract;
+        [DataMember(Name="build")] public string Build;
+        [DataMember(Name="components")] public CompatibilityComponent[] Components;
+    }
+    [DataContract] public sealed class CompatibilityComponent
+    {
+        [DataMember(Name="name")] public string Name;
+        [DataMember(Name="critical")] public bool Critical;
+        [DataMember(Name="enabled")] public bool Enabled;
+        [DataMember(Name="state")] public string State;
+        [DataMember(Name="reason")] public string Reason;
     }
     /// <summary>Vital signs beyond "the process runs". Optional: older servers do not send it.</summary>
     [DataContract] public sealed class Health

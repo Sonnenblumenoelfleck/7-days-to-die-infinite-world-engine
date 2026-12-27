@@ -5,13 +5,16 @@
 
 Every end is written to ROOT/logs/supervisor-last-exit.json; an unexpected one also to
 ROOT/logs/crash-*.json. Automatic restarts are off unless --restarts (1..5) is given. Even then
-there is no restart after a requested stop, a consistency error, an unclean IWE save, a start that
+there is no restart after a requested stop, a refused game version, a
+consistency error, an unclean IWE save, a start that
 never became ready, or repeated crashes. The world files are never touched.
 """
 import argparse,json,os,pathlib,re,signal,subprocess,sys,time
+REFUSED=78 # RuntimeGuard.RefusedExitCode: IWE ended the server instead of using the vanilla generator.
 TAIL=262144;WINDOW=1800;DELAYS=(10,30,60,120,300)
 CRASH=re.compile(r'(Caught fatal signal|Got a SIG[A-Z]+|Native stacktrace|Native Crash Reporting|Crash!!!|Out of memory|OutOfMemoryException|StackOverflowException)[^\r\n]{0,200}')
 UNSAFE=re.compile(r'(IWE_SAFE_STATE [^\r\n]{0,200}|IWE_FAULT severity=Critical [^\r\n]{0,300}|SHUTDOWN_SAVE_FAILED[^\r\n]{0,200})')
+COMPATIBILITY=re.compile(r'(IWE_COMPATIBILITY_REJECTED|IWE_WORLD_START_REFUSED) [^\r\n]{0,400}')
 
 def tail(path,limit=TAIL):
  try:
@@ -19,7 +22,7 @@ def tail(path,limit=TAIL):
  except OSError:return ''
 def scan(path):
  """Markers from the whole log, read in blocks; a server log can be large."""
- found={'unsafe':[],'crash':[],'health':None,'ready':False,'clean':False};rest=''
+ found={'unsafe':[],'crash':[],'refused':[],'health':None,'ready':False,'clean':False};rest=''
  try:
   with open(path,'rb') as f:
    while True:
@@ -32,7 +35,7 @@ def scan(path):
  except OSError:pass
  return found
 def collect(text,found):
- for key,pattern in (('unsafe',UNSAFE),('crash',CRASH)):
+ for key,pattern in (('unsafe',UNSAFE),('crash',CRASH),('refused',COMPATIBILITY)):
   for m in pattern.finditer(text):
    if len(found[key])<8:found[key].append(m.group(0))
  health=[l for l in text.splitlines() if 'IWE_HEALTH ' in l]
@@ -65,13 +68,14 @@ class Supervisor:
   began=time.time();started=self.clock();self.child=subprocess.Popen(self.command);code=self.child.wait();log=self.native_log(began);found=scan(log) if log else scan(os.devnull)
   expected=self.stopping or code==0 and found['clean']
   report={'schema':1,'startedUtc':time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime(began)),'endedUtc':time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime()),'uptimeSeconds':round(self.clock()-started,1),'exitCode':code if code>=0 else None,'signal':-code if code<0 else code-128 if 128<code<160 else None,
-   'expected':expected,'stopRequested':self.stopping,'becameReady':found['ready'],'cleanIweShutdown':found['clean'],'consistencyMarkers':found['unsafe'],'crashMarkers':found['crash'],'lastHealth':found['health'],'log':str(log) if log else None}
+   'expected':expected,'stopRequested':self.stopping,'becameReady':found['ready'],'cleanIweShutdown':found['clean'],'consistencyMarkers':found['unsafe'],'crashMarkers':found['crash'],'compatibilityRefusal':found['refused'],'lastHealth':found['health'],'log':str(log) if log else None}
   if not expected:report['logTail']=tail(log,16384).splitlines()[-80:] if log else []
   return report
  def refusal(self,report):
   """Reason why no restart is allowed, or None."""
   if report['stopRequested']:return 'stop-requested'
   if report['expected']:return 'regular-end'
+  if report['exitCode']==REFUSED or report['compatibilityRefusal']:return 'game-version-not-compatible'
   if self.restarts==0:return 'automatic-restart-disabled'
   if report['consistencyMarkers']:return 'consistency-error-needs-operator'
   if not report['log']:return 'no-server-log'

@@ -23,23 +23,29 @@ from release_policy import check_assembly
 CORE = 'Mods/InfiniteWorldEngine/'
 TERRAIN = 'Mods/ZZ_InfiniteWorldTerrain/'
 ALLOWED = {CORE+n for n in ('ModInfo.xml','InfiniteWorld.Core.dll','InfiniteWorld.Protocol.dll',
- 'InfiniteWorld.Bridge.dll','InfiniteWorld.Bridge.Client.dll','IWE.Package.json','SHA256SUMS')}
+ 'InfiniteWorld.Bridge.dll','InfiniteWorld.Bridge.Client.dll','IWE.Package.json','IWE.GameContract','SHA256SUMS')}
 ALLOWED |= {TERRAIN+n for n in ('ModInfo.xml','InfiniteWorld.Generation.dll',
- 'InfiniteWorld.Terrain.Experiment.dll','IWE.Package.json','SHA256SUMS')}
+ 'InfiniteWorld.Terrain.Experiment.dll','IWE.Package.json','IWE.GameContract','SHA256SUMS')}
 ALLOWED |= {'RELEASE.json','INSTALLATION.md','FILE_SHA256SUMS','launch-iwe-client.py','Tools/IWE.ClientSetup.exe'}
 BACKEND_TOOLS=('client_graphics.py','vulkan_backend.py','vulkan_probe.py','install-private-amdvlk.py')
 ALLOWED |= {'Tools/'+name for name in BACKEND_TOOLS}
 ALLOWED |= {'Runtime/Vulkan/AMDVLK.json','Runtime/Vulkan/LICENSE-AMDVLK.txt'}
 RESOURCE_FILES = ('Rendering/lod-forward.bundle','Rendering/terrain.bundle','Rendering/terrain.json','Config/XUi_Menu/windows.xml','Config/Localization.txt','Config/blocks.xml')
 ALLOWED |= {TERRAIN+name for name in RESOURCE_FILES}
+COMPATIBILITY_FILES = {CORE+'IWE.GameContract',TERRAIN+'IWE.GameContract','Tools/IWE.Compatibility.exe','Tools/game_compatibility.py'}
+ALLOWED |= COMPATIBILITY_FILES
 
 def digest(raw): return hashlib.sha256(raw).hexdigest()
 
 def validate(path):
     with zipfile.ZipFile(path) as archive:
         names=archive.namelist()
-        if len(names)!=len(set(names)) or set(names)!=ALLOWED:
-            raise ValueError('Release file allowlist mismatch: '+str(set(names)^ALLOWED))
+        if len(names)!=len(set(names)):raise ValueError('Duplicate release files')
+        # Releases made before the compatibility check do not name it and must not contain parts of it.
+        current='RELEASE.json' in names and 'compatibility' in json.loads(archive.read('RELEASE.json'))
+        allowed=ALLOWED if current else ALLOWED-COMPATIBILITY_FILES
+        if set(names)!=allowed:
+            raise ValueError('Release file allowlist mismatch: '+str(set(names)^allowed))
         files={name:archive.read(name) for name in names}
         for item in archive.infolist():
             if (item.external_attr >> 16) & 0o170000 == 0o120000: raise ValueError('Symlinks forbidden')
@@ -122,7 +128,7 @@ def build(args):
       protocol_version=int(re.search(r'CurrentProtocolVersion = (\d+)',contract)[1]),
       generator='advanced-materials-v1/coherent-v2; public world profile required',lod_renderer='quadtree-static-objects-v2',
       preview='Playable Preview 13',vulkan_backend='amdvlk-2024.Q4.2-private-install',feature_generator=re.search(r'public const string Version="([^"]+)"',(source/'InfiniteWorld.Generation/PlayableWorldPlanning.cs').read_text())[1],
-      client_profile=profile,network_tested=False,vulkan_ui_tested=False)
+      client_profile=profile,compatibility=dict(reference='3.4.0 b10',adapter_version=int(re.search(r'AdapterVersion=(\d+)',(source/'InfiniteWorld.Core/GameCapabilities.cs').read_text())[1]),contract=json.loads((stage/CORE/'IWE.Package.json').read_text())['contract'],other_versions='decided at start by comparing interfaces; not tested in the game'),network_tested=False,vulkan_ui_tested=False)
     (stage/'RELEASE.json').write_text(json.dumps(metadata,indent=2)+'\n')
     shutil.copy2(ROOT/'CLIENT_INSTALLATION.md',stage/'INSTALLATION.md')
     shutil.copy2(ROOT/'Packaging/ClientRelease/launch-iwe-client.py',stage/'launch-iwe-client.py')
@@ -131,6 +137,8 @@ def build(args):
     (stage/'Runtime/Vulkan').mkdir(parents=True)
     for name in ('AMDVLK.json','LICENSE-AMDVLK.txt'):shutil.copy2(ROOT/'Packaging/Vulkan'/name,stage/'Runtime/Vulkan'/name)
     shutil.copy2(source/'artifacts/IWE.ClientSetup.exe',stage/'Tools/IWE.ClientSetup.exe')
+    shutil.copy2(source/'artifacts/IWE.Compatibility.exe',stage/'Tools/IWE.Compatibility.exe')
+    shutil.copy2(ROOT/'tools/game_compatibility.py',stage/'Tools/game_compatibility.py')
     hashes=''.join(digest((stage/name).read_bytes())+'  '+name+'\n' for name in sorted(ALLOWED-{'FILE_SHA256SUMS'}))
     (stage/'FILE_SHA256SUMS').write_text(hashes)
     zip_path=output/('IWE-Client-v'+version+'-b10-linux-'+build_id+'.zip')

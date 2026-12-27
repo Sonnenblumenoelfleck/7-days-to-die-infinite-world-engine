@@ -2,7 +2,7 @@
  "comment": "Reference digests were recorded from the PP15 release sources (aac5138). See legacy-generator-contract.py.",
  "releaseAdvanced": "98cf302b7ac6ff8ef91cfdd33db95a9126ad0903e9f889bb3ec05bab6412131a",
  "releaseTerrain": "cee478cea4002778f7b191a78c5adad62fa00c448f81ddbcf99813666c580318",
- "reviewedAdvanced": "8917c65cca3c91ac8574c378f2989bb1ff583b3ebe5099bdab0232f4619fdc12",
+ "reviewedAdvanced": "f72e7d86699944fde3e9bb9c1a4687a31fc0091c7af889fafaa311e7e7ce2cd1",
  "reviewedTerrain": "919e8e80ca0fb8080f1573dc836130f9ff0f9556fc7ed3b9821692182daf78e8",
  "digests": {
   "structures/0": "62d4e3a4de2c0e1c8b1469113eb43854b22f2c58e3f2f070cd96655771f4d911",
@@ -20,6 +20,24 @@
   "fields/0": "dd93ab4d8d8f5ad8f9422b4e3af9452d8f0c9750231ba21826c70622c1fc2782",
   "fields/1": "4b909a23da8f63cff392af9f60cf5987328bd5a944705193f341acdb46a859ce",
   "fields/2": "256475bcfa176f9a7906afdb37b3abeb29291cb441e31498a05733fd39f625c6",
-  "fields/3": "74647e52e599431d5e6bc6932bceae635073ddc3677b9178667f3973e3b51209"
- }
+  "fields/3": "74647e52e599431d5e6bc6932bceae635073ddc3677b9178667f3973e3b51209",
+  "structures/0/natural-v1": "ee06644a1e5c510786c9b5b578f65a18f898dafbe42e0f7817c6128eebe5cf57",
+  "structures/1/natural-v1": "52f474d2d1b9d5f88c9275ff3f8ab369ea3410c516cdd8b95f0c0dc35db8b717",
+  "structures/2/natural-v1": "0d15afef6d031b5a9c9a7fe30e63a4fe8361a0724293637bafe312907a0eb943",
+  "structures/3/natural-v1": "5813853ebd96205c9005a29ac398624d7dc1cde63f12d1e6acfd54503cc33549",
+  "water/0/natural-v1": "f7095cc3b86612e267f164f0151a5f55a112affbeb005b81439a0343a3f9c7e9",
+  "water/1/natural-v1": "17fae0010c0b74e156103f9e9d660ca6aa1a1233cfe71a0f61015208d7da75d7",
+  "water/2/natural-v1": "265724eec3dd38a657a900e47d70750993a3a6472b240c85c176b3bc420b2d90",
+  "water/3/natural-v1": "10710d8867892f3f1e7077f1e19f48290be21870f313552819151c01e9d32f75",
+  "plants/0/natural-v1": "b7153927df441d9ac110748188a461fa303f22ba385523e186c419ecd5386b78",
+  "plants/1/natural-v1": "2bc475979d40d936aa7514233f40b6d92242e3ba1b9c009d54d6368627d832a0",
+  "plants/2/natural-v1": "b8edb551eccfaaf57ab1c4147f1aefdd0225619c86a9f7bc552f498fc8cac248",
+  "plants/3/natural-v1": "8cd4fa05e61d9959603b97200c214842376f1338db53aeac73e1b03b9fd2bf80",
+  "fields/0/natural-v1": "98b996055fecb99b4ef20c4d2b06abed9523aabcf31a4272531558001d61ba35",
+  "fields/1/natural-v1": "1cb78726158cc7e52799fdf58b198fa85bbefb2b26637be4713a8041e8f3fd8f",
+  "fields/2/natural-v1": "70638d9bd58f15abe4b9e91ae275fbe3fe1772ad24948d52ffb96d05474b223c",
+  "fields/3/natural-v1": "49fcdab47c590fdd6015ad6e529ed971597953becc92cb1030111f2b6f1fbbff"
+ },
+ "recordedNatural": "f358645efbd8710cd90d41b93db9706141959104e815f4ad6f19cdf0f0f58e94",
+ "reviewedNatural": "e65fb2c3f67ee3443768ae671fa4bd227908832da51656f2c50597a9d2b7dccb"
 }

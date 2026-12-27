@@ -90,7 +90,7 @@ position and settings. Run each case three times, with Vulkan and OpenGL:
 
 ## 7. Multiplayer
 
-1. Handshake: matching package joins; a client with a different build is refused with a clear message.
+1. Handshake: matching package joins; a client with a different network format or world rules is refused with a clear message.
 2. Two clients together: positions, doors, block changes, felled trees also in the distant view of the other.
 3. Two clients 50 km apart, both moving, for 15 minutes.
 4. One client leaves, the other changes blocks at that place, the first rejoins.
@@ -126,7 +126,22 @@ crash at (50000, 150, 0) is still unknown, so this evidence matters.
 3. Search the log for `IWE_FAULT` and `IWE_SAFE_STATE`. Report every line, also when the game seemed fine.
 4. The dashboard shows the last server exit with exit code after cases 8.6 and 8.7.
 
-## 11. Finish
+## 11. Game version check
+
+Use a new test world, then a **copy** of a real one. Background: [Game versions](../VERSION_COMPATIBILITY.md).
+
+1. b10: both build scripts print `Status: CompatibleCandidate` for their own reference. Server and client log `IWE_COMPATIBILITY_ACCEPTED status=Verified tested=True`.
+2. b10 once with `IWE_COMPATIBILITY_STRICT=1`: status `CompatibleCandidate`, no `IWE_COMPATIBILITY_WARNING`. A warning means that the check reads code differently inside the game; report it. Note the additional start time.
+3. b11, when it exists: `tools/check-game-version.sh` for both roles, before anything is started.
+4. If b11 is accepted: start with the unchanged mod files from the b10 build and compare their checksums.
+5. Every wanted Harmony patch is active; a function that was switched off is named in log and dashboard.
+6. World start, save, rejoin and server restart.
+7. Handshake: same versions join; different game versions are refused with the reason.
+8. Native chunks: known coordinates show the same height, biome and town as on b10.
+9. Changed blocks, chest and player position survive a restart. Distant view and map show them.
+10. Refusal: in a disposable copy of the server, delete `IWE.GameContract` from both mod folders, correct `SHA256SUMS`, and set `IWE_COMPATIBILITY_STRICT=1`. The server must end with exit code 78 before the world opens, the save folder must be unchanged, and the supervisor must not restart it.
+
+## 12. Finish
 
 Save, stop client, server and dashboard normally, check that the ports are free, keep logs and world.
 Report each number as passed, failed or not tested.

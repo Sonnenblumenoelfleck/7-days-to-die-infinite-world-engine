@@ -53,3 +53,11 @@ Für die aktuelle b10-Portierung die Schritte in `../B10_MIGRATION.md` verwenden
 ## Eigenständige IWE-Welt (4B)
 
 `build-world-bootstrap.sh` baut den unabhängigen Rasterbootstrapper und den Sampler-Oracle. `prepare-iwe-world.sh NEUER_PREFIX 4096 414141` erzeugt neue markierte Server-/Clientroots ohne Vanilla-Weltkopien. `run-iwe-world.sh check|server|client|dashboard` startet das vorbereitete IWE_World_001-Paar. `validate-iwe-world.py` prüft Dateien/Profil/Provenienz, `validate-iwe-evidence.py` die tatsächlichen Offlineprozessbelege. `test-iwe-world.sh NEUER_PREFIX` reproduziert den vollständigen Build-/Test-/Welt-/Neustart-/IPC-Lauf; unter `iwe-world-repro` vollständig erfolgreich. Grafik und Multiplayer werden dadurch nicht automatisch abgenommen. Details: IWE_WORLD_BOOTSTRAP.md und IWE_WORLD_GENERATION_VALIDATION.md.
+
+## Spielversionen
+
+- `check-game-version.sh server|client SPIELORDNER` untersucht eine Spielinstallation, ohne sie zu starten. Ablauf: [VERSION_COMPATIBILITY.md](../VERSION_COMPATIBILITY.md).
+- `test-compatibility.sh` prüft die Entscheidung mit simulierten Spielupdates, ohne Spieldateien.
+- `setup-local-mono.sh NEUER_ORDNER` entpackt Mono, Compiler und Mono.Cecil aus den Ubuntu-Paketen in einen Ordner, ohne Root.
+- `game_compatibility.py` verbindet Startskripte und Launcher mit derselben Prüfung.
+- `SignatureCrossCheck.cs` vergleicht die Methodennamen mit Mono.Cecil an einer beliebigen Assembly.

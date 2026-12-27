@@ -11,7 +11,9 @@ python3 tools/validate-iwe-world.py "$client"
 python3 - "$server" "$client" <<'PY'
 import pathlib,sys,json
 s,c=map(pathlib.Path,sys.argv[1:]);a=json.loads((s/'runtime/Mods/InfiniteWorldEngine/IWE.Package.json').read_text());b=json.loads((c/'runtime/Mods/InfiniteWorldEngine/IWE.Package.json').read_text())
-if a['profile']['build']!=10 or b['profile']['build']!=10 or a['modBuild']!=b['modBuild']:sys.exit('b10 IWE build mismatch')
+if a['modBuild']!=b['modBuild']:sys.exit('IWE build mismatch')
+games=[json.loads((r/'logs/compatibility-last.json').read_text())['gameVersion'] for r in (s,c)]
+if games[0]!=games[1]:sys.exit('Server and client run different game versions: '+' / '.join(games))
 for file in ('.iwe-world','.iwe-coherent-profile'):
  if (s/file).read_bytes()!=(c/file).read_bytes():sys.exit('World identity/profile mismatch')
 PY

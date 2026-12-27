@@ -16,5 +16,13 @@ if sys.argv[1:]==['--print']:
 identity=identity_of(flavor)
 # Release worlds keep their identity only while their generator is proven unchanged.
 advanced_id,terrain_id,natural_id=identities()
-(root/'InfiniteWorld.Core/BuildIdentity.Generated.cs').write_text('namespace InfiniteWorld.Core { public static class BuildIdentity { public const string Id="'+identity+'"; public const string AdvancedGenerationId="'+advanced_id+'"; public const string NaturalGenerationId="'+natural_id+'"; public const string TerrainAlgorithmId="'+terrain_id+'"; } }\n')
+# Peers with different builds may play together only while these sources are identical. When in doubt a file belongs in the list.
+T='InfiniteWorld.Terrain.Experiment/';C='InfiniteWorld.Core/'
+NETWORK=['InfiniteWorld.Protocol/HandshakeCodec.cs','InfiniteWorld.Protocol/GeneratorIdentityRegistry.cs','InfiniteWorld.Protocol/NativeCoordinateCodec.cs','InfiniteWorld.Bridge/IweHelloPackage.cs','InfiniteWorld.Bridge/IwePlayablePackage.cs','InfiniteWorld.Bridge/IwePoiPackage.cs','InfiniteWorld.Bridge/IweStaticBlocksPackage.cs',C+'Contracts.cs',C+'PlayableControlFrame.cs',C+'PoiMetadataFrame.cs','InfiniteWorld.Generation/StaticBlockSnapshot.cs']
+RULES=[T+n+'.cs' for n in ('CoherentTerrainMod','AdvancedWorldAdapter','InfiniteNativeWorldAdapter','PlayableCorridorAdapter','NativeBiomeConsistency','NativeHydrology','NativeFeatureDecorator','NativeVanillaPoi','NativePoiSync','CityPoiRegistry','MultiplayerClientContext')]+[C+n+'.cs' for n in ('Coordinates','IweInfiniteWorld','IweWorldDefinition','InfiniteTerrainSource','InfiniteClientLease','PlayableAreaAuthority','PlayableClientLease','GameCapabilities')]+['Packaging/TerrainShared/Config/blocks.xml']
+def contract(names):
+    h=hashlib.sha256()
+    for name in names:h.update(name.encode()+b'\0'+(root/name).read_bytes().replace(b'\r\n',b'\n')+b'\0')
+    return h.hexdigest()[:24]
+(root/'InfiniteWorld.Core/BuildIdentity.Generated.cs').write_text('namespace InfiniteWorld.Core { public static class BuildIdentity { public const string Id="'+identity+'"; public const string AdvancedGenerationId="'+advanced_id+'"; public const string NaturalGenerationId="'+natural_id+'"; public const string TerrainAlgorithmId="'+terrain_id+'"; public const string NetworkContractId="'+contract(NETWORK)+'"; public const string WorldRulesId="'+contract(RULES)+'"; } }\n')
 print('IWE source build '+identity)

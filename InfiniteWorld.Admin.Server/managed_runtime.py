@@ -3,15 +3,17 @@ This is a local development/runtime snapshot, not a distributable release.
 No benchmark source, probe assembly or test driver is copied.
 """
 import hashlib,json,pathlib,shutil,tempfile
-TOOLS=('run-iwe-world.sh','check-coherent-installation.py','inspect_integration.py','assembly_inventory.py','package_manifest.py','validate-iwe-world.py','run-coherent-test.sh','run-m3-multiplayer.sh','client_graphics.py','vulkan_backend.py','vulkan_probe.py','install-private-amdvlk.py')
-FILES=tuple('tools/'+n for n in TOOLS)+('Compatibility/game-profiles.json','InfiniteWorld.Generation/CoherentTerrain.cs','InfiniteWorld.Core/BuildIdentity.Generated.cs','artifacts/VerifyBootstrapSource.exe','artifacts/InfiniteWorld.Core.dll','artifacts/InfiniteWorld.Generation.dll','artifacts/InfiniteWorld.Server.dll','artifacts/InfiniteWorld.Persistence.dll')
+TOOLS=('run-iwe-world.sh','check-coherent-installation.py','inspect_integration.py','assembly_inventory.py','package_manifest.py','validate-iwe-world.py','run-coherent-test.sh','run-m3-multiplayer.sh','client_graphics.py','vulkan_backend.py','vulkan_probe.py','install-private-amdvlk.py','game_compatibility.py')
+FILES=tuple('tools/'+n for n in TOOLS)+('Compatibility/game-profiles.json','InfiniteWorld.Generation/CoherentTerrain.cs','InfiniteWorld.Core/BuildIdentity.Generated.cs','artifacts/VerifyBootstrapSource.exe','artifacts/InfiniteWorld.Core.dll','artifacts/InfiniteWorld.Generation.dll','artifacts/InfiniteWorld.Server.dll','artifacts/InfiniteWorld.Persistence.dll','artifacts/IWE.Compatibility.exe')
+# Runtimes pinned before the compatibility check keep their own launcher and list.
+EARLIER_FILES=tuple(n for n in FILES if n not in ('tools/game_compatibility.py','artifacts/IWE.Compatibility.exe'))
 def digest(path):return hashlib.sha256(path.read_bytes()).hexdigest()
 def runtime_source(root):
  root=pathlib.Path(root);marker=root/'.iwe-runtime-source.json'
  if not marker.exists():return root.parents[2]
  data=json.loads(marker.read_text());source=pathlib.Path(data['source']);manifest=json.loads((source/'RUNTIME-PIN.json').read_text());package=json.loads((root/'runtime/Mods/InfiniteWorldEngine/IWE.Package.json').read_text())
  if manifest['modBuild']!=package['modBuild'] or data['modBuild']!=package['modBuild']:raise ValueError('Pinned launcher/runtime build mismatch')
- if set(manifest['files'])!=set(FILES):raise ValueError('Pinned launcher allowlist differs')
+ if set(manifest['files']) not in (set(FILES),set(EARLIER_FILES)):raise ValueError('Pinned launcher allowlist differs')
  for name,expected in manifest['files'].items():
   if digest(source/name)!=expected:raise ValueError('Pinned launcher file changed: '+name)
  return source

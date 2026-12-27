@@ -5,7 +5,7 @@ namespace InfiniteWorld.Terrain.Experiment
  public sealed class IweDebugHudMod:IModApi
  {
   private bool installed;public void InitMod(Mod mod){ModEvents.UnityUpdate.RegisterHandler(Update);}
-  private void Update(ref ModEvents.SUnityUpdateData data){if(installed)return;installed=true;var go=new GameObject("IWE Debug HUD");UnityEngine.Object.DontDestroyOnLoad(go);go.AddComponent<IweDebugHud>();}
+  private void Update(ref ModEvents.SUnityUpdateData data){if(installed||!RuntimeGuard.Enabled(GameCapability.Diagnostics))return;installed=true;var go=new GameObject("IWE Debug HUD");UnityEngine.Object.DontDestroyOnLoad(go);go.AddComponent<IweDebugHud>();}
  }
  public sealed class IweDebugHud:MonoBehaviour
  {

@@ -50,7 +50,7 @@
             <combobox name="iweObjects" pos="495,0" width="320" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" values="Off,Performance,Balanced,Quality" localization_prefix="iweObject" />
           </rect>
           <rect width="1000" height="42">
-            <label pos="0,0" width="485" height="40" text="Native Chunk Render Distance" tooltip="b10 observer units 4..12, step 1. Apply and reconnect. Native server limit remains authoritative; large values increase CPU and RAM cost quadratically." font_size="28" pivot="topleft" />
+            <label pos="0,0" width="485" height="40" text="Native Chunk Render Distance" tooltip="b10 observer units 4..64, step 1. Apply and reconnect. Native server limit remains authoritative; large values increase CPU and RAM cost quadratically." font_size="28" pivot="topleft" />
             <combobox name="iweNativeDistance" pos="495,0" width="320" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" values="4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64" />
           </rect>
         </grid>
@@ -109,7 +109,7 @@
             <combobox name="iweObjects" pos="495,0" width="320" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" values="Off,Performance,Balanced,Quality" localization_prefix="iweObject" />
           </rect>
           <rect width="1000" height="42">
-            <label pos="0,0" width="485" height="40" text="Native Chunk Render Distance" tooltip="b10 observer units 4..12, step 1. Apply and reconnect. Native server limit remains authoritative; large values increase CPU and RAM cost quadratically." font_size="28" pivot="topleft" />
+            <label pos="0,0" width="485" height="40" text="Native Chunk Render Distance" tooltip="b10 observer units 4..64, step 1. Apply and reconnect. Native server limit remains authoritative; large values increase CPU and RAM cost quadratically." font_size="28" pivot="topleft" />
             <combobox name="iweNativeDistance" pos="495,0" width="320" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" values="4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64" />
           </rect>
         </grid>

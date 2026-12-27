@@ -34,7 +34,7 @@ def creation_pid(request):
 class Worlds:
  def __init__(self,cfg,bridge,audit):
   self.cfg,self.bridge,self.audit=cfg,bridge,audit;self.root=private_dir(cfg.get('WorldStateDirectory',str(REPO/'artifacts/dashboard/worlds')))
-  self.lock=threading.RLock();self.preview_pool=concurrent.futures.ThreadPoolExecutor(2);self.create_pool=concurrent.futures.ThreadPoolExecutor(1);self.cache=collections.OrderedDict();self.jobs={};self.hits=self.misses=0;self.process=None;self.creation_times=collections.deque();self.schema_cache=None;self.list_cache=None;self.list_at=0
+  self.lock=threading.RLock();self.trader_lock=threading.Lock();self.trader_cache=None;self.preview_pool=concurrent.futures.ThreadPoolExecutor(2);self.create_pool=concurrent.futures.ThreadPoolExecutor(1);self.cache=collections.OrderedDict();self.jobs={};self.hits=self.misses=0;self.process=None;self.creation_times=collections.deque();self.schema_cache=None;self.list_cache=None;self.list_at=0
   from lifecycle import Lifecycle
   self.lifecycle=Lifecycle(self)
   for file in sorted(self.root.glob('job-*.json'),key=lambda p:p.stat().st_mtime,reverse=True)[:128]:
@@ -60,11 +60,13 @@ class Worlds:
    if job is not None:job.pop('_previewProcess',None)
   if process.returncode:raise Problem(400,'Planner rejected the configuration: '+error.strip()[:200])
   return json.loads(output)
+ def public_schema(self):
+  traders=self.trader_catalogue();return dict(self.schema(),traders={'available':'text' in traders,'count':traders.get('count',0),'reason':traders.get('error','')})
  def schema(self):
   if self.schema_cache is None:self.schema_cache=self.tool({'op':'schema'})
   return self.schema_cache
  def draft(self,body):
-  if set(body)-{'name','seed','options','sizes','shape','x','z','level','bootstrapSize'}:raise Problem(400,'Unknown world setting.')
+  if set(body)-{'name','seed','options','sizes','shape','x','z','level','bootstrapSize','traders'}:raise Problem(400,'Unknown world setting.')
   seed=body.get('seed');
   if not isinstance(seed,str) or not re.fullmatch(r'-?(0|[1-9][0-9]{0,9})',seed) or not -2147483648<=int(seed)<=2147483647:raise Problem(400,'Seed must be a signed 32-bit decimal string.')
   options=body.get('options',{});schema={s['key']:s for s in self.schema()['schema']}
@@ -76,19 +78,39 @@ class Worlds:
   bootstrap=body.get("bootstrapSize",1024)
   if type(bootstrap) is not int or bootstrap not in (1024,2048,4096):raise Problem(400,"Unsupported bootstrap size.")
   complete={k:s['value'] for k,s in schema.items()};complete.update(options)
-  return dict(bootstrapSize=bootstrap,seed=seed,options=','.join(k+':'+str(v) for k,v in sorted(complete.items())),shape=shape,sizes=sizes)
+  draft=dict(bootstrapSize=bootstrap,seed=seed,options=','.join(k+':'+str(v) for k,v in sorted(complete.items())),shape=shape,sizes=sizes)
+  # Absent or null: a world without planned traders, exactly as before.
+  traders=body.get('traders')
+  if traders is not None:
+   if not isinstance(traders,dict) or set(traders)!={'density','starter','quests'} or traders['density'] not in ('few','normal','many') or any(type(traders[k]) is not bool for k in ('starter','quests')):raise Problem(400,'Invalid trader settings.')
+   catalogue=self.trader_catalogue()
+   if catalogue.get('error'):raise Problem(400,'Händler nicht verfügbar: '+catalogue['error'])
+   draft.update(traders='%s;starter=%d;quests=%d'%(traders['density'],traders['starter'],traders['quests']),traderCatalogue=catalogue['text'])
+  return draft
+ def trader_catalogue(self):
+  """Trader places of the installed game. Read once; a failure is tried again after a minute."""
+  with self.trader_lock:
+   known=self.trader_cache
+   if known and ('text' in known or time.monotonic()-known['at']<60):return known
+   output=self.root/'trader-catalogue.txt';output.unlink(missing_ok=True)
+   command='if [[ -f config/local.env ]]; then source config/local.env; fi\nexec python3 tools/trader_catalogue.py "${SERVER_DIR:-$HOME/7dtd-development/server-b10}" "$1"'
+   try:
+    run=subprocess.run(['bash','-c',command,'iwe-traders',str(output)],cwd=REPO,capture_output=True,text=True,timeout=120)
+    value={'text':output.read_text(),'count':len(output.read_text().splitlines())-1} if run.returncode==0 else {'error':(run.stderr.strip().splitlines() or ['Katalog konnte nicht gelesen werden'])[-1][:300]}
+   except (OSError,subprocess.TimeoutExpired) as e:value={'error':type(e).__name__}
+   self.trader_cache=dict(value,at=time.monotonic());return self.trader_cache
  def preview(self,body):
   layers=body.get("layers",{})
-  if not isinstance(layers,dict) or set(layers)-{"biomes","elevation","shading","roads","cities","pois","wilderness","grid","rivers","bridges"} or any(type(v) is not bool for v in layers.values()):raise Problem(400,"Invalid preview layers.")
+  if not isinstance(layers,dict) or set(layers)-{"biomes","elevation","shading","roads","cities","pois","wilderness","grid","rivers","bridges","traders","quests"} or any(type(v) is not bool for v in layers.values()):raise Problem(400,"Invalid preview layers.")
   draft=self.draft({k:v for k,v in body.items() if k!="layers"})
-  draft["wilderness"]=layers.get("wilderness",False)
+  draft["wilderness"]=layers.get("wilderness",False);draft["quests"]=layers.get("quests",False)
   for key in ('x','z'):
    value=body.get(key,'0')
    if not isinstance(value,str) or not re.fullmatch(r'-?(0|[1-9][0-9]{0,18})',value) or not -2**63<=int(value)<=2**63-1:raise Problem(400,'Exact Int64 preview tile coordinate required.')
    draft[key]=value
   level=body.get('level',3)
   if type(level) is not int or not 0<=level<=7:raise Problem(400,'Preview zoom is 0..7.')
-  draft.update(op='preview',level=level);key=hashlib.sha256(json.dumps({'renderer':'world-preview-v2-shore-cells','generator':self.schema()['generation'],'natural':self.schema().get('naturalGeneration'),'terrain':self.schema()['terrain'],'catalog':self.schema()['catalog'],'draft':draft},sort_keys=True).encode()).hexdigest()
+  draft.update(op='preview',level=level);key=hashlib.sha256(json.dumps({'renderer':'world-preview-v3-traders','generator':self.schema()['generation'],'natural':self.schema().get('naturalGeneration'),'terrain':self.schema()['terrain'],'catalog':self.schema()['catalog'],'draft':draft},sort_keys=True).encode()).hexdigest()
   with self.lock:
    if key in self.cache:self.hits+=1;value=self.cache.pop(key);self.cache[key]=value;return {'state':'Ready','data':value,'cacheHit':True}
    for job in self.jobs.values():

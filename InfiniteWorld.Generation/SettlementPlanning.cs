@@ -12,6 +12,8 @@ namespace InfiniteWorld.Generation
   public readonly int Width,Depth,Rotation;public readonly SettlementZone Zone;
   public SettlementLot(string id,long x,long z,int ground,int width,int depth,int rotation,SettlementZone zone,bool occupied=true)
   {Occupied=occupied;Id=id;X=x;Z=z;GroundY=ground;Width=width;Depth=depth;Rotation=rotation;Zone=zone;}
+  /// <summary>Building fixed by the planner itself, as for traders; otherwise null until one has been chosen.</summary>
+  public VanillaPrefabDescriptor Building{get{return Selection;}}
   public bool Contains(long x,long z,int margin=0){return (decimal)x>=X-Width/2-margin&&(decimal)x<X+(Width+1)/2+margin&&(decimal)z>=Z-Depth/2-margin&&(decimal)z<Z+(Depth+1)/2+margin;}
  }
  public sealed class SettlementPlan

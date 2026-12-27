@@ -59,7 +59,7 @@ namespace InfiniteWorld.Core
    add(GameCapability.TerrainGeneration,"CoherentTerrainMod AdvancedWorldAdapter NativeBiomeConsistency NativeHydrology NativeFeatureDecorator");
    add(GameCapability.WorldCoordinates,"InfiniteNativeWorldAdapter PlayableCorridorAdapter MultiplayerClientContext");
    add(GameCapability.ChunkAccess,"NativeWorldObserver");
-   add(GameCapability.PrefabPlacement,"CityPoiRegistry NativeVanillaPoi");
+   add(GameCapability.PrefabPlacement,"CityPoiRegistry NativeVanillaPoi NativeTraders");
    add(GameCapability.DistantView,"StaticBlockLodService StaticLodPendingException StaticBlockSource StaticObjectLod StaticBlockProxies StaticMeshCache StaticTerrainVolume VanillaLodMaterials HydrologyLodRendering ProceduralDistantRenderer CoherentDistantAdapter BuildingLodOwnership LodClientSettings LodGraphicsController XUiC_IweLodSettings NativeViewOption XUiC_IweNativeViewOption");
    add(GameCapability.ViewDistance,"NativeChunkStreaming");
    add(GameCapability.TerrainRendering,"NativeTerrainRendering NativeTerrainMaskBinding");

@@ -199,6 +199,9 @@ namespace InfiniteWorld.Terrain.Experiment
     if(worldReady&&Expansion!=null)expansionProbe.Update();
 #endif
     if(worldReady&&InfiniteNativeWorldAdapter.Current!=null)InfiniteNativeWorldAdapter.Current.Update(Interlocked.Read(ref failures)>0);
+#if IWE_TERRAIN_SERVER
+    if(worldReady&&InfiniteNativeWorldAdapter.Current!=null)Part("traders",()=>NativeTraders.Pump(ServerHealth.ProcessClock()));
+#endif
 #if IWE_TERRAIN_CLIENT
     if(worldReady&&!lodFailed&&InfiniteNativeWorldAdapter.DiagnosticScope&&Environment.GetEnvironmentVariable("IWE_PROCEDURAL_LOD")=="1"){
      try{var player=GameManager.Instance.World.GetPrimaryPlayer();if(player!=null)PlayerPositionDiagnostics.Note("client-final",player.position);if(proceduralLod==null)proceduralLod=new ProceduralDistantRenderer();proceduralLod.Update(GameManager.Instance.World);}

@@ -1,0 +1,7 @@
+IWE-TRADER-CATALOGUE-1
+fixture_a|fixturetrader||60|20|60|0|2|-2|level|pine_forest|fixture_npc_a|28,2,0,4,1,2
+fixture_b|fixturetrader||49|24|57|0|0|-1|level|desert|fixture_npc_b|
+fixture_c|fixturetrader||64|18|42|0|1|-3|level|snow|fixture_npc_c|0,3,18,2,1,5
+fixture_d|fixturetrader||50|30|50|0|3|-1|level|burnt_forest|fixture_npc_d|
+fixture_e|fixturetrader||44|16|70|0|2|-1|level||fixture_npc_e|
+fixture_f|fixturetrader||58|16|40|0|2|-1|level||fixture_npc_f|

@@ -81,6 +81,8 @@ private static readonly HashSet<ProceduralTile> nativeMetadata=new HashSet<Proce
   // Caller holds the main lock.
   private static void Collect(){ChunkCoordinate[] all;lock(markGate){if(marked.Count==0)return;all=marked.ToArray();marked.Clear();}foreach(var c in all)Mark(c);}
   private static bool Note(ChunkCoordinate c){lock(markGate){if(marked.Count<MaxDirty||marked.Contains(c)){marked.Add(c);return true;}}System.Threading.Interlocked.Increment(ref droppedChanges);return false;}
+  /// <summary>The blocks of this chunk may have been replaced without a block change event.</summary>
+  public static void Renew(ChunkCoordinate c){Note(c);}
   public static void Observe(ChunkCoordinate c){
 #if IWE_TERRAIN_SERVER
    lock(markGate){if(observed.Count>=4096||!observedReady.Add(c))return;observedOrder.Enqueue(c);while(observedOrder.Count>16384)observedReady.Remove(observedOrder.Dequeue());observed.Enqueue(c);}

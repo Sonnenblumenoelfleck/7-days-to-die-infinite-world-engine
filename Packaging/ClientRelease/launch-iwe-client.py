@@ -26,7 +26,7 @@ metadata=json.loads((RELEASE/'RELEASE.json').read_text());profile=json.loads(arg
 own=metadata['compatibility']['contract']
 if profile.get('schema')!=1 or profile.get('source_build')!=metadata['source_build'] and profile.get('contract')!=own:parser.error('Server profile and release build differ; obtain a matching release')
 markers=profile.get('markers',{})
-if set(markers)!={'.iwe-world','.iwe-coherent-profile','.iwe-advanced-profile','.iwe-infinite'} or any(not isinstance(v,str) or len(v)>4096 for v in markers.values()):parser.error('Invalid bounded public world profile')
+if set(markers)!={'.iwe-world','.iwe-coherent-profile','.iwe-advanced-profile','.iwe-infinite'} or any(not isinstance(v,str) or len(v)>32768 for v in markers.values()):parser.error('Invalid bounded public world profile')
 for line in (RELEASE/'FILE_SHA256SUMS').read_text().splitlines():
  sha,name=line.split('  ',1)
  if name.startswith('/') or '..' in Path(name).parts or hashlib.sha256((RELEASE/name).read_bytes()).hexdigest()!=sha:parser.error('Release integrity check failed')

@@ -10,7 +10,9 @@ namespace InfiniteWorld.Generation
  public sealed class RuralPoiPlanner
  {
   public const string Version="rural-access-v3-native-road-exits";private readonly HydrologyPlanner hydrology;private readonly CoherentTerrainProvider terrain;private readonly IweSettlementPlanner cities;private readonly RegionalRoadPlanner roads;private readonly RegionalWorldSettings settings;private readonly PlanCache<ChunkCoordinate,RuralPoiPlan[]> cache,accepted,tiles;
-  public RuralPoiPlanner(CoherentTerrainProvider terrain,IweSettlementPlanner cities,RegionalRoadPlanner roads,RegionalWorldSettings settings,HydrologyPlanner hydrology=null){this.hydrology=hydrology;this.terrain=terrain;this.cities=cities;this.roads=roads;this.settings=settings;cache=new PlanCache<ChunkCoordinate,RuralPoiPlan[]>(256,k=>Build(k.X,k.Z));accepted=new PlanCache<ChunkCoordinate,RuralPoiPlan[]>(128,k=>ResolveNearby(k.X,k.Z));tiles=new PlanCache<ChunkCoordinate,RuralPoiPlan[]>(4096,FindRelevant);}
+  public RuralPoiPlanner(CoherentTerrainProvider terrain,IweSettlementPlanner cities,RegionalRoadPlanner roads,RegionalWorldSettings settings,HydrologyPlanner hydrology=null){this.hydrology=hydrology;this.terrain=terrain;this.cities=cities;this.roads=roads;this.settings=settings;cache=new PlanCache<ChunkCoordinate,RuralPoiPlan[]>(256,k=>Build(k.X,k.Z));accepted=new PlanCache<ChunkCoordinate,RuralPoiPlan[]>(128,k=>ResolveNearby(k.X,k.Z));tiles=new PlanCache<ChunkCoordinate,RuralPoiPlan[]>(4096,FindRelevant);if(settings.Traders!=null)Traders=new TraderPlanner(this,terrain,cities,roads,hydrology,settings.Traders);}
+  /// <summary>Null without planned traders. Their places are part of Nearby, Touching and Sample.</summary>
+  public readonly TraderPlanner Traders;
   public RuralPoiPlan[] Plan(long cx,long cz){return cache.Get(new ChunkCoordinate(cx,cz));}
   private RuralPoiPlan[] Build(long cx,long cz){var result=new List<RuralPoiPlan>();for(int candidate=0;candidate<16;candidate++){
    if(candidate%2==1&&!roads.HasNorthEdge(cx,cz))continue;ulong hash=AdvancedWorldGenerator.Hash(cx,cz,terrain.Profile.Seed,460+candidate);if(hash%100>=(ulong)settings.WildernessPoiDensity)continue;var road=roads.Edge(cx,cz,candidate%2==1);if(road.X.Length<2)continue;int at=Math.Max(1,Math.Min(road.X.Length-2,road.X.Length*(candidate/2+1)/9));long jx=road.X[at],jz=road.Z[at];double jy=road.Y[at];double dx=road.X[at+1]-road.X[at-1],dz=road.Z[at+1]-road.Z[at-1];bool acrossX=Math.Abs(dz)>Math.Abs(dx);int side=((hash>>16)&1)==0?-1:1;
@@ -59,7 +61,7 @@ namespace InfiniteWorld.Generation
   }
   // Access classification is independent of wilderness land use. A missing or
   // unsuitable RoadExit never silently becomes permission for isolated placement.
-  private bool TryConnect(SettlementLot lot,VanillaPrefabDescriptor prefab,RegionalRoadPlan road,long jx,long jz,double jy,ulong priority,out RuralPoiPlan result)
+  internal bool TryConnect(SettlementLot lot,VanillaPrefabDescriptor prefab,RegionalRoadPlan road,long jx,long jz,double jy,ulong priority,out RuralPoiPlan result)
   {
    result=null;foreach(var entrance in PrefabAccess.Entrances(prefab)){
     long ex=checked(lot.X-prefab.Width/2+entrance.X),ez=checked(lot.Z-prefab.Depth/2+entrance.Z);double dx=(double)((decimal)jx-ex),dz=(double)((decimal)jz-ez),length=Math.Sqrt(dx*dx+dz*dz);if(length<8||length>1024||(dx*entrance.NormalX+dz*entrance.NormalZ)/length<.5)continue;
@@ -81,7 +83,7 @@ namespace InfiniteWorld.Generation
   {
    int workers=PlanWork.Threads;if(terrain.Profile.Options!=null&&workers>1){roads.Prepare(cx-3,cz-3,cx+2,cz+2);System.Threading.Tasks.Parallel.For(0,25,new System.Threading.Tasks.ParallelOptions{MaxDegreeOfParallelism=workers},i=>Plan(cx-2+i%5,cz-2+i/5));}
    var all=new List<RuralPoiPlan>();var selected=new HashSet<string>();for(int dz=-2;dz<=2;dz++)for(int dx=-2;dx<=2;dx++){var plans=Plan(cx+dx,cz+dz);all.AddRange(plans);if(Math.Abs(dx)<=1&&Math.Abs(dz)<=1)foreach(var p in plans)selected.Add(p.Id);}
-   return all.Where(a=>selected.Contains(a.Id)&&!all.Any(b=>Precedes(b,a)&&Conflicts(a,b))).ToArray();
+   var result=all.Where(a=>selected.Contains(a.Id)&&!all.Any(b=>Precedes(b,a)&&Conflicts(a,b)));if(Traders!=null)result=result.Where(a=>!Traders.Displaces(a)).Concat(Traders.Within((cx-1)*4096,(cz-1)*4096,(cx+2)*4096-1,(cz+2)*4096-1).Select(s=>s.Place));return result.ToArray();
   }
   // Places of a cell lie within 288 blocks of its own roads or, with an access
   // track of at most 1024 blocks, in the cell itself. Both include the lot margin.
@@ -102,12 +104,13 @@ namespace InfiniteWorld.Generation
    for(int dz=-1;dz<=1;dz++)for(int dx=-1;dx<=1;dx++){if(!Reaches(cx+dx,cz+dz,minX,minZ,maxX,maxZ))continue;foreach(var p in Plan(cx+dx,cz+dz)){if(!Touches(p,minX,minZ,maxX,maxZ))continue;
     long x0=Math.Min(p.Lot.X-64,p.JunctionX-16)-spacing,x1=Math.Max(p.Lot.X+64,p.JunctionX+16)+spacing,z0=Math.Min(p.Lot.Z-64,p.JunctionZ-16)-spacing,z1=Math.Max(p.Lot.Z+64,p.JunctionZ+16)+spacing;bool free=true;
     for(int ez=-2;ez<=2&&free;ez++)for(int ex=-2;ex<=2&&free;ex++)if(Reaches(cx+ex,cz+ez,x0,z0,x1,z1))foreach(var other in Plan(cx+ex,cz+ez))if(Precedes(other,p)&&Conflicts(p,other)){free=false;break;}
-    if(free)result.Add(p);}}
+    if(free&&(Traders==null||!Traders.Displaces(p)))result.Add(p);}}
+   if(Traders!=null)foreach(var s in Traders.Within(Math.Max(minX-1200,(cx-1)*4096),Math.Max(minZ-1200,(cz-1)*4096),Math.Min(maxX+1200,(cx+2)*4096-1),Math.Min(maxZ+1200,(cz+2)*4096-1)))if(Touches(s.Place,minX,minZ,maxX,maxZ))result.Add(s.Place);
    return result.ToArray();
   }
-  private static bool Touches(RuralPoiPlan p,long minX,long minZ,long maxX,long maxZ){return Math.Max(p.Lot.X+64,p.JunctionX+16)>=minX&&Math.Min(p.Lot.X-64,p.JunctionX-16)<=maxX&&Math.Max(p.Lot.Z+64,p.JunctionZ+16)>=minZ&&Math.Min(p.Lot.Z-64,p.JunctionZ-16)<=maxZ;}
+  private static bool Touches(RuralPoiPlan p,long minX,long minZ,long maxX,long maxZ){int m=p.Lot.Selection!=null&&p.Lot.Selection.Index>=0?Math.Max(64,Math.Max(p.Lot.Width,p.Lot.Depth)/2+8):64;return Math.Max(p.Lot.X+m,p.JunctionX+16)>=minX&&Math.Min(p.Lot.X-m,p.JunctionX-16)<=maxX&&Math.Max(p.Lot.Z+m,p.JunctionZ+16)>=minZ&&Math.Min(p.Lot.Z-m,p.JunctionZ-16)<=maxZ;}
   private static bool Slab(double position,double delta,double half,ref double low,ref double high){if(Math.Abs(delta)<.000001)return Math.Abs(position)<=half;double a=(-half-position)/delta,b=(half-position)/delta;if(a>b){double swap=a;a=b;b=swap;}low=Math.Max(low,a);high=Math.Min(high,b);return low<=high;}
-  private bool CrossesRoad(long x,long z,int halfX,int halfZ){foreach(var road in roads.Touching(x-halfX-9,z-halfZ-9,x+halfX+9,z+halfZ+9))for(int i=1;i<road.X.Length;i++){double ax=(double)((decimal)road.X[i-1]-x),az=(double)((decimal)road.Z[i-1]-z),dx=road.X[i]-road.X[i-1],dz=road.Z[i]-road.Z[i-1],low=0,high=1;if(Slab(ax,dx,halfX+8,ref low,ref high)&&Slab(az,dz,halfZ+8,ref low,ref high))return true;}return false;}
+  internal bool CrossesRoad(long x,long z,int halfX,int halfZ){foreach(var road in roads.Touching(x-halfX-9,z-halfZ-9,x+halfX+9,z+halfZ+9))for(int i=1;i<road.X.Length;i++){double ax=(double)((decimal)road.X[i-1]-x),az=(double)((decimal)road.Z[i-1]-z),dx=road.X[i]-road.X[i-1],dz=road.Z[i]-road.Z[i-1],low=0,high=1;if(Slab(ax,dx,halfX+8,ref low,ref high)&&Slab(az,dz,halfZ+8,ref low,ref high))return true;}return false;}
   private static double Smooth(double v){v=Math.Max(0,Math.Min(1,v));return v*v*(3-2*v);}
   private RuralPoiPlan[] Relevant(long x,long z){return tiles.Get(new ChunkCoordinate(CoordinateConverter.FloorDivide(x,256),CoordinateConverter.FloorDivide(z,256)));}
   private RuralPoiPlan[] FindRelevant(ChunkCoordinate key){long minX=key.X*256,minZ=key.Z*256;return Touching(minX+128,minZ+128,minX,minZ,minX+255,minZ+255);}

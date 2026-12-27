@@ -11,10 +11,10 @@ namespace InfiniteWorld.Generation
   public struct Deck{public float X0,Z0,Y0,X1,Z1,Y1;}
   public static readonly LodStructures Empty=new LodStructures(new Site[0],new Deck[0]);
   public readonly Site[] Sites;public readonly Deck[] Decks;
-  public LodStructures(Site[] sites,Deck[] decks){if(sites==null||decks==null)throw new ArgumentException("LOD structures payload");foreach(var s in sites)if(s.Prefab<0||s.Prefab>=VanillaPrefabCatalog.Entries.Length)throw new ArgumentException("LOD structure prefab");Sites=sites;Decks=decks;}
+  public LodStructures(Site[] sites,Deck[] decks){if(sites==null||decks==null)throw new ArgumentException("LOD structures payload");foreach(var s in sites)if(s.Prefab<0||s.Prefab>=VanillaPrefabCatalog.Entries.Length+TraderSettings.MaximumDescriptors)throw new ArgumentException("LOD structure prefab");Sites=sites;Decks=decks;}
   public long Bytes{get{return Sites.Length*16L+Decks.Length*24L;}}
   private static readonly Lazy<Dictionary<VanillaPrefabDescriptor,int>> index=new Lazy<Dictionary<VanillaPrefabDescriptor,int>>(()=>{var d=new Dictionary<VanillaPrefabDescriptor,int>();for(int i=0;i<VanillaPrefabCatalog.Entries.Length;i++)d[VanillaPrefabCatalog.Entries[i]]=i;return d;});
-  public static int IndexOf(VanillaPrefabDescriptor prefab){return index.Value[prefab];}
+  public static int IndexOf(VanillaPrefabDescriptor prefab){return prefab.Index>=0?prefab.Index:index.Value[prefab];}
  }
  /// <summary>Outline of real blocks as a height per column: the shape of a building without its rooms.</summary>
  public sealed class LodMass

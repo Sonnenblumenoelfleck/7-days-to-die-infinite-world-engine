@@ -14,9 +14,15 @@ namespace InfiniteWorld.Terrain.Experiment
   private sealed class Binding
   {
    public DynamicPrefabDecorator Owner;public PoiSpatialIndex Index;public string CounterPath,Profile;public int NextId,World;
+   // Under stateGate: what is offered to the quest engine, what was refused, and what is done around a trader.
+   public readonly Dictionary<PrefabInstance,string> Ids=new Dictionary<PrefabInstance,string>();public readonly HashSet<string> Quests=new HashSet<string>(),Refused=new HashSet<string>(),Traders=new HashSet<string>();public readonly Dictionary<string,QuestTarget[]> Around=new Dictionary<string,QuestTarget[]>();
    // Inside the lane only.
    public int Allocate(){int id=Math.Max(NextId,Owner.id);NextId=checked(id+1);AtomicFile.WriteText(CounterPath,"IWE-POI-IDS-1\n"+Profile+"\n"+NextId.ToString(System.Globalization.CultureInfo.InvariantCulture)+"\n");Owner.id=Math.Max(Owner.id,NextId);return id;}
   }
+  private static readonly object stateGate=new object();
+  /// <summary>True for a building that the quest engine of the game may choose.</summary>
+  public static bool IsQuestPlace(string id){var b=binding;if(b==null)return false;lock(stateGate)return b.Quests.Contains(id);}
+  private static int Amount(Func<Binding,int> read){var b=binding;if(b==null)return 0;lock(stateGate)return read(b);}
   private static volatile Binding binding;private static readonly Dictionary<string,Prefab> templates=new Dictionary<string,Prefab>();
   // One place that cannot be registered is asked for again after a delay and does not keep the others from being registered.
   private static readonly WorkLedger<string> placeFaults=new WorkLedger<string>(new RetryPolicy(4,5000,60000,300000,3),1024,0);
@@ -30,6 +36,9 @@ namespace InfiniteWorld.Terrain.Experiment
   {
    var source=AdvancedWorldAdapter.Source;if(source==null||!source.Features)return;ServerHealth.Current.Track("poiRegions",ledger);ServerHealth.Current.Track("poiPlaces",placeFaults);ServerHealth.Current.Gauge("poiQueue",()=>{lock(pendingGate)return pending.Count;});ServerHealth.Current.Gauge("poiActive",()=>places.Count);ServerHealth.Current.Gauge("poiNativeTimeouts",()=>lane.Timeouts);
    GameLog.Info("POI_INDEX_VERIFIED partitions="+Bind(provider).Index.Verify());
+   var traders=source.RuralPois.Traders;if(traders==null)return;NativeTraders.Open();ServerHealth.Current.Gauge("tradersPlanned",()=>traders.Known);ServerHealth.Current.Gauge("tradersRegistered",()=>Amount(b=>b.Traders.Count));ServerHealth.Current.Gauge("questPlaces",()=>Amount(b=>b.Quests.Count));ServerHealth.Current.Gauge("questPlacesFaulty",()=>Amount(b=>b.Refused.Count));
+   // The first trader and its surroundings are registered before anybody can ask for quests. Planning them may take seconds and must not hold up the start.
+   int started;lock(pendingGate)started=epoch;Task.Run(()=>{try{var first=traders.Starter;lock(pendingGate)if(started!=epoch)return;if(first==null){GameLog.Info("IWE_TRADER_STARTER none");return;}var lot=first.Place.Lot;GameLog.Info("IWE_TRADER_STARTER id="+lot.Id+" x="+lot.X+" z="+lot.Z+" prefab="+lot.Building.Name+" stage="+first.Stage);Request(provider,IweInfiniteWorld.ChunkAt(new WorldPosition(lot.X,lot.Z)));}catch(Exception e)when(FaultPolicy.Handleable(e)){ServerHealth.Current.Report(new FaultContext("trader-start",recovery:"registered-with-its-region"),e);}});
   }
   private static readonly WorkLedger<ChunkCoordinate> ledger=new WorkLedger<ChunkCoordinate>(new RetryPolicy(4,5000,60000,300000,3),256,0);private const int StopLimitMs=15000;
   // Reads files only; the engine is not called here.
@@ -45,32 +54,77 @@ namespace InfiniteWorld.Terrain.Experiment
     owner.id=Math.Max(owner.id,next.NextId);lock(templateGate)templates.Clear();placeFaults.Clear();next.World=places.Open();binding=next;return next;
    }
   }
+  // Rally markers are blocks: without one the game cannot start a quest here. Unknown until the original prefab has been read.
+  private static readonly Dictionary<string,bool> rally=new Dictionary<string,bool>();
+  private static bool HasRallyMarker(string name,Prefab p)
+  {
+   bool found;lock(templateGate)if(rally.TryGetValue(name,out found))return found;found=false;for(int y=0;y<p.size.y&&!found;y++)for(int z=0;z<p.size.z&&!found;z++)for(int x=0;x<p.size.x&&!found;x++){var block=p.GetBlock(x,y,z);if(!block.isair&&block.Block!=null)for(var t=block.Block.GetType();t!=null&&!found;t=t.BaseType)found=t.Name=="BlockRallyMarker";}
+   lock(templateGate)rally[name]=found;return found;
+  }
+  private static QuestRejection QuestCheck(Binding world,SettlementLot lot,VanillaPrefabDescriptor descriptor,Prefab prefab,bool reachable)
+  {
+   var traders=AdvancedWorldAdapter.Source.Settings.Traders;if(traders==null||!traders.Quests)return QuestRejection.Disabled;var why=QuestTargets.Check(lot,descriptor,reachable);if(why==QuestRejection.None&&!HasRallyMarker(descriptor.Name,prefab))why=QuestRejection.NoRallyMarker;return why;
+  }
+  // The planner knows only the outline of a trader place. Everything that decides about its position must match the installed prefab.
+  private static void CheckTrader(VanillaPrefabDescriptor d,Prefab p)
+  {
+   if(!p.bTraderArea||p.size!=new Vector3i(d.Width,d.Height,d.Depth)||p.yOffset!=d.YOffset||p.DifficultyTier!=d.Tier||!p.Tags.Equals(NativePoiSync.PoiTagsForMetadata(d.Tags))||!p.questTags.Equals(NativePoiSync.QuestTagsForMetadata(d.QuestTags)))throw new InvalidDataException("Trader prefab differs from the one this world was created with: "+d.Name+" size="+p.size+" offset="+p.yOffset+" trader="+p.bTraderArea);
+   int uneven=0;for(int z=0;z<p.size.z;z++)for(int x=0;x<p.size.x;x++){int top=-1;for(int y=0;y<p.size.y;y++)if(p.GetBlock(x,y,z).isTerrain)top=y;if(top>=0&&top!=d.TerrainOffset(x,z))uneven++;}
+   GameLog.Info("IWE_TRADER_PREFAB name="+d.Name+" rotation="+d.Rotation+" columnsOffLevel="+uneven+" of="+p.size.x*p.size.z);
+  }
   private static Prefab Template(VanillaPrefabDescriptor descriptor)
   {
    // Loaded without a lock. Two threads may load the same file; the first result is used by both.
    string key=descriptor.Name+":"+descriptor.Rotation;Prefab p,first;lock(templateGate)if(templates.TryGetValue(key,out p))return p;p=new Prefab();if(!p.Load(descriptor.Name,true,true,false,false))throw new InvalidOperationException("Missing original city prefab "+descriptor.Name);if(descriptor.Rotation!=0)p.RotateY(false,descriptor.Rotation);
+   if(descriptor.Index>=0)CheckTrader(descriptor,p);else{
    if(p.size!=new Vector3i(descriptor.Width,descriptor.Height,descriptor.Depth)||p.DifficultyTier!=descriptor.Tier||p.yOffset!=descriptor.YOffset||!p.Tags.Equals(NativePoiSync.PoiTagsForMetadata(descriptor.Tags))||!p.questTags.Equals(NativePoiSync.QuestTagsForMetadata(descriptor.QuestTags))||p.bTraderArea)throw new InvalidDataException("Original city prefab metadata differs: "+descriptor.Name+" size="+p.size+" tier="+p.DifficultyTier+" offset="+p.yOffset+" tags="+p.tags+" quests="+p.questTags+" expected="+descriptor.Tags+"/"+descriptor.QuestTags+" trader="+p.bTraderArea);
-   for(int z=0;z<p.size.z;z++)for(int x=0;x<p.size.x;x++){int top=-1;string material="terrainFiller";for(int y=0;y<p.size.y;y++){var block=p.GetBlock(x,y,z);if(block.isTerrain){top=y;material=block.Block.GetBlockName();}}var expected=descriptor.Surface(x,z);if(top!=descriptor.TerrainOffset(x,z)||material!=(expected.HasValue?AdvancedWorldGenerator.BlockNames[(int)expected.Value]:"terrainFiller"))throw new InvalidDataException("Original city prefab terrain summary changed");}
+   for(int z=0;z<p.size.z;z++)for(int x=0;x<p.size.x;x++){int top=-1;string material="terrainFiller";for(int y=0;y<p.size.y;y++){var block=p.GetBlock(x,y,z);if(block.isTerrain){top=y;material=block.Block.GetBlockName();}}var expected=descriptor.Surface(x,z);if(top!=descriptor.TerrainOffset(x,z)||material!=(expected.HasValue?AdvancedWorldGenerator.BlockNames[(int)expected.Value]:"terrainFiller"))throw new InvalidDataException("Original city prefab terrain summary changed");}}
    lock(templateGate){if(templates.TryGetValue(key,out first))return first;if(templates.Count>=24)templates.Remove(templates.Keys.OrderBy(k=>k,StringComparer.Ordinal).First());templates.Add(key,p);}GameLog.Info("PP4_PREFAB_TEMPLATE name="+descriptor.Name+" rotation="+descriptor.Rotation+" tier="+descriptor.Tier+" savedTileEntities="+p.tileEntities.Count+" sleepers="+descriptor.SleeperVolumes+" originalTags="+p.tags);return p;
   }
   private static bool Addressable(long x,long z,int width,int depth){return x>=NativeCoordinateWindow.MinimumNativeBlock&&z>=NativeCoordinateWindow.MinimumNativeBlock&&(decimal)x+width<=NativeCoordinateWindow.NativeBlockLimit&&(decimal)z+depth<=NativeCoordinateWindow.NativeBlockLimit;}
   // Runs inside the lane, at most once per place. Its record is durable before the engine knows the place: a failed write leaves no place without an identity.
-  private static PlaceEntry<PrefabInstance,PoiMetadataFrame> Create(Binding world,string id,long x,int y,long z,Prefab prefab,byte rotation)
+  private static PlaceEntry<PrefabInstance,PoiMetadataFrame> Create(Binding world,string id,long x,int y,long z,Prefab prefab,byte rotation,bool trader,QuestRejection quest)
   {
    var owner=world.Owner;var position=new Vector3i(checked((int)x),y,checked((int)z));var record=world.Index.Find(id,x,z);int nativeId=record==null?world.Allocate():record.NativeId;var existing=owner.GetPrefab(nativeId);
    if(existing!=null&&(existing.location.Name!=prefab.location.Name||existing.boundingBoxPosition!=position||existing.rotation!=rotation))throw new InvalidOperationException("Native POI ID collision while loading "+id);owner.id=Math.Max(owner.id,checked(nativeId+1));
    var instance=existing??new PrefabInstance(nativeId,prefab.location,position,rotation,prefab,0);
-   // General gameplay/finder registration. Quest/trader candidate publication is
-   // intentionally withheld until reset semantics are verified for this world.
-   record=new GlobalPoiRecord{Id=id,Prefab=prefab.location.Name,Tags=prefab.tags.ToString(),QuestTags=prefab.questTags.ToString(),X=x,Z=z,Y=y,Width=prefab.size.x,Height=prefab.size.y,Depth=prefab.size.z,NativeId=nativeId,Tier=prefab.DifficultyTier,Rotation=rotation};world.Index.Put(record);if(existing==null)owner.AddWorldPrefab(instance,false);
-   GameLog.Info("PP4_POI_REGISTERED id="+id+" nativeId="+nativeId+" prefab="+prefab.location.Name+" tier="+prefab.DifficultyTier+" rotation="+rotation+" position="+instance.boundingBoxPosition+" questCandidates=false metadataPersisted=true");
+   // The second argument offers the place to the trader and quest search of the game. Worlds without planned traders never do that.
+   bool candidate=trader||quest==QuestRejection.None;
+   record=new GlobalPoiRecord{Id=id,Prefab=prefab.location.Name,Tags=prefab.tags.ToString(),QuestTags=prefab.questTags.ToString(),X=x,Z=z,Y=y,Width=prefab.size.x,Height=prefab.size.y,Depth=prefab.size.z,NativeId=nativeId,Tier=prefab.DifficultyTier,Rotation=rotation};world.Index.Put(record);if(existing==null)owner.AddWorldPrefab(instance,candidate);
+   lock(stateGate){world.Ids[instance]=id;if(quest==QuestRejection.None)world.Quests.Add(id);else if(quest==QuestRejection.NoRallyMarker&&world.Refused.Count<1024)world.Refused.Add(id);if(trader)world.Traders.Add(id);}if(trader)NativeTraders.Registered(id,instance);
+   GameLog.Info("PP4_POI_REGISTERED id="+id+" nativeId="+nativeId+" prefab="+prefab.location.Name+" tier="+prefab.DifficultyTier+" rotation="+rotation+" position="+instance.boundingBoxPosition+" questCandidates="+(candidate?"true":"false")+" quest="+quest+" trader="+trader+" metadataPersisted=true");
    return new PlaceEntry<PrefabInstance,PoiMetadataFrame>(instance,new PoiMetadataFrame{Id=id,Prefab=record.Prefab,Tags=record.Tags,QuestTags=record.QuestTags,X=x,Z=z,Y=y,Width=record.Width,Height=record.Height,Depth=record.Depth,Tier=record.Tier,Rotation=rotation});
   }
   // A place beyond the native range is left out.
-  private static void Register(Binding world,SettlementLot lot,VanillaPrefabDescriptor descriptor)
+  private static void Register(Binding world,SettlementLot lot,VanillaPrefabDescriptor descriptor,bool reachable)
   {
-   if(places.Known(lot.Id))return;long x=lot.X-descriptor.Width/2,z=lot.Z-descriptor.Depth/2;if(!Addressable(x,z,descriptor.Width,descriptor.Depth))return;var prefab=Template(descriptor);
-   places.Register(world.World,lot.Id,()=>Create(world,lot.Id,x,lot.GroundY+descriptor.YOffset+1,z,prefab,(byte)descriptor.Rotation),old=>world.Owner.RemoveWorldPrefab(old));
+   if(places.Known(lot.Id))return;long x=lot.X-descriptor.Width/2,z=lot.Z-descriptor.Depth/2;if(!Addressable(x,z,descriptor.Width,descriptor.Depth))return;var prefab=Template(descriptor);bool trader=descriptor.Index>=0;var quest=trader?QuestRejection.Disabled:QuestCheck(world,lot,descriptor,prefab,reachable);
+   places.Register(world.World,lot.Id,()=>Create(world,lot.Id,x,lot.GroundY+descriptor.YOffset+1,z,prefab,(byte)descriptor.Rotation,trader,quest),old=>Forget(world,old));
+  }
+  private static void Forget(Binding world,PrefabInstance old)
+  {
+   world.Owner.RemoveWorldPrefab(old);string id;bool trader;lock(stateGate){if(!world.Ids.TryGetValue(old,out id))return;world.Ids.Remove(old);world.Quests.Remove(id);world.Refused.Remove(id);trader=world.Traders.Remove(id);}if(trader)NativeTraders.Removed(id);
+  }
+  // Around a trader near the position, the game needs the buildings it may offer and the next traders, also those nobody has come close to yet.
+  // Runs in the background worker only. The lists are planned once; registered places cost one look into a table.
+  private static void Catchment(Binding world,AdvancedWorldGenerator source,long blockX,long blockZ)
+  {
+   var traders=source.RuralPois.Traders;if(traders==null)return;const int near=2048,next=TraderPlanner.Cell*2;
+   foreach(var site in traders.Within(blockX-near,blockZ-near,blockX+near,blockZ+near).Where(s=>Math.Abs(s.Place.Lot.X-blockX)<=near&&Math.Abs(s.Place.Lot.Z-blockZ)<=near).ToArray())
+   {
+    if(!places.Current(world.World))return;var lot=site.Place.Lot;var rows=traders.Within(lot.X-next,lot.Z-next,lot.X+next,lot.Z+next).Select(s=>s.Place.Lot).ToList();
+    if(source.Settings.Traders.Quests){QuestTarget[] targets;lock(stateGate)world.Around.TryGetValue(lot.Id,out targets);if(targets==null){targets=QuestTargets.Around(source,lot);lock(stateGate){if(world.Around.Count>=64)world.Around.Clear();world.Around[lot.Id]=targets;}}rows.AddRange(targets.Select(t=>t.Lot));}
+    foreach(var row in rows)Offer(world,row,VanillaPrefabCatalog.Choose(row,source.Terrain.Profile.Seed),true);
+   }
+  }
+  // False if the lane is busy with a call that does not end; the rest follows later.
+  private static bool Offer(Binding world,SettlementLot lot,VanillaPrefabDescriptor descriptor,bool reachable)
+  {
+   if(!places.Current(world.World))return false;long now=ServerHealth.ProcessClock();string id=lot.Id;if(places.Known(id)||!placeFaults.TryQueue(id,now))return true;
+   try{Register(world,lot,descriptor,reachable);placeFaults.Release(id);}
+   catch(TimeoutException e){placeFaults.Fail(id,now,"TimeoutException");ServerHealth.Current.Report(new FaultContext("poi-native-wait","place:"+id,"next-chunk"),e);return false;}
+   catch(Exception e)when(FaultPolicy.Handleable(e)&&FaultPolicy.Classify(e)!=FaultScope.Critical){var state=placeFaults.Fail(id,now,FaultPolicy.Root(e).GetType().Name);ServerHealth.Current.Report(new FaultContext("poi-registration","place:"+id+" prefab:"+descriptor.Name,state.ToString(),placeFaults.FailureCount(id)),e);}
+   return true;
   }
   // The chunk itself needs only the places that touch it. The rest of the region,
   // used by quests and maps, is planned in the background and registered by the
@@ -86,26 +140,18 @@ namespace InfiniteWorld.Terrain.Experiment
   /// All others of the city and region are registered on the way. One that fails is reported and delayed.</summary>
   public static void Prepare(ChunkProviderGenerateWorld provider,long blockX,long blockZ)
   {
-   var source=AdvancedWorldAdapter.Source;if(source==null||!source.Features)return;var world=Bind(provider);var lots=KnownRural(source,blockX,blockZ).Select(r=>r.Lot).ToList();
+   var source=AdvancedWorldAdapter.Source;if(source==null||!source.Features)return;var world=Bind(provider);var rural=KnownRural(source,blockX,blockZ);var lots=rural.Select(r=>r.Lot).ToList();var cutOff=new HashSet<string>(rural.Where(r=>!r.HasAccess).Select(r=>r.Lot.Id));
    var city=source.Settlements.Plan(CoordinateConverter.FloorDivide(blockX,IweSettlementPlanner.CellSize),CoordinateConverter.FloorDivide(blockZ,IweSettlementPlanner.CellSize));
    // The whole city's public identity is registered once it is discovered, without
    // generating any remote blocks/chunks. Native copying remains chunk-clipped.
    if(city.Accepted)lots.AddRange(city.Lots.Where(l=>l.Occupied));
    var rows=lots.Select(l=>{var d=VanillaPrefabCatalog.Choose(l,source.Terrain.Profile.Seed);long x=l.X-d.Width/2,z=l.Z-d.Depth/2;return new{Lot=l,Descriptor=d,Needed=x<blockX+16&&x+d.Width>blockX&&z<blockZ+16&&z+d.Depth>blockZ};}).ToArray();
-   foreach(var row in rows.Where(r=>r.Needed))Register(world,row.Lot,row.Descriptor);
-   long now=ServerHealth.ProcessClock();
-   foreach(var row in rows.Where(r=>!r.Needed))
-   {
-    if(!places.Current(world.World))return;string id=row.Lot.Id;if(places.Known(id)||!placeFaults.TryQueue(id,now))continue;
-    try{Register(world,row.Lot,row.Descriptor);placeFaults.Release(id);}
-    // The lane is busy with a call that does not end: the chunk goes on, the rest follows with the next one.
-    catch(TimeoutException e){placeFaults.Fail(id,now,"TimeoutException");ServerHealth.Current.Report(new FaultContext("poi-native-wait","place:"+id,"next-chunk"),e);return;}
-    catch(Exception e)when(FaultPolicy.Handleable(e)&&FaultPolicy.Classify(e)!=FaultScope.Critical){var state=placeFaults.Fail(id,now,FaultPolicy.Root(e).GetType().Name);ServerHealth.Current.Report(new FaultContext("poi-registration","place:"+id+" prefab:"+row.Descriptor.Name,state.ToString(),placeFaults.FailureCount(id)),e);}
-   }
+   foreach(var row in rows.Where(r=>r.Needed))Register(world,row.Lot,row.Descriptor,!cutOff.Contains(row.Lot.Id));
+   foreach(var row in rows.Where(r=>!r.Needed))if(!Offer(world,row.Lot,row.Descriptor,!cutOff.Contains(row.Lot.Id)))return;
   }
   public static void Stop(){Task task;lock(pendingGate){epoch++;pending.Clear();requested.Clear();requestOrder.Clear();task=running;}
    // From here a registration that is still running has no effect any more.
-   places.Close();binding=null;
+   places.Close();binding=null;NativeTraders.Close();
    // The worker ends after its current region. If a disk hangs, shutdown goes on without it; the next world binds to its own provider anyway.
    if(task!=null&&!task.Wait(StopLimitMs)){ServerHealth.Current.Report(FaultScope.Isolated,new FaultContext("poi-registry-stop",recovery:"worker-left-behind"),new TimeoutException("POI registry worker still busy"));return;}
    ledger.Clear();lock(pendingGate){worker=false;running=null;}lock(templateGate)templates.Clear();placeFaults.Clear();}
@@ -122,7 +168,7 @@ namespace InfiniteWorld.Terrain.Experiment
     running=Task.Run(()=>{while(true){ChunkCoordinate item;lock(pendingGate){if(generation!=epoch||pending.Count==0){worker=false;return;}if(!Next(out item)){worker=false;return;}}
       // One region can fail while the others are served; it is asked again only after its delay and not without end.
       var at=Region(checked(item.X*16),checked(item.Z*16));if(!ledger.TryQueue(at,ServerHealth.ProcessClock()))continue;
-      try{Prepare(provider,checked(item.X*16),checked(item.Z*16));ledger.Activate(at);ledger.Release(at);}
+      try{Prepare(provider,checked(item.X*16),checked(item.Z*16));Catchment(Bind(provider),AdvancedWorldAdapter.Source,item.X*16,item.Z*16);ledger.Activate(at);ledger.Release(at);}
       catch(Exception e)when(FaultPolicy.Handleable(e)){var state=ledger.Fail(at,ServerHealth.ProcessClock(),e.GetType().Name);ServerHealth.Current.Report(new FaultContext("PP4_POI_REGISTRY_FAILED","region:"+at.X+","+at.Z,state.ToString(),ledger.FailureCount(at)),e);}
     }});
    }

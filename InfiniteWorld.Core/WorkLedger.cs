@@ -79,6 +79,8 @@ namespace InfiniteWorld.Core
   }
   public int FailureCount(TKey key){lock(gate){Entry e;return entries.TryGetValue(key,out e)?e.Failures:0;}}
   /// <summary>Explicit operator action: quarantined and given up items may be tried again.</summary>
+  /// <summary>The item itself is gone. If it comes back, it starts without a history.</summary>
+  public void Forget(TKey key){lock(gate)entries.Remove(key);}
   public int Recover(){lock(gate){int n=0;foreach(var e in entries.Values)if(e.State==WorkState.Quarantined||e.State==WorkState.Failed){e.State=WorkState.RetryPending;e.Failures=e.Round=0;e.Until=0;n++;}return n;}}
   public Row[] Problems(int limit=64){lock(gate){var rows=new List<Row>();foreach(var p in entries)if(p.Value.State==WorkState.Quarantined||p.Value.State==WorkState.Failed||p.Value.State==WorkState.RetryPending){if(rows.Count>=limit)break;rows.Add(new Row{Key=p.Key,State=p.Value.State,Failures=p.Value.Failures,Until=p.Value.Until,Error=p.Value.Error});}return rows.ToArray();}}
   public void Clear(){lock(gate)entries.Clear();}

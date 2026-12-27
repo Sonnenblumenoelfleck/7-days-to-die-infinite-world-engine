@@ -32,6 +32,18 @@ class TestWorlds(unittest.TestCase):
    with self.assertRaises(Problem):self.service.draft({'seed':'1'}|patching)
   for name in ('../world','a/b','ab',' world','a'*49):
    with self.assertRaises(Problem):self.service.create({'name':name,'seed':'1'})
+ def test_traders_are_optional_validated_and_part_of_the_world(self):
+  fixture=(pathlib.Path(__file__).resolve().parents[2]/'tools/trader-fixtures/catalogue.txt').read_text();base={'seed':'7','shape':'natural-v1'};wanted={'density':'normal','starter':True,'quests':True}
+  plain=self.service.draft(base);self.assertNotIn('traders',plain);self.assertEqual(plain,self.service.draft(dict(base,traders=None)))
+  self.service.trader_catalogue=lambda:{'error':'no trader place'}
+  with self.assertRaises(Problem):self.service.draft(dict(base,traders=wanted))
+  self.service.trader_catalogue=lambda:{'text':fixture,'count':6};draft=self.service.draft(dict(base,traders=wanted));self.assertEqual(draft['traders'],'normal;starter=1;quests=1')
+  for bad in ({},dict(wanted,density='all'),dict(wanted,starter=1),dict(wanted,more=1),'normal'):
+   with self.assertRaises(Problem):self.service.draft(dict(base,traders=bad))
+  a=self.service.tool(dict(plain,op='validate'));b=self.service.tool(dict(draft,op='validate'));c=self.service.tool(dict(self.service.draft(dict(base,traders=dict(wanted,density='many'))),op='validate'))
+  self.assertEqual(len({a['fingerprint'],b['fingerprint'],c['fingerprint']}),3);self.assertEqual((a['traders'],b['traders']),('','normal;starter=1;quests=1'))
+  view=self.service.tool(dict(draft,op='preview',level=5,x='0',z='-1',quests=True),timeout=120);self.assertEqual(sum(t['starter'] for t in view['traders']),1);self.assertTrue(view['questPlaces']);self.assertTrue(all(1<=q['tier']<=5 and q['kinds'] for q in view['questPlaces']))
+  none=self.service.tool(dict(plain,op='preview',level=3,x='0',z='0'),timeout=120);self.assertEqual((none['traders'],none['questPlaces']),([],[]))
  def test_preview_int64_and_queue_bound(self):
   for value in ('9223372036854775808','-9223372036854775809','01','1.2',1):
    with self.assertRaises(Problem):self.service.preview({'seed':'1','x':value})

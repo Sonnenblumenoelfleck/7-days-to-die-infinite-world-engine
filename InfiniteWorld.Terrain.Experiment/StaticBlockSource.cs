@@ -30,7 +30,7 @@ namespace InfiniteWorld.Terrain.Experiment
   /// <summary>Outline of an installed prefab for the distant view, read once from its blocks. Null if it cannot be loaded.</summary>
   public static LodMass Mass(int entry)
   {
-   LodMass mass;lock(masses)if(masses.TryGetValue(entry,out mass))return mass;var descriptor=VanillaPrefabCatalog.Entries[entry];
+   LodMass mass;lock(masses)if(masses.TryGetValue(entry,out mass))return mass;var source=AdvancedWorldAdapter.Source;var descriptor=TraderSettings.Resolve(entry,source==null?null:source.Settings);if(descriptor==null)return null;
    try{var p=Template(descriptor);lock(prefabGate)mass=LodMass.Read(descriptor.Width,descriptor.Height,descriptor.Depth,(x,y,z)=>Structure(p.GetBlock(x,y,z)));}catch(InvalidOperationException error){mass=null;InfiniteWorld.Bridge.GameLog.Info("IWE_LOD_MASS_UNAVAILABLE "+descriptor.Name+" "+error.Message);}
    lock(masses)masses[entry]=mass;return mass;
   }

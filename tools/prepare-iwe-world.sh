@@ -12,6 +12,12 @@ IWE_STAGE_NO_WORLDS=1 bash tools/stage-test-runtime.sh "${SERVER_DIR:-$HOME/7dtd
 bash tools/install-mod.sh server "$server/runtime"
 python3 tools/package_manifest.py check artifacts/mods/experiment/ZZ_InfiniteWorldTerrain
 cp -a artifacts/mods/experiment/ZZ_InfiniteWorldTerrain "$server/runtime/Mods/"
+if [[ -n "${IWE_TRADER_OPTIONS:-}" ]]; then
+ # Trader places come from the installed game files only.
+ export IWE_TRADER_CATALOGUE="$server/trader-catalogue.txt"
+ python3 tools/trader_catalogue.py "${SERVER_DIR:-$HOME/7dtd-development/server-b10}" "$IWE_TRADER_CATALOGUE" --report "$server/trader-catalogue.json"
+ [[ -z "${IWE_TRADER_EXPECTED:-}" ]] || cmp -s "$IWE_TRADER_EXPECTED" "$IWE_TRADER_CATALOGUE" || { echo 'The trader places of the game changed since the preview. Reload the dashboard page and create the world again.' >&2; exit 1; }
+fi
 mono artifacts/InfiniteWorld.Bootstrap.exe "$server/runtime/Data/Worlds/IWE_World_001" "${3:-414141}" "${2:-4096}"
 python3 - "$server" <<'PY'
 import pathlib,sys,json,xml.etree.ElementTree as E

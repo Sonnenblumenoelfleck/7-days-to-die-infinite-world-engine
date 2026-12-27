@@ -62,7 +62,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
    if path.startswith('/api/worlds') or path.startswith('/api/world-preview') or path.startswith('/api/world-jobs'):
     worlds=app.get('worlds')
     if worlds is None:raise Problem(503,'World management is unavailable.')
-    if not write and path=='/api/worlds/schema':return self.reply(200,worlds.schema())
+    if not write and path=='/api/worlds/schema':return self.reply(200,worlds.public_schema())
     if not write and path=='/api/worlds':
      value=worlds.list();safe=dict(value);safe['worlds']=[{k:v for k,v in w.items() if k not in ('root','clientRoot')} for w in value['worlds']];safe['selected']=None if not value['selected'] else {k:v for k,v in value['selected'].items() if k not in ('root','clientRoot')};return self.reply(200,safe)
     if not write and path=='/api/world-jobs':return self.reply(200,{'jobs':[worlds.result(j['id']) for j in sorted(list(worlds.jobs.values()),key=lambda j:j['created'],reverse=True) if j['kind']=='world'][:20]})

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The compatibility catalogue must describe the sources completely. Reads sources and reviewed manifests only."""
-import json,pathlib,re,subprocess,sys,tempfile,unittest
+import json,pathlib,re,runpy,subprocess,sys,tempfile,unittest
 ROOT=pathlib.Path(__file__).resolve().parents[1];sys.path[:0]=[str(ROOT/'tools'),str(ROOT/'InfiniteWorld.Admin.Server')]
 read=lambda name:(ROOT/name).read_text()
 BRIDGE=[p for d in ('InfiniteWorld.Bridge','InfiniteWorld.Bridge.Server','InfiniteWorld.Bridge.Client') for p in sorted((ROOT/d).glob('*.cs'))]
@@ -17,6 +17,11 @@ class Sources(unittest.TestCase):
   for role in ('server','client'):
    manifest=[m['signature'] for m in json.loads(read('Compatibility/v340b10-'+role+'-methods.json'))['methods']];mine=[p[3] for p in PATCHES if p[2] in ('both',role)]
    self.assertEqual(len(mine),len(set(mine)));self.assertEqual(sorted(set(manifest)),sorted(mine),role)
+ def test_generator_review_matches_the_sources(self):
+  # Unreviewed sources give the generator a new identity, and a build of them refuses existing worlds. The landscapes themselves are proven by "verify".
+  tool=runpy.run_path(str(ROOT/'tools/legacy-generator-contract.py'));contract=json.loads(tool['CONTRACT'].read_text());advanced,terrain=tool['sources']()
+  self.assertEqual((contract['reviewedAdvanced'],contract['reviewedTerrain'],contract['reviewedNatural']),(advanced,terrain,tool['natural_source'](advanced,terrain)),'run tools/legacy-generator-contract.py review')
+  identity=(ROOT/'InfiniteWorld.Core/BuildIdentity.Generated.cs').read_text();self.assertIn(contract['releaseAdvanced'],identity);self.assertIn(contract['releaseTerrain'],identity);self.assertIn(contract['recordedNatural'],identity)
  def test_every_native_class_has_an_owner(self):
   listed=set(' '.join(re.findall(r'add\(GameCapability\.\w+,"([^"]+)"\)',CATALOGUE)).split());missing={}
   for path in NATIVE:

@@ -197,6 +197,66 @@ static class StabilityTests
    Check(ended&&stop.IsFaulted==fail,"shutdown during a save ends, failing="+fail);Check(lines.Any(l=>l.StartsWith("SESSION_SAVED"))!=fail,"success is only reported when it is true, failing="+fail);
   }
  }
+ /// <summary>Start, stop and shared limits of the server, without the game.</summary>
+ static void Runtime()
+ {
+  // The same mod twice.
+  var table=new Dictionary<string,string>();var start=new StartGuard(table);Check(start.Enter("Server","/mods/A/")&&!start.Enter("Server","/mods/A")&&start.Enter("Client","/mods/B"),"a repeated start from the same folder is ignored");
+  var twice=Throws<InvalidOperationException>(()=>new StartGuard(table).Enter("Server","/mods/copy"),"a second copy is refused");Check(twice!=null&&twice.Message.Contains("/mods/A")&&twice.Message.Contains("/mods/copy"),"and both folders are named");
+  int first=0;var many=new StartGuard();Parallel.For(0,200,i=>{if(many.Enter("x","/m"))Interlocked.Increment(ref first);});Check(first==1,"one start among 200 concurrent ones");Check(StartGuard.Process.Enter("test","/a")&&!StartGuard.Process.Enter("test","/a"),"one table per process");
+  // A start that finishes late.
+  var gate=new SessionGate();object one=new object(),two=new object();Check(!gate.TryReady(one)&&gate.Phase==SessionPhase.Stopped,"nothing is ready without a start");gate.Starting(one);gate.Stop();Check(!gate.TryReady(one),"an ended world cannot become ready");gate.Starting(one);gate.Starting(two);Check(!gate.TryReady(one)&&gate.TryReady(two)&&gate.Phase==SessionPhase.Ready,"only the newest start counts");gate.Fail();Check(!gate.TryReady(two)&&gate.Phase==SessionPhase.Failed,"a failure is final");gate.Stop();gate.Fail();Check(gate.Phase==SessionPhase.Stopped,"the end is not a failure");gate.Starting(one);gate.Fail();Check(!gate.TryReady(one),"failed before ready");
+  for(int round=0;round<500;round++){var g=new SessionGate();var s=new object();g.Starting(s);var race=new Barrier(2);bool ready=false;var a=Task.Run(()=>{race.SignalAndWait();ready=g.TryReady(s);});race.SignalAndWait();if(round%2==0)g.Stop();else g.Fail();a.Wait();if(g.Phase==SessionPhase.Ready){Check(false,"ready after the end, round "+round+" "+ready);break;}}
+  var clock=new Clock();var health=new ServerHealth((l,e)=>{},clock.Read);health.BeginWorld("w","p","1");long world=health.Epoch;health.EndWorld();health.WorldReady(world);health.Gauge("late",()=>1,world);health.Track("late",new WorkLedger<int>(new RetryPolicy()),world);Check(!health.IsReady&&health.Inspect().Gauges.Length==0,"late registration of an ended world");health.BeginWorld("w","p","2");health.WorldReady(world);Check(!health.IsReady,"or of the previous one");health.WorldReady(health.Epoch);Check(health.IsReady,"the current one counts");
+  // Reading and writing fail independently.
+  for(int i=0;i<3;i++)health.PersistenceFailed();health.PersistenceSucceeded(true);Check(health.Inspect().Reason=="persistence-failing","a successful load does not hide failing saves");health.PersistenceSucceeded();for(int i=0;i<3;i++)health.PersistenceFailed(true);health.PersistenceSucceeded();Check(health.Inspect().Reason=="persistence-failing","nor the other way round");health.PersistenceSucceeded(true);Check(health.Inspect().PersistenceFailuresInRow==0,"loads recover by themselves");
+  // One sender cannot take the room or the time of the others.
+  var box=new PeerInbox<string,int>(64,8,20);int taken=0;for(int i=0;i<10000;i++)if(box.Enqueue("flood",i))taken++;Check(taken==8&&box.Dropped==9992,"limit per sender "+taken);for(int p=0;p<7;p++)for(int i=0;i<2;i++)Check(box.Enqueue("p"+p,i),"room for others");
+  var turns=new List<string>();string peer;int item;while(box.TryTake(out peer,out item))turns.Add(peer);Check(turns.Take(8).Distinct().Count()==8&&turns.Count==22&&turns.Skip(16).All(t=>t=="flood"),"served in turn: "+string.Join(",",turns));
+  for(int i=0;i<25;i++)box.Enqueue(null,i);Check(box.Count==20,"messages of the server have their own limit");box.Enqueue("gone",1);box.Enqueue("stays",2);Check(box.Forget("gone")==1&&box.Forget("gone")==0&&box.Count==21,"departed sender leaves nothing");box.Clear();Check(!box.TryTake(out peer,out item)&&box.Count==0,"cleared");
+  var order=new Dictionary<string,int>();var busy=new PeerInbox<string,int>(4096,64,1);long sent=0,got=0;bool sorted=true;var writers=Enumerable.Range(0,16).Select(w=>Task.Run(()=>{for(int i=0;i<3000;i++)if(busy.Enqueue("w"+w,i))Interlocked.Increment(ref sent);if(w%4==0)busy.Forget("w"+w);})).ToArray();while(!Task.WaitAll(writers,0)||busy.Count>0){if(!busy.TryTake(out peer,out item))continue;got++;int last;if(order.TryGetValue(peer,out last)&&last>=item)sorted=false;order[peer]=item;}Check(sorted&&got<=sent&&busy.Count==0,"concurrent senders keep their order");
+  // A table full of failures leaves room for healthy work.
+  long now=0;var ledger=new WorkLedger<int>(new RetryPolicy(4,1000,4000,100000,3),64,5000);for(int i=0;i<64;i++){ledger.TryQueue(i,i);ledger.Begin(i,i);ledger.Fail(i,i,"x");}now=100;Check(ledger.TryQueue(1000,now)&&ledger.Begin(1000,now)&&ledger.Complete(1000)&&ledger.Count==64,"new work starts although 64 items have failed");Check(ledger.State(0)==WorkState.None&&ledger.State(63)==WorkState.RetryPending,"the oldest waiting failure made room");
+  ledger.Clear();for(int i=0;i<64;i++)for(int k=0;k<4;k++)ledger.Fail(i,i,"x");ledger.Clear();var busyLedger=new WorkLedger<int>(new RetryPolicy(),8,5000);for(int i=0;i<8;i++)busyLedger.TryQueue(i,0);Check(!busyLedger.TryQueue(9,0)&&busyLedger.Fail(9,0,"x")==WorkState.RetryPending&&busyLedger.Count==8,"work in progress is not displaced, but every failure is recorded");
+  // Many players in different places. The sixteenth was the last one to be served before.
+  var big=new IweInfiniteWorld("w",1,"p");for(int i=0;i<IweInfiniteWorld.MaximumActors;i++)Check(big.ConnectActor("a"+i,new WorldPosition(i*2000-60000,i*1500-40000),"w","p")!=Guid.Empty,"player "+i);Check(big.DesiredCount==IweInfiniteWorld.MaximumDesiredChunks,"every player has the full surroundings "+big.DesiredCount);Throws<InvalidOperationException>(()=>big.ConnectActor("more",new WorldPosition(0,0),"w","p"),"one above the limit");Check(big.DesiredCount==IweInfiniteWorld.MaximumDesiredChunks&&IweInfiniteWorld.Configuration.Contains("maxClients=16"),"refusal changes nothing; the identity of stored worlds is unchanged");
+  // The game is asked without our lock: a callback from another thread must not wait for it.
+  bool inTime=false;big.NativeAvailability(new WorldPosition(0,0),c=>{var other=Task.Run(()=>big.DesiredCount);inTime=other.Wait(5000);return true;});Check(inTime,"no lock is held while the game is asked");
+  var recent=new RecencyOrder<int>();for(int i=0;i<4;i++)recent.Touch(i);recent.Touch(0);int oldest;Check(recent.TryOldest(out oldest)&&oldest==1&&recent.Count==4,"used places stay");recent.Remove(1);recent.TryOldest(out oldest);Check(oldest==2,"next one");
+  // Regions: unchanged ones leave without a write, also when writing is impossible.
+  var store=new Store();var log=new Log();var manager=new WorldManager(Config(),new Generator(),store,new WorldEvents(log),log);var clean=manager.AcquireAsync(new RegionCoordinate(1,1)).Result;int saves=store.Saves;clean.Dispose();store.BadSave=c=>true;Check(manager.TryUnloadAsync(clean.Coordinate).Result&&store.Saves==saves,"no write for unchanged data");
+  store.BadSave=c=>false;var dirty=manager.AcquireAsync(new RegionCoordinate(1,1)).Result;manager.UpdatePayload(dirty,new byte[]{7});dirty.Dispose();store.BadSave=c=>true;Throws<IOException>(()=>manager.TryUnloadAsync(dirty.Coordinate).Wait(),"changed data is not dropped");store.BadSave=c=>false;Check(manager.TryUnloadAsync(dirty.Coordinate).Result&&store.Rows[dirty.Coordinate].GetPayload()[0]==7,"and saved later");
+  // A start that fails: the stop reports no second, misleading error and commits nothing.
+  var lines=new List<string>();var failing=new ServerWorldSession(Config(),()=>{throw new IOException("no database");},log,l=>{lock(lines)lines.Add(l);});Throws<IOException>(()=>failing.StartAsync().Wait(),"cause of the failed start");Check(Wait(failing.StopAsync())&&lines.Any(l=>l.StartsWith("SESSION_CLOSED committed=false"))&&!lines.Any(l=>l.StartsWith("SESSION_SAVED")),"stop after a failed start");
+  // A database that has disappeared is not a new world.
+  string dir=Dir("history"),history=Path.Combine(dir,"game-versions.log"),database=Path.Combine(dir,"world.sqlite");Check(!WorldRuntimeHistory.DatabaseMissing(history,database),"a new world");WorldRuntimeHistory.Note(history,"3.4.0 b10","aa","x");Check(WorldRuntimeHistory.DatabaseMissing(history,database),"known world without its database");File.WriteAllText(database,"x");Check(!WorldRuntimeHistory.DatabaseMissing(history,database),"known world");
+  // Registering a known place again costs no write; the cache directory is not listed for every entry.
+  var pois=new PoiSpatialIndex(Dir("again"),"id");Func<GlobalPoiRecord> record=()=>new GlobalPoiRecord{Id="p",Prefab="house",Tags="a",X=5,Z=5,Y=60,Width=10,Height=10,Depth=10,NativeId=1};pois.Put(record());string file=Path.Combine(temp,"again","0_0.pois");File.SetLastWriteTimeUtc(file,new DateTime(2020,1,1,0,0,0,DateTimeKind.Utc));pois.Put(record());Check(File.GetLastWriteTimeUtc(file).Year==2020,"identical record is not written again");File.Delete(file);pois.Put(record());Check(File.Exists(file),"but a missing file is");var tier=record();tier.Tier=3;pois.Put(tier);Check(new PoiSpatialIndex(Path.Combine(temp,"again"),"id").Find("p",5,5).Tier==3,"changed metadata is written");
+  var random=new Random(1);string snapDir=Dir("listing");var snaps=new StaticSnapshotStore(snapDir,"w","id",2097152);Func<int,StaticBlockSnapshot> shot=i=>{var v=new StaticVoxel[65536];for(int k=0;k<v.Length;k+=3)v[k].Raw=(uint)random.Next();return new StaticBlockSnapshot(new ChunkCoordinate(i,0),v,new byte[256],1,"native-server");};
+  for(int i=0;i<60;i++)snaps.Write(shot(i));long bytes=new DirectoryInfo(snapDir).GetFiles().Sum(f=>f.Length);Check(bytes<=2097152&&snaps.Read(new ChunkCoordinate(59,0),1)!=null&&snaps.Read(new ChunkCoordinate(0,0),1)==null,"cache stays within its limit, newest kept: "+bytes);Check(snaps.Listings<55,"directory listed "+snaps.Listings+" times for 60 entries");
+ }
+ /// <summary>The process dies while it writes. What it had confirmed must still be there.</summary>
+ static void Kill()
+ {
+  string dir=Dir("kill");var random=new Random(11);string exe=System.Reflection.Assembly.GetExecutingAssembly().Location;int rounds=0;long confirmed=0;
+  for(int round=0;round<8;round++)
+  {
+   var info=new System.Diagnostics.ProcessStartInfo("mono","\""+exe+"\" victim \""+dir+"\""){UseShellExecute=false,RedirectStandardOutput=true};long last=0;
+   using(var p=System.Diagnostics.Process.Start(info)){var reader=Task.Run(()=>{string line;long n;while((line=p.StandardOutput.ReadLine())!=null)if(line.EndsWith(".")&&long.TryParse(line.TrimEnd('.'),out n))Interlocked.Exchange(ref last,n);});var wait=System.Diagnostics.Stopwatch.StartNew();while(Interlocked.Read(ref last)==0&&wait.ElapsedMilliseconds<30000&&!p.HasExited)Thread.Sleep(5);Thread.Sleep(random.Next(20,400));Check(!p.HasExited,"writer still running");p.Kill();p.WaitForExit();reader.Wait(5000);}
+   Check(last>confirmed,"progress in round "+round+": "+last);confirmed=Math.Max(confirmed,last);rounds++;
+   using(var store=new SqliteWorldPersistence(()=>new SqliteConnection("Data Source="+Path.Combine(dir,"world.sqlite")+";Pooling=False"),Config(),"stability-1")){long stored=BitConverter.ToInt64(store.LoadAsync(new RegionCoordinate(0,0)).Result.GetPayload(),0);Check(stored>=confirmed&&stored<=confirmed+1,"database has "+stored+", confirmed "+confirmed);}
+   long revision=new StaticRevisionIndex(Path.Combine(dir,"revisions"),"id").Revision(new ChunkCoordinate(1,1));Check(revision>=confirmed,"revision "+revision+", confirmed "+confirmed);var atomic=Bytes(Path.Combine(dir,"atomic.bin"));Check(atomic.Length==200000&&atomic.All(b=>b==atomic[0]),"file is never a mixture");Check(new PoiSpatialIndex(Path.Combine(dir,"pois"),"id").Verify()>0,"place identities readable");
+  }
+  AtomicFile.RemoveLeftovers(dir,TimeSpan.Zero);AtomicFile.RemoveLeftovers(Path.Combine(dir,"revisions"),TimeSpan.Zero);AtomicFile.RemoveLeftovers(Path.Combine(dir,"pois"),TimeSpan.Zero);Check(Leftovers(dir)==0,"remains of killed writes can be removed");Console.WriteLine("  killed "+rounds+" times, "+confirmed+" confirmed steps kept");
+ }
+ static int Victim(string dir)
+ {
+  using(var store=new SqliteWorldPersistence(()=>new SqliteConnection("Data Source="+Path.Combine(dir,"world.sqlite")+";Pooling=False"),Config(),"stability-1"))
+  {
+   var revisions=new StaticRevisionIndex(Path.Combine(dir,"revisions"),"id");var pois=new PoiSpatialIndex(Path.Combine(dir,"pois"),"id");var at=new RegionCoordinate(0,0);var row=store.LoadAsync(at).Result;long n=row==null?0:BitConverter.ToInt64(row.GetPayload(),0);
+   while(true){n++;store.SaveAsync(new WorldRegion(at,42,"stability-1",BitConverter.GetBytes(n).Concat(new byte[100000]).ToArray())).Wait();while(revisions.Revision(new ChunkCoordinate(1,1))<n)revisions.Changed(new ChunkCoordinate(1,1),true);AtomicFile.Write(Path.Combine(dir,"atomic.bin"),Enumerable.Repeat((byte)n,200000).ToArray());pois.Put(new GlobalPoiRecord{Id="p"+n%500,Prefab="house",X=n%500,Z=5,Y=60,Width=10,Height=10,Depth=10,NativeId=(int)(n%500),Tier=(byte)(n/500%8)});Console.Out.Write(n+".\n");Console.Out.Flush();}
+  }
+ }
  static void Network()
  {
   var id=new CompatibilityIdentity(CompatibilityIdentity.TargetGameVersion,CompatibilityIdentity.CurrentModVersion,1,"natural-v1","world");byte[] good;using(var ms=new MemoryStream()){using(var w=new BinaryWriter(ms,Encoding.UTF8,true))HandshakeCodec.Write(w,id,true);good=ms.ToArray();}
@@ -215,7 +275,19 @@ static class StabilityTests
  {
   var world=World();string root=Dir("lod");var settings=new LodGraphicsSettings{Radius=1024,TileBudget=64};var store=new LodTileStore(root,"id",1L<<28);int bad=1;double now=0;int faults=0;
   Func<ProceduralTile,LodEditSet> edits=k=>{if(Volatile.Read(ref bad)!=0&&k.X==0&&k.Z==0){Interlocked.Increment(ref faults);throw new InvalidDataException("injected");}return LodEditSet.None;};
-  Action<LodStreamer,long,long,int> run=(s,x,z,frames)=>{for(int i=0;i<frames;i++){s.Update(x,z,now,3,1080,65);ProceduralTile key;LodTileMeshes m;while(s.TryUpload(out key,out m))s.Uploaded(key);s.DrainRemoved();now+=.05;Thread.Sleep(5);if(s.Settled)break;}};
+  // Game time passes only when the workers have delivered or have nothing to do. A slow or busy computer therefore changes how long the test
+  // takes, not its result. A worker that delivers nothing for two minutes is the failure this test is looking for.
+  Func<LodStreamer,long> delivered=s=>s.Stats.Previews+s.Stats.Completed+s.Stats.Meshed+s.Stats.Failed+s.Stats.EditRetries+s.Stats.Discarded+s.Stats.Cancelled;
+  Action<LodStreamer,long,long,int> run=(s,x,z,frames)=>
+  {
+   var quiet=System.Diagnostics.Stopwatch.StartNew();
+   for(int i=0;i<frames;)
+   {
+    long before=delivered(s);int jobs=s.Jobs;s.Update(x,z,now,3,1080,65);ProceduralTile key;LodTileMeshes m;while(s.TryUpload(out key,out m))s.Uploaded(key);s.DrainRemoved();
+    if(delivered(s)!=before||s.Jobs!=jobs||s.Jobs==0||frames<10){quiet.Restart();now+=.05;i++;}else if(quiet.ElapsedMilliseconds>120000)throw new TimeoutException("no tile job has ended for two minutes");
+    if(s.Settled)return;Thread.Sleep(s.Jobs==0?0:1);
+   }
+  };
   using(var streamer=new LodStreamer(world,store,settings,edits))
   {
    run(streamer,0,0,1200);int planned=streamer.Planned,shown=streamer.Shown.Count();Check(streamer.Stats.Failed>0&&streamer.Stats.LastFailure.Contains("InvalidDataException"),"failing tile is counted and named");Check(shown>=planned-2&&shown<planned+1&&faults<40,"the others are shown, retries are delayed: shown="+shown+"/"+planned+" faults="+faults);
@@ -234,8 +306,8 @@ static class StabilityTests
  }
  static int Main(string[] a)
  {
-  temp=Path.Combine(Path.GetTempPath(),"iwe-stability-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(temp);int unobserved=0;TaskScheduler.UnobservedTaskException+=(s,e)=>Interlocked.Increment(ref unobserved);
-  var parts=new Dictionary<string,Action>{{"faults",Faults},{"ledger",Ledger},{"teleport",Teleport},{"regions",Regions},{"files",Files},{"database",Database},{"network",Network},{"lod",Lod},{"disklimit",DiskLimit}};
+  if(a[0]=="victim")return Victim(a[1]);temp=Path.Combine(Path.GetTempPath(),"iwe-stability-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(temp);int unobserved=0;TaskScheduler.UnobservedTaskException+=(s,e)=>Interlocked.Increment(ref unobserved);
+  var parts=new Dictionary<string,Action>{{"faults",Faults},{"ledger",Ledger},{"teleport",Teleport},{"regions",Regions},{"files",Files},{"database",Database},{"network",Network},{"lod",Lod},{"disklimit",DiskLimit},{"runtime",Runtime},{"kill",Kill}};
   try{parts[a[0]]();GC.Collect();GC.WaitForPendingFinalizers();GC.Collect();Check(unobserved==0,"unobserved task errors: "+unobserved);}
   catch(Exception e){failures++;Console.WriteLine("  FAIL "+a[0]+" aborted: "+e);}
   finally{Directory.Delete(temp,true);}

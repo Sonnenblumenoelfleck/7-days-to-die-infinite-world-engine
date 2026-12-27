@@ -154,3 +154,17 @@ Vollständige Abnahmegrenzen und Befehle: [B10_MIGRATION.md](B10_MIGRATION.md), 
 Die gezielte Grenz-/Strahlungsanbindung ist jetzt implementiert, aber im Survival-Multiplayer noch nicht abgenommen. Sie verlangt einen ausdrücklich aktivierten, separat gesperrten Korridormodus und echte native Bereitschaft plus individuelle Clientbestätigung. Ready ist keine Freigabe einer ganzen 512er-Region. Frühere Aussagen über unveränderte Grenzprüfungen gelten weiter für den normalen M5-Modus ohne `.iwe-playable`.
 
 Details: [Ursachenanalyse](M5B_BOUNDARY_ANALYSIS.md), [Zulassungsarchitektur](M5B_PLAYABLE_AREAS.md), [Installation, Nachweise und Live-Abnahme](M5B_VALIDATION.md). Neue Dashboardwerte stammen aus signierten nativen Logs; `playableExpansionVerified` bleibt bis zur realen Abnahme false.
+
+## Ungeprüfte Patches aufnehmen
+
+Sechs Patches der Fähigkeit `Gameplay` stehen in `GameCapabilities.cs` als `N(...)`: Ihre Signatur stammt aus den aufgezeichneten Aufrufen des Spiels, ihr
+nativer Code (IL) wurde noch nicht gelesen. Sie sind nie kritisch, werden nur bei exakter Signatur eingesetzt und im Log als „not reviewed yet“ gemeldet.
+
+Auf dem Haupt-PC:
+
+1. `bash tools/test-version-compatibility.sh` baut `artifacts/ExportGameMethods.exe`. Damit die Methoden beider `Assembly-CSharp.dll` ausgeben.
+2. Den Code der sechs Methoden lesen und mit der Annahme in `NativeGameplay.cs` vergleichen.
+3. Token und IL-Hash in `Compatibility/v340b10-server-methods.json` und `-client-methods.json` eintragen, dann `python3 tools/generate-game-profiles.py`.
+4. In `GameCapabilities.cs` aus `N(...)` ein `P(...)` machen. `tools/test-compatibility-sources.py` prüft, dass beide Listen übereinstimmen.
+
+Die Wetterwerte der Jahreszeiten sind keine Patches. `bash tools/export-weather-members.sh` listet die Mitglieder der Wetterklasse zum Vergleich mit `NativeSeasons.cs`.

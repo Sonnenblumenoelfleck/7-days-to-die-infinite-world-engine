@@ -223,3 +223,9 @@ M6 behandelt den Bootstrap nicht mehr als globale Weltgrenze und verwendet im ei
 Details: [Weltmodell](M6_WORLD_VIRTUALIZATION.md), [b10-Audit](M6_NATIVE_WORLD_AUDIT.md), [Blockinteraktionen](M6_BLOCK_INTERACTIONS.md), [Streaming](M6_STREAMING_ARCHITECTURE.md), [Nachweise und Start](M6_VALIDATION.md). Keine vollständig grenzenlose native Welt behauptet.
 
 M6-Telemetrie: m6Desired, m6Ready, m6Pending, m6Requests sowie Bereitschafts-/Warte-/Strahlungsabfragezähler werden aus signierten nativen Logs in begrenzten Historien erfasst. Client-Kollisions-/Wartezähler werden ohne Übertragung nicht als Servermessungen ausgegeben. Bootstrapgröße bleibt eine ausdrücklich technische Metadatenanzeige. Der Welttyp nennt den nativen Prototyp, keine unbegrenzte Physik oder vollständige LOD-Virtualisierung.
+
+## Jahreszeiten (PP22)
+
+Die Seite „Jahreszeiten“ schaltet das optionale Modul im laufenden Betrieb ein und aus und ändert die Zykluslänge. Sie nutzt die signierte
+Aktionsschnittstelle mit drei festen Aktionen: `season_configure`, `season_reset`, `season_resync`, Ziel immer `IWE_seasons`. Jede Aktion
+trägt die Revision der Anzeige; bei einem veralteten Stand lehnt der Server ab. Ohne laufende Welt ist nichts änderbar. Einzelheiten: [PP22](M8_PP22_SEASONS.md).

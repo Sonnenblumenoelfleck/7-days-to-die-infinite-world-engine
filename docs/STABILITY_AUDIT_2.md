@@ -16,7 +16,7 @@ It was done **without the game**: no Unity, no game assemblies, no GPU. What onl
 | High | Native block changes could wait for a lock held during file access, a possible deadlock with the engine's save locks | Changes are noted under a small lock of their own that never holds another |
 | High | The game was asked for chunks while IWE's world lock was held | It is asked without the lock |
 | High | An error while planning a river stayed cached; the area failed until the next restart | The next request plans again |
-| Medium | A known world whose `world.sqlite` had disappeared was opened like a new one, without a word | Fault `WORLD_DATABASE_MISSING` names the file. A new database is still created; the saves of the game are not in it |
+| High | A known world whose `world.sqlite` had disappeared was opened like a new one, without a word | The world is inspected before it is opened. If it has run before, the start is refused with exit code 78 and the steps for recovery. Nothing is created. Only a written order in the world's folder allows a new database |
 | High | Commit `87568b4` lacked the review record of its generator sources. A build from exactly that commit gives its generator a new identity and refuses existing worlds (it does not change them) | Reviewed again, identities equal those of the release; `legacy-generator-contract.py verify` now fails on a stale identity. **Do not build from `87568b4`** |
 | Medium | Successful loads hid failing saves in the health state | Loads and saves are counted separately |
 | Medium | IWE admitted 16 players although the dashboard offers up to 64 slots; the others could not move | 64 players; above that `IWE_PLAYER_LIMIT` is logged |
@@ -52,8 +52,9 @@ Rules that make a cycle impossible within IWE:
 5. The static block service takes its main lock first, then the mark lock or the answer queue.
 6. No task is awaited while a lock is held. Shutdown waits have limits.
 
-Two places still hold a lock during a native call: the POI registry when it adds a prefab to the world, and the static block service
-when it reads a saved chunk (`regionFileAccess`). The order of the engine's own locks there can only be checked in the game.
+The POI registry no longer holds its lock while it calls the game: `NativeLane` runs these calls one after another, and `PlaceRegistry` separates what is planned
+from what the game has confirmed. One place is left: the static block service reads a saved chunk under the engine's own `regionFileAccess`,
+because the shared reader of the game allows one read at a time. The order of the engine's locks there can only be checked in the game.
 
 ## Limits
 
@@ -130,6 +131,11 @@ of an unknown area. Sixteen players who all arrive in different unknown areas th
   their prefab, and the one seed that was tested has no such place without world options. The test now checks the profile that real worlds use and a second seed.
   The generator was not touched.
 - `test-m7` (second part) and parts of `test-version-compatibility` need game files and stay open here.
+
+- **`test-natural-worldgen`, once.** One run reported a changed digest of a natural landscape. It did not appear again in 144 repetitions of the same
+  sections or in later contract checks. The cause is unknown; a test failure with this message must be kept with its values, which the tool now prints.
+- **Commit `ee29556`** lacks the review record of its generator sources, like `87568b4`: a build from exactly that commit refuses existing worlds (it does not
+  change them). The next commit repairs it, and `test-compatibility-sources.py` now fails at once in this case.
 
 ## What is not proven
 

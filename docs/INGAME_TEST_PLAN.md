@@ -111,8 +111,9 @@ Use a **copy** of the test world. Background: [Stability](../M8_STABILITY.md).
 
 8. Set 17 or more player slots if enough clients are available: the 17th player can move. If not, mark it as not tested.
 9. Copy the mod folder to a second name inside `Mods` of the **test** server: the start is refused with both folders in the log. Remove the copy.
-10. In the copy of the world, with the server stopped, move `world.sqlite` away: the log shows `WORLD_DATABASE_MISSING`; blocks, chests and players are unchanged. Stop the server and move the old file back.
+10. In the copy of the world, with the server stopped, move `world.sqlite` away. The start is **refused**: the log shows `IWE_WORLD_STORE state=Missing` and the steps for recovery, no new database appears, and the supervisor does not restart. Move the file back; the world starts and is unchanged.
 11. Fell trees and place blocks for five minutes while the server saves (`saveworld` every 30 s). The server must not freeze: this checks the order of the engine's save locks.
+12. The same while a second player keeps teleporting into new areas, so that buildings are registered and saved chunks are read at the same time. A freeze here is the lock risk around `AddWorldPrefab` and region reading: keep the log with its `IWE_HEALTH` lines.
 
 If the server crashes at a teleport: keep the server log and `logs/crash-*.json` before the next start. The native cause of the earlier
 crash at (50000, 150, 0) is still unknown, so this evidence matters.
@@ -147,7 +148,89 @@ Use a new test world, then a **copy** of a real one. Background: [Game versions]
 9. Changed blocks, chest and player position survive a restart. Distant view and map show them.
 10. Refusal: in a disposable copy of the server, delete `IWE.GameContract` from both mod folders, correct `SHA256SUMS`, and set `IWE_COMPATIBILITY_STRICT=1`. The server must end with exit code 78 before the world opens, the save folder must be unchanged, and the supervisor must not restart it.
 
-## 12. Finish
+## 12. Traders and quests
+
+Use a **new** world with traders (dashboard: traders on, quest places on). Background: [Traders and quests](../M8_TRADERS_QUESTS.md).
+
+1. Create the world. The dashboard preview shows traders.
+2. Find the first trader near the start.
+3. The trader building is complete, on level ground, and its access is free.
+4. The trader reacts to interaction.
+5. The trade window opens.
+6. Buy and sell; money and items are right on both sides.
+7. The stock is present and is renewed after the time set in the game.
+8. The quest list is offered.
+9. Accept a quest.
+10. Travel to the target: it is a generated building at the marked place.
+11. Activate the marker. The building resets.
+12. Complete one clear and one fetch quest.
+13. Collect the reward.
+14. The tier progress rises.
+15. "Opening Trade Routes" leads to another trader.
+16. Restart the server.
+17. Trader, stock and quest progress are unchanged.
+18. Two players accept different quests at once.
+19. A party shares a quest.
+20. Build and break blocks in a building, then start a quest there. The reset does what the game always does, and nothing outside the building changes.
+21. Look at a trader and a quest building in the distant view.
+22. The server log has no exception, `IWE_FAULT` or error for `IWE_TRADER_BINDING`, `IWE_TRADER_PREFAB` or `IWE_TRADER_STARTER`.
+23. Compare Vulkan and OpenGL.
+
+Closing time and trader protection: players are put outside, blocks cannot be damaged.
+
+## 13. Map and minimap
+
+Background: [World map and minimap](../M8_MAP_MINIMAP.md).
+
+1. World map: drag for a minute, zoom fully in and out. No flicker, no jump, no repeated opposite side, no old tiles. Newly explored areas appear within seconds.
+2. Minimap: round, no square corners, unexplored areas dark. Each size, zoom, direction and symbol group.
+3. At 3840×2160 and at 1080p, with two interface scales: top right, not over quest list or other parts of the HUD.
+4. Switch it off and on in the settings; the choice survives a restart of the client.
+5. Compare the position with the game's coordinates in all four quadrants, also with negative X and Z and beyond 10,000.
+6. Map and minimap directly after each teleport of case 8.1.
+7. Everything once with Vulkan and once with OpenGL. OpenGL and Vulkan differ in how drawing is clipped.
+
+## 14. Zombies, animals and AI
+
+Background: [PP20](../M8_PP20_GAMEPLAY.md). Spawning on, god buff on.
+
+1. Biome zombies appear in generated areas beyond the start area, on the ground, and despawn after leaving.
+2. Sleepers wake in generated buildings and find their way to the player.
+3. A wandering horde and a blood moon at more than 20 km from the origin.
+4. Blood moon with two players far apart: both are attacked, and the limits of the game hold.
+5. Animals stand on ground, move and flee or attack. Vehicles and water work at the same places.
+6. Read `spawnsEnemies`, `spawnsRaised` and `spawnsRefused` from the health lines. Many refusals or `IWE_GAMEPLAY_UNAVAILABLE` are a finding.
+7. Traders and quests as in section 12, but at more than 20 km.
+
+## 15. Towns, roads and landmarks
+
+New world with regional character. Background: [PP21](../M8_PP21_REGIONS.md).
+
+1. Visit one town of each kind that the preview shows. Size and buildings fit its surroundings.
+2. Drive over a highway, a country road and a dirt track, and from one to the other. No step or hole, near or far.
+3. Rural buildings at landmarks and in the country: level, reachable, no overlap.
+4. A landmark appears on the minimap once its middle is explored, not before.
+
+## 16. Seasons
+
+Background: [PP22](../M8_PP22_SEASONS.md). First run `bash tools/export-weather-members.sh` and keep the output.
+
+1. New world: the dashboard says "AUS". Note temperature and weather at a fixed place and hour.
+2. Switch on while playing, cycle 14 days. Read `IWE_SEASONS_WEATHER` in the client log: which values are `connected`? Everything that is `unavailable` has no effect and is not a failed test of the climate.
+3. Move the time forward to summer and winter: temperature in forest, desert and snow country; rain becomes snow in the cold; no jump between seasons.
+4. Switch off while playing. Temperature and weather return to the values of case 1 on all clients; blocks and saves are unchanged.
+5. Switch on again: the season goes on where it stopped.
+6. Restart the server: same season, day and length.
+7. Two or more clients, one of them joins later: all show the same season in the diagnostics.
+8. Use the `weather` command of the game while seasons are on: it wins, and afterwards the seasons continue.
+9. Damage `seasons.txt` and its `.previous` in the **copy** of the world: the world starts with normal climate, the dashboard shows the reason, the damaged file is kept.
+
+## 17. Measurements
+
+RX 7900 XTX: first Vulkan, then OpenGL. Same place, same route, same settings; zombies on, no spectator.
+Record average FPS, P95 and P99 frame time and memory after 5, 30 and 60 minutes for: minimap off, minimap on, seasons off, seasons on, blood moon.
+
+## 18. Finish
 
 Save, stop client, server and dashboard normally, check that the ports are free, keep logs and world.
 Report each number as passed, failed or not tested.

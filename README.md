@@ -60,7 +60,10 @@ world seed and settings.
 | Rural and wilderness POIs | 🟡 | [PP6](M8_PLAYABLE_PREVIEW_6.md), [PP10](M8_PLAYABLE_PREVIEW_10.md) |
 | Native POI finder and difficulty display | ✅ | [PP4](M8_PLAYABLE_PREVIEW_4.md) |
 | Organic (non-square) city outlines | ❌ | [PP14](M8_PLAYABLE_PREVIEW_14.md) |
-| Sleepers, quests, traders and quest resets in generated POIs | ❌ | Not accepted yet |
+| Traders of the game and quests to generated POIs, option of new worlds | 🟡 | [Traders and quests](M8_TRADERS_QUESTS.md); not yet tested in the game |
+| Zombies, animals, sleepers and blood moons beyond the start area | 🟡 | [PP20](M8_PP20_GAMEPLAY.md); not yet tested in the game |
+| Towns with regional character, three road classes, landmark places | 🟡 | [PP21](M8_PP21_REGIONS.md); new `natural-v1` worlds, not yet tested in the game |
+| Quest resets in generated POIs | ❌ | Not accepted yet |
 
 ### Rendering and client
 
@@ -72,6 +75,7 @@ world seed and settings.
 | LOD profiles: Performance, Balanced, Quality, Ultra, Custom | 🟡 | [Graphics settings](LOD_GRAPHICS_SETTINGS.md) |
 | In-game map for generated terrain | 🟡 | [PP7](M8_PLAYABLE_PREVIEW_7.md), [PP10](M8_PLAYABLE_PREVIEW_10.md) |
 | Native view distance selector, 4 to 12 | 🟡 | [PP13](M8_PLAYABLE_PREVIEW_13.md) |
+| Round minimap, off by default | 🟡 | [Map and minimap](M8_MAP_MINIMAP.md); not yet tested in the game |
 | Diagnostic HUD | 🟡 | [Shortcuts](#hud-shortcuts) |
 
 ### Multiplayer and administration
@@ -85,6 +89,7 @@ world seed and settings.
 | Dashboard: status, players, regions, chunks, performance, logs | 🟡 | [Dashboard guide](DASHBOARD.md) |
 | Dashboard: create, preview, import, select and start worlds | 🟡 | [PP10](M8_PLAYABLE_PREVIEW_10.md) |
 | Fault isolation, health state, crash records | 🟡 | [Stability](M8_STABILITY.md); not yet tested in the game |
+| Optional seasons, switched in the dashboard without a restart | 🟡 | [PP22](M8_PP22_SEASONS.md); not yet tested in the game |
 | Dashboard: player slots, save and restart | 🟡 | [PP15](M8_PLAYABLE_PREVIEW_15.md) |
 | Dashboard: permission levels and kick | 🟡 | [Dashboard guide](DASHBOARD.md) |
 | Dashboard: ban, unban and teleport | ❌ | Disabled |
@@ -289,6 +294,8 @@ These items follow from the open points in the reports; they are not a dated pla
 - Organic city outlines and road decoration
 - Test two or more simultaneous clients, and Windows
 - Accept sleepers, quests, traders and quest resets
+- Review the six patches of PP20 and the weather names of PP22 against the game
+- Show fog and leaf colours of the seasons, announce discovered landmarks
 - Shorten the first world load and prove sustained frame rates
 - Travel beyond the signed 16-bit chunk range
 
@@ -314,6 +321,8 @@ These items follow from the open points in the reports; they are not a dated pla
 | Architecture | [Overview](ARCHITECTURE.md), [terrain](TERRAIN_GENERATION_ARCHITECTURE.md), [streaming](M6_STREAMING_ARCHITECTURE.md), [world generation](M8_WORLD_GENERATION_ARCHITECTURE.md) |
 | World generation | [Overview](M8_WORLD_GENERATION.md), [hydrology](M8_HYDROLOGY.md), [roads](M8_ROAD_NETWORK.md), [settlements](M8_SETTLEMENTS.md), [vegetation](M8_VEGETATION.md) |
 | Rendering | [LOD rework](M8_LOD_REWORK.md), [LOD architecture](M7_LOD_ARCHITECTURE.md), [LOD integration](M8_LOD_INTEGRATION.md), [graphics settings](LOD_GRAPHICS_SETTINGS.md) |
+| Gameplay | [Traders and quests](M8_TRADERS_QUESTS.md), [map and minimap](M8_MAP_MINIMAP.md), [zombies, animals and AI](M8_PP20_GAMEPLAY.md), [regions, roads and landmarks](M8_PP21_REGIONS.md), [optional seasons](M8_PP22_SEASONS.md) |
+| Tests | [In-game test plan](docs/INGAME_TEST_PLAN.md), [stability audit](docs/STABILITY_AUDIT_2.md) |
 | Game internals | [Engine analysis](ENGINE_ANALYSIS.md), [Harmony patches](HARMONY_PATCHES.md), [world boundary](WORLD_BOUNDARY_ANALYSIS_B10.md) |
 | Game versions | [Compatibility and update check](VERSION_COMPATIBILITY.md) |
 | Contributing | [Development and benchmark policy](AGENTS.md) |

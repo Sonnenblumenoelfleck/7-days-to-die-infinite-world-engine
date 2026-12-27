@@ -38,7 +38,7 @@ IWE never deletes or regenerates authoritative chunks because of an error. Givin
 | Data | Can be rebuilt? | When damaged |
 |---|---|---|
 | Native regions, players | no | Not touched by IWE |
-| `world.sqlite` | no | Integrity check at start, writes stop, file kept |
+| `world.sqlite` | no | Integrity check at start, writes stop, file kept. Missing in a world that has run: start refused, exit code 78 |
 | POI partitions `*.pois` and ID counter | no (saves refer to the IDs) | World authority does not start; the log names the file |
 | Static revisions `*.rev1` | no | SHA-256 trailer; that partition is refused, others work. Files without the trailer stay readable |
 | Snapshots, LOD tiles, road plans | yes | Counted, dropped and computed again |

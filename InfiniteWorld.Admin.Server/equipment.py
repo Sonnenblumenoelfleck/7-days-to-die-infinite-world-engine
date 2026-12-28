@@ -10,7 +10,7 @@ from snapshots import Change,Snapshots,FINAL,LOCK,MODE_FILE,commands,files,proce
 MODES=('modern','classic');CONTRACT='classic-equipment-v1'
 # Native modules that make a mode playable, and readers for player and container files per game version.
 MODULES={'modern':'game'};READERS={}
-MISSING='Die Spielanbindung für klassische Slots und Gegenstände fehlt noch. Dafür werden die Ausrüstungsklassen der installierten Spielversion gebraucht (tools/export-equipment-interfaces.sh).'
+MISSING='Die Spielanbindung für klassische Slots und Gegenstände fehlt noch. Dafür werden Programmcode und Einstellungen der installierten Spielversion gebraucht (tools/export-equipment-interfaces.sh).'
 NO_READER='Für die Spieler- und Containerdateien dieser Spielversion gibt es noch keinen geprüften Leser. Ohne ihn wäre eine Migration nicht sicher.'
 
 def mode_text(world,mode,acknowledged=None):

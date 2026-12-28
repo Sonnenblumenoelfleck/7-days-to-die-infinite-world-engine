@@ -234,7 +234,7 @@ Record average FPS, P95 and P99 frame time and memory after 5, 30 and 60 minutes
 
 1. While two players explore quickly in opposite directions and the world saves: no `region-read-wait` in the server log. If one appears, keep the log and a stack dump.
 2. Accept a quest, travel at least 20 km in another direction and back, restart the server in between: the quest building can still be started.
-3. Run `tools/export-equipment-interfaces.sh` on this computer and keep both files. The classic equipment system cannot be built without them.
+3. Run `tools/export-equipment-interfaces.sh --save FOLDER_OF_A_TEST_SAVE` on this computer and keep the archive private. The classic equipment system cannot be built without them.
 4. New world with "Modern / Vanilla": armour, outfits, loot, crafting and traders exactly as in a world without IWE.
 5. Stop the server, make a backup of a **copy** of a world in the dashboard. Play 10 minutes, stop, restore it. Check position, backpack, belt, armour with
    mods and dye, a chest, a vehicle and a placed block of two players, one of whom was offline.

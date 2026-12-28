@@ -11,6 +11,7 @@ client="${CLIENT_DIR:-$HOME/.steam/debian-installation/steamapps/common/7 Days T
 for file in "$server/7DaysToDieServer_Data/Managed/Assembly-CSharp.dll" "$client/7DaysToDie_Data/Managed/Assembly-CSharp.dll"; do
     [[ -f "$file" ]] || { echo "Missing game file: $file. Set SERVER_DIR and CLIENT_DIR in config/local.env." >&2; exit 1; }
 done
+IWE_ASSET_PYTHON="$(bash tools/asset-python.sh)"; export IWE_ASSET_PYTHON
 # Release landscapes must be proven unchanged before anything is built.
 python3 tools/legacy-generator-contract.py verify
 # The dashboard accepts production packages only. Both roles are always built together.

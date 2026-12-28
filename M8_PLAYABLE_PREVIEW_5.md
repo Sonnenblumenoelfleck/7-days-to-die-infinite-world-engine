@@ -41,7 +41,7 @@ The shader multiplies terrain albedo by that vector. At negative X around -10000
 
 The private bundle contains only the three shader objects and bundle index, not original texture arrays or prefab assets. It has a distinct serialized-file identity. Each observed IWE terrain renderer uses a scoped material clone and property block; disable restores its original material and releases clones. The original game bundle remains untouched. Both GLCore and Vulkan variants are patched, but binary modification is not proof of visible Vulkan correctness.
 
-Building requires the existing UnityPy/LZ4 environment. Locally the build defaults to `/tmp/iwe-pp4-assets-env/bin/python`; for another environment set `IWE_ASSET_PYTHON` to a Python executable with those modules. This supplements the existing Mono/Bash build; it does not replace it.
+Building requires the existing UnityPy/LZ4 environment. `tools/asset-python.sh` finds it, first in `artifacts/tools/pp7-assets-env`; for another environment set `IWE_ASSET_PYTHON` to a Python executable with those modules. This supplements the existing Mono/Bash build; it does not replace it.
 
 ## Snow / Pine material transitions
 

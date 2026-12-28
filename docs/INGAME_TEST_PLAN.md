@@ -6,6 +6,8 @@ dedicated server and Linux. Existing worlds, saves and release archives are not 
 ## 1. Build
 
 ```bash
+python3 -m venv artifacts/tools/pp7-assets-env                      # once: Python for the shader bundles
+artifacts/tools/pp7-assets-env/bin/pip install UnityPy lz4          # once
 source config/local.env                 # SERVER_DIR, CLIENT_DIR, FRAMEWORK_REFERENCE_DIR, SQLITE_PROVIDER_DLL
 bash tools/prepare-ingame-test.sh       # server, client, terrain, bootstrap, world manager, dashboard
 ```

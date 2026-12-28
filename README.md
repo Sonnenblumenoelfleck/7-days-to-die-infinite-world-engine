@@ -152,7 +152,8 @@ bash tools/build-world-manager.sh      # dashboard world tool
 ```
 
 Useful variables are `IWE_BUILD_ROLE=server|client|both`, `IWE_RELEASE_BUILD=1` for a production
-build, and `IWE_ASSET_PYTHON` for the Python environment that builds the shader bundles.
+build, and `IWE_ASSET_PYTHON` for the Python environment that builds the shader bundles
+(`bash tools/asset-python.sh` shows the one in use, or how to create it).
 
 | Output under `artifacts/mods/` | Contents |
 |---|---|

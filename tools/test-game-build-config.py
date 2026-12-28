@@ -58,6 +58,11 @@ class Build(unittest.TestCase):
   self.assertEqual(len(line),1,'one shared reference list for server and client')
   for name in ('mscorlib','System','System.Core','System.Xml','netstandard'):self.assertIn('"-r:$managed/'+name+'.dll"',line[0])
   self.assertIn('System.Xml.dll',(ROOT/'tools/build-mods.sh').read_text())
+ def test_unity_modules_of_used_types_are_referenced(self):
+  # Found by the first build against the game: these types moved out of the core module of Unity.
+  terrain=(ROOT/'tools/build-terrain-experiment.sh').read_text();line=[l for l in terrain.splitlines() if 'Assembly-CSharp.dll' in l][0];sources=''.join(p.read_text() for p in (ROOT/'InfiniteWorld.Terrain.Experiment').glob('*.cs'))
+  for module,types in {'TextRenderingModule':('TextAnchor','FontStyle'),'IMGUIModule':('GUIStyle','GUILayout'),'InputLegacyModule':('Input',),'JSONSerializeModule':('JsonUtility',),'AssetBundleModule':('AssetBundle',)}.items():
+   if any(re.search(r'\b'+name+r'\.',sources) or re.search(r'\b'+name+r'\b\s+\w',sources) for name in types):self.assertIn('UnityEngine.'+module+'.dll',line)
  def test_listed_sources_exist_and_are_complete(self):
   text=(ROOT/'tools/build-terrain-experiment.sh').read_text();lists=[l.split() for l in re.findall(r'sources=\(([^)]*)\)',text)];self.assertEqual(len(lists),2)
   for files in lists:

@@ -42,7 +42,16 @@ private static readonly HashSet<ProceduralTile> nativeMetadata=new HashSet<Proce
   }
   // The native util owns one decompressor and its access object owns one read
   // stream. Serialize the complete native load and our read-only deserialization.
-  public static void BeginRegionRead(ChunkSnapshotUtil __instance,out object __state){__state=null;var sync=__instance.regionFileAccess;System.Threading.Monitor.Enter(sync);__state=sync;}
+  // Chunk IWE is copying from a region file at this moment, for the report above.
+  private static string regionReader;private const int RegionReadLimitMs=5000;
+  public static void BeginRegionRead(ChunkSnapshotUtil __instance,out object __state)
+  {
+   // Going on without the lock would mix two chunks in one decompressor, and an exception makes the game remove the stored chunk. So the game's own
+   // load must wait. IWE itself holds the lock only to copy bytes. A wait that does not end is reported with its duration, so that a test finds it.
+   __state=null;var sync=__instance.regionFileAccess;var clock=System.Diagnostics.Stopwatch.StartNew();
+   while(!System.Threading.Monitor.TryEnter(sync,RegionReadLimitMs))ServerHealth.Current.Report(new FaultContext("region-read-wait","waited:"+clock.ElapsedMilliseconds+"ms ioReader:"+(System.Threading.Volatile.Read(ref regionReader)??"none"),"keeps-waiting"),new TimeoutException("Loading a stored chunk waits for the region reader"));
+   __state=sync;
+  }
   public static Exception EndRegionRead(Exception __exception,object __state){if(__state!=null)System.Threading.Monitor.Exit(__state);return __exception;}
   private static void Shutdown(ref ModEvents.SWorldShuttingDownData data)
   {
@@ -226,11 +235,10 @@ private static readonly HashSet<ProceduralTile> nativeMetadata=new HashSet<Proce
    // Never call LoadChunk here: Vanilla removes stored chunks in its error path.
    // Under the reader's lock the bytes are only fetched and copied. Building the chunk calls back into the game and happens afterwards.
    byte[] bytes;uint version;int start;var sync=util.regionFileAccess;if(!System.Threading.Monitor.TryEnter(sync,RegionReadLimitMs))throw new TimeoutException("Native region reader busy");
-   try{var native=util.chunkReader.readIntoLoadStream(directory,checked((int)coordinate.X),checked((int)coordinate.Z),"7rg",out version);if(native==null)return null;var loaded=util.chunkReader.loadChunkMemoryStream;if(loaded.Length>16777216||loaded.Position<1||loaded.Position>=loaded.Length)throw new InvalidDataException("Native region source byte budget");start=(int)loaded.Position;bytes=loaded.ToArray();}
-   finally{System.Threading.Monitor.Exit(sync);}
+   try{System.Threading.Volatile.Write(ref regionReader,coordinate.X+","+coordinate.Z);var native=util.chunkReader.readIntoLoadStream(directory,checked((int)coordinate.X),checked((int)coordinate.Z),"7rg",out version);if(native==null)return null;var loaded=util.chunkReader.loadChunkMemoryStream;if(loaded.Length>16777216||loaded.Position<1||loaded.Position>=loaded.Length)throw new InvalidDataException("Native region source byte budget");start=(int)loaded.Position;bytes=loaded.ToArray();}
+   finally{System.Threading.Volatile.Write(ref regionReader,null);System.Threading.Monitor.Exit(sync);}
    using(var stream=new MemoryStream(bytes,false))using(var reader=MemoryPools.poolBinaryReader.AllocSync(false)){stream.Position=start;reader.SetBaseStream(stream);return Build(reader,version,coordinate,revision,"native-persisted-readonly");}
   }
-  private const int RegionReadLimitMs=5000;
   // No lock is held here. The temporary chunk belongs to this thread and is never handed to the world.
   private static StaticBlockSnapshot Build(PooledBinaryReader reader,uint version,ChunkCoordinate coordinate,long revision,string source)
   {

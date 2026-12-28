@@ -12,7 +12,7 @@ code to another game version must not turn existing worlds into foreign ones.
   python3 tools/legacy-generator-contract.py verify    compare with the release
   python3 tools/legacy-generator-contract.py review    verify, then accept the current sources
 """
-import concurrent.futures,hashlib,json,os,pathlib,runpy,subprocess,sys
+import concurrent.futures,hashlib,json,os,pathlib,re,runpy,subprocess,sys
 ROOT=pathlib.Path(__file__).resolve().parent.parent;CONTRACT=ROOT/'tools/legacy-generator-contract.json'
 normal=runpy.run_path(str(ROOT/'tools/pp15-generator-contract.py'))['generation_source']
 G,T='InfiniteWorld.Generation/','InfiniteWorld.Terrain.Experiment/'
@@ -31,10 +31,14 @@ def identities():
  # Both hashes are reviewed together: the files call each other.
  if contract['reviewedAdvanced']==advanced and contract['reviewedTerrain']==terrain:return contract['releaseAdvanced'],contract['releaseTerrain'],natural
  return advanced,terrain,natural
+def digest_line(text):
+ """Mono may add 'abort_threads: Failed aborting id ...' to the same stream when a busy computer ends the process. Exactly one line is the digest;
+ with none or several the whole text is returned, so the comparison fails and shows it."""
+ lines=[l for l in text.splitlines() if re.fullmatch('[0-9a-f]{64}',l)];return lines[0] if len(lines)==1 else text.strip()
 def digests(directory):
  cases=[(section,str(v)) for section in ('structures','water','plants','fields') for v in range(4)]
  cases+=[(section,str(v),'natural-v1') for section in ('structures','water','plants','fields') for v in range(4)]
- def run(case):return '/'.join(case),subprocess.run(['mono',str(directory/'LegacyGeneratorDigest.exe'),*case],check=True,capture_output=True,text=True).stdout.strip()
+ def run(case):return '/'.join(case),digest_line(subprocess.run(['mono',str(directory/'LegacyGeneratorDigest.exe'),*case],check=True,capture_output=True,text=True).stdout)
  with concurrent.futures.ThreadPoolExecutor(max(1,min(6,os.cpu_count() or 2))) as pool:return dict(pool.map(run,cases))
 def main():
  if len(sys.argv)!=2 or sys.argv[1] not in ('verify','review'):raise SystemExit(__doc__)
@@ -45,7 +49,7 @@ def main():
  subprocess.run(['bash','-c',script],cwd=ROOT,check=True);actual=digests(ROOT/build);wrong=[k for k,v in contract['digests'].items() if actual.get(k)!=v]
  # Still a failure. The second run only shows whether the landscape changed or one calculation went wrong.
  for k in wrong:
-  again=subprocess.run(['mono',str(ROOT/build/'LegacyGeneratorDigest.exe'),*k.split('/')],capture_output=True,text=True).stdout.strip()
+  again=digest_line(subprocess.run(['mono',str(ROOT/build/'LegacyGeneratorDigest.exe'),*k.split('/')],capture_output=True,text=True).stdout)
   print('DIFFERENT '+k+' expected='+contract['digests'][k]+' actual='+repr(actual.get(k))+' repeated='+repr(again)+(' NOT REPRODUCIBLE' if again!=actual.get(k) else ''),flush=True)
  if wrong or set(actual)!=set(contract['digests']):raise SystemExit('FAIL release landscapes changed: '+', '.join(wrong or sorted(set(actual)^set(contract['digests']))))
  if sys.argv[1]=='review':contract['reviewedAdvanced'],contract['reviewedTerrain']=sources();contract['reviewedNatural']=natural_source(*sources());CONTRACT.write_text(json.dumps(contract,indent=1)+'\n')

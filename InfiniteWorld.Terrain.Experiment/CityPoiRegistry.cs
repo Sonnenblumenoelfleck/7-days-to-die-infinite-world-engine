@@ -7,13 +7,13 @@ namespace InfiniteWorld.Terrain.Experiment
   // Lock rule: pendingGate and templateGate are held for table access only. Every changing call into the engine goes through the lane, which has a
   // waiting limit, and no other IWE lock is held during it. The game may therefore call IWE, or hold its own locks, while a place is registered.
   private static readonly object pendingGate=new object(),templateGate=new object(),bindGate=new object();
-  private const int NativeWaitMs=5000,MaximumActive=2048;private static readonly NativeLane lane=new NativeLane(NativeWaitMs);
+  private const int NativeWaitMs=5000,MaximumActive=2048,MaximumHeld=6144;private static readonly NativeLane lane=new NativeLane(NativeWaitMs);
   // Places of cities where players are now must not displace each other. Vanilla maps register numbers of this size.
-  private static readonly PlaceRegistry<PrefabInstance,PoiMetadataFrame> places=new PlaceRegistry<PrefabInstance,PoiMetadataFrame>(lane,MaximumActive,(e,id)=>ServerHealth.Current.Report(new FaultContext("poi-removal","place:"+id,"native-entry-left"),e));
+  private static readonly PlaceRegistry<PrefabInstance,PoiMetadataFrame> places=new PlaceRegistry<PrefabInstance,PoiMetadataFrame>(lane,MaximumActive,(e,id)=>ServerHealth.Current.Report(new FaultContext("poi-removal","place:"+id,"native-entry-left"),e),MaximumHeld);
   /// <summary>Everything that belongs to one world. A new world gets a new object; work for the old one finds itself refused.</summary>
   private sealed class Binding
   {
-   public DynamicPrefabDecorator Owner;public PoiSpatialIndex Index;public string CounterPath,Profile;public int NextId,World;
+   public DynamicPrefabDecorator Owner;public PoiSpatialIndex Index;public string CounterPath,Profile,TradersPath;public RecentTraders Recent;public int NextId,World;
    // Under stateGate: what is offered to the quest engine, what was refused, and what is done around a trader.
    public readonly Dictionary<PrefabInstance,string> Ids=new Dictionary<PrefabInstance,string>();public readonly HashSet<string> Quests=new HashSet<string>(),Refused=new HashSet<string>(),Traders=new HashSet<string>();public readonly Dictionary<string,QuestTarget[]> Around=new Dictionary<string,QuestTarget[]>();
    // Inside the lane only.
@@ -36,7 +36,8 @@ namespace InfiniteWorld.Terrain.Experiment
   {
    var source=AdvancedWorldAdapter.Source;if(source==null||!source.Features)return;ServerHealth.Current.Track("poiRegions",ledger);ServerHealth.Current.Track("poiPlaces",placeFaults);ServerHealth.Current.Gauge("poiQueue",()=>{lock(pendingGate)return pending.Count;});ServerHealth.Current.Gauge("poiActive",()=>places.Count);ServerHealth.Current.Gauge("poiNativeTimeouts",()=>lane.Timeouts);
    GameLog.Info("POI_INDEX_VERIFIED partitions="+Bind(provider).Index.Verify());
-   var traders=source.RuralPois.Traders;if(traders==null)return;NativeTraders.Open();ServerHealth.Current.Gauge("tradersPlanned",()=>traders.Known);ServerHealth.Current.Gauge("tradersRegistered",()=>Amount(b=>b.Traders.Count));ServerHealth.Current.Gauge("questPlaces",()=>Amount(b=>b.Quests.Count));ServerHealth.Current.Gauge("questPlacesFaulty",()=>Amount(b=>b.Refused.Count));
+   var traders=source.RuralPois.Traders;if(traders==null)return;NativeTraders.Open();ServerHealth.Current.Gauge("tradersPlanned",()=>traders.Known);ServerHealth.Current.Gauge("tradersRegistered",()=>Amount(b=>b.Traders.Count));ServerHealth.Current.Gauge("questPlaces",()=>Amount(b=>b.Quests.Count));ServerHealth.Current.Gauge("questPlacesFaulty",()=>Amount(b=>b.Refused.Count));ServerHealth.Current.Gauge("placesHeld",()=>places.Held);ServerHealth.Current.Gauge("placesHoldReleased",()=>places.Released);
+   var bound=Bind(provider);Task.Run(()=>{foreach(var at in bound.Recent.Rows)try{if(!places.Current(bound.World))return;Catchment(bound,source,at.Key,at.Value,false);}catch(Exception e)when(FaultPolicy.Handleable(e)){ServerHealth.Current.Report(new FaultContext("quest-traders","trader:"+at.Key+","+at.Value,"registered-on-approach"),e);}});
    // The first trader and its surroundings are registered before anybody can ask for quests. Planning them may take seconds and must not hold up the start.
    int started;lock(pendingGate)started=epoch;Task.Run(()=>{try{var first=traders.Starter;lock(pendingGate)if(started!=epoch)return;if(first==null){GameLog.Info("IWE_TRADER_STARTER none");return;}var lot=first.Place.Lot;GameLog.Info("IWE_TRADER_STARTER id="+lot.Id+" x="+lot.X+" z="+lot.Z+" prefab="+lot.Building.Name+" stage="+first.Stage);Request(provider,IweInfiniteWorld.ChunkAt(new WorldPosition(lot.X,lot.Z)));}catch(Exception e)when(FaultPolicy.Handleable(e)){ServerHealth.Current.Report(new FaultContext("trader-start",recovery:"registered-with-its-region"),e);}});
   }
@@ -49,7 +50,8 @@ namespace InfiniteWorld.Terrain.Experiment
    {
     current=binding;if(current!=null&&object.ReferenceEquals(current.Owner,provider.prefabDecorator))return current;var owner=provider.prefabDecorator;if(owner==null)throw new InvalidOperationException("Native prefab decorator unavailable");
     var source=AdvancedWorldAdapter.Source;string profile=AdvancedWorldProfile.Fingerprint(source.Terrain.Profile,true,source.CityDensity,source.Settings),root=Path.Combine(Environment.GetEnvironmentVariable("IWE_TEST_ROOT"),"userdata/IWE/poi-index-v2"),counter=Path.Combine(root,"native-id-counter");
-    var next=new Binding{Owner=owner,Index=new PoiSpatialIndex(root,profile),CounterPath=counter,Profile=profile,NextId=owner.id};
+    var next=new Binding{Owner=owner,Index=new PoiSpatialIndex(root,profile),CounterPath=counter,Profile=profile,NextId=owner.id,TradersPath=Path.Combine(root,"quest-traders"),Recent=new RecentTraders(profile)};
+    if(File.Exists(next.TradersPath)&&!next.Recent.Read(File.ReadAllText(next.TradersPath)))ServerHealth.Current.Report(new FaultContext("quest-traders",null,"registered-on-approach"),new InvalidDataException("List of recent traders is damaged and is made again."));
     if(File.Exists(counter)){var lines=File.ReadAllLines(counter);if(lines.Length!=3||lines[0]!="IWE-POI-IDS-1"||lines[1]!=profile)throw new InvalidDataException("Native POI allocator profile mismatch");int stored;if(!int.TryParse(lines[2],System.Globalization.NumberStyles.None,System.Globalization.CultureInfo.InvariantCulture,out stored))throw new InvalidDataException("Native POI allocator is damaged. It was left unchanged.");next.NextId=Math.Max(next.NextId,stored);}
     owner.id=Math.Max(owner.id,next.NextId);lock(templateGate)templates.Clear();placeFaults.Clear();next.World=places.Open();binding=next;return next;
    }
@@ -107,14 +109,16 @@ namespace InfiniteWorld.Terrain.Experiment
   }
   // Around a trader near the position, the game needs the buildings it may offer and the next traders, also those nobody has come close to yet.
   // Runs in the background worker only. The lists are planned once; registered places cost one look into a table.
-  private static void Catchment(Binding world,AdvancedWorldGenerator source,long blockX,long blockZ)
+  private static void Catchment(Binding world,AdvancedWorldGenerator source,long blockX,long blockZ,bool visited=true)
   {
    var traders=source.RuralPois.Traders;if(traders==null)return;const int near=2048,next=TraderPlanner.Cell*2;
    foreach(var site in traders.Within(blockX-near,blockZ-near,blockX+near,blockZ+near).Where(s=>Math.Abs(s.Place.Lot.X-blockX)<=near&&Math.Abs(s.Place.Lot.Z-blockZ)<=near).ToArray())
    {
     if(!places.Current(world.World))return;var lot=site.Place.Lot;var rows=traders.Within(lot.X-next,lot.Z-next,lot.X+next,lot.Z+next).Select(s=>s.Place.Lot).ToList();
     if(source.Settings.Traders.Quests){QuestTarget[] targets;lock(stateGate)world.Around.TryGetValue(lot.Id,out targets);if(targets==null){targets=QuestTargets.Around(source,lot);lock(stateGate){if(world.Around.Count>=64)world.Around.Clear();world.Around[lot.Id]=targets;}}rows.AddRange(targets.Select(t=>t.Lot));}
-    foreach(var row in rows)Offer(world,row,VanillaPrefabCatalog.Choose(row,source.Terrain.Profile.Seed),true);
+    // IWE cannot see which quests of the game are open. Everything this trader may have offered is therefore held, not only what somebody accepted.
+    foreach(var row in rows){if(!Offer(world,row,VanillaPrefabCatalog.Choose(row,source.Terrain.Profile.Seed),true))break;places.Hold(row.Id);}places.Hold(lot.Id);
+    if(visited&&world.Recent.Near(lot.X,lot.Z))AtomicFile.WriteText(world.TradersPath,world.Recent.Text());
    }
   }
   // False if the lane is busy with a call that does not end; the rest follows later.

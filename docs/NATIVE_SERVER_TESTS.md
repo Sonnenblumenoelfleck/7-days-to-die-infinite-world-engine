@@ -1,0 +1,46 @@
+# Tests in the real dedicated server
+
+`tools/test-native-server.sh` starts the installed dedicated server V3.4.0 b10 with the IWE mods, checks functions while it runs, stops it the normal way and
+starts it again with the same save. No player, no client and no other computer takes part, and no result here proves anything that a player sees.
+
+```bash
+tools/test-native-server.sh                                                        # new world, two starts, all probes
+tools/test-native-server.sh --probe gameplay,traders --world NAME                  # some probes in a world of an earlier run
+tools/test-native-server.sh --classic --probe equipment                            # world with classic equipment
+tools/test-native-server.sh --probe streaming,storage,load --cycles 6 --load-seconds 180   # soak
+tools/test-native-server.sh --timing                                               # names the functions behind long frames
+python3 tools/test-dashboard-server.py                                             # dashboard with a real server
+```
+
+Needed: the dedicated server (default `~/7dtd-development/server-b10`), Mono with `mcs`, Python 3.
+
+## What it does
+
+- Everything lives in `~/7dtd-development/iwe-native`: a copy of the sources, their build, worlds, saves, logs and reports. Neither the repository nor the
+  installation is changed. A successful run removes its world unless `--keep` is given; a failed run keeps world and logs.
+- The compatibility check of IWE runs as for everybody: assembly hash, signatures and reviewed code.
+- The server gets free ports, its own home folder and no connection to Steam or EOS. Only the process started by the script is ever stopped.
+- PASS needs all of these: the start markers, every probe, no error of IWE, exit code 0 and the complete shutdown sequence. Everything else ends with FAIL and
+  an exit code other than zero.
+- The probes are in `tools/native-probe`. They load only in a folder that is marked as a test environment and are never part of a package.
+
+## Probes
+
+| Probe | Checked with the code of the game |
+|---|---|
+| `streaming` | Chunks at the start, in rivers, lakes, mountains, cities, on roads and at traders, at region borders, with negative and very large coordinates; terrain compared with the plan; unloading |
+| `storage` | The own reader for region files against that of the game, byte by byte, and reading while the game loads and saves |
+| `traders` | Trader building, area and protection, trader character, quest buildings by tier, reset of a quest building, leaving and coming back without duplicates |
+| `gameplay` | Limits of the world, ground for hordes, water simulation, spawning, creatures in the ground, refused positions, AI task, path and steps of a zombie, day of the blood moon |
+| `seasons` | Weather values of the server with and without seasons, the values for the clients, storage over a restart |
+| `equipment` | Classic equipment: items, slots, protection, recipes. Without the option: unchanged game |
+| `load` | Many far jumps with saving; chunks per second, waiting times, memory |
+
+## What stands in for a player
+
+- A chunk observer of the game makes it load chunks. It is no player: the player list stays empty.
+- Without players the game lights no chunks, builds no collision meshes and lets no creature act. The probe lights the chunks around a test place with the
+  functions of the game (`lightedByProbe`) and sets the AI activity of one zombie (`aiActivatedByProbe`), a value the game derives from the distance to the
+  nearest player.
+- Not covered: joining, chasing and attacks, blood moon attacks, hordes near players, dialogue, trade and quest progress, everything that is drawn.
+  See the [ingame test plan](INGAME_TEST_PLAN.md).

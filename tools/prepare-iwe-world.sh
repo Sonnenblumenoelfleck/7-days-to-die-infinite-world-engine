@@ -6,7 +6,8 @@ prefix="${1:?Usage: prepare-iwe-world.sh NEW_PREFIX [SIZE=4096] [SEED=414141]}"
 server="$PWD/artifacts/integration/$prefix-server"
 client="$PWD/artifacts/integration/$prefix-client"
 [[ ! -e "$server" && ! -e "$client" ]] || { echo 'New isolated roots required.' >&2; exit 1; }
-bash tools/check-world-build.sh
+# IWE_SERVER_ONLY=1: only for tools/native_server.py. The result has no client and is refused by the launcher and the dashboard.
+[[ "${IWE_SERVER_ONLY:-0}" == 1 ]] || bash tools/check-world-build.sh
 python3 tools/inspect_integration.py server "${SERVER_DIR:-$HOME/7dtd-development/server-b10}"
 IWE_STAGE_NO_WORLDS=1 bash tools/stage-test-runtime.sh "${SERVER_DIR:-$HOME/7dtd-development/server-b10}" "$server"
 bash tools/install-mod.sh server "$server/runtime"
@@ -48,6 +49,7 @@ python3 tools/validate-iwe-world.py "$server" --pre-native
 python3 tools/check-coherent-installation.py "$server" server
 # Native genesis serializer and native derived-cache processing, before copying to client.
 env -u IWE_COHERENT_PROBE IWE_NATIVE_TERRAIN=coherent-v2 bash tools/run-server-test.sh "$server" bootstrap-first offline
+if [[ "${IWE_SERVER_ONLY:-0}" == 1 ]]; then python3 tools/validate-iwe-world.py "$server"; printf 'Prepared server without client: %s\n' "$server"; exit 0; fi
 IWE_STAGE_NO_WORLDS=1 bash tools/stage-client-test.sh "${CLIENT_DIR:-$HOME/.steam/debian-installation/steamapps/common/7 Days To Die}" "$client"
 bash tools/install-mod.sh client "$client/runtime"
 cp -a artifacts/mods/experiment-client/ZZ_InfiniteWorldTerrain "$client/runtime/Mods/"

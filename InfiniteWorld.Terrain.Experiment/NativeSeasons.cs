@@ -1,4 +1,4 @@
-using System;using System.Reflection;using InfiniteWorld.Bridge;using InfiniteWorld.Core;using InfiniteWorld.Generation;using UnityEngine;
+using System;using System.Reflection;using HarmonyLib;using InfiniteWorld.Bridge;using InfiniteWorld.Core;using InfiniteWorld.Generation;using UnityEngine;
 namespace InfiniteWorld.Terrain.Experiment
 {
  /// <summary>Effect of the seasons on places and animals. Without active seasons every answer is the normal climate.</summary>
@@ -17,68 +17,49 @@ namespace InfiniteWorld.Terrain.Experiment
   }
 #endif
  }
-#if IWE_TERRAIN_CLIENT
+#if IWE_TERRAIN_SERVER
  /// <summary>
- /// Weather of the game around the local player. The game has override values for its weather console command. They are used only if they exist
- /// under the expected name and type and hold the expected idle value; every part is checked on its own and reported as not connected otherwise.
- /// If somebody else uses an override, for example the console command, it is left alone. Release puts the idle values back.
+ /// Weather with seasons. The server calculates the final weather values of every biome anew in each frame and sends them to all players. Exactly
+ /// these values are changed here, after the calculation and before they are sent. Every player therefore gets the same weather through the normal
+ /// package of the game, which itself turns rain into snow at the freezing point. Nothing is stored: without seasons the next frame is unchanged.
  /// </summary>
- internal sealed class NativeWeather
+ public static class NativeWeather
  {
-  private sealed class Channel
+  // Order of the values in WeatherManager.BiomeWeather. Temperature in degrees Fahrenheit, the others in percent.
+  private const int Temperature=0,Precipitation=1,Fog=4;
+  public static bool Installed{get;private set;}
+  public static void Install(Harmony harmony)
   {
-   public readonly string Name;private readonly FieldInfo field;private readonly MethodInfo read;private readonly float idle;private bool own;private float written;public readonly bool Connected;public bool Foreign;
-   public Channel(Type weather,string name,string field,float idle,string getter)
-   {
-    Name=name;this.idle=idle;if(weather==null)return;const BindingFlags all=BindingFlags.Public|BindingFlags.NonPublic|BindingFlags.Static|BindingFlags.Instance;this.field=weather.GetField(field,all);if(this.field==null||!this.field.IsStatic||this.field.FieldType!=typeof(float)||this.field.IsInitOnly||this.field.IsLiteral||Math.Abs((float)this.field.GetValue(null)-idle)>.0001f)return;
-    if(getter!=null){read=weather.GetMethod(getter,all,null,Type.EmptyTypes,null);if(read==null||read.ReturnType!=typeof(float))return;}Connected=true;
-   }
-   /// <summary>Value of the game without the override. False if the override belongs to somebody else.</summary>
-   public bool Normal(object manager,out float value)
-   {
-    value=0;if(!Connected)return false;float now=(float)field.GetValue(null);if(now!=(own?written:idle)){own=false;Foreign=Math.Abs(now-idle)>.0001f;if(Foreign)return false;}Foreign=false;field.SetValue(null,idle);
-    try{value=read==null?0:(float)read.Invoke(read.IsStatic?null:manager,null);}finally{if(own)field.SetValue(null,written);}return !float.IsNaN(value)&&!float.IsInfinity(value);
-   }
-   public void Write(float v){if(!Connected||Foreign)return;written=v;own=true;field.SetValue(null,v);}
-   public void Release(){if(!own)return;own=false;if((float)field.GetValue(null)==written)field.SetValue(null,idle);}
+   Installed=false;if(!RuntimeGuard.Enabled(GameCapability.Seasons)||!AdvancedWorldAdapter.Enabled)return;
+   var target=typeof(WeatherManager.BiomeWeather).GetMethod("FrameUpdate",BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic,null,new[]{typeof(bool)},null);RuntimeGuard.RequirePatchTarget(target);
+   harmony.Patch(target,postfix:new HarmonyMethod(typeof(NativeWeather).GetMethod("Calculated")));Installed=true;GameLog.Info("IWE_SEASONS_WEATHER_ARMED temperature=true precipitation=true fog=true snowCover=unavailable");
   }
-  private readonly Channel temperature,rain,snowfall,snow;private readonly Channel[] all;private readonly MemberInfo instance;public readonly string Status;
-  public NativeWeather()
+  private static bool Biome(BiomeDefinition.BiomeType t,out SeasonBiome b)
   {
-   var t=typeof(GameManager).Assembly.GetType("WeatherManager",false);temperature=new Channel(t,"temperature","forceTemperature",-100,"GetCurrentTemperatureValue");rain=new Channel(t,"rain","forceRain",-1,"GetCurrentRainfallValue");snowfall=new Channel(t,"snowfall","forceSnowfall",-1,"GetCurrentSnowfallValue");snow=new Channel(t,"snow-cover","forceSnow",-1,null);all=new[]{temperature,rain,snowfall,snow};
-   if(t!=null)instance=(MemberInfo)t.GetField("Instance",BindingFlags.Public|BindingFlags.Static)??t.GetProperty("Instance",BindingFlags.Public|BindingFlags.Static);string s="";foreach(var c in all)s+=" "+c.Name+"="+(c.Connected?"connected":"unavailable");Status=s.Trim()+" fog=unavailable foliage=unavailable";
+   b=SeasonBiome.Forest;switch(t){case BiomeDefinition.BiomeType.PineForest:case BiomeDefinition.BiomeType.Forest:return true;case BiomeDefinition.BiomeType.Snow:b=SeasonBiome.Snow;return true;case BiomeDefinition.BiomeType.Desert:b=SeasonBiome.Desert;return true;case BiomeDefinition.BiomeType.Wasteland:b=SeasonBiome.Wasteland;return true;case BiomeDefinition.BiomeType.burnt_forest:b=SeasonBiome.Burnt;return true;default:return false;}
   }
-  private object Manager(){var f=instance as FieldInfo;return f!=null?f.GetValue(null):instance==null?null:((PropertyInfo)instance).GetValue(null,null);}
-  public void Apply(SeasonRecord s,SeasonPlace place)
+  /// <summary>__0: true where the weather is calculated, false where it was received.</summary>
+  public static void Calculated(WeatherManager.BiomeWeather __instance,bool __0)
   {
-   var manager=Manager();if(manager==null)return;float f;double celsius=double.NaN;
-   // The game counts in degrees Fahrenheit.
-   if(temperature.Normal(manager,out f)&&f>-99&&f<200){celsius=SeasonClimate.Temperature(s,place,(f-32)/1.8);temperature.Write((float)(celsius*1.8+32));}
-   float r,w;if(!double.IsNaN(celsius)&&rain.Normal(manager,out r)&&snowfall.Normal(manager,out w)){double a=Math.Max(0,Math.Min(1,r)),b=Math.Max(0,Math.Min(1,w));SeasonClimate.Fall(s,place.Biome,celsius,ref a,ref b);rain.Write((float)a);snowfall.Write((float)b);}
-   // Snow country has its own snow. Elsewhere the cover is a picture only and disappears with the seasons.
-   if(snow.Normal(manager,out f)){double cover=place.Biome==SeasonBiome.Snow?0:SeasonClimate.SnowCover(s,place);if(cover>0)snow.Write((float)cover);else snow.Release();}
-  }
-  public void Release(){foreach(var c in all)try{c.Release();}catch(Exception e)when(FaultPolicy.Handleable(e)){new GameLog().Error("IWE_SEASONS_RELEASE",e);}}
- }
- /// <summary>Follows the server once a second. Off, disconnected or faulted: overrides released, then nothing more to do.</summary>
- public sealed class SeasonView:MonoBehaviour
- {
-  private static SeasonView shared;private NativeWeather weather;private bool applied,failed;private float next;private Season last;
-  public static string Status{get{var world=GameManager.Instance==null?null:GameManager.Instance.World;var s=world==null?null:Seasons.Now(world.worldTime);return "Seasons "+(s==null?"off":s.Season+" day "+s.DayOfCycle+"/"+s.CycleDays)+(shared!=null&&shared.failed?" faulted":"")+(shared==null||shared.weather==null?"":" | "+shared.weather.Status);}}
-  public static void Install(){if(shared!=null)return;var go=new GameObject("IWE Seasons");DontDestroyOnLoad(go);shared=go.AddComponent<SeasonView>();}
-  public static void Reset(){if(shared==null)return;shared.Release();shared.failed=false;}
-  private void Release(){if(!applied)return;applied=false;weather.Release();GameLog.Info("IWE_SEASONS_RELEASED normal climate");}
-  private void Update()
-  {
-   if(Time.realtimeSinceStartup<next)return;next=Time.realtimeSinceStartup+1;
+   var c=Seasons.Server;if(!__0||c==null||!c.Active)return;
    try
    {
-    if(!Seasons.Client.Active&&!applied)return;var world=GameManager.Instance==null?null:GameManager.Instance.World;var player=world==null?null:world.GetPrimaryPlayer();var s=world==null||failed?null:Seasons.Now(world.worldTime);if(s==null||player==null||!AdvancedWorldAdapter.Enabled){Release();return;}
-    if(weather==null){weather=new NativeWeather();GameLog.Info("IWE_SEASONS_WEATHER "+weather.Status);}if(!applied||s.Season!=last){last=s.Season;GameLog.Info("IWE_SEASON "+s.Season+" day="+s.DayOfCycle+"/"+s.CycleDays);}applied=true;weather.Apply(s,NativeSeasons.Place(player.position,world.worldTime));
+    var world=GameManager.Instance.World;var values=__instance.parameterFinals;SeasonBiome biome;if(world==null||values==null||values.Length<=Fog||__instance.biomeDefinition==null||!Biome(__instance.biomeDefinition.m_BiomeType,out biome))return;
+    // The console command of the game has priority over the seasons.
+    if(WeatherManager.forceTemperature<=WeatherManager.cForceTempDefault)values[Temperature]=(float)(SeasonClimate.Temperature(c.Record,new SeasonPlace(biome,60,world.worldTime%24000/1000.0),(values[Temperature]-32)/1.8)*1.8+32);
+    // Storms are announced events of the game and keep their strength.
+    if(__instance.stormState!=0)return;values[Precipitation]=Percent(values[Precipitation]*SeasonClimate.Precipitation(c.Record,biome));values[Fog]=Percent(values[Fog]*SeasonClimate.Fog(c.Record,biome));
    }
-   catch(Exception e)when(FaultPolicy.Handleable(e)){new GameLog().Error("IWE_SEASONS_DISABLED",e);failed=true;Release();}
+   catch(Exception e)when(FaultPolicy.Handleable(e)){c.Fault("weather",e);}
   }
-  private void OnDestroy(){if(weather!=null)weather.Release();if(object.ReferenceEquals(shared,this))shared=null;}
+  private static float Percent(double v){return (float)Math.Max(0,Math.Min(100,v));}
+ }
+#endif
+#if IWE_TERRAIN_CLIENT
+ /// <summary>The weather comes from the server. The client only shows the season.</summary>
+ internal static class SeasonView
+ {
+  public static string Status{get{var world=GameManager.Instance==null?null:GameManager.Instance.World;var s=world==null?null:Seasons.Now(world.worldTime);return "Seasons "+(s==null?"off":s.Season+" day "+s.DayOfCycle+"/"+s.CycleDays);}}
  }
 #endif
 }

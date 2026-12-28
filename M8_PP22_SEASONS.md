@@ -1,6 +1,6 @@
 # PP22: optional seasons and ecosystem
 
-State: state, storage, control, messages and climate are tested without the game. The effect on weather and animals has **not** been seen in the game.
+State: the effect on temperature, rain and fog is confirmed in the weather classes of a running dedicated server (V3.4.0 b10). What a player sees and feels has **not** been checked with a client.
 
 The module is **off** in every world until it is switched on in the dashboard. IWE does not need it.
 
@@ -35,18 +35,20 @@ so a client cannot change anything. The package is part of the network contract:
 | Effect | State |
 |---|---|
 | Temperature | By biome, height and hour. Desert days stay above 0 °C, snow country stays cold, burnt forest and wasteland change little |
-| Rain and snowfall | Factor on the weather of the game and change between rain and snow by temperature. Never starts rain by itself |
-| Snow cover | Picture only, through the override of the game |
+| Rain and snowfall | Factor on the weather of the game. The game turns rain into snow at 32 °F itself. Never starts rain by itself; storms keep their strength |
+| Snow cover | **Not available.** The game offers no value for it that is safe to use |
 | Animals | Fewer wild animals by season, biome, kind and hour (25 to 100 %). Never more, never enemies |
-| Fog, autumn colours, bare trees | **Calculated but not shown.** Colouring only the distant view would create a visible ring |
+| Fog | Percentage added to the weather of each biome |
+| Autumn colours, bare trees | **Calculated but not shown.** Colouring only the distant view would create a visible ring |
 | Farming | `GrowingConditions.At` gives season, temperature, frost and growth for a later system; neutral when off. Nothing uses it yet |
 
-Weather is set on the client for the place of the local player. The recorded game data contains no signature of the weather class. The client therefore looks for the
-overrides `forceTemperature`, `forceRain`, `forceSnowfall` and `forceSnow` and uses each one only if name, type and idle value match. These names are an
-assumption until the game confirms them. Log line `IWE_SEASONS_WEATHER` and the client diagnostics say `connected` or `unavailable` for each.
-An override that somebody else uses, for example the `weather` console command, is left alone. Whether the server uses the same temperature for its own rules is open.
+The weather of the game belongs to the server: `WeatherManager.BiomeWeather.FrameUpdate` calculates temperature, precipitation and fog for each biome, and `NetPackageWeather`
+sends them to all clients. IWE adds the season to the final values right after this calculation (`NativeWeather`). So server rules, freezing, clothing and picture use the
+same numbers, and a client needs nothing for it. The console command `weather` that forces a temperature has priority. When the module is off, the values are those of the game at the next calculation; nothing remains.
+Earlier builds set values in the client. That could not work in multiplayer: the next message of the server replaced them, and two of the assumed names do not exist.
 
-To review the names on the main PC: `bash tools/export-weather-members.sh`.
+Measured on the server with seed 414141, first day of spring: forest 63.7 to 43.5 °F, burnt forest 66.3 to 53.7, desert 86.3 to 73.5, snow 14.8 to 4.8, wasteland 68.5 to 55.9.
+Log line `IWE_SEASONS_WEATHER_ARMED`.
 
 Cost: 3.4 ns per tick when off, 83 ns per temperature. Tests: `tools/test-seasons.sh` (251,911 checks, among them 100 on/off cycles with several simulated clients),
-`InfiniteWorld.Admin.Server/tests`.
+`InfiniteWorld.Admin.Server/tests`. On the real server: `tools/test-native-server.sh --probe seasons`, see [native tests](docs/NATIVE_SERVER_TESTS.md).

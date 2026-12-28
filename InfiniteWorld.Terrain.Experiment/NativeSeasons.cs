@@ -11,7 +11,9 @@ namespace InfiniteWorld.Terrain.Experiment
   internal static bool Appears(World world,Entity animal)
   {
    var c=Seasons.Server;if(c==null||!c.Active)return true;
-   try{string n=animal.GetType().Name.ToLowerInvariant();var kind=n.Contains("snake")?AnimalKind.Reptile:n.Contains("rabbit")||n.Contains("chicken")?AnimalKind.Small:n.Contains("wolf")||n.Contains("bear")||n.Contains("lion")||n.Contains("coyote")||n.Contains("vulture")?AnimalKind.Predator:AnimalKind.Grazer;var p=Place(animal.position,world.worldTime);
+   try{string n=animal.GetType().Name.ToLowerInvariant();var kind=n.Contains("snake")?AnimalKind.Reptile:n.Contains("rabbit")||n.Contains("chicken")?AnimalKind.Small:n.Contains("wolf")||n.Contains("bear")||n.Contains("lion")||n.Contains("coyote")||n.Contains("vulture")?AnimalKind.Predator:AnimalKind.Grazer;
+    // The loaded chunk knows its biome. Asking the generator could make the game thread plan the terrain first.
+    SeasonBiome here;var known=world.GetBiome((int)Math.Floor((double)animal.position.x),(int)Math.Floor((double)animal.position.z));var p=known!=null&&NativeWeather.Biome(known.m_BiomeType,out here)?new SeasonPlace(here,animal.position.y,world.worldTime%24000/1000.0):Place(animal.position,world.worldTime);
     return SeasonClimate.Appears(SeasonClimate.Activity(c.Record,p.Biome,kind,p.Hour),AdvancedWorldAdapter.Source.Terrain.Profile.Seed,(long)Math.Floor((double)animal.position.x),(long)Math.Floor((double)animal.position.z),world.worldTime);}
    catch(Exception e)when(FaultPolicy.Handleable(e)){c.Fault("animals",e);return true;}
   }
@@ -34,7 +36,7 @@ namespace InfiniteWorld.Terrain.Experiment
    var target=typeof(WeatherManager.BiomeWeather).GetMethod("FrameUpdate",BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic,null,new[]{typeof(bool)},null);RuntimeGuard.RequirePatchTarget(target);
    harmony.Patch(target,postfix:new HarmonyMethod(typeof(NativeWeather).GetMethod("Calculated")));Installed=true;GameLog.Info("IWE_SEASONS_WEATHER_ARMED temperature=true precipitation=true fog=true snowCover=unavailable");
   }
-  private static bool Biome(BiomeDefinition.BiomeType t,out SeasonBiome b)
+  internal static bool Biome(BiomeDefinition.BiomeType t,out SeasonBiome b)
   {
    b=SeasonBiome.Forest;switch(t){case BiomeDefinition.BiomeType.PineForest:case BiomeDefinition.BiomeType.Forest:return true;case BiomeDefinition.BiomeType.Snow:b=SeasonBiome.Snow;return true;case BiomeDefinition.BiomeType.Desert:b=SeasonBiome.Desert;return true;case BiomeDefinition.BiomeType.Wasteland:b=SeasonBiome.Wasteland;return true;case BiomeDefinition.BiomeType.burnt_forest:b=SeasonBiome.Burnt;return true;default:return false;}
   }

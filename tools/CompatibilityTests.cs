@@ -1,12 +1,13 @@
 // Checks the compatibility decision against changed fixture assemblies, one process each. The fixtures are invented:
 // passing here proves the check and binary loading of an unchanged mod, not that a real game version works.
-using System;using System.Collections.Generic;using System.IO;using System.Linq;using System.Reflection;using InfiniteWorld.Core;
+using System;using System.Collections.Generic;using System.IO;using System.Linq;using System.Reflection;using System.Reflection.Emit;using InfiniteWorld.Core;
 static class CompatibilityTests
 {
- private const string Height="System.Single FixtureTerrain::Height(System.Int32,System.Int32)",Fill="System.Single FixtureTerrain::Fill(FixtureChunk/Layer,System.Single[0...,0...],System.Collections.Generic.Dictionary`2<System.String,FixtureChunk/Layer>[])",Menu="System.Void FixtureMap::Open()";
- private static readonly GamePatch[] patches={new GamePatch(GameCapability.TerrainGeneration,true,"both",Height),new GamePatch(GameCapability.TerrainGeneration,false,"both",Fill),new GamePatch(GameCapability.WorldMap,true,"both",Menu)};
+ private const string Height="System.Single FixtureTerrain::Height(System.Int32,System.Int32)",Fill="System.Single FixtureTerrain::Fill(FixtureChunk/Layer,System.Single[0...,0...],System.Collections.Generic.Dictionary`2<System.String,FixtureChunk/Layer>[])",Menu="System.Void FixtureMap::Open()",Provide="System.Int32 FixtureProvider::Provide(FixtureChunk)";
+ private const string Generate="System.Void IFixtureGenerator::Generate(FixtureChunk,System.Int32)",Config="T IFixtureArea`1::get_Config()",GetEntity="System.Int32 FixtureWorldBase::GetEntity(System.Int32)";
+ private static readonly GamePatch[] patches={new GamePatch(GameCapability.TerrainGeneration,true,"both",Height),new GamePatch(GameCapability.TerrainGeneration,false,"both",Fill),new GamePatch(GameCapability.WorldMap,true,"both",Menu),new GamePatch(GameCapability.TerrainGeneration,true,"both",Provide)};
  private static int checks;private static void Check(bool ok,string what){checks++;if(!ok)throw new Exception("FAIL "+what);}
- private static GameCapability? Owner(string type){return type.Contains("Generation")?GameCapability.TerrainGeneration:type.Contains("Persistence")?GameCapability.ChunkAccess:type.Contains("Map")?GameCapability.WorldMap:type.Contains("Package")?GameCapability.NetworkSync:(GameCapability?)null;}
+ private static GameCapability? Owner(string type){return type.Contains("Generation")?GameCapability.TerrainGeneration:type.Contains("Persistence")?GameCapability.ChunkAccess:type.Contains("Map")?GameCapability.WorldMap:type.Contains("WorldAccess")?GameCapability.ViewDistance:type.Contains("Package")?GameCapability.NetworkSync:(GameCapability?)null;}
  private static Assembly game;private static Assembly Load(string directory){AppDomain.CurrentDomain.AssemblyResolve+=(s,e)=>new AssemblyName(e.Name).Name=="Assembly-CSharp"?game:null;return game=Assembly.LoadFrom(Path.Combine(directory,"Assembly-CSharp.dll"));}
  private static GameBuildProfile reference;
  private static GameBuildProfile Reviewed(GameIdentity g){return reference!=null&&g.AssemblyHash==reference.AssemblyHash&&g.Version.Build==reference.Build?reference:null;}
@@ -28,6 +29,22 @@ static class CompatibilityTests
   Check(Decide(new GameIdentity("client",id.Version,hash+"0",id.Unity),g,mod,contract,null).Status==CompatibilityStatus.Unknown,"contract of the other role");
   // The same file compared as if it were unknown: the contract must accept its own reference without a finding.
   var strict=new CompatibilityCheck(id,g,Reviewed,patches,Owner,true);strict.Use(contract);strict.Add(mod,true,null);var self=strict.Decide(null);Check(self.Status==CompatibilityStatus.CompatibleCandidate&&self.WorldAllowed&&self.Findings.Length==0,"contract fits its own reference\n"+self.Text());
+  // A patched method calls the game through interfaces, generic interfaces, abstract and virtual methods. All of them are part of the contract, with the code behind them.
+  foreach(string needed in new[]{Generate,Config,"T IFixtureArea`1::At(System.Int32,T)",GetEntity,"System.Int32 FixtureWorldBase::Count()","T FixtureProvider::Pick(T,T)","System.Void FixtureGenerator::Generate(FixtureChunk,System.Int32)","T FixtureArea`1::At(System.Int32,T)","System.Int32 FixtureWorld::GetEntity(System.Int32)"})Check(contract.Methods.ContainsKey(needed),"recorded: "+needed+"\n"+string.Join("\n",contract.Methods.Keys));
+  Check(contract.Methods.Keys.Count(k=>k.StartsWith("T FixtureArea`1::")&&k.EndsWith("Config()"))==1,"explicit implementation in a generic class");
+  Check(new[]{Generate,Config,GetEntity}.All(k=>contract.Methods[k].Prints.Count==1&&contract.Methods[k].Prints.First()!="-")&&contract.Methods[Generate].Prints.First()!=contract.Methods[GetEntity].Prints.First(),"methods without code have a print of their own");
+  gap("interface method",c=>c.Methods.Remove(Generate),GameCapability.TerrainGeneration);gap("generic interface",c=>c.Methods.Remove(Config),GameCapability.TerrainGeneration);gap("abstract method",c=>c.Methods.Remove(GetEntity),GameCapability.TerrainGeneration);gap("virtual method",c=>c.Methods.Remove("System.Int32 FixtureWorldBase::Count()"),GameCapability.TerrainGeneration);
+  // Every single line of the contract is really used: without it the check never reports full agreement.
+  foreach(string line in contract.Methods.Keys.ToArray()){var c=GameContract.Load(output);c.Methods.Remove(line);var check=new CompatibilityCheck(id,g,Reviewed,patches,Owner,true);check.Use(c);check.Add(mod,true,null);Check(check.Decide(null).Findings.Length>0,"recorded but never compared: "+line);}
+  // Two packages, recorded one by one and checked in the order of the game, for both roles.
+  foreach(string role in new[]{"server","client"})
+  {
+   var who=new GameIdentity(role,id.Version,hash,id.Unity);Func<GameIdentity,GameBuildProfile> known=x=>x.Role==role&&x.AssemblyHash==hash?reference:null;string first=output+".bridge",second=output+".terrain";
+   CompatibilityCheck.Record(who,g,new[]{mod},new GamePatch[0],known,Owner).Save(first);CompatibilityCheck.Record(who,g,new[]{mod},patches,known,Owner).Save(second);
+   var pair=new CompatibilityCheck(who,g,known,patches,Owner,true);pair.Use(GameContract.Load(first));pair.Add(mod,false,null);var one=pair.Decide(null);pair.Use(GameContract.Load(second));pair.Add(mod,true,null);var two=CompatibilityCheck.Combine(one,pair.Decide(null));
+   Check(two.WorldAllowed&&two.Status==CompatibilityStatus.CompatibleCandidate&&two.Findings.Length==0,role+": both packages fit\n"+two.Text());
+   var half=new CompatibilityCheck(who,g,known,patches,Owner,true);half.Use(GameContract.Load(first));half.Add(mod,true,null);Check(!half.Decide(null).WorldAllowed,role+": the second package needs its own contract");File.Delete(first);File.Delete(second);
+  }
   string history=output+".history";Check(WorldRuntimeHistory.Note(history,"3.4.0 b10","aa","x")==null&&WorldRuntimeHistory.Note(history,"3.4.0 b10","aa","y")==null&&File.ReadAllLines(history).Length==1,"first game version of a world");Check(WorldRuntimeHistory.Note(history,"3.4.0 b11","bb","y")=="3.4.0 b10"&&WorldRuntimeHistory.Note(history,"3.4.0 b11","bb","y")==null&&File.ReadAllLines(history).Length==2,"changed game version of a world");
   Console.WriteLine("PASS reference fixture ("+checks+" checks)");
  }
@@ -38,6 +55,13 @@ static class CompatibilityTests
   var rows=new List<VerifiedMethod>();foreach(var p in patches){string problem;var m=CompatibilityCheck.Find(g,p.Signature,out problem);if(m==null)throw new Exception(problem);using(var sha=System.Security.Cryptography.SHA256.Create())rows.Add(new VerifiedMethod(m.MetadataToken,m.DeclaringType.FullName,m.Name,m.GetParameters().Length,BitConverter.ToString(sha.ComputeHash(m.GetMethodBody().GetILAsByteArray())).Replace("-","").ToLowerInvariant(),p.Signature));}
   return new GameBuildProfile("server",10,hash,"2022.3.62f2",rows.ToArray());
  }
+ // The compiler does not write the marker of a returned "ref readonly", so this library is made here.
+ private static void Library(string directory)
+ {
+  var a=AppDomain.CurrentDomain.DefineDynamicAssembly(new AssemblyName("FixtureLibrary"),AssemblyBuilderAccess.Save,directory);var t=a.DefineDynamicModule("FixtureLibrary","FixtureLibrary.dll").DefineType("FixtureSpan`1",TypeAttributes.Public|TypeAttributes.Sealed|TypeAttributes.SequentialLayout,typeof(ValueType));var item=t.DefineGenericParameters("T")[0];
+  var m=t.DefineMethod("At",MethodAttributes.Public|MethodAttributes.HideBySig,CallingConventions.Standard|CallingConventions.HasThis,item.MakeByRefType(),new[]{typeof(System.Runtime.InteropServices.InAttribute)},null,new[]{typeof(int)},null,null);var il=m.GetILGenerator();il.Emit(OpCodes.Ldc_I4_1);il.Emit(OpCodes.Newarr,item);il.Emit(OpCodes.Ldc_I4_0);il.Emit(OpCodes.Ldelema,item);il.Emit(OpCodes.Ret);t.CreateType();a.Save("FixtureLibrary.dll");
+ }
+ private static void Print(string directory){string problem;var m=CompatibilityCheck.Find(Load(directory),"System.Int32 FixtureSpanUser::Sum(System.Int32)",out problem);string print;try{print=IlFingerprint.Of(m);}catch(MissingMethodException){print="unreadable";}Console.WriteLine(print);}
  private static CompatibilityCheck last;
  private static CompatibilityDecision Decide(GameIdentity id,Assembly g,Assembly mod,GameContract contract,string approval,string error=null){last=new CompatibilityCheck(id,g,Reviewed,patches,Owner);last.Use(contract,error);last.Add(mod,true,new[]{new InlinedValue(GameCapability.ModRuntime,"FixtureChunk","CurrentSaveVersion",id.Unity=="pinned"?46:Convert.ToInt64(CompatibilityCheck.Literal(g,"FixtureChunk::CurrentSaveVersion")))});return last.Decide(approval);}
  private static void Case(string name,string directory,string modPath,string contractPath,string referenceHash,string expected,string component,string execution)
@@ -79,5 +103,5 @@ static class CompatibilityTests
   }
   Console.WriteLine("PASS "+name+" -> "+d.Status+(d.ApprovalRequired?" (approval)":"")+" ("+checks+" checks)");
  }
- private static int Main(string[] a){try{if(a[0]=="record")Record(a[1],a[2],a[3]);else Case(a[1],a[2],a[3],a[4],a[5],a[6],a[7],a[8]);return 0;}catch(Exception e){Console.WriteLine(e.Message.StartsWith("FAIL")?e.Message:"FAIL "+e);return 1;}}
+ private static int Main(string[] a){try{if(a[0]=="print")Print(a[1]);else if(a[0]=="library")Library(a[1]);else if(a[0]=="record")Record(a[1],a[2],a[3]);else Case(a[1],a[2],a[3],a[4],a[5],a[6],a[7],a[8]);return 0;}catch(Exception e){Console.WriteLine(e.Message.StartsWith("FAIL")?e.Message:"FAIL "+e);return 1;}}
 }

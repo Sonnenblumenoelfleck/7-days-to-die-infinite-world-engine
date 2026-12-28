@@ -52,9 +52,16 @@ Client-Launcher. Das Dashboard zeigt die Entscheidung des laufenden Servers, ohn
 
 - **Spielvertrag.** Beim Build entsteht aus der geprüften Spieldatei `IWE.GameContract` in jedem Modordner: alle verwendeten Methoden mit Signatur
   und Codeabdruck, Enumwerte und einige Konstanten. Ein Vertrag aus einer ungeprüften Datei wird abgelehnt.
+- **Interface- und abstrakte Methoden.** Sie haben selbst keinen Code. Der Vertrag enthält deshalb ihre Signatur und Art, und bei den Aufrufen streng
+  geprüfter Patch-Ziele zusätzlich den Code aller Implementierungen im Spiel. Eine geänderte oder neue Implementierung braucht wie anderer geänderter
+  Code eine Freigabe. Aufzeichnung und Prüfung benutzen dieselben Funktionen, denn eine nur einseitig ausgelassene Methode ließ den Vertrag früher
+  seiner eigenen Referenz widersprechen. Ältere Pakete ohne diese Einträge werden für ungeprüfte Spielversionen abgelehnt; neu bauen genügt.
 - **Schnittstellen.** Jeder Verweis der Mod-DLLs auf Spiel und Unity wird so aufgelöst, wie es die Laufzeit täte, samt Sichtbarkeit, Basisklassen
   und überschriebenen Methoden.
 - **Codeabdruck.** Er enthält Befehle und Namen statt Tokens und Adressen. Neu übersetzter, sonst gleicher Code bleibt daher gleich.
+- **Andere Basisbibliothek.** Das Offline-Werkzeug läuft im Mono des Systems, der Mod im Mono des Spiels. Kann Reflection dort eine Methode nicht auflösen
+  (der Indexer von `ReadOnlySpan` in `XUiC_MapArea.updateMapOverlay`), wird der Verweis aus den Metadaten gelesen. Nur genau eine passende
+  Methode zählt; sonst gilt der Code als nicht lesbar.
 - **Harmony-Ziele.** Nur 60 namentlich gelistete Methoden sind erlaubt, siehe [HARMONY_PATCHES.md](HARMONY_PATCHES.md).
 - **Einkopierte Werte.** Der Compiler kopiert Enumwerte und Konstanten in den Mod. Sie werden mit dem laufenden Spiel verglichen.
 

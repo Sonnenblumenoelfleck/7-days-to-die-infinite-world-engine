@@ -101,3 +101,60 @@ public interface IFixtureMod
 #if !UI_REMOVED
 public class FixtureMap{public void Open(){}}
 #endif
+// A patched method that calls the game through an interface, a generic interface, an abstract and a virtual method: none of the first three has code.
+public interface IFixtureGenerator
+{
+#if INTERFACE_SIGNATURE
+ void Generate(FixtureChunk chunk,int seed,bool all);
+#else
+ void Generate(FixtureChunk chunk,int seed);
+#endif
+}
+public interface IFixtureArea<T>{T Config{get;}T At(int x,T fallback);}
+public class FixtureArea<T>:IFixtureArea<T>{private T config=default(T);T IFixtureArea<T>.Config{get{return config;}}public T At(int x,T fallback){return x<0?fallback:config;}}
+public class FixtureGenerator:IFixtureGenerator
+{
+#if INTERFACE_SIGNATURE
+ public void Generate(FixtureChunk chunk,int seed,bool all){chunk.Z=seed;}
+#elif IMPLEMENTATION_CHANGED
+ public void Generate(FixtureChunk chunk,int seed){chunk.Z=seed+1;}
+#else
+ public void Generate(FixtureChunk chunk,int seed){chunk.Z=seed;}
+#endif
+}
+#if IMPLEMENTATION_ADDED
+public class FixtureOtherGenerator:IFixtureGenerator{public void Generate(FixtureChunk chunk,int seed){chunk.Z=0;}}
+#endif
+public abstract class FixtureWorldBase
+{
+#if ABSTRACT_NOW_CODE
+ public virtual int GetEntity(int id){return 0;}
+#else
+ public abstract int GetEntity(int id);
+#endif
+#if VIRTUAL_CODE
+ public virtual int Count(){return 1;}
+#else
+ public virtual int Count(){return 0;}
+#endif
+}
+public class FixtureWorld:FixtureWorldBase{public override int GetEntity(int id){return id;}public override int Count(){return 5;}}
+public class FixtureProvider
+{
+ public IFixtureGenerator Generator=new FixtureGenerator();public IFixtureArea<float[,]> Area=new FixtureArea<float[,]>();public FixtureWorldBase World=new FixtureWorld();
+#if GENERIC_CODE
+ public static T Pick<T>(T a,T b){return b;}
+#else
+ public static T Pick<T>(T a,T b){return a;}
+#endif
+ public int Provide(FixtureChunk chunk)
+ {
+#if INTERFACE_SIGNATURE
+  Generator.Generate(chunk,3,true);
+#else
+  Generator.Generate(chunk,3);
+#endif
+  var heights=Pick(Area.Config,Area.At(1,null));return World.GetEntity(chunk.Z)+World.Count()+(heights==null?0:1);
+ }
+}
+public class FixtureSpanUser{public int Sum(int n){var a=new FixtureSpan<int>();var b=new FixtureSpan<FixtureChunk>();return a.At(n)+(b.At(0)==null?1:0);}}

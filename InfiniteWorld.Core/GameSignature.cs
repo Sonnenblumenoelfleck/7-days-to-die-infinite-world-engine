@@ -1,4 +1,4 @@
-using System;using System.Collections.Generic;using System.Globalization;using System.Linq;using System.Reflection;using System.Reflection.Emit;using System.Security.Cryptography;using System.Text;using System.Text.RegularExpressions;
+using System;using System.Collections.Generic;using System.Globalization;using System.IO;using System.Linq;using System.Reflection;using System.Reflection.Emit;using System.Security.Cryptography;using System.Text;using System.Text.RegularExpressions;
 namespace InfiniteWorld.Core
 {
  /// <summary>Names of game members that do not depend on metadata tokens. Same notation as the reviewed manifests.</summary>
@@ -60,6 +60,31 @@ namespace InfiniteWorld.Core
   public static bool IsMember(OpCode code){var t=code.OperandType;return t==OperandType.InlineMethod||t==OperandType.InlineField||t==OperandType.InlineType||t==OperandType.InlineTok;}
   public static MemberInfo Resolve(MethodBase owner,int token){return owner.Module.ResolveMember(token,owner.DeclaringType!=null&&owner.DeclaringType.IsGenericType?owner.DeclaringType.GetGenericArguments():null,owner.IsGenericMethod?owner.GetGenericArguments():null);}
  }
+ /// <summary>Reads one method reference from the metadata of its file, for references that reflection cannot resolve.</summary>
+ public static class MemberReference
+ {
+  /// <summary>The method of the named class with this name, kind and number of parameters. Null unless there is exactly one: nothing is guessed. Its own signature goes into the print, so another one is still a difference.</summary>
+  public static MethodBase Find(MethodBase user,int token)
+  {
+   if(token>>24!=10)return null;string name;int parent,count,generic;bool instance;if(!Read(File.ReadAllBytes(user.Module.FullyQualifiedName),token&0xffffff,out parent,out name,out count,out instance,out generic))return null;
+   var type=user.Module.ResolveType(parent,user.DeclaringType!=null&&user.DeclaringType.IsGenericType?user.DeclaringType.GetGenericArguments():null,user.IsGenericMethod?user.GetGenericArguments():null);
+   var same=GameSignature.Methods(type).Where(m=>m.Name==name&&m.GetParameters().Length==count&&m.IsStatic!=instance&&(m.IsGenericMethodDefinition?m.GetGenericArguments().Length:0)==generic).Take(2).ToArray();return same.Length==1?same[0]:null;
+  }
+  /// <summary>Row of the MemberRef table (ECMA-335, II.22.25).</summary>
+  public static bool Read(byte[] file,int row,out int parent,out string name,out int parameters,out bool instance,out int generic)
+  {
+   parent=0;name=null;parameters=0;instance=false;generic=0;Func<int,int> u2=p=>BitConverter.ToUInt16(file,p),i4=p=>BitConverter.ToInt32(file,p);
+   int pe=i4(0x3c),sections=u2(pe+6),optional=pe+24,table=optional+u2(pe+20);Func<int,int> at=rva=>{for(int i=0;i<sections;i++){int s=table+i*40,start=i4(s+12);if(rva>=start&&rva<start+Math.Max(i4(s+8),i4(s+16)))return rva-start+i4(s+20);}throw new FormatException("Address outside the file");};
+   int root=at(i4(at(i4(optional+(u2(optional)==0x20b?112:96)+14*8))+8));if(i4(root)!=0x424a5342)throw new FormatException("No metadata");int stream=root+16+i4(root+12),streams=u2(stream+2),tables=0,strings=0,blobs=0;stream+=4;
+   for(int i=0;i<streams;i++){int end=stream+8;while(file[end]!=0)end++;string title=Encoding.ASCII.GetString(file,stream+8,end-stream-8);int start=root+i4(stream);if(title=="#~")tables=start;else if(title=="#Strings")strings=start;else if(title=="#Blob")blobs=start;stream=stream+8+((end-stream-8+4)&~3);}
+   if(tables==0||strings==0||blobs==0)return false;int heaps=file[tables+6];long valid=BitConverter.ToInt64(file,tables+8);var rows=new int[64];int data=tables+24;for(int i=0;i<64;i++)if((valid>>i&1)!=0){rows[i]=i4(data);data+=4;}if(row<1||row>rows[10])return false;
+   int text=(heaps&1)!=0?4:2,guid=(heaps&2)!=0?4:2,blob=(heaps&4)!=0?4:2;Func<int,int> index=t=>rows[t]>65535?4:2;Func<int,int[],int> coded=(bits,of)=>of.Max(t=>rows[t])>=1<<16-bits?4:2;int typed=coded(2,new[]{2,1,27}),owner=coded(3,new[]{2,1,26,6,27});
+   var size=new[]{2+text+3*guid,coded(2,new[]{0,26,35,1})+2*text,4+2*text+typed+index(4)+index(6),index(4),2+text+blob,index(6),8+text+blob+index(8),index(8),4+text,index(2)+typed};for(int i=0;i<size.Length;i++)data+=rows[i]*size[i];
+   data+=(row-1)*(owner+text+blob);Func<int,int,int> read=(p,n)=>n==4?i4(p):u2(p);int from=read(data,owner);var kinds=new[]{2,1,26,6,27};if((from&7)>4||kinds[from&7]==26||kinds[from&7]==6)return false;parent=kinds[from&7]<<24|from>>3;
+   int letters=strings+read(data+owner,text),last=letters;while(file[last]!=0)last++;name=Encoding.UTF8.GetString(file,letters,last-letters);int next=blobs+read(data+owner+text,blob);Func<int> number=()=>{int b=file[next++];if(b<128)return b;if(b<192)return (b&63)<<8|file[next++];int v=(b&31)<<24|file[next]<<16|file[next+1]<<8|file[next+2];next+=3;return v;};
+   number();int kind=file[next++];if((kind&15)==6)return false;instance=(kind&32)!=0;if((kind&16)!=0)generic=number();parameters=number();return true;
+  }
+ }
  /// <summary>What a method does, independent of tokens, offsets and compiler generated numbering: instructions with named operands,
  /// control flow, locals and exception regions. Lambdas and iterators belong to the method that contains them.
  /// Equal prints mean equal code in this method; nothing is said about the methods it calls.</summary>
@@ -73,6 +98,12 @@ namespace InfiniteWorld.Core
   {
    if(method.GetMethodBody()==null)return null;var text=new StringBuilder();Append(method,text,new HashSet<string>(StringComparer.Ordinal),callees,0);
    using(var sha=SHA256.Create())return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(text.ToString()))).Replace("-","").ToLowerInvariant();
+  }
+  // The offline tool runs in another Mono than the game. There a base library method may differ in a marker only (ReadOnlySpan indexer), and its reference is not resolved.
+  private static MemberInfo Named(MethodBase method,int token)
+  {
+   try{return IlReader.Resolve(method,token);}
+   catch(MissingMethodException){var found=MemberReference.Find(method,token);if(found==null)throw;return found;}
   }
   private static void Append(MethodBase method,StringBuilder text,HashSet<string> seen,ICollection<MethodBase> callees,int depth)
   {
@@ -88,7 +119,7 @@ namespace InfiniteWorld.Core
     else if(item.Code.OperandType==OperandType.InlineString){string value=method.Module.ResolveString((int)item.Operand);text.Append(' ').Append(value.Length).Append(' ').Append(value);}
     else if(IlReader.IsMember(item.Code))
     {
-     var member=IlReader.Resolve(method,(int)item.Operand);text.Append(' ').Append(Stable(GameSignature.Of(member)));var called=member as MethodBase;
+     var member=Named(method,(int)item.Operand);text.Append(' ').Append(Stable(GameSignature.Of(member)));var called=member as MethodBase;
      if(called!=null)
      {
       if(Generated(called)||Generated(called.DeclaringType)){if(called.Module==method.Module){nested.Add(called);if(called.IsConstructor&&called.DeclaringType!=null){var move=called.DeclaringType.GetMethod("MoveNext",GameSignature.Declared);if(move!=null)nested.Add(move);}}}

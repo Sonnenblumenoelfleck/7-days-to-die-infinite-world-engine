@@ -123,18 +123,52 @@ namespace InfiniteWorld.Core
     if(contract==null)continue;var callees=new List<MethodBase>();
     if(Compare(method,patch.Capability,patch.Strict?ApiState.Unclear:ApiState.Changed,callees))accepted[method]=patch.Capability;
     // What the native code calls at the attached places decides what the patch does. One level, reported but not blocking by itself.
-    if(patch.Strict&&!Disabled(patch.Capability))foreach(var callee in callees.Where(m=>m.Module.Assembly==game))Compare(callee,patch.Capability,ApiState.Changed,null);
+    if(patch.Strict&&!Disabled(patch.Capability))foreach(var callee in Called(callees))
+    {
+     Compare(callee,patch.Capability,ApiState.Changed,null);
+     // A further implementation is a change of the game, not a gap in the contract.
+     foreach(var code in Implementations(callee))Compare(code,patch.Capability,ApiState.Changed,null,ApiState.Changed);
+    }
    }
   }
   private bool Disabled(GameCapability c){return findings.Any(f=>f.Capability==c&&f.State>=ApiState.Unclear);}
   // False when the method must not be used.
-  private bool Compare(MethodBase method,GameCapability capability,ApiState changed,ICollection<MethodBase> callees)
+  private bool Compare(MethodBase method,GameCapability capability,ApiState changed,ICollection<MethodBase> callees,ApiState absent=ApiState.Unclear)
   {
    var definition=Definition(method);string signature=GameSignature.Of(definition);if(callees==null&&!compared.Add(capability+"|"+signature))return true;Count(capability);GameContract.Method expected;
-   if(!contract.Methods.TryGetValue(signature,out expected)){Report(capability,ApiState.Unclear,signature,"not recorded in the game contract");return false;}
+   if(!contract.Methods.TryGetValue(signature,out expected)){Report(capability,absent,signature,absent==ApiState.Unclear?"not recorded in the game contract":"implementation is new");return false;}
    if(expected.Static!=definition.IsStatic){Report(capability,ApiState.Incompatible,signature,"static and instance method exchanged");return false;}
-   string print;try{print=IlFingerprint.Of(definition,callees)??"-";}catch(Exception e)when(FaultPolicy.Handleable(e)){Report(capability,ApiState.Unclear,signature,"code not readable: "+Short(e));return false;}
+   string print;try{print=Print(definition,callees);}catch(Exception e)when(FaultPolicy.Handleable(e)){Report(capability,ApiState.Unclear,signature,"code not readable: "+Short(e));return false;}
    if(expected.Prints.Contains(print))return true;Report(capability,changed,signature,"code of the method changed");return changed<ApiState.Unclear;
+  }
+  // Recording and checking use the same rules from here on. A method that only one of them leaves out would make a contract contradict its own reference.
+  /// <summary>Print of one method. An interface or abstract method has no code; its print says that it is one, so that it is recorded like any other and a change of its kind is seen.</summary>
+  private static string Print(MethodBase definition,ICollection<MethodBase> callees)
+  {
+   if(!definition.IsAbstract)return IlFingerprint.Of(definition,callees)??"-";
+   using(var sha=SHA256.Create())return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes((definition.DeclaringType.IsInterface?"interface ":"abstract ")+GameSignature.Of(definition)))).Replace("-","").ToLowerInvariant();
+  }
+  private IEnumerable<MethodBase> Called(IEnumerable<MethodBase> callees){return Called(callees,game);}
+  private static IEnumerable<MethodBase> Called(IEnumerable<MethodBase> callees,Assembly game){return callees.Where(m=>m.Module.Assembly==game);}
+  private Type[] gameTypes;private IEnumerable<MethodBase> Implementations(MethodBase m){return Definition(m).IsAbstract?Implementations(m,gameTypes??(gameTypes=Types(game))):Enumerable.Empty<MethodBase>();}
+  private static Type[] Types(Assembly a){try{return a.GetTypes();}catch(ReflectionTypeLoadException e){return e.Types.Where(t=>t!=null).ToArray();}}
+  /// <summary>The code of the game behind an interface or abstract method: every implementation or override in the same assembly.</summary>
+  private static IEnumerable<MethodBase> Implementations(MethodBase method,Type[] types)
+  {
+   var wanted=Definition(method);var found=new HashSet<MethodBase>();if(!wanted.IsAbstract)return found;var owner=wanted.DeclaringType;
+   foreach(var type in types.Where(t=>!t.IsInterface))
+   {
+    if(!owner.IsInterface)
+    {
+     if(type!=owner&&Derives(type,owner,false))foreach(var m in type.GetMethods(GameSignature.Declared))if(m.IsVirtual&&!m.IsAbstract&&m.Name==wanted.Name){var root=m.GetBaseDefinition();if(root.Module==wanted.Module&&root.MetadataToken==wanted.MetadataToken)found.Add(m);}
+     continue;
+    }
+    foreach(var i in type.GetInterfaces().Where(x=>(x.IsGenericType?x.GetGenericTypeDefinition():x)==owner))
+    {
+     var map=type.GetInterfaceMap(i);for(int k=0;k<map.InterfaceMethods.Length;k++)if(map.InterfaceMethods[k].MetadataToken==wanted.MetadataToken&&map.TargetMethods[k]!=null&&!map.TargetMethods[k].IsAbstract&&map.TargetMethods[k].Module==wanted.Module)found.Add(Definition(map.TargetMethods[k]));
+    }
+   }
+   return found;
   }
   private static MethodBase Definition(MethodBase m)
   {
@@ -160,7 +194,7 @@ namespace InfiniteWorld.Core
    var uses=Links(mod,owner,(c,subject,reason)=>Report(c,ApiState.Incompatible,subject,reason),Count);if(profile!=null||contract==null)return;
    foreach(var use in uses)
    {
-    var method=use.Member as MethodBase;if(method!=null&&!method.IsAbstract)Compare(method,use.Capability,ApiState.Changed,null);
+    var method=use.Member as MethodBase;if(method!=null)Compare(method,use.Capability,ApiState.Changed,null);
     foreach(var type in EnumTypes(use.Member))if(!pinned.Contains(GameSignature.Name(type))&&compared.Add(use.Capability+"|enum|"+GameSignature.Name(type)))
     {
      string name=GameSignature.Name(type);Count(use.Capability);SortedDictionary<string,long> expected;if(!contract.Enums.TryGetValue(name,out expected)){Report(use.Capability,ApiState.Unclear,name,"values not recorded in the game contract");continue;}
@@ -223,7 +257,7 @@ namespace InfiniteWorld.Core
    }
    var method=(MethodBase)member;return method.IsPublic||derived&&(method.IsFamily||method.IsFamilyOrAssembly)?null:"method is no longer public";
   }
-  private static bool Derives(Type user,Type target){if(target.IsGenericType)target=target.GetGenericTypeDefinition();for(var outer=user;outer!=null;outer=outer.DeclaringType)for(var t=outer;t!=null;t=t.BaseType)if((t.IsGenericType?t.GetGenericTypeDefinition():t)==target)return true;return false;}
+  private static bool Derives(Type user,Type target,bool nested=true){if(target.IsGenericType)target=target.GetGenericTypeDefinition();for(var outer=user;outer!=null;outer=nested?outer.DeclaringType:null)for(var t=outer;t!=null;t=t.BaseType)if((t.IsGenericType?t.GetGenericTypeDefinition():t)==target)return true;return false;}
 
   /// <summary>The method may be patched: it was checked and its capability is on.</summary>
   public bool Accepts(MethodBase method,CompatibilityDecision decision){GameCapability c;return method!=null&&accepted.TryGetValue(method,out c)&&decision.Enabled(c);}
@@ -263,9 +297,9 @@ namespace InfiniteWorld.Core
   {
    if((reviewed??VerifiedGameProfiles.Find)(identity)==null)throw new InvalidOperationException("A game contract is taken only from a reviewed game assembly, not from V"+identity.Version+" "+identity.AssemblyHash+".");
    var r=new GameContract{Role=identity.Role,Reference=identity.Version,ReferenceHash=identity.AssemblyHash,Unity=identity.Unity};var done=new HashSet<MethodBase>();
-   Action<MethodBase,ICollection<MethodBase>> add=(m,callees)=>{var d=Definition(m);if(d.IsAbstract)return;if(done.Add(d)||callees!=null)r.Add(GameSignature.Of(d),d.IsStatic,IlFingerprint.Of(d,callees));};
+   Action<MethodBase,ICollection<MethodBase>> add=(m,callees)=>{var d=Definition(m);if(done.Add(d)||callees!=null)r.Add(GameSignature.Of(d),d.IsStatic,Print(d,callees));};Type[] types=null;
    foreach(var patch in patches.Where(p=>p.For(identity.Role)))
-   {string problem;var method=Find(game,patch.Signature,out problem);if(method==null){if(!patch.Recorded)continue;throw new InvalidOperationException(patch.Signature+": "+problem);}var callees=new List<MethodBase>();add(method,callees);if(patch.Strict)foreach(var c in callees.Where(m=>m.Module.Assembly==game&&!m.IsAbstract))add(c,null);}
+   {string problem;var method=Find(game,patch.Signature,out problem);if(method==null){if(!patch.Recorded)continue;throw new InvalidOperationException(patch.Signature+": "+problem);}var callees=new List<MethodBase>();add(method,callees);if(patch.Strict)foreach(var c in Called(callees,game)){add(c,null);if(Definition(c).IsAbstract)foreach(var code in Implementations(c,types??(types=Types(game))))add(code,null);}}
    var errors=new List<string>();foreach(var mod in mods)foreach(var use in Links(mod,owner??GameCapabilities.Owner,(c,subject,reason)=>errors.Add(subject+": "+reason),c=>{}))
    {var method=use.Member as MethodBase;if(method!=null)add(method,null);foreach(var type in EnumTypes(use.Member))r.Enums[GameSignature.Name(type)]=Values(type);}
    if(errors.Count>0)throw new InvalidOperationException("Mod does not fit its own reference: "+string.Join("; ",errors.Take(10)));

@@ -24,7 +24,7 @@ namespace InfiniteWorld.Core
  }
  /// <summary>
  /// classic-equipment-v1: what the classic pieces are worth, taken from the public pages about items removed in version 1.0 (see M8_PP23_EQUIPMENT.md).
- /// Rules and numbers only. No item, place or window in the game is made from them yet; that needs the equipment classes of the installed game.
+ /// Rules and numbers only. tools/ClassicEquipmentMod.cs turns them into settings of the installed game for one world.
  /// </summary>
  public static class ClassicCatalogue
  {

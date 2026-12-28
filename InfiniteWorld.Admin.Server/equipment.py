@@ -1,15 +1,14 @@
 """Equipment system of a world: fixed when the world is created, changed only by a migration.
 
-What the game itself has to do for the classic system does not exist yet. The two tables below say so in one place: as long as they are empty, no classic
-world can be created and no direction can be migrated. Tests register their own reader; a reader for the files of the game must be written against the
-real game and proven there.
+The classic system is a module of settings in the server of one world (tools/ClassicEquipmentMod.cs). A new world can be created with it. No direction can be
+migrated: READERS is empty until a reader for the player and container files has been written against the real game and proven there. Tests register their own.
 """
-import collections,copy as copies,hashlib,json,pathlib,re,threading,uuid,time
+import collections,copy as copies,hashlib,json,os,pathlib,re,shutil,subprocess,threading,uuid,time
 from core import Problem,atomic_write
 from snapshots import Change,Snapshots,FINAL,LOCK,MODE_FILE,commands,files,processes,utc
 MODES=('modern','classic');CONTRACT='classic-equipment-v1'
 # Native modules that make a mode playable, and readers for player and container files per game version.
-MODULES={'modern':'game'};READERS={}
+MODULE='ZY_IweClassicEquipment';SEAL='IWE.ClassicEquipment';MODULES={'modern':'game','classic':MODULE};READERS={}
 MISSING='Die Spielanbindung für klassische Slots und Gegenstände fehlt noch. Dafür werden Programmcode und Einstellungen der installierten Spielversion gebraucht (tools/export-equipment-interfaces.sh).'
 NO_READER='Für die Spieler- und Containerdateien dieser Spielversion gibt es noch keinen geprüften Leser. Ohne ihn wäre eine Migration nicht sicher.'
 
@@ -31,7 +30,20 @@ def start_problem(root,world):
  if state:return 'Eine Wartung dieser Welt ist nicht abgeschlossen ('+state['kind']+', '+state['state']+'). Unter „Backups und Migrationen“ zu Ende führen oder zurücksetzen.'
  try:mode=read_mode(root,world)
  except Problem as e:return e.message
- return None if mode in MODULES else 'Diese Welt verwendet das klassische Ausrüstungssystem. '+MISSING
+ if mode not in MODULES:return 'Diese Welt verwendet das klassische Ausrüstungssystem. '+MISSING
+ module=pathlib.Path(root)/'runtime/Mods'/MODULE
+ if mode=='modern':return 'In dieser modernen Welt liegt das Modul der klassischen Ausrüstung. Sie startet nicht, weil Gegenstände verloren gehen könnten.' if module.exists() else None
+ return None if MODULES[mode]!=MODULE or sealed(module) else 'Das Modul der klassischen Ausrüstung dieser Welt fehlt oder ist verändert.'
+def sealed(module):
+ """The same check as in the server mod."""
+ try:
+  names=sorted(p.relative_to(module).as_posix() for p in module.rglob('*') if p.is_file() and p.relative_to(module).as_posix()!=SEAL)
+  return (module/SEAL).read_text()=='IWE-CLASSIC-MODULE-1\ncontract='+CONTRACT+'\n'+''.join(hashlib.sha256((module/n).read_bytes()).hexdigest()+'  '+n+'\n' for n in names)
+ except (OSError,ValueError):return False
+def install_module(tool,root):
+ """Writes the module for the game this server runtime was made from. Nothing remains if that fails."""
+ root=pathlib.Path(root);target=root/'runtime/Mods'/MODULE;run=subprocess.run(['mono',str(tool),str(root/'runtime'),str(target)],capture_output=True,text=True,timeout=120)
+ if run.returncode or not sealed(target):shutil.rmtree(target,ignore_errors=True);raise RuntimeError('Klassische Ausrüstung nicht eingerichtet: '+(run.stderr.strip() or 'unvollständig')[:300])
 
 # ---- What happens to items. Independent of the file format.
 def flat(item):
@@ -76,7 +88,7 @@ def conserved(before,after,archive):
 class Equipment:
  """Snapshots, migrations and restores for the dashboard. One job at a time, never while a server uses the world."""
  def __init__(self,worlds):
-  self.worlds=worlds;self.snapshots=Snapshots(worlds.root/'snapshots');self.guard=threading.Lock();self.job=None;self.thread=None;self.acks=worlds.root/'equipment-acknowledged.json';self.fail=lambda step:None
+  self.worlds=worlds;self.snapshots=Snapshots(worlds.root/'snapshots');self.guard=threading.Lock();self.job=None;self.thread=None;self.acks=worlds.root/'equipment-acknowledged.json';self.fail=lambda step:None;self.tool=pathlib.Path(__file__).resolve().parent.parent/'artifacts/IWE.ClassicEquipment.exe'
  # -- State
  def world(self,ident):
   world=next((w for w in self.worlds.list()['worlds'] if w['id']==ident),None)
@@ -85,7 +97,8 @@ class Equipment:
  def direction(self,source,target,version):
   if source==target:return 'Die Welt verwendet dieses System bereits.'
   if target not in MODULES:return MISSING
-  return None if version in READERS else NO_READER
+  # A migration does not exchange the settings module of the runtime. That has to be added together with the first real reader.
+  return None if version in READERS and MODULES['classic']!=MODULE else NO_READER
  def overview(self):
   rows=[];known=commands()
   for w in self.worlds.list()['worlds']:
@@ -109,6 +122,8 @@ class Equipment:
   if mode not in MODULES:raise Problem(409,MISSING)
   if mode=='classic' and name not in self.acknowledged():raise Problem(409,'Der Hinweis zum klassischen Ausrüstungssystem wurde für diese Welt noch nicht bestätigt.')
  def fix(self,roots,world,mode,name):
+  """roots: server first. Only the server needs the module; the game sends its settings to the players."""
+  if mode=='classic':install_module(self.tool,roots[0])
   text=mode_text(world,mode,self.acknowledged().get(name) if mode=='classic' else None)
   for root in roots:atomic_write(pathlib.Path(root)/MODE_FILE,text.encode())
  # -- Jobs

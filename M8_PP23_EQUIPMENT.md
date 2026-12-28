@@ -1,7 +1,8 @@
 # PP23: equipment systems, backups and migration
 
-State: world-bound choice, backups, restore, migration engine and rollback are implemented and tested **with fixture files**. The classic system itself is
-**not playable**: there is no item, slot, recipe, loot entry or trader offer in the game. It cannot be selected, and no direction can be migrated.
+State: world-bound choice, backups, restore, migration engine and rollback are implemented and tested **with fixture files**. The classic system exists as a
+module of settings for one world and is checked in the real dedicated server b10. It is **experimental**: nobody has worn it in a client yet, and leg armour, glasses,
+shirts and coats are not visible on the body. No direction can be migrated.
 
 ## The two systems
 
@@ -9,7 +10,7 @@ State: world-bound choice, backups, restore, migration engine and rollback are i
 |---|---|---|
 | Armour | head, chest, hands, feet; no place for legs | head, chest, hands, legs, feet |
 | Clothing | 4 places of the game: head, chest, hands, feet | eyes, shirt, overcoat; hats share the head place with helmets |
-| Changed by IWE | nothing | not available yet |
+| Changed by IWE | nothing | settings of this one world, sent by its server |
 
 The choice is made when a world is created and stored in `.iwe-equipment` beside the world, on server and client, with world id and checksum. It is not part of
 the generator profile, so it changes no landscape. A world without the file is older and uses the modern system. A damaged file is never read as
@@ -40,7 +41,7 @@ From `members.txt` and `items.txt` of the client, assembly `749676b9...`, the re
 - `Equipment.Write/Read` store the places and have a version of their own. The same data go into the player file (`PlayerDataFile.equipmentData`) and to other
   players (`NetPackagePlayerEquipment`, `NetPackagePlayerInventory`).
 
-**Intended way: use the places that exist instead of adding new ones.** The classic system needs eight places, and the game has eight for armour and clothing:
+**IWE uses the places that exist and adds none.** The classic system needs eight places, and the game has eight for armour and clothing:
 
 | Classic | Place of the game |
 |---|---|
@@ -50,32 +51,37 @@ From `members.txt` and `items.txt` of the client, assembly `749676b9...`, the re
 | overcoat | ClothingHands |
 | legs | ClothingFeet |
 
-Badges and backpack keep their places. Player file and network then stay those of the game; a longer `EquipmentSlots` would change both. The outfits of the
-modern system use the same places, so they must not exist in a classic world.
+Badges and backpack keep their places. Player file and network stay those of the game. The code of the server confirms the way: `Equipment` asks all 13 places for
+protection, damage and wear, so a leg piece in a clothing place counts like any other. Items, recipes, loot and traders are sent from the server to its players.
 
-This is a plan, not code. The instructions of the game decide it:
-- Does a piece in a clothing place count for armour, damage and wear (`CalcDamage`, `GetTotalPhysicalArmorRating`, `GetArmor`)? Legs depend on it.
-- Does a clothing place hide or replace the armour on the body, also for other players (`SDCSUtils`, `BuildSlot`)?
-- Can the character window rename a place, and does it accept a piece by `EquipSlot` alone (`XUiC_EquipmentStack`)?
-- Which settings does a server send to its clients (`WorldStaticData`)? Items, recipes and loot of the classic system may exist only in classic worlds.
+## The module
 
-## What is missing, and how to go on
+`tools/ClassicEquipmentMod.cs` (built as `IWE.ClassicEquipment.exe`) writes the mod folder `ZY_IweClassicEquipment` from `ClassicEquipment.cs` and the installed game:
 
-Names and signatures are not enough, and `items.txt` holds names of properties without their values. On the computer with the game run
+- 37 items with protection, critical resistance, mobility, stamina, noise, durability, warmth, waterproofing, 1 to 4 places for modifications, names in English and German;
+- recipes with amounts by quality, repair material, loot (`groupAllArmor`) and trader groups. Outfits of the modern system are no longer made, found or sold in this
+  world, but stay known to the game. The primitive outfit can still be made, because the first challenges ask for it;
+- pictures and worn models are references to files of the installation. Nothing of the game is copied into the repository.
 
-    bash tools/export-equipment-interfaces.sh --save "/path/to/a/save/of/a/TEST/world"
+Every name it refers to must exist in the installation, otherwise nothing is written. `militaryArmorParts`, `steelArmorParts` and `militaryFiber` no longer exist;
+the armour kit and leather of the game take their place. Unlock levels are not used: every recipe is known from the start.
 
-It writes one file, `artifacts/equipment/iwe-equipment-export.tar.gz`, with
+The dashboard writes the module into the server of a world that was created with classic equipment, and only there. A seal (`IWE.ClassicEquipment`) holds the checksums.
+A classic world does not start without the intact module, a modern world does not start with it. Existing worlds are not touched.
 
-- instructions and constants of equipment, items, containers, vehicles, player file, network and loading of settings, client and (if `SERVER_DIR` is set) server;
-- the settings in `Data/Config`: items, recipes, loot, traders, progression, windows;
-- the game methods still open from PP20, PP22 and the lock while a region is read;
-- with `--save` the player files and up to 60 MB of regions of a stopped test world. Without them no reader for real saves can be tested, and migration stays closed.
+## Checked in the running server
 
-The archive contains data of the game and perhaps player names and platform ids. It is for private use; `artifacts/` is ignored by Git.
+`tools/test-native-server.sh --classic --probe equipment`, see [native tests](docs/NATIVE_SERVER_TESTS.md): all pieces are loaded, each full set protects by the planned value,
+the leg piece counts, damage is reduced, durability by quality, recipes, loot, warmth of a coat, and storing and reading of quality, wear and modification.
+The same probe runs in every modern world and checks that nothing classic is there.
 
-Then follow: XML items with pictures of the game, recipes, loot, traders, character window, a check of the mode when a client connects, and the reader. Until then
-`MODULES` and `READERS` in `equipment.py` and `WorldEquipment.ClassicAvailable` stay empty or false, and everything that depends on them refuses.
+## What is missing
+
+- A client: pictures, visible models, character window, names, trade, crafting and repair by a player. [Test plan](docs/INGAME_TEST_PLAN.md).
+- The reader for real player files, and with it migration: `READERS` in `equipment.py` is empty and both directions refuse.
+  `tools/export-equipment-interfaces.sh --save WORLD` collects what is needed on the computer with the game. The archive may contain names and platform ids of players
+  and is for private use; `artifacts/` is ignored by Git.
+- A migration would also have to add or remove the module. It does not, and is closed for this reason too.
 
 ## Backups
 
@@ -108,7 +114,7 @@ An old backup is restored by a separate action with its own warning and the name
 
 ## Tests
 
-- `tests/test_equipment.py`: 20 tests. Both directions, full backpack, offline player, damaged and unknown items, full disk, write errors, an error in each of
+- `tests/test_equipment.py`: 21 tests. Both directions, full backpack, offline player, damaged and unknown items, full disk, write errors, an error in each of
   seven steps, a killed process at eight points (two of them killed again during the rollback), failed target check, failed rollback, running server, double start.
 - `tools/test-stability.sh equipment`: start lock, damaged choice, catalogue and wearing rules; the file is the same in C# and Python.
 - `tools/test-dashboard-browser.py --part assistant`: the assistant in Firefox.

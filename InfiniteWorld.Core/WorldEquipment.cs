@@ -10,8 +10,18 @@ namespace InfiniteWorld.Core
  public static class WorldEquipment
  {
   public const string ModeFile=".iwe-equipment",MaintenanceFile=".iwe-maintenance",Contract="classic-equipment-v1";
-  /// <summary>No module of IWE makes the classic system playable yet. A world that needs it must not be opened with the modern one: the game would drop items it does not know.</summary>
-  public const bool ClassicAvailable=false;
+  /// <summary>The settings that make the classic system, in the runtime of one world. Its seal lists every file.</summary>
+  public const string Module="ZY_IweClassicEquipment",SealFile="IWE.ClassicEquipment";
+  private static string Hash(byte[] data){using(var sha=SHA256.Create())return string.Concat(sha.ComputeHash(data).Select(b=>b.ToString("x2")));}
+  private static string[] Files(string module){int n=module.TrimEnd('/','\\').Length+1;return Directory.GetFiles(module,"*",SearchOption.AllDirectories).Select(f=>f.Substring(n).Replace('\\','/')).Where(f=>f!=SealFile).OrderBy(f=>f,StringComparer.Ordinal).ToArray();}
+  public static string Seal(string module){return "IWE-CLASSIC-MODULE-1\ncontract="+Contract+"\n"+string.Concat(Files(module).Select(f=>Hash(File.ReadAllBytes(Path.Combine(module,f)))+"  "+f+"\n"));}
+  /// <summary>Null if the module of this runtime fits the world. Items that only one of the two systems knows would be dropped by the game when a chest or a player is loaded.</summary>
+  private static string ModuleProblem(string root,EquipmentMode mode)
+  {
+   string module=Path.Combine(root,"runtime/Mods",Module),seal=Path.Combine(module,SealFile);bool there=Directory.Exists(module);
+   if(mode==EquipmentMode.Modern)return there?"the classic equipment module is installed, but this world uses the modern system":null;
+   if(!there)return "this world uses the classic equipment system, but its module is missing: "+module;return File.Exists(seal)&&File.ReadAllText(seal)==Seal(module)?null:"the classic equipment module of this world is changed or incomplete: "+module;
+  }
   public static string Text(string world,EquipmentMode mode,string acknowledged=null)
   {
    string body="IWE-EQUIPMENT-1\nworld="+world+"\nmode="+(mode==EquipmentMode.Classic?"classic":"modern")+"\ncontract="+(mode==EquipmentMode.Classic?Contract:"game")+"\n"+(string.IsNullOrEmpty(acknowledged)?"":"acknowledged="+acknowledged+"\n");
@@ -27,7 +37,7 @@ namespace InfiniteWorld.Core
   public static string StartProblem(string root,string world)
   {
    if(File.Exists(Path.Combine(root,MaintenanceFile)))return "a backup, migration or restore of this world has not been completed; finish or undo it in the dashboard";
-   try{return Read(root,world)==EquipmentMode.Classic&&!ClassicAvailable?"this world uses the classic equipment system, which this build cannot run":null;}catch(InvalidDataException e){return e.Message;}
+   try{return ModuleProblem(root,Read(root,world));}catch(InvalidDataException e){return e.Message;}
   }
  }
 }

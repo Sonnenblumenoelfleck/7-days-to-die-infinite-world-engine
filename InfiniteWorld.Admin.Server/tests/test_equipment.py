@@ -1,4 +1,4 @@
-import errno,json,os,pathlib,subprocess,sys,tempfile,threading,time,unittest
+import hashlib,errno,json,os,pathlib,subprocess,sys,tempfile,threading,time,unittest
 from unittest.mock import patch
 sys.path[:0]=[str(pathlib.Path(__file__).resolve().parents[1]),str(pathlib.Path(__file__).resolve().parent)]
 import equipment,snapshots
@@ -31,6 +31,21 @@ class Base(unittest.TestCase):
  def migrate(self,target='classic'):summary=self.service.plan(WORLD,target);self.service.migrate(WORLD,target,summary['token'],'Testwelt');return summary,self.wait()
  def leftovers(self):return [p.name for p in self.root.iterdir() if p.name.startswith('.iwe-change') or p.name==LOCK]
 class Mode(Base):
+ def test_module_belongs_to_the_world(self):
+  module=self.root/'runtime/Mods'/equipment.MODULE;tool=self.base/'tool'
+  def run(command,**_):
+   target=pathlib.Path(command[3]);(target/'Config').mkdir(parents=True);(target/'Config/items.xml').write_text('<iwe/>')
+   if self.sealing:
+    digest=hashlib.sha256(b'<iwe/>').hexdigest();(target/equipment.SEAL).write_text('IWE-CLASSIC-MODULE-1\ncontract=classic-equipment-v1\n'+digest+'  Config/items.xml\n')
+   return subprocess.CompletedProcess(command,0,'','')
+  with patch.dict(equipment.MODULES,{'classic':equipment.MODULE}),patch('equipment.subprocess.run',run):
+   (self.root/MODE_FILE).write_text(mode_text(ID,'classic'));self.assertIsNotNone(start_problem(self.root,ID));self.sealing=False
+   with self.assertRaises(RuntimeError):equipment.install_module(tool,self.root)
+   self.assertFalse(module.exists());self.sealing=True;equipment.install_module(tool,self.root);self.assertIsNone(start_problem(self.root,ID))
+   (module/'Config/items.xml').write_text('<iwe> </iwe>');self.assertIsNotNone(start_problem(self.root,ID));(module/'Config/items.xml').write_text('<iwe/>');(module/'more').write_text('');self.assertIsNotNone(start_problem(self.root,ID));(module/'more').unlink()
+   (self.root/MODE_FILE).write_text(mode_text(ID,'modern'));self.assertIsNotNone(start_problem(self.root,ID))
+   # Even with a reader the real module cannot be migrated yet.
+   for target in ('classic','modern'):self.assertIsNotNone(self.service.direction('modern' if target=='classic' else 'classic',target,'fixture'))
  def test_choice_is_fixed_checked_and_never_guessed(self):
   self.assertEqual(read_mode(self.root,ID),'modern');self.service.fix((self.root,self.worlds.client),ID,'modern','Testwelt');self.assertEqual(read_mode(self.root,ID),'modern');self.assertIsNone(start_problem(self.root,ID))
   path=self.root/MODE_FILE;good=path.read_text()

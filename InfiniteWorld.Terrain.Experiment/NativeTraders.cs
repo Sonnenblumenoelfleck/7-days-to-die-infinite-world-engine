@@ -20,7 +20,7 @@ namespace InfiniteWorld.Terrain.Experiment
    public bool Add(TraderPlace p)
    {
     // The same step with the same values as when the game reads a trader prefab from the prefab list of a world.
-    var decorator=Decorator();var place=CityPoiRegistry.Find(p.Id);if(decorator==null||place==null||place.prefab==null||!place.prefab.bTraderArea)return false;
+    var decorator=Decorator();PrefabInstance place;lock(buildings)buildings.TryGetValue(p.Id,out place);if(decorator==null||place==null||place.prefab==null||!place.prefab.bTraderArea)return false;
     decorator.AddTrader(new TraderArea(place.boundingBoxPosition,place.boundingBoxSize,place.prefab.TraderAreaProtect,place.prefab.TeleportVolumeList));return true;
    }
    public void Publish()
@@ -31,10 +31,13 @@ namespace InfiniteWorld.Terrain.Experiment
   }
   private static readonly TraderActivation activation=new TraderActivation(new Areas(()=>GameManager.Instance.World),(id,attempt,e)=>ServerHealth.Current.Report(new FaultContext("trader-area","place:"+id,"retry-later",attempt),e));
   private static readonly VisitedPlaces visited=new VisitedPlaces();private static long nextVisit,questPlaces;
-  public static void Open(){activation.Clear();visited.Clear();nextVisit=0;questPlaces=0;ServerHealth.Current.Gauge("tradersWaiting",()=>activation.Waiting);ServerHealth.Current.Gauge("tradersActive",()=>activation.Active);ServerHealth.Current.Gauge("tradersFaulty",()=>activation.Faulty);}
-  public static void Close(){activation.Clear();visited.Clear();}
-  public static void Registered(string id,PrefabInstance p){activation.Registered(new TraderPlace(id,p.boundingBoxPosition.x,p.boundingBoxPosition.y,p.boundingBoxPosition.z,p.boundingBoxSize.x,p.boundingBoxSize.y,p.boundingBoxSize.z));}
-  public static void Removed(string id){activation.Removed(id);}
+  // The building comes with the registration. The registry itself lists it a moment later, and the game thread may ask in between.
+  private static readonly Dictionary<string,PrefabInstance> buildings=new Dictionary<string,PrefabInstance>();
+  private static void Clear(){activation.Clear();visited.Clear();lock(buildings)buildings.Clear();}
+  public static void Open(){Clear();nextVisit=0;questPlaces=0;ServerHealth.Current.Gauge("tradersWaiting",()=>activation.Waiting);ServerHealth.Current.Gauge("tradersActive",()=>activation.Active);ServerHealth.Current.Gauge("tradersFaulty",()=>activation.Faulty);}
+  public static void Close(){Clear();}
+  public static void Registered(string id,PrefabInstance p){lock(buildings)buildings[id]=p;activation.Registered(new TraderPlace(id,p.boundingBoxPosition.x,p.boundingBoxPosition.y,p.boundingBoxPosition.z,p.boundingBoxSize.x,p.boundingBoxSize.y,p.boundingBoxSize.z));}
+  public static void Removed(string id){activation.Removed(id);lock(buildings)buildings.Remove(id);}
   /// <summary>Game thread, after the world has started.</summary>
   public static void Pump(long now)
   {

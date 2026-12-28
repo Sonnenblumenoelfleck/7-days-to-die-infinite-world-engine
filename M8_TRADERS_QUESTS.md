@@ -33,6 +33,8 @@ Checked with the code of the server b10 and `tools/test-native-server.sh --probe
   sleepers for quests and resets. The check uses the same building before and after the fix.
 - Buildings are read from their files by one thread at a time (`NativePrefabs`). `Prefab.Load` uses shared buffers; parallel reading gave wrong or missing
   containers, doors and lights in earlier builds.
+- The trader area gets its building directly from the registration. Before, the game thread could ask the registry a moment before the building was listed there;
+  IWE then reported an error and tried again later. This came up once in six long native runs.
 
 ## Limits
 

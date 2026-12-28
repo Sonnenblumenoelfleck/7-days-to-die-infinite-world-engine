@@ -192,6 +192,8 @@ Individual suites include `tools/test-generation.sh`, `test-coherent.sh`, `test-
 `test-m7.sh`, `test-m8.sh`, `test-pp14-roads.sh`, `test-natural-worldgen.sh`, `test-lod.sh`, `test-stability.sh`,
 `test-compatibility.sh`,
 `test-server-streaming.sh`, `test-dashboard.sh` and, with Firefox, `python3 tools/test-dashboard-browser.py`.
+With an installed dedicated server b10, `tools/test-native-server.sh` and `tools/test-dashboard-server.py` test the mod
+[in the running server](docs/NATIVE_SERVER_TESTS.md), without a client.
 World generation can be rendered and measured without the game with
 [`tools/headless-worldgen.sh`](M8_NATURAL_WORLDGEN.md#headless-tools). Releases must also pass
 `tools/test-production-policy.py`. Read [AGENTS.md](AGENTS.md) for the test and benchmark policy.

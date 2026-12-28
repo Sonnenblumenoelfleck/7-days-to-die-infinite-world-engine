@@ -215,10 +215,10 @@ New world with regional character. Background: [PP21](../M8_PP21_REGIONS.md).
 
 ## 16. Seasons
 
-Background: [PP22](../M8_PP22_SEASONS.md). First run `bash tools/export-weather-members.sh` and keep the output.
+Background: [PP22](../M8_PP22_SEASONS.md).
 
 1. New world: the dashboard says "AUS". Note temperature and weather at a fixed place and hour.
-2. Switch on while playing, cycle 14 days. Read `IWE_SEASONS_WEATHER` in the client log: which values are `connected`? Everything that is `unavailable` has no effect and is not a failed test of the climate.
+2. Switch on while playing, cycle 14 days. The server log says `IWE_SEASONS_WEATHER_ARMED`. The temperature on the map screen follows within seconds, for all clients alike.
 3. Move the time forward to summer and winter: temperature in forest, desert and snow country; rain becomes snow in the cold; no jump between seasons.
 4. Switch off while playing. Temperature and weather return to the values of case 1 on all clients; blocks and saves are unchanged.
 5. Switch on again: the season goes on where it stopped.
@@ -234,14 +234,18 @@ Record average FPS, P95 and P99 frame time and memory after 5, 30 and 60 minutes
 
 ## 18. Equipment, backups and dashboard
 
-1. While two players explore quickly in opposite directions and the world saves: no `region-read-wait` in the server log. If one appears, keep the log and a stack dump.
+1. While two players explore quickly in opposite directions and the world saves: no `static-lod-reader` or `static-lod-worker` fault in the server log and no pause of the server. If one appears, keep the log.
 2. Accept a quest, travel at least 20 km in another direction and back, restart the server in between: the quest building can still be started.
-3. Run `tools/export-equipment-interfaces.sh --save FOLDER_OF_A_TEST_SAVE` on this computer and keep the archive private. The classic equipment system cannot be built without them.
+3. Run `tools/export-equipment-interfaces.sh --save FOLDER_OF_A_TEST_SAVE` on this computer and keep the archive private. Migration of players stays closed without them.
 4. New world with "Modern / Vanilla": armour, outfits, loot, crafting and traders exactly as in a world without IWE.
 5. Stop the server, make a backup of a **copy** of a world in the dashboard. Play 10 minutes, stop, restore it. Check position, backpack, belt, armour with
    mods and dye, a chest, a vehicle and a placed block of two players, one of whom was offline.
 6. Start the server while the backup runs: the start is refused. Kill the dashboard during a restore: the world stays closed until it is reset in the dashboard.
 7. Dashboard on the real 4K, ultrawide and upright monitors and on a phone width, zoom 80 to 200 %.
+8. Second new world with "Classic (experimental)". Join with a client that has no extra files. Give yourself `iweClassicIronHelmet`, `...Chest`, `...Gloves`, `...Legs`, `...Boots`
+   and `iweClassicPufferCoat` in the creative menu. Check: names and pictures, every piece goes to its place (legs, glasses, shirt and coat sit in clothing places), armour value
+   in the character window, damage, wear, repair, a modification, crafting by quality, trader and loot. Which pieces are visible on the body, also for a second player?
+   Drop, store and trade a piece, log out and in. Then join the modern world with the same client: nothing classic may be left.
 
 ## 19. Finish
 

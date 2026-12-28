@@ -37,6 +37,11 @@ class Sources(unittest.TestCase):
   used={v for p in NATIVE for v in re.findall(r'\bEnumGamePrefs\.(\w+)',code(p))};table=read('InfiniteWorld.Bridge/InlinedGameValues.cs');pinned=re.findall(r'"(\w+)",EnumGamePrefs\.(\w+)\)',table)
   self.assertTrue(all(a==b for a,b in pinned));self.assertEqual(used,{a for a,_ in pinned})
   literals=set(re.findall(r'"MarchingCubes::(\w+)"',read('InfiniteWorld.Core/GameContract.cs')));self.assertEqual({v for p in NATIVE for v in re.findall(r'\bMarchingCubes\.(Density\w+)',code(p))},literals)
+ def test_prefabs_are_read_in_one_place(self):
+  # Prefab.readBlockData uses static buffers. Two loads at once give wrong buildings (found on the real server).
+  self.assertIn('lock(gate)if(!prefab.Load(',read('InfiniteWorld.Terrain.Experiment/NativePrefabs.cs'))
+  for path in NATIVE:
+   if path.name!='NativePrefabs.cs' and not path.name.endswith('Probe.cs'):self.assertNotRegex(code(path),r'new Prefab\(\)|new PrefabCache\(',path.name)
  def test_every_patch_asks_the_guard(self):
   self.assertEqual({p[1] for p in PATCHES if p[0]=='ViewDistance'},{'true'})
   for path in NATIVE:

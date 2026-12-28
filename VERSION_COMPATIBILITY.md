@@ -164,14 +164,13 @@ Details: [Ursachenanalyse](M5B_BOUNDARY_ANALYSIS.md), [Zulassungsarchitektur](M5
 
 ## Ungeprüfte Patches aufnehmen
 
-Sechs Patches der Fähigkeit `Gameplay` stehen in `GameCapabilities.cs` als `N(...)`: Ihre Signatur stammt aus den aufgezeichneten Aufrufen des Spiels, ihr
-nativer Code (IL) wurde noch nicht gelesen. Sie sind nie kritisch, werden nur bei exakter Signatur eingesetzt und im Log als „not reviewed yet“ gemeldet.
+Fünf Patches der Fähigkeit `Gameplay` stehen in `GameCapabilities.cs` als `N(...)`: Ihr Code wurde im Server gelesen, im Client noch nicht. Sie sind nie
+kritisch, werden nur bei exakter Signatur eingesetzt und im Log als „not reviewed yet“ gemeldet. `World.SpawnEntityInWorld` und
+`WeatherManager.BiomeWeather.FrameUpdate` laufen nur auf dem Server und sind mit Fingerabdruck aufgenommen.
 
 Auf dem Haupt-PC:
 
 1. `bash tools/test-version-compatibility.sh` baut `artifacts/ExportGameMethods.exe`. Damit die Methoden beider `Assembly-CSharp.dll` ausgeben.
-2. Den Code der sechs Methoden lesen und mit der Annahme in `NativeGameplay.cs` vergleichen.
+2. Den Code der fünf Methoden im Client lesen und mit der Annahme in `NativeGameplay.cs` vergleichen.
 3. Token und IL-Hash in `Compatibility/v340b10-server-methods.json` und `-client-methods.json` eintragen, dann `python3 tools/generate-game-profiles.py`.
 4. In `GameCapabilities.cs` aus `N(...)` ein `P(...)` machen. `tools/test-compatibility-sources.py` prüft, dass beide Listen übereinstimmen.
-
-Die Wetterwerte der Jahreszeiten sind keine Patches. `bash tools/export-weather-members.sh` listet die Mitglieder der Wetterklasse zum Vergleich mit `NativeSeasons.cs`.

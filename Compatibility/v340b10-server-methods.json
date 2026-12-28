@@ -270,14 +270,6 @@
       "parameter_count": 26
     },
     {
-      "type": "ChunkSnapshotUtil",
-      "name": "LoadChunk",
-      "signature": "Chunk ChunkSnapshotUtil::LoadChunk(System.String,System.Int64)",
-      "token": 100686243,
-      "il_sha256": "7c11e82616da49e7c54954ffe49ebd92ded02d1138a5339eca105f1c9609546e",
-      "parameter_count": 2
-    },
-    {
       "type": "WaterSimulationApplyChanges",
       "name": "ApplyChanges",
       "signature": "System.Void WaterSimulationApplyChanges::ApplyChanges(Chunk,System.Collections.Generic.Dictionary`2<System.Int32,WaterValue>)",
@@ -323,6 +315,22 @@
       "signature": "System.Void ChunkManager::Init(World)",
       "token": 100685352,
       "il_sha256": "cfb54378ae18e086749d49bd17cf67e0a90757a20a002e279a64c9d17e01059b",
+      "parameter_count": 1
+    },
+    {
+      "type": "World",
+      "name": "SpawnEntityInWorld",
+      "signature": "System.Void World::SpawnEntityInWorld(Entity)",
+      "token": 100686958,
+      "il_sha256": "e7b3cfb0d890d72401fb786ab27fe5d69dc5e210554d3d84f521a328a826470a",
+      "parameter_count": 1
+    },
+    {
+      "type": "WeatherManager/BiomeWeather",
+      "name": "FrameUpdate",
+      "signature": "System.Void WeatherManager/BiomeWeather::FrameUpdate(System.Boolean)",
+      "token": 100703744,
+      "il_sha256": "f64cab71efe17af92c7c9986dd987f0509ca28a14af1dcb64266d434d0d2cdfa",
       "parameter_count": 1
     }
   ]

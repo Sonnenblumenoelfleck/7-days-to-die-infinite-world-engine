@@ -63,7 +63,7 @@ namespace InfiniteWorld.Core
    add(GameCapability.TerrainGeneration,"CoherentTerrainMod AdvancedWorldAdapter NativeBiomeConsistency NativeHydrology NativeFeatureDecorator");
    add(GameCapability.WorldCoordinates,"InfiniteNativeWorldAdapter PlayableCorridorAdapter MultiplayerClientContext");
    add(GameCapability.ChunkAccess,"NativeWorldObserver");
-   add(GameCapability.PrefabPlacement,"CityPoiRegistry NativeVanillaPoi NativeTraders");
+   add(GameCapability.PrefabPlacement,"CityPoiRegistry NativeVanillaPoi NativePrefabs NativeTraders");
    add(GameCapability.DistantView,"StaticBlockLodService StaticLodPendingException StaticBlockSource StaticObjectLod StaticBlockProxies StaticMeshCache StaticTerrainVolume VanillaLodMaterials HydrologyLodRendering ProceduralDistantRenderer CoherentDistantAdapter BuildingLodOwnership LodClientSettings LodGraphicsController XUiC_IweLodSettings NativeViewOption XUiC_IweNativeViewOption");
    add(GameCapability.ViewDistance,"NativeChunkStreaming");
    add(GameCapability.TerrainRendering,"NativeTerrainRendering NativeTerrainMaskBinding");
@@ -111,7 +111,6 @@ namespace InfiniteWorld.Core
    P(GameCapability.WorldCoordinates,false,"client","System.Boolean EntityPlayerLocal::canEntityMove()"),
    P(GameCapability.DistantView,true,"both","System.Void UnityDistantTerrain::Init(UnityEngine.GameObject,UnityDistantTerrain/Config,System.Int32,UnityEngine.Material,UnityEngine.Material,System.Int32,System.Byte[],ITileArea`1<System.Single[0...,0...]>,TileArea`1<UnityEngine.Color32[]>,TileArea`1<UnityEngine.Color32[]>,TileArea`1<UnityEngine.Color32[]>)"),
    P(GameCapability.DistantView,false,"both","System.Void GameManager::ChangeBlocks(PlatformUserIdentifierAbs,System.Collections.Generic.List`1<BlockChangeInfo>)"),
-   P(GameCapability.DistantView,true,"both","Chunk ChunkSnapshotUtil::LoadChunk(System.String,System.Int64)"),
    P(GameCapability.DistantView,false,"both","System.Void WaterSimulationApplyChanges::ApplyChanges(Chunk,System.Collections.Generic.Dictionary`2<System.Int32,WaterValue>)"),
    P(GameCapability.DistantView,false,"client","System.Void PrefabLODManager::UpdatePrefabsAround(System.Collections.Generic.Dictionary`2<System.Int32,PrefabInstance>,System.Collections.Generic.Dictionary`2<System.Int32,PrefabInstance>)"),
    P(GameCapability.DistantView,false,"client","System.Void PrefabLODManager::FrameUpdate()"),
@@ -127,7 +126,8 @@ namespace InfiniteWorld.Core
    N(GameCapability.Gameplay,"both","System.Boolean AIDirectorHordeComponent::FindOnGroundPos(UnityEngine.Vector3&)"),
    N(GameCapability.Gameplay,"both","System.Void EntityVehicle::CheckPosition()"),
    N(GameCapability.Gameplay,"both","System.Boolean WaterSimulationNative::IsChunkInWorldBounds(Chunk)"),
-   N(GameCapability.Gameplay,"server","System.Void World::SpawnEntityInWorld(Entity)"),
+   P(GameCapability.Gameplay,false,"server","System.Void World::SpawnEntityInWorld(Entity)"),
+   P(GameCapability.Seasons,false,"server","System.Void WeatherManager/BiomeWeather::FrameUpdate(System.Boolean)"),
    P(GameCapability.WorldMap,true,"client","System.Void XUiC_MapArea::PositionMapAt(UnityEngine.Vector3)"),
    P(GameCapability.WorldMap,true,"client","System.Void XUiC_MapArea::DragMap(UnityEngine.Vector2)"),
    P(GameCapability.WorldMap,true,"client","System.Void XUiC_MapArea::updateFullMap()"),

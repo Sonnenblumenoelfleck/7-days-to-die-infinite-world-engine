@@ -462,14 +462,6 @@
       "parameter_count": 0
     },
     {
-      "type": "ChunkSnapshotUtil",
-      "name": "LoadChunk",
-      "signature": "Chunk ChunkSnapshotUtil::LoadChunk(System.String,System.Int64)",
-      "token": 100686243,
-      "il_sha256": "b424e017102f49ed58e8758495e7f5d2ac75c8438691c90b73ec17852598e9bf",
-      "parameter_count": 2
-    },
-    {
       "type": "Platform.Shared.PlatformApplicationStandalone",
       "name": "SetResolution",
       "signature": "System.Void Platform.Shared.PlatformApplicationStandalone::SetResolution(System.Int32,System.Int32,UnityEngine.FullScreenMode)",

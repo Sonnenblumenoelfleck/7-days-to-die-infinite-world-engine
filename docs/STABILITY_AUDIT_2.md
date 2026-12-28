@@ -53,8 +53,8 @@ Rules that make a cycle impossible within IWE:
 6. No task is awaited while a lock is held. Shutdown waits have limits.
 
 The POI registry no longer holds its lock while it calls the game: `NativeLane` runs these calls one after another, and `PlaceRegistry` separates what is planned
-from what the game has confirmed. One place is left: the static block service reads a saved chunk under the engine's own `regionFileAccess`,
-because the shared reader of the game allows one read at a time. The order of the engine's locks there can only be checked in the game.
+from what the game has confirmed. The last shared place is gone as well: the static block service
+used to read a saved chunk with the input stream and the decompressor of the game, under a lock that the game's own `LoadChunk` had to take too. See below.
 
 ## Limits
 
@@ -145,10 +145,13 @@ of an unknown area. Sixteen players who all arrive in different unknown areas th
 ## Quest places and region reads (PP23/PP24 round)
 
 - Quest places are held by reference in the place registry and cannot be displaced by exploration; the hold is bounded and released with the world.
-- The game's reader for region files must be used by one thread at a time: without the lock it failed 79 times in one recorded session. The lock stays.
-  The native load waits for it without a limit, on purpose: an exception there makes the game delete the stored chunk. IWE holds the lock only while
-  it copies bytes and gives up after 5 s. A wait of the game is now reported every 5 s as `IWE_FAULT ... region-read-wait` with the chunk IWE is reading.
-  Whether a save thread can hold another native lock at that moment cannot be decided without the game: test plan 8.11, 8.12 and 18.1.
+- **Reading stored chunks (solved with the code of the server b10).** The reader of the game has one input stream and one decompressor, so IWE needed a lock around
+  the complete `ChunkSnapshotUtil.LoadChunk`. From the `Chunk.load` inside it more than 60 other locks can be reached by static analysis (blocks, tile entities, chunk
+  cache, network queues). No deadlock was observed, but the order could not be proven, and a stalled load waited without a limit.
+  IWE now copies the stored bytes into a stream of its own and unpacks them itself (`StaticBlockLodService.ReadStored`). It holds only the monitor of the one region file,
+  as the game does for the same read, and calls nothing but the file system in it. `LoadChunk` is no longer patched; the game loads as without IWE.
+  Unpacking on another thread is safe for the present chunk version 47: the only shared buffer (`MinScript.tempBytes`) is used for version 37 alone.
+  Native test: `tools/test-native-server.sh --probe storage` compares the bytes with those of the game's reader and reads on three threads while the game loads and saves.
 
 ## What is not proven
 

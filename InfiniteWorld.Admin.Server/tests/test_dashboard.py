@@ -30,6 +30,16 @@ class TestDashboard(unittest.TestCase):
    atomic_write(self.root/'snapshot.json',sign(self.s,secrets.token_bytes(32)));auto.refresh();self.assertFalse(auto.online())
   with patch.object(self.bridge,'discover',side_effect=AssertionError('Explicit paths must not switch')):
    self.write();self.assertTrue(self.bridge.online())
+ def test_found_server_keeps_its_last_state_after_the_end(self):
+  # As with a real server: its process is gone, so the search finds nothing, but its last signed snapshot tells how it ended.
+  from unittest.mock import patch
+  auto=Bridge(self.cfg|{'BridgeDirectory':'','AutoDiscover':True},self.audit)
+  with patch.object(auto,'discover',return_value=None):
+   auto.refresh();self.assertFalse(auto.online());self.assertIn('Keine aktive',auto.status()['reason']);self.assertNotIn('Error',auto.status()['reason'])
+  with patch.object(auto,'discover',return_value=self.root):auto.refresh();self.assertTrue(auto.online())
+  with patch.object(auto,'discover',return_value=None):
+   self.s['online']=False;atomic_write(self.root/'snapshot.json',sign(self.s,self.key));auto.refresh();self.assertFalse(auto.online());self.assertIn('regulär',auto.status()['reason'])
+   self.s['online']=True;self.s['utcMs']=now_ms()-20000;atomic_write(self.root/'snapshot.json',sign(self.s,self.key));auto.refresh();self.assertFalse(auto.online());self.assertIn('Heartbeat',auto.status()['reason'])
  def test_stale_vs_stopped_vs_missing(self):
   self.s['utcMs']=now_ms()-20000;self.write();self.assertIn('Heartbeat',self.bridge.status()['reason'])
   self.s['online']=False;self.write();self.assertIn('regulär',self.bridge.status()['reason'])

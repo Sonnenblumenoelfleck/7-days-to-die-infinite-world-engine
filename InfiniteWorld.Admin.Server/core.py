@@ -160,8 +160,7 @@ class Bridge:
     if root not in candidates:candidates.append(root)
    except (OSError,ValueError,KeyError,UnicodeError):continue
   if len(candidates)>1:raise ValueError('Mehrere aktive verifizierte Server: BridgeDirectory explizit konfigurieren.')
-  if not candidates:raise ValueError('Keine aktive signierte Bridge gefunden. Server mit IWE starten oder BridgeDirectory prüfen.')
-  return candidates[0]
+  return candidates[0] if candidates else None
  def rebind(self,root):
   with self.lock:
    self.root=pathlib.Path(root);self.cfg['BridgeDirectory']=str(self.root)
@@ -178,7 +177,9 @@ class Bridge:
    if discovering:
     candidate=self.discover()
     with self.lock:
-     if not self.cfg['BridgeDirectory']:self.root=candidate
+     # The server that ended keeps its last signed snapshot. It says whether the end was regular; without a fresh time it never counts as online.
+     if not self.cfg['BridgeDirectory'] and candidate:self.root=candidate
+     if not self.cfg['BridgeDirectory'] and self.root is None:self.error='Keine aktive signierte Bridge gefunden. Server mit IWE starten oder BridgeDirectory prüfen.';return
    with self.lock:root=self.root
    if root is None:raise ValueError('BridgeDirectory ist noch nicht konfiguriert.')
    info=root.lstat()

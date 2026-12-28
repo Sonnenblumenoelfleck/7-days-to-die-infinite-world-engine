@@ -37,6 +37,8 @@ class Worlds:
   self.lock=threading.RLock();self.trader_lock=threading.Lock();self.trader_cache=None;self.preview_pool=concurrent.futures.ThreadPoolExecutor(2);self.create_pool=concurrent.futures.ThreadPoolExecutor(1);self.cache=collections.OrderedDict();self.jobs={};self.hits=self.misses=0;self.process=None;self.creation_times=collections.deque();self.schema_cache=None;self.list_cache=None;self.list_at=0
   from lifecycle import Lifecycle
   self.lifecycle=Lifecycle(self)
+  from equipment import Equipment
+  self.equipment=Equipment(self)
   for file in sorted(self.root.glob('job-*.json'),key=lambda p:p.stat().st_mtime,reverse=True)[:128]:
    try:
     job=json.loads(file.read_text());
@@ -152,8 +154,10 @@ class Worlds:
   with self.lock:raw=json.dumps({k:v for k,v in job.items() if not k.startswith('_')}).encode()
   atomic_write(self.root/('job-'+job['id']+'.json'),raw)
  def create(self,body):
-  draft=self.draft(body);name=body.get('name')
+  # Not a setting of the generator: it is kept beside the profile and never part of its fingerprint.
+  body=dict(body);mode=body.pop('equipment','modern');draft=self.draft(body);name=body.get('name')
   if not isinstance(name,str) or not NAME.fullmatch(name) or name!=name.strip():raise Problem(400,'Name: 3–48 letters, digits, spaces, hyphens or underscores.')
+  self.equipment.validate_choice(mode,name)
   with self.lock:
    if any(j['kind']=='world' and j['state'] not in ('Ready','Failed','Cancelled') for j in self.jobs.values()):raise Problem(409,'A world creation job is already active.')
    now=time.monotonic()
@@ -161,7 +165,7 @@ class Worlds:
    if len(self.creation_times)>=4:raise Problem(429,'At most four creation attempts per minute are allowed.')
    if any(w['name'].casefold()==name.casefold() for w in self.list()['worlds']):raise Problem(409,'World name already exists.')
    # Native parsing and fingerprinting validate the exact same configuration again.
-   validated=self.tool(dict(draft,op='validate'));self.creation_times.append(now);job=self.new_job('world');job.update(name=name,configuration=draft,fingerprint=validated['fingerprint']);self.save_job(job);self.audit.add('world_create','queued');self.create_pool.submit(self.create_worker,job);return dict(job)
+   validated=self.tool(dict(draft,op='validate'));self.creation_times.append(now);job=self.new_job('world');job.update(name=name,equipment=mode,configuration=draft,fingerprint=validated['fingerprint']);self.save_job(job);self.audit.add('world_create','queued');self.create_pool.submit(self.create_worker,job);return dict(job)
  def create_worker(self,job,resume_pid=None):
   ident=job['id'];request=self.root/('request-'+ident+'.json');log=self.root/('creation-'+ident+'.log');prefix='managed-'+ident
   try:
@@ -216,6 +220,7 @@ class Worlds:
    for root in (server,client):
     if not (root/'.iwe-world').is_file() or not (root/'.iwe-test-environment').is_file():raise RuntimeError('Incomplete native prepared pair.')
    source=pin_runtime(REPO,server,client)
+   world_id=dict(l.split('=',1) for l in (server/'.iwe-world').read_text().splitlines() if '=' in l)['id'];self.equipment.fix((server,client),world_id,job.get('equipment','modern'),job['name'])
    metadata={'sourceRoot':str(source),'id':ident,'name':job['name'],'root':str(server),'clientRoot':str(client),'configuration':job['configuration'],'fingerprint':job['fingerprint'],'created':job['created'],'state':'Ready'}
    atomic_write(self.root/('world-'+ident+'.json'),json.dumps(metadata).encode());job.update(state='Ready',progress=100,worldId=ident);self.list_at=0;self.save_job(job);self.audit.add('world_create','ready')
   except Exception as error:job.pop('_process',None);job.update(state='Failed',error=str(error));self.save_job(job);self.audit.add('world_create','failed')
@@ -281,7 +286,7 @@ class Worlds:
      if not ready:reasons.append('Nativer Bootstrap nicht erfolgreich bestätigt')
      m=managed.get(root,{})
      latest=fields.get('implementation')==schema['terrain'] and advanced.get('implementation')==schema['naturalGeneration' if natural else 'generation'] and serverPackage.get('modBuild')==schema['build']
-     world={'id':m.get('id',hashlib.sha256(str(root).encode()).hexdigest()[:32]),'name':m.get('name',root.name),'worldId':fields['id'],'seed':fields['seed'],'profile':fields['profile'],'created':fields['createdUtc'],'bootstrapSize':fields['size'],'generatorVersion':advanced.get('version'),'implementation':advanced.get('implementation'),'serverBuild':serverPackage.get('modBuild'),'clientBuild':clientPackage.get('modBuild'),'location':str(root),'clientLocation':str(clientRoot),'registered':bool(m),'latestCompatible':latest,'compatibilityReasons':list(dict.fromkeys(reasons)),'compatible':not reasons,'state':'Ready' if not reasons else 'Incompatible or incomplete','configuration':configuration,'landscape':coherent.get('shape'),'regionalSettings':advanced.get('regionalSettings'),'active':root==active and self.bridge.online(),'sizeOnDisk':None,'generatedRegions':None,'lastPlayed':None,'root':str(root),'clientRoot':str(clientRoot)}
+     world={'id':m.get('id',hashlib.sha256(str(root).encode()).hexdigest()[:32]),'name':m.get('name',root.name),'worldId':fields['id'],'seed':fields['seed'],'profile':fields['profile'],'created':fields['createdUtc'],'bootstrapSize':fields['size'],'generatorVersion':advanced.get('version'),'implementation':advanced.get('implementation'),'serverBuild':serverPackage.get('modBuild'),'clientBuild':clientPackage.get('modBuild'),'location':str(root),'clientLocation':str(clientRoot),'registered':bool(m),'latestCompatible':latest,'compatibilityReasons':list(dict.fromkeys(reasons)),'gameVersion':(serverPackage.get('profile') or {}).get('id','').removesuffix('-server') or None,'compatible':not reasons,'state':'Ready' if not reasons else 'Incompatible or incomplete','configuration':configuration,'landscape':coherent.get('shape'),'regionalSettings':advanced.get('regionalSettings'),'active':root==active and self.bridge.online(),'sizeOnDisk':None,'generatedRegions':None,'lastPlayed':None,'root':str(root),'clientRoot':str(clientRoot)}
      found[world['id']]=world
     except (ValueError,KeyError,OSError):continue
    try:selected=self.selected()
@@ -319,8 +324,13 @@ class Worlds:
   target=next((w for w in self.list()['worlds'] if w['id']==selected['id']),None)
   if target is None or not target['compatible']:raise Problem(409,'Gewählte Zielwelt fehlt oder ist inkompatibel; aktive Welt wurde nicht gestoppt.')
   return dict(target)
+ @staticmethod
+ def may_start(root):
+  from equipment import start_problem
+  fields=dict(l.split('=',1) for l in (root/'.iwe-world').read_text().splitlines() if '=' in l);problem=start_problem(root,fields['id'])
+  if problem:raise Problem(409,problem)
  def preflight_target(self,target):
-  root=pathlib.Path(target['root']);source=runtime_source(root)
+  root=pathlib.Path(target['root']);self.may_start(root);source=runtime_source(root)
   fields=dict(line.split('=',1) for line in (root/'.iwe-world').read_text().splitlines() if '=' in line)
   _,_,cfg=self.lifecycle.config(root)
   if cfg.get('GameWorld')!=fields['name'] or cfg.get('GameName')!='IWE_'+fields['profile'][:16]:raise Problem(409,'GameWorld/GameName passen nicht zur Zielwelt.')
@@ -340,7 +350,7 @@ class Worlds:
  def _start_world(self,selection):
   with self.lock:
    if self.bridge.online() or self.process is not None and self.process.poll() is None:raise Problem(409,'A server is running; no second process started.')
-   root=pathlib.Path(selection['root']);source=runtime_source(root)
+   root=pathlib.Path(selection['root']);self.may_start(root);source=runtime_source(root)
    import xml.etree.ElementTree as ET
    port=int(next(n.get('value') for n in ET.parse(root/'runtime/serverconfig.xml').getroot() if n.get('name')=='ServerPort'))
    with socket.socket() as check:

@@ -59,6 +59,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
     if write and path=='/api/server/slots' and set(body)=={'maxPlayers'}:return self.reply(200,lifecycle.slots(body['maxPlayers']))
     if write and path=='/api/server/restart' and body=={'confirmed':True}:return self.reply(202,lifecycle.restart())
     raise Problem(400,'Ungültige Serveraktion.')
+   if path=='/api/equipment' or path.startswith('/api/equipment/'):
+    equipment=app['worlds'].equipment;step=path[len('/api/equipment'):].strip('/')
+    if not write and step=='':return self.reply(200,equipment.overview())
+    if not write and step=='job':return self.reply(200,{'job':equipment.job})
+    # Exactly the expected fields. Every change of a world asks for its name; a second request is refused while the first one runs.
+    known={'acknowledge':('name',),'snapshot':('world',),'verify':('world','snapshot'),'restore':('world','snapshot','name'),'plan':('world','target'),'migrate':('world','target','token','name'),'rollback':('world','name')}
+    if not write or step not in known or set(body)!=set(known[step]) or not all(isinstance(v,str) for v in body.values()):raise Problem(400,'Ungültige Wartungsaktion.')
+    return self.reply(200 if step in ('acknowledge','plan') else 202,getattr(equipment,step)(*(body[k] for k in known[step])))
    if path.startswith('/api/worlds') or path.startswith('/api/world-preview') or path.startswith('/api/world-jobs'):
     worlds=app.get('worlds')
     if worlds is None:raise Problem(503,'World management is unavailable.')

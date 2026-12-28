@@ -127,6 +127,9 @@ of an unknown area. Sixteen players who all arrive in different unknown areas th
 
 - **Distant view test, sporadic.** Reproduced with 18 busy processes on 6 cores. The test counted frames, and its clock ran ahead of the workers.
   It now waits for progress; all checks are the same and pass under the same load. No engine defect was behind it.
+- **`test-soak`, on an overloaded computer.** With other suites at more than twice the number of cores it made 294 instead of about 29,000 chunks in its fixed
+  60 seconds and failed (no client admitted, a generator thread not finished within 30 s). Alone, this version and the one before pass twice each with the
+  same throughput. Run it by itself; under overload its result means nothing.
 - **`test-m8`, rural candidates.** It fails in the unchanged release too, since commit `bc41cf9`: rural buildings need the real road exit of
   their prefab, and the one seed that was tested has no such place without world options. The test now checks the profile that real worlds use and a second seed.
   The generator was not touched.

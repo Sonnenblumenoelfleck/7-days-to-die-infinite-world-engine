@@ -1,4 +1,4 @@
-using System;
+using System;using InfiniteWorld.Core;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 namespace InfiniteWorld.Generation
@@ -17,9 +17,9 @@ namespace InfiniteWorld.Generation
   {
    if(road==null||catchments==null)throw new ArgumentNullException();var result=new List<BridgeCrossing>();var seen=new HashSet<string>();
    foreach(var catchment in catchments){if(catchment.IsDry)continue;foreach(var river in catchment.Reaches)for(int i=1;i<road.X.Length;i++){
-    double dx=(double)((decimal)road.X[i]-road.X[i-1]),dz=(double)((decimal)road.Z[i]-road.Z[i-1]),rx=river.X1-river.X0,rz=river.Z1-river.Z0;
+    double dx=CoordinateConverter.Difference(road.X[i],road.X[i-1]),dz=CoordinateConverter.Difference(road.Z[i],road.Z[i-1]),rx=river.X1-river.X0,rz=river.Z1-river.Z0;
     double denominator=dx*rz-dz*rx;if(Math.Abs(denominator)<1e-9)continue;
-    double px=(double)((decimal)river.X0-road.X[i-1]),pz=(double)((decimal)river.Z0-road.Z[i-1]);double t=(px*rz-pz*rx)/denominator,u=(px*dz-pz*dx)/denominator;
+    double px=CoordinateConverter.Difference(river.X0,road.X[i-1]),pz=CoordinateConverter.Difference(river.Z0,road.Z[i-1]);double t=(px*rz-pz*rx)/denominator,u=(px*dz-pz*dx)/denominator;
     if(t<0||t>1||u<0||u>1)continue;
     long x=checked(road.X[i-1]+(long)Math.Round(dx*t)),z=checked(road.Z[i-1]+(long)Math.Round(dz*t));
     string id=Version+":"+road.Id+":"+river.Id+":"+x+":"+z;if(!seen.Add(id))continue;
@@ -29,8 +29,8 @@ namespace InfiniteWorld.Generation
    }
    }
    result.Sort((a,b)=>StringComparer.Ordinal.Compare(a.Id,b.Id));
-   var merged=new List<BridgeCrossing>();foreach(var crossing in result){int owner=-1;for(int i=0;i<merged.Count;i++){var other=merged[i];double dx=(double)((decimal)crossing.X-other.X),dz=(double)((decimal)crossing.Z-other.Z);if(crossing.RoadId==other.RoadId&&dx*dx+dz*dz<=16&&Math.Abs(crossing.DirectionX*other.DirectionX+crossing.DirectionZ*other.DirectionZ)>.99){owner=i;break;}}
-    if(owner<0){merged.Add(crossing);continue;}var a=merged[owner];double shift=Math.Abs((double)((decimal)crossing.X-a.X)*a.DirectionX+(double)((decimal)crossing.Z-a.Z)*a.DirectionZ);double span=Math.Max(a.Span,crossing.Span+2*shift);
+   var merged=new List<BridgeCrossing>();foreach(var crossing in result){int owner=-1;for(int i=0;i<merged.Count;i++){var other=merged[i];double dx=CoordinateConverter.Difference(crossing.X,other.X),dz=CoordinateConverter.Difference(crossing.Z,other.Z);if(crossing.RoadId==other.RoadId&&dx*dx+dz*dz<=16&&Math.Abs(crossing.DirectionX*other.DirectionX+crossing.DirectionZ*other.DirectionZ)>.99){owner=i;break;}}
+    if(owner<0){merged.Add(crossing);continue;}var a=merged[owner];double shift=Math.Abs(CoordinateConverter.Difference(crossing.X,a.X)*a.DirectionX+CoordinateConverter.Difference(crossing.Z,a.Z)*a.DirectionZ);double span=Math.Max(a.Span,crossing.Span+2*shift);
     merged[owner]=new BridgeCrossing(a.Id,a.RoadId,a.RiverId+"+"+crossing.RiverId,a.X,a.Z,Math.Max(a.DeckHeight,crossing.DeckHeight),Math.Max(a.WaterHeight,crossing.WaterHeight),span,Math.Max(a.RampLength,crossing.RampLength),a.DirectionX,a.DirectionZ,a.RequiresReroute||crossing.RequiresReroute||span>128);
    }return merged.AsReadOnly();
   }

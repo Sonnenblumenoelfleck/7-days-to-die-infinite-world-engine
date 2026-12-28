@@ -33,7 +33,7 @@ namespace InfiniteWorld.Generation
    if(kind<SettlementKind.SmallTown){result.Add(new CityStreet(x,z-half,x,z+half,4,dirt,false));return result.ToArray();}
    for(int o=-half/spacing*spacing;o<=half;o+=spacing){if(alongX||o!=0)result.Add(new CityStreet(x+o,z-half,x+o,z+half,6,dirt,false));if(!alongX||o!=0)result.Add(new CityStreet(x-half,z+o,x+half,z+o,6,dirt,false));}return result.ToArray();
   }
-  public double Plane(long x,long z){return ReferenceHeight+(double)((decimal)x-X)*SlopeX+(double)((decimal)z-Z)*SlopeZ;}
+  public double Plane(long x,long z){return ReferenceHeight+CoordinateConverter.Difference(x,X)*SlopeX+CoordinateConverter.Difference(z,Z)*SlopeZ;}
  }
  public struct SettlementSample
  {
@@ -94,20 +94,20 @@ namespace InfiniteWorld.Generation
   {
    double weight=Smooth(1-(p.Layout.Distance(x,z)-8)/(BlendWidth-24));if(weight<=0)return new SettlementSample{Settlement=p};var result=new SettlementSample{Weight=weight,Height=p.Plane(x,z),Settlement=p};CityStreet street;bool road;SettlementLot lot;if(!p.Layout.Find(x,z,out street,out road,out lot))return result;
    if(road){result.Road=result.Reserved=true;result.DirtRoad=street.Dirt;result.RoadWidth=street.Width;}
-   if(lot!=null){result.Lot=lot;result.Reserved=true;double edge=Math.Min(lot.Width/2-Math.Abs((double)((decimal)x-lot.X)),lot.Depth/2-Math.Abs((double)((decimal)z-lot.Z)));result.Height+=Smooth(edge/8)*(lot.GroundY-result.Height);}
+   if(lot!=null){result.Lot=lot;result.Reserved=true;double edge=Math.Min(lot.Width/2-Math.Abs(CoordinateConverter.Difference(x,lot.X)),lot.Depth/2-Math.Abs(CoordinateConverter.Difference(z,lot.Z)));result.Height+=Smooth(edge/8)*(lot.GroundY-result.Height);}
    return result;
   }
   public SettlementSample Sample(long x,long z)
   {
    var p=Plan(CoordinateConverter.FloorDivide(x,CellSize),CoordinateConverter.FloorDivide(z,CellSize));if(!p.Accepted)return default(SettlementSample);
    if(p.Layout!=null)return SampleLayout(p,x,z);
-   double dx=(double)((decimal)x-p.X),dz=(double)((decimal)z-p.Z),distance=Math.Max(Math.Abs(dx),Math.Abs(dz));
+   double dx=CoordinateConverter.Difference(x,p.X),dz=CoordinateConverter.Difference(z,p.Z),distance=Math.Max(Math.Abs(dx),Math.Abs(dz));
    double radius=Math.Sqrt(dx*dx+dz*dz);double weight=Smooth((p.HalfSize*1.415+BlendWidth-radius)/BlendWidth);
    var result=new SettlementSample{Weight=weight,Height=p.Plane(x,z),Settlement=p};
    if(distance<=p.HalfSize){double rx=Math.Abs(dx-Math.Round(dx/p.Spacing)*p.Spacing),rz=Math.Abs(dz-Math.Round(dz/p.Spacing)*p.Spacing);bool main=p.Orientation==0?Math.Abs(dz)<=5:Math.Abs(dx)<=5;result.Road=main||(p.Kind>=SettlementKind.SmallTown?Math.Min(rx,rz)<=3:Math.Abs(dx)<=2);result.DirtRoad=p.Kind==SettlementKind.Hamlet&&!main;result.RoadWidth=main?(p.Kind>=SettlementKind.MediumTown?12:8):(p.Kind<=SettlementKind.Village?4:6);result.Reserved=result.Road;
     // Find one lot arithmetically; avoid scanning the whole settlement per sample.
     int n=p.HalfSize/p.Spacing,ix=(int)Math.Floor(dx/p.Spacing)+n,iz=(int)Math.Floor(dz/p.Spacing)+n;
-    if(ix>=0&&iz>=0&&ix<n*2&&iz<n*2){var lot=p.Lots[iz*n*2+ix];if(lot.Contains(x,z)){result.Lot=lot;result.Reserved=true;double edge=Math.Min(lot.Width/2-Math.Abs((double)((decimal)x-lot.X)),lot.Depth/2-Math.Abs((double)((decimal)z-lot.Z)));double flat=Smooth(edge/8);result.Height+=flat*(lot.GroundY-result.Height);}}
+    if(ix>=0&&iz>=0&&ix<n*2&&iz<n*2){var lot=p.Lots[iz*n*2+ix];if(lot.Contains(x,z)){result.Lot=lot;result.Reserved=true;double edge=Math.Min(lot.Width/2-Math.Abs(CoordinateConverter.Difference(x,lot.X)),lot.Depth/2-Math.Abs(CoordinateConverter.Difference(z,lot.Z)));double flat=Smooth(edge/8);result.Height+=flat*(lot.GroundY-result.Height);}}
    }
    // Regional backbone owns city entrances and their continuous deck.
    return result;

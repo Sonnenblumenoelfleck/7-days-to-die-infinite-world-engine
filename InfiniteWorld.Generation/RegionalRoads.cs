@@ -76,7 +76,7 @@ namespace InfiniteWorld.Generation
     double max=0,earth=0;for(int i=0;i<ys.Count;i++){earth=Math.Max(earth,Math.Abs(ys[i]-terrain.Height(xs[i],zs[i])));if(i>0)max=Math.Max(max,Math.Abs(ys[i]-ys[i-1])/Math.Max(1,Distance(xs[i],zs[i],xs[i-1],zs[i-1])));}
     return new RegionalRoadPlan(id,xs.ToArray(),zs.ToArray(),ys.ToArray(),max,earth);
   }
-  private static double Distance(long x,long z,long xx,long zz){double dx=(double)((decimal)x-xx),dz=(double)((decimal)z-zz);return Math.Sqrt(dx*dx+dz*dz);}
+  private static double Distance(long x,long z,long xx,long zz){double dx=CoordinateConverter.Difference(x,xx),dz=CoordinateConverter.Difference(z,zz);return Math.Sqrt(dx*dx+dz*dz);}
   public bool HasNorthEdge(long cx,long cz){return CoordinateConverter.PositiveRemainder(cx,4)==(long)(AdvancedWorldGenerator.Hash(0,cz,terrain.Profile.Seed,448)%4)||AdvancedWorldGenerator.Hash(cx,cz,terrain.Profile.Seed,449)%100<(ulong)settings.RoadConnectivityDensity;}
   public RegionalRoadPlan[] Nearby(long x,long z){long cx=CoordinateConverter.FloorDivide(x,4096),cz=CoordinateConverter.FloorDivide(z,4096);var plans=new List<RegionalRoadPlan>();for(int dz=-1;dz<=1;dz++)for(int dx=-1;dx<=1;dx++){plans.Add(Edge(cx+dx,cz+dz,false));if(HasNorthEdge(cx+dx,cz+dz))plans.Add(Edge(cx+dx,cz+dz,true));}return plans.ToArray();}
   private struct SegmentRef {public RegionalRoadPlan Plan;public int Index;}
@@ -114,7 +114,7 @@ namespace InfiniteWorld.Generation
    var result=new RegionalRoadSample();double nearest=24;
    foreach(var segment in Segments(x,z)){var p=segment.Plan;int i=segment.Index;
     if(x<Math.Min(p.X[i-1],p.X[i])-24||x>Math.Max(p.X[i-1],p.X[i])+24||z<Math.Min(p.Z[i-1],p.Z[i])-24||z>Math.Max(p.Z[i-1],p.Z[i])+24)continue;
-    double dx=p.X[i]-p.X[i-1],dz=p.Z[i]-p.Z[i-1],px=(double)((decimal)x-p.X[i-1]),pz=(double)((decimal)z-p.Z[i-1]);double t=Math.Max(0,Math.Min(1,(px*dx+pz*dz)/Math.Max(1,dx*dx+dz*dz)));double distance=Math.Sqrt((px-t*dx)*(px-t*dx)+(pz-t*dz)*(pz-t*dz));
+    double dx=p.X[i]-p.X[i-1],dz=p.Z[i]-p.Z[i-1],px=CoordinateConverter.Difference(x,p.X[i-1]),pz=CoordinateConverter.Difference(z,p.Z[i-1]);double t=Math.Max(0,Math.Min(1,(px*dx+pz*dz)/Math.Max(1,dx*dx+dz*dz)));double distance=Math.Sqrt((px-t*dx)*(px-t*dx)+(pz-t*dz)*(pz-t*dz));
     if(distance>=nearest)continue;nearest=distance;bool bridge=p.BridgeDeck!=null&&(p.BridgeDeck[i-1]&&p.BridgeDeck[i]);bool paved=distance<=(bridge?6:RegionalCharacter.HalfWidth(p.Class)),track=p.Class==RoadClass.Track&&!bridge;double v=Math.Max(0,Math.Min(1,(24-distance)/18));result=new RegionalRoadSample{Class=p.Class,Dirt=paved&&track,Bridge=bridge,Distance=distance,Along=(i-1)*8+t*Math.Sqrt(dx*dx+dz*dz),Weight=v*v*(3-2*v),Height=p.Y[i-1]+t*(p.Y[i]-p.Y[i-1]),Asphalt=paved&&!track,Id=p.Id};
    }return result;
   }

@@ -1,4 +1,4 @@
-using System;
+using System;using InfiniteWorld.Core;
 using System.Collections.Generic;
 using System.Linq;
 namespace InfiniteWorld.Generation
@@ -125,7 +125,7 @@ namespace InfiniteWorld.Generation
   /// <summary>Blocks to the nearest street or lot, about zero inside of the town.</summary>
   internal double Distance(long x,long z)
   {
-   double u=(double)((decimal)x-minX)/Bucket-.5,v=(double)((decimal)z-minZ)/Bucket-.5;if(u<0||v<0||u>=n-1||v>=n-1)return 1e6;int ix=(int)u,iz=(int)v,i=iz*n+ix;u-=ix;v-=iz;return (distance[i]*(1-u)+distance[i+1]*u)*(1-v)+(distance[i+n]*(1-u)+distance[i+n+1]*u)*v;
+   double u=CoordinateConverter.Difference(x,minX)/Bucket-.5,v=CoordinateConverter.Difference(z,minZ)/Bucket-.5;if(u<0||v<0||u>=n-1||v>=n-1)return 1e6;int ix=(int)u,iz=(int)v,i=iz*n+ix;u-=ix;v-=iz;return (distance[i]*(1-u)+distance[i+1]*u)*(1-v)+(distance[i+n]*(1-u)+distance[i+n+1]*u)*v;
   }
   internal bool Find(long x,long z,out CityStreet street,out bool road,out SettlementLot lot)
   {

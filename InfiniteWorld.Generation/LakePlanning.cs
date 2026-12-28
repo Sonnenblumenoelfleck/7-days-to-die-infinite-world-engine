@@ -1,4 +1,4 @@
-using System;using System.Collections.Generic;using System.Collections.ObjectModel;
+using System;using InfiniteWorld.Core;using System.Collections.Generic;using System.Collections.ObjectModel;
 namespace InfiniteWorld.Generation
 {
  public sealed class LakeIsland
@@ -16,13 +16,13 @@ namespace InfiniteWorld.Generation
   private static double Smooth(double t){t=Math.Max(0,Math.Min(1,t));return t*t*(3-2*t);}
   public double ShoreDistance(long x,long z)
   {
-   double px=(double)((decimal)x-MinX)/Cell,pz=(double)((decimal)z-MinZ)/Cell;int ix=(int)Math.Floor(px),iz=(int)Math.Floor(pz);if(ix<0||iz<0||ix>=GridSize-1||iz>=GridSize-1)return -10000;double tx=px-ix,tz=pz-iz;
+   double px=CoordinateConverter.Difference(x,MinX)/Cell,pz=CoordinateConverter.Difference(z,MinZ)/Cell;int ix=(int)Math.Floor(px),iz=(int)Math.Floor(pz);if(ix<0||iz<0||ix>=GridSize-1||iz>=GridSize-1)return -10000;double tx=px-ix,tz=pz-iz;
    return (shore[iz*GridSize+ix]*(1-tx)+shore[iz*GridSize+ix+1]*tx)*(1-tz)+(shore[(iz+1)*GridSize+ix]*(1-tx)+shore[(iz+1)*GridSize+ix+1]*tx)*tz;
   }
   public HydrologySample Sample(long x,long z,CoherentTerrainProvider terrain,bool dry,string id)
   {
    double d=ShoreDistance(x,z);if(d< -96)return new HydrologySample{WaterDistance=d};double island=-10000,landHeight=0;
-   foreach(var item in Islands){double dx=(double)((decimal)x-item.X),dz=(double)((decimal)z-item.Z);double edge=item.Radius*(.85+.3*terrain.Noise(x,z,96,1463))-Math.Sqrt(dx*dx+dz*dz);if(edge>island){island=edge;landHeight=item.Height*Smooth(edge/(item.Radius*.65));}}
+   foreach(var item in Islands){double dx=CoordinateConverter.Difference(x,item.X),dz=CoordinateConverter.Difference(z,item.Z);double edge=item.Radius*(.85+.3*terrain.Noise(x,z,96,1463))-Math.Sqrt(dx*dx+dz*dz);if(edge>island){island=edge;landHeight=item.Height*Smooth(edge/(item.Radius*.65));}}
    if(island> -96&&island> -d){d=-island;if(d<=0)return new HydrologySample{Wet=false,WaterDistance=d,WaterHeight=WaterHeight,BedHeight=WaterHeight+landHeight,Weight=1,ReachId=id+":island"};}
    double depth=MaximumDepth*(1-Math.Exp(-Math.Max(0,d)/(MaximumDepth/.12)));double weight=d>=0?1:1-Smooth(-d/96);double bed=d>=0?WaterHeight-depth:WaterHeight+Math.Min(1.5,-d*.04);
    return new HydrologySample{Wet=!dry&&d>0,WaterDistance=dry?-1000000:d,WaterHeight=WaterHeight,BedHeight=bed,Weight=weight,ReachId=id+":lake"};

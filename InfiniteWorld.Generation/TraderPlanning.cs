@@ -48,12 +48,17 @@ namespace InfiniteWorld.Generation
   // The starter replaces whatever its cell would have had.
   private TraderSite Candidate(long cx,long cz){if(Settings.Starter&&Math.Abs(cx)<=StarterCells+2&&Math.Abs(cz)<=StarterCells+2){var s=Starter;if(s!=null&&CellOf(s.Place).Equals(new ChunkCoordinate(cx,cz)))return s;}return raw.Get(new ChunkCoordinate(cx,cz));}
   private bool IsStarter(TraderSite s){return Settings.Starter&&starter.IsValueCreated&&ReferenceEquals(starter.Value,s);}
+  private bool StarterCell(long cx,long cz){if(!Settings.Starter||Math.Abs(cx)>StarterCells+2||Math.Abs(cz)>StarterCells+2)return false;var s=Starter;return s!=null&&CellOf(s.Place).Equals(new ChunkCoordinate(cx,cz));}
+  private static ulong PriorityOf(long cx,long cz,long seed){return AdvancedWorldGenerator.Hash(cx,cz,seed,2704);}
+  // Blocks between a position and the nearest block of a cell along one axis.
+  private static long Gap(long cell,long position){long first=cell*Cell;return Math.Max(0,Math.Max(first-position,position-(first+Cell-1)));}
+  // Searching a neighbour plans its towns and roads. It is left out if its trader could not matter wherever it stood: too far away or of lower rank.
   private TraderSite Resolve(ChunkCoordinate key)
   {
    var own=Candidate(key.X,key.Z);if(own.Place==null||IsStarter(own))return own;
    for(int dz=-1;dz<=1;dz++)for(int dx=-1;dx<=1;dx++)
    {
-    if(dx==0&&dz==0)continue;var other=Candidate(key.X+dx,key.Z+dz);if(other.Place==null||Math.Abs(other.Place.Lot.X-own.Place.Lot.X)>=Spacing||Math.Abs(other.Place.Lot.Z-own.Place.Lot.Z)>=Spacing)continue;
+    if(dx==0&&dz==0||Gap(key.X+dx,own.Place.Lot.X)>=Spacing||Gap(key.Z+dz,own.Place.Lot.Z)>=Spacing)continue;if(PriorityOf(key.X+dx,key.Z+dz,terrain.Profile.Seed)>own.Place.Priority&&!StarterCell(key.X+dx,key.Z+dz))continue;var other=Candidate(key.X+dx,key.Z+dz);if(other.Place==null||Math.Abs(other.Place.Lot.X-own.Place.Lot.X)>=Spacing||Math.Abs(other.Place.Lot.Z-own.Place.Lot.Z)>=Spacing)continue;
     if(IsStarter(other)||other.Place.Priority<own.Place.Priority||other.Place.Priority==own.Place.Priority&&string.CompareOrdinal(other.Place.Id,own.Place.Id)<0)return new TraderSite(null,null,TraderRejection.Neighbour,own.Attempts,own.Stage,own.TownDistance,own.Town);
    }
    return own;
@@ -68,16 +73,21 @@ namespace InfiniteWorld.Generation
   {
    for(long cz=CoordinateConverter.FloorDivide(minZ,Cell);cz<=CoordinateConverter.FloorDivide(maxZ,Cell);cz++)for(long cx=CoordinateConverter.FloorDivide(minX,Cell);cx<=CoordinateConverter.FloorDivide(maxX,Cell);cx++){var s=Site(cx,cz);if(s.Place!=null)yield return s;}
   }
+  /// <summary>Traders of these cells that meet a condition. Whether a neighbour displaces a trader is asked only for those that do.</summary>
+  internal IEnumerable<TraderSite> Within(long minX,long minZ,long maxX,long maxZ,Func<RuralPoiPlan,bool> matters)
+  {
+   for(long cz=CoordinateConverter.FloorDivide(minZ,Cell);cz<=CoordinateConverter.FloorDivide(maxZ,Cell);cz++)for(long cx=CoordinateConverter.FloorDivide(minX,Cell);cx<=CoordinateConverter.FloorDivide(maxX,Cell);cx++){var c=Candidate(cx,cz);if(c.Place==null||!matters(c.Place))continue;var s=Site(cx,cz);if(s.Place!=null)yield return s;}
+  }
   /// <summary>A place outside towns must leave the trader, its surroundings and its access track free.</summary>
   internal bool Displaces(RuralPoiPlan p)
   {
    const int margin=112;
-   foreach(var s in Within(Math.Min(p.Lot.X,p.JunctionX)-margin-160,Math.Min(p.Lot.Z,p.JunctionZ)-margin-160,Math.Max(p.Lot.X,p.JunctionX)+margin+160,Math.Max(p.Lot.Z,p.JunctionZ)+margin+160))
-   {
-    var o=s.Place;if(Math.Abs(p.Lot.X-o.Lot.X)<(p.Lot.Width+o.Lot.Width)/2+32&&Math.Abs(p.Lot.Z-o.Lot.Z)<(p.Lot.Depth+o.Lot.Depth)/2+32)return true;
-    if(Crosses(o,p.Lot)||p.HasAccess&&(Crosses(p,o.Lot)||TracksMeet(o,p)))return true;
-   }
-   return false;
+   foreach(var s in Within(Math.Min(p.Lot.X,p.JunctionX)-margin-160,Math.Min(p.Lot.Z,p.JunctionZ)-margin-160,Math.Max(p.Lot.X,p.JunctionX)+margin+160,Math.Max(p.Lot.Z,p.JunctionZ)+margin+160,o=>InTheWay(p,o)))return true;return false;
+  }
+  private static bool InTheWay(RuralPoiPlan p,RuralPoiPlan o)
+  {
+    if(Math.Abs(p.Lot.X-o.Lot.X)<(p.Lot.Width+o.Lot.Width)/2+32&&Math.Abs(p.Lot.Z-o.Lot.Z)<(p.Lot.Depth+o.Lot.Depth)/2+32)return true;
+    return Crosses(o,p.Lot)||p.HasAccess&&(Crosses(p,o.Lot)||TracksMeet(o,p));
   }
   private static bool Crosses(RuralPoiPlan track,SettlementLot lot){for(int i=0;i<=32;i++){double x=track.JunctionX+(track.EntranceX-track.JunctionX)*(i/32.0),z=track.JunctionZ+(track.EntranceZ-track.JunctionZ)*(i/32.0);if(Math.Abs(x-lot.X)<lot.Width/2+12&&Math.Abs(z-lot.Z)<lot.Depth/2+12)return true;}return false;}
   private static bool TracksMeet(RuralPoiPlan a,RuralPoiPlan b){return Side(a.JunctionX,a.JunctionZ,a.EntranceX,a.EntranceZ,b.JunctionX,b.JunctionZ)*Side(a.JunctionX,a.JunctionZ,a.EntranceX,a.EntranceZ,b.EntranceX,b.EntranceZ)<0&&Side(b.JunctionX,b.JunctionZ,b.EntranceX,b.EntranceZ,a.JunctionX,a.JunctionZ)*Side(b.JunctionX,b.JunctionZ,b.EntranceX,b.EntranceZ,a.EntranceX,a.EntranceZ)<0;}
@@ -135,7 +145,7 @@ namespace InfiniteWorld.Generation
      RuralPoiPlan place;for(int along=0;along<=6;along++)foreach(int sign in new[]{1,-1})
      {
       int k=i+sign*along;if(k<0||k>=road.X.Length||along==0&&sign<0||road.BridgeDeck!=null&&road.BridgeDeck[k])continue;
-      if(places.TryConnect(lot,d,road,road.X[k],road.Z[k],road.Y[k],AdvancedWorldGenerator.Hash(cx,cz,terrain.Profile.Seed,2704),out place)&&!Blocked(place,d))return place;
+      if(places.TryConnect(lot,d,road,road.X[k],road.Z[k],road.Y[k],PriorityOf(cx,cz,terrain.Profile.Seed),out place)&&!Blocked(place,d))return place;
      }
      why=TraderRejection.Access;
     }

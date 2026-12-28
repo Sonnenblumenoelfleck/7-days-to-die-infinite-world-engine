@@ -93,7 +93,7 @@ namespace InfiniteWorld.Generation
   {
    var plan=Plan(CoordinateConverter.FloorDivide(x,CatchmentSize),CoordinateConverter.FloorDivide(z,CatchmentSize));if(terrain.Natural!=null)return SampleNatural(plan,x,z,ground);var result=new HydrologySample{WaterDistance=-1000000};double distanceToWater=-1000000,wetLevel=double.NegativeInfinity;if(double.IsNaN(ground))ground=terrain.Ground(x,z);double best=ground;
    foreach(var r in plan.Reaches){
-    double dx=r.X1-r.X0,dz=r.Z1-r.Z0,px=(double)((decimal)x-r.X0),pz=(double)((decimal)z-r.Z0),t=Math.Max(0,Math.Min(1,(px*dx+pz*dz)/(dx*dx+dz*dz)));double d=Math.Sqrt((px-dx*t)*(px-dx*t)+(pz-dz*t)*(pz-dz*t)),water=r.Water0+(r.Water1-r.Water0)*t;
+    double dx=r.X1-r.X0,dz=r.Z1-r.Z0,px=CoordinateConverter.Difference(x,r.X0),pz=CoordinateConverter.Difference(z,r.Z0),t=Math.Max(0,Math.Min(1,(px*dx+pz*dz)/(dx*dx+dz*dz)));double d=Math.Sqrt((px-dx*t)*(px-dx*t)+(pz-dz*t)*(pz-dz*t)),water=r.Water0+(r.Water1-r.Water0)*t;
     double valley=Math.Min(160,Math.Max(r.Width+24,Math.Max(0,ground-water)/.14+r.Width));distanceToWater=Math.Max(distanceToWater,r.Width-d);if(d<r.Width)wetLevel=Math.Max(wetLevel,water);if(d>=valley)continue;double relative=d/r.Width,bank=Math.Max(0,(d-r.Width)/(valley-r.Width)),smooth=bank*bank*(3-2*bank),weight=1-smooth;double bed=d<=r.Width?water-r.Depth*.5*(1+Math.Cos(Math.PI*Math.Min(1,relative))):water+Math.Min(1.2,(d-r.Width)*.05);var candidate=new HydrologySample{Wet=!plan.IsDry&&d<r.Width,WaterDistance=r.Width-d,WaterHeight=water,BedHeight=bed,Weight=weight,ReachId=r.Id};double carved=ground+weight*(bed-ground);
     if(candidate.Wet||!result.Wet&&carved<best){if(result.Wet&&candidate.Wet&&best<carved)continue;result=candidate;best=carved;}
    }

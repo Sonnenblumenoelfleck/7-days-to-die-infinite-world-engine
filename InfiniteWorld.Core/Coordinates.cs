@@ -63,6 +63,13 @@ namespace InfiniteWorld.Core
     {
         private readonly WorldConfiguration config;
         public CoordinateConverter(WorldConfiguration config) { this.config = config ?? throw new ArgumentNullException("config"); }
+        /// <summary>a-b as double, also where the difference leaves the range of long. Same result as with decimal, which takes many times longer
+        /// and was a sixth of the planning time of a new region.</summary>
+        public static double Difference(long a, long b)
+        {
+            const long exact = 1L << 53; long d = unchecked(a - b);
+            return ((a ^ b) & (a ^ d)) < 0 || d > exact || d < -exact ? (double)((decimal)a - b) : d;
+        }
         public static long FloorDivide(long value, int divisor)
         {
             if (divisor <= 0) throw new ArgumentOutOfRangeException("divisor");

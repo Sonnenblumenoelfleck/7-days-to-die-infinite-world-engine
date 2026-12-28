@@ -105,7 +105,7 @@ namespace InfiniteWorld.Generation
    var intervals=new List<OreInterval>();long cx=CoordinateConverter.FloorDivide(x,128),cz=CoordinateConverter.FloorDivide(z,128);
    for(int az=-1;az<=1;az++)for(int ax=-1;ax<=1;ax++)for(int k=0;k<3;k++){
     long cellX=checked(cx+ax),cellZ=checked(cz+az);ulong hash=Hash(cellX,cellZ,Terrain.Profile.Seed,k);long ox=checked(cellX*128+(long)(hash%128)),oz=checked(cellZ*128+(long)((hash>>8)%128));
-    double rx=8+(hash>>16)%12,rz=8+(hash>>24)%12,ry=3+(hash>>32)%7;double a=(double)((decimal)x-ox)/rx,b=(double)((decimal)z-oz)/rz,remaining=1-a*a-b*b;if(remaining<=0)continue;double half=ry*Math.Sqrt(remaining);int cy=8+(int)((hash>>40)%48);int kind=(int)((hash>>48)%5);if(kind==4&&biome!=AdvancedBiome.Desert)kind=0;
+    double rx=8+(hash>>16)%12,rz=8+(hash>>24)%12,ry=3+(hash>>32)%7;double a=CoordinateConverter.Difference(x,ox)/rx,b=CoordinateConverter.Difference(z,oz)/rz,remaining=1-a*a-b*b;if(remaining<=0)continue;double half=ry*Math.Sqrt(remaining);int cy=8+(int)((hash>>40)%48);int kind=(int)((hash>>48)%5);if(kind==4&&biome!=AdvancedBiome.Desert)kind=0;
     intervals.Add(new OreInterval{Low=Math.Max(3,(int)Math.Ceiling(cy-half)),High=(int)Math.Floor(cy+half),Material=(GroundMaterial)((int)GroundMaterial.Iron+kind)});
    }
    return new AdvancedColumn(biome,s.Sample.HeightByte,layers.Cover,layers.Soil,slope,layers.Surface,layers.Subsoil,layers.Rock,intervals.ToArray(),layers.Prefab);

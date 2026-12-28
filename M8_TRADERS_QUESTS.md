@@ -24,6 +24,8 @@ IWE neither creates nor tracks quests. It offers planned buildings to the quest 
 
 - The second argument of `AddWorldPrefab` and the behaviour of `SetupTraders` after the start of a world.
 - `ResetPOIS` is not patched. Whether a quest reset fully restores a generated building is unknown.
-- The registry holds 2048 places. In very long sessions with players far apart, a building with an active quest could be removed from it.
+- The registry holds 2048 places, plus up to 6144 that a trader near a player may have offered for quests. Those are never displaced; the 16 most recent
+  traders are stored in `quest-traders` beside the index and are offered again after a restart. With more than 16 visited traders the quest places of the
+  oldest are ordinary places again and are found once the area is planned anew. Which quests are really active is known only to the game, not to IWE.
 
 Tests: `tools/test-traders.sh`. In the game: [test plan](docs/INGAME_TEST_PLAN.md), section 12.

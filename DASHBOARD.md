@@ -78,7 +78,7 @@ Die Übersicht zeigt unter „Spielversion“ die Entscheidung des laufenden Ser
 Serververwaltung zeigt zusätzlich die letzte Prüfung vor einem Start. „Im Spiel ungetestet“ bleibt stehen, auch wenn alle
 Schnittstellen passen. Siehe [VERSION_COMPATIBILITY.md](VERSION_COMPATIBILITY.md).
 
-Die sieben Ansichten enthalten Übersicht, Spieler, Welt/Regionen, Chunks, Performance, Logs und Einstellungen. Admin- und Spielerdaten stammen aus der nativen Verwaltung, logische Regionen aus `WorldManager.Inspect()` und dem vorhandenen `NativeRegionTracker`. Regionen sind derzeit **logische Testdaten**, keine neu bereitgestellten Terrainchunks. Native Chunkdeltas sind beobachtete Snapshot-Differenzen, keine lückenlosen Ladeereignisse oder Ladezeitmessungen.
+Aufbau und Bedienung der Seiten beschreibt [PP24](M8_PP24_DASHBOARD.md). Admin- und Spielerdaten stammen aus der nativen Verwaltung, logische Regionen aus `WorldManager.Inspect()` und dem vorhandenen `NativeRegionTracker`. Regionen sind derzeit **logische Testdaten**, keine neu bereitgestellten Terrainchunks. Native Chunkdeltas sind beobachtete Snapshot-Differenzen, keine lückenlosen Ladeereignisse oder Ladezeitmessungen.
 
 Globale X/Z-, Regions- und Chunkkoordinaten sind exakte Int64-Dezimalstrings. Native Spielerpositionen X/Y/Z werden als Float-Roundtrip-Strings angezeigt; globale X/Z sind aktuell die native Blockposition ohne IWE-Origin-Versatz. Lokale Unity-Positionen bleiben nicht verfügbar. Die Karte bildet BigInt-Differenzen relativ zum Fokus ab; weit entfernte Regionen werden außerhalb des Sichtfensters übersprungen. Spieler können einzeln fokussiert werden. Kartendaten sind auf 4096 native Chunks begrenzt; Kürzung wird angezeigt. Die direkte Admin-Tabelle zeigt maximal 2048 Einträge; die native Rechteprüfung berücksichtigt weiterhin die vollständige Verwaltung. Eine Region umfasst aktuell 512 Blöcke, ein Chunk 16; Größen werden im Snapshot mitgeliefert.
 
@@ -130,6 +130,9 @@ Alle Datenrouten erfordern Anmeldung. Keine Query-Tokens.
 | GET `/api/session` | CSRF und nicht geheime Anzeigeeinstellungen |
 | POST `/api/logout` | Session invalidieren |
 | GET `/api/status` | Status, Metrikaggregate und begrenzte Zeitreihen, verfügbare Aktionen |
+| GET `/api/status?history=0` | Wie oben ohne Zeitreihen |
+| GET `/api/equipment`, `/api/equipment/job` | Ausrüstungssysteme, Sicherungen, offene Wartung, laufender Vorgang |
+| POST `/api/equipment/{acknowledge,plan,snapshot,verify,restore,migrate,rollback}` | Feste Felder je Aktion; ändernde Aktionen verlangen den Weltnamen und laufen einzeln ([PP23](M8_PP23_EQUIPMENT.md)) |
 | GET `/api/players` | Native Spieler und direkte Admin-Einträge |
 | GET `/api/world` | Logische Regionen, native Chunkkarte, Kürzungsflag |
 | GET `/api/logs` | Begrenzter bereinigter IWE-Logring |

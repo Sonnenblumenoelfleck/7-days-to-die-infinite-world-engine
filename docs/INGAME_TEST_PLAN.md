@@ -230,7 +230,18 @@ Background: [PP22](../M8_PP22_SEASONS.md). First run `bash tools/export-weather-
 RX 7900 XTX: first Vulkan, then OpenGL. Same place, same route, same settings; zombies on, no spectator.
 Record average FPS, P95 and P99 frame time and memory after 5, 30 and 60 minutes for: minimap off, minimap on, seasons off, seasons on, blood moon.
 
-## 18. Finish
+## 18. Equipment, backups and dashboard
+
+1. While two players explore quickly in opposite directions and the world saves: no `region-read-wait` in the server log. If one appears, keep the log and a stack dump.
+2. Accept a quest, travel at least 20 km in another direction and back, restart the server in between: the quest building can still be started.
+3. Run `tools/export-equipment-interfaces.sh` on this computer and keep both files. The classic equipment system cannot be built without them.
+4. New world with "Modern / Vanilla": armour, outfits, loot, crafting and traders exactly as in a world without IWE.
+5. Stop the server, make a backup of a **copy** of a world in the dashboard. Play 10 minutes, stop, restore it. Check position, backpack, belt, armour with
+   mods and dye, a chest, a vehicle and a placed block of two players, one of whom was offline.
+6. Start the server while the backup runs: the start is refused. Kill the dashboard during a restore: the world stays closed until it is reset in the dashboard.
+7. Dashboard on the real 4K, ultrawide and upright monitors and on a phone width, zoom 80 to 200 %.
+
+## 19. Finish
 
 Save, stop client, server and dashboard normally, check that the ports are free, keep logs and world.
 Report each number as passed, failed or not tested.

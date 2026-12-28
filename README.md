@@ -90,6 +90,8 @@ world seed and settings.
 | Dashboard: create, preview, import, select and start worlds | 🟡 | [PP10](M8_PLAYABLE_PREVIEW_10.md) |
 | Fault isolation, health state, crash records | 🟡 | [Stability](M8_STABILITY.md); not yet tested in the game |
 | Optional seasons, switched in the dashboard without a restart | 🟡 | [PP22](M8_PP22_SEASONS.md); not yet tested in the game |
+| Dashboard: backups of stopped worlds, verified restore | 🟡 | [PP23](M8_PP23_EQUIPMENT.md); not yet tested with saves of the game |
+| Classic equipment (Alpha 21 style) | ❌ | Rules and migration engine only, no items or slots in the game; [PP23](M8_PP23_EQUIPMENT.md) |
 | Dashboard: player slots, save and restart | 🟡 | [PP15](M8_PLAYABLE_PREVIEW_15.md) |
 | Dashboard: permission levels and kick | 🟡 | [Dashboard guide](DASHBOARD.md) |
 | Dashboard: ban, unban and teleport | ❌ | Disabled |
@@ -188,7 +190,7 @@ python3 tools/local-regression.py /path/to/new-directory
 Individual suites include `tools/test-generation.sh`, `test-coherent.sh`, `test-hydrology.sh`,
 `test-m7.sh`, `test-m8.sh`, `test-pp14-roads.sh`, `test-natural-worldgen.sh`, `test-lod.sh`, `test-stability.sh`,
 `test-compatibility.sh`,
-`test-server-streaming.sh` and `test-dashboard.sh`.
+`test-server-streaming.sh`, `test-dashboard.sh` and, with Firefox, `python3 tools/test-dashboard-browser.py`.
 World generation can be rendered and measured without the game with
 [`tools/headless-worldgen.sh`](M8_NATURAL_WORLDGEN.md#headless-tools). Releases must also pass
 `tools/test-production-policy.py`. Read [AGENTS.md](AGENTS.md) for the test and benchmark policy.
@@ -294,6 +296,7 @@ These items follow from the open points in the reports; they are not a dated pla
 - Organic city outlines and road decoration
 - Test two or more simultaneous clients, and Windows
 - Accept sleepers, quests, traders and quest resets
+- Bind the classic equipment system to the game's equipment classes ([PP23](M8_PP23_EQUIPMENT.md))
 - Review the six patches of PP20 and the weather names of PP22 against the game
 - Show fog and leaf colours of the seasons, announce discovered landmarks
 - Shorten the first world load and prove sustained frame rates
@@ -321,7 +324,7 @@ These items follow from the open points in the reports; they are not a dated pla
 | Architecture | [Overview](ARCHITECTURE.md), [terrain](TERRAIN_GENERATION_ARCHITECTURE.md), [streaming](M6_STREAMING_ARCHITECTURE.md), [world generation](M8_WORLD_GENERATION_ARCHITECTURE.md) |
 | World generation | [Overview](M8_WORLD_GENERATION.md), [hydrology](M8_HYDROLOGY.md), [roads](M8_ROAD_NETWORK.md), [settlements](M8_SETTLEMENTS.md), [vegetation](M8_VEGETATION.md) |
 | Rendering | [LOD rework](M8_LOD_REWORK.md), [LOD architecture](M7_LOD_ARCHITECTURE.md), [LOD integration](M8_LOD_INTEGRATION.md), [graphics settings](LOD_GRAPHICS_SETTINGS.md) |
-| Gameplay | [Traders and quests](M8_TRADERS_QUESTS.md), [map and minimap](M8_MAP_MINIMAP.md), [zombies, animals and AI](M8_PP20_GAMEPLAY.md), [regions, roads and landmarks](M8_PP21_REGIONS.md), [optional seasons](M8_PP22_SEASONS.md) |
+| Gameplay | [Traders and quests](M8_TRADERS_QUESTS.md), [map and minimap](M8_MAP_MINIMAP.md), [zombies, animals and AI](M8_PP20_GAMEPLAY.md), [regions, roads and landmarks](M8_PP21_REGIONS.md), [optional seasons](M8_PP22_SEASONS.md), [equipment, backups and migration](M8_PP23_EQUIPMENT.md), [dashboard layout](M8_PP24_DASHBOARD.md) |
 | Tests | [In-game test plan](docs/INGAME_TEST_PLAN.md), [stability audit](docs/STABILITY_AUDIT_2.md) |
 | Game internals | [Engine analysis](ENGINE_ANALYSIS.md), [Harmony patches](HARMONY_PATCHES.md), [world boundary](WORLD_BOUNDARY_ANALYSIS_B10.md) |
 | Game versions | [Compatibility and update check](VERSION_COMPATIBILITY.md) |

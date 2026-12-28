@@ -132,10 +132,20 @@ of an unknown area. Sixteen players who all arrive in different unknown areas th
   The generator was not touched.
 - `test-m7` (second part) and parts of `test-version-compatibility` need game files and stay open here.
 
-- **`test-natural-worldgen`, once.** One run reported a changed digest of a natural landscape. It did not appear again in 144 repetitions of the same
-  sections or in later contract checks. The cause is unknown; a test failure with this message must be kept with its values, which the tool now prints.
+- **`test-natural-worldgen`, once.** One run reported a changed digest of a natural landscape. All digests were repeated with 1 to 18 processes on one to six
+  cores. One of these runs differed, with **the same digest**: Mono had added `abort_threads: Failed aborting id ...` to its output while the busy
+  process ended, and the tool compared the whole text. It now reads exactly one digest line. The output of the first case was not kept, so this
+  is the likely cause, not a proven one. No shared state or order dependence was found in the planners.
 - **Commit `ee29556`** lacks the review record of its generator sources, like `87568b4`: a build from exactly that commit refuses existing worlds (it does not
   change them). The next commit repairs it, and `test-compatibility-sources.py` now fails at once in this case.
+
+## Quest places and region reads (PP23/PP24 round)
+
+- Quest places are held by reference in the place registry and cannot be displaced by exploration; the hold is bounded and released with the world.
+- The game's reader for region files must be used by one thread at a time: without the lock it failed 79 times in one recorded session. The lock stays.
+  The native load waits for it without a limit, on purpose: an exception there makes the game delete the stored chunk. IWE holds the lock only while
+  it copies bytes and gives up after 5 s. A wait of the game is now reported every 5 s as `IWE_FAULT ... region-read-wait` with the chunk IWE is reading.
+  Whether a save thread can hold another native lock at that moment cannot be decided without the game: test plan 8.11, 8.12 and 18.1.
 
 ## What is not proven
 

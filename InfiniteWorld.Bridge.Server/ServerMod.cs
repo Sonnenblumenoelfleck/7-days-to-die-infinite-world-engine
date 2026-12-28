@@ -76,6 +76,7 @@ namespace InfiniteWorld.Bridge.Server
         private static void InspectStore()
         {
             string name,key,folder=StoreFolder(out name,out key),root=Environment.GetEnvironmentVariable("IWE_TEST_ROOT");var definition=IweWorldDefinition.FromRoot(root);
+            if(definition!=null){string problem=WorldEquipment.StartProblem(root,definition.Id);if(problem!=null){Fault("WORLD_NOT_READY",new InvalidDataException(problem),definition.Id);RuntimeGuard.RefuseWorld(problem);return;}}
             var traces=new List<KeyValuePair<string,Func<bool>>>();
             if(definition!=null)
             {

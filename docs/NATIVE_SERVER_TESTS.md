@@ -30,6 +30,7 @@ Needed: the dedicated server (default `~/7dtd-development/server-b10`), Mono wit
 |---|---|
 | `streaming` | Chunks at the start, in rivers, lakes, mountains, cities, on roads and at traders, at region borders, with negative and very large coordinates; terrain compared with the plan; unloading |
 | `storage` | The own reader for region files against that of the game, byte by byte, and reading while the game loads and saves |
+| `features` | The table that says where a block keeps its container, lock or sign: same answers as the game, and no error on four threads at once |
 | `traders` | Trader building, area and protection, trader character, quest buildings by tier, reset of a quest building, leaving and coming back without duplicates |
 | `gameplay` | Limits of the world, ground for hordes, water simulation, spawning, creatures in the ground, refused positions, AI task, path and steps of a zombie, day of the blood moon |
 | `seasons` | Weather values of the server with and without seasons, the values for the clients, storage over a restart |

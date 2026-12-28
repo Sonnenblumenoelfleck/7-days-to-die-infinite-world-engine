@@ -150,7 +150,10 @@ of an unknown area. Sixteen players who all arrive in different unknown areas th
   cache, network queues). No deadlock was observed, but the order could not be proven, and a stalled load waited without a limit.
   IWE now copies the stored bytes into a stream of its own and unpacks them itself (`StaticBlockLodService.ReadStored`). It holds only the monitor of the one region file,
   as the game does for the same read, and calls nothing but the file system in it. `LoadChunk` is no longer patched; the game loads as without IWE.
-  Unpacking on another thread is safe for the present chunk version 47: the only shared buffer (`MinScript.tempBytes`) is used for version 37 alone.
+  Unpacking on another thread needs care. The static buffer `MinScript.tempBytes` is used for chunk version 37 alone. The feature table of composite blocks
+  (`TileEntityCompositeData.featureIndexByType`), however, is shared by all chunks and was filled while reading, without a lock. This was missed here at first; one
+  of many native runs showed it as a barrel that could not be read. `NativeFeatures` now fills the table before the first chunk, so it is only read afterwards.
+  Native test: `--probe features`.
   Native test: `tools/test-native-server.sh --probe storage` compares the bytes with those of the game's reader and reads on three threads while the game loads and saves.
 
 ## What is not proven

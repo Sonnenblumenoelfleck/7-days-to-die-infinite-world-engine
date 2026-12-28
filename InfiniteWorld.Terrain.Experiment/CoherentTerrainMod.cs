@@ -158,6 +158,9 @@ namespace InfiniteWorld.Terrain.Experiment
   {
    if(Source==null||__instance.worldName!=WorldName)return;
    NativeScope existing;if(!biomes.TryGetValue(__instance,out existing)){if(Interlocked.Increment(ref biomeProviders)>4)throw new InvalidOperationException("Unexpected biome provider count.");biomes.GetValue(__instance,key=>new NativeScope(key));}
+#if IWE_TERRAIN_SERVER
+   int added=NativeFeatures.Prepare();if(added>0)GameLog.Info("IWE_FEATURE_TABLES added="+added);
+#endif
    GameLog.Info("COHERENT_BIOMES_BOUND names=pine_forest,desert,snow,burnt_forest");
   }
   public static void BindTerrain(TerrainFromRaw __instance,IBiomeProvider __1)

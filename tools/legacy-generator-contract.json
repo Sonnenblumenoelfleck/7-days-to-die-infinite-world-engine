@@ -2,7 +2,7 @@
  "comment": "Reference digests were recorded from the PP15 release sources (aac5138). See legacy-generator-contract.py.",
  "releaseAdvanced": "98cf302b7ac6ff8ef91cfdd33db95a9126ad0903e9f889bb3ec05bab6412131a",
  "releaseTerrain": "cee478cea4002778f7b191a78c5adad62fa00c448f81ddbcf99813666c580318",
- "reviewedAdvanced": "cf6d3235228c5379c58aec04ee7af8c98549bc1fcead7106f9a90590fd4bd73b",
+ "reviewedAdvanced": "3e96c60e7e5338e10b3f2737117e9161e123e032f2afc94d313daf632450dca4",
  "reviewedTerrain": "919e8e80ca0fb8080f1573dc836130f9ff0f9556fc7ed3b9821692182daf78e8",
  "digests": {
   "structures/0": "62d4e3a4de2c0e1c8b1469113eb43854b22f2c58e3f2f070cd96655771f4d911",
@@ -39,5 +39,5 @@
   "fields/3/natural-v1": "49fcdab47c590fdd6015ad6e529ed971597953becc92cb1030111f2b6f1fbbff"
  },
  "recordedNatural": "f358645efbd8710cd90d41b93db9706141959104e815f4ad6f19cdf0f0f58e94",
- "reviewedNatural": "963ddb1df23f20d1d3bdc57c7f8d0dfcda82215d1ed1b8240e238029cb7c80ef"
+ "reviewedNatural": "1a442cd34715f835ff87e6c6c0a33d8f1822df7c2b6a7e411840aa4c04a04e06"
 }

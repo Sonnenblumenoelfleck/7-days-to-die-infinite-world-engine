@@ -76,14 +76,31 @@ namespace InfiniteWorld.Terrain.Experiment
   }
   private static Prefab Template(VanillaPrefabDescriptor descriptor)
   {
-   // Loaded without a lock. Two threads may load the same file; the first result is used by both.
-   string key=descriptor.Name+":"+descriptor.Rotation;Prefab p,first;lock(templateGate)if(templates.TryGetValue(key,out p))return p;p=new Prefab();if(!p.Load(descriptor.Name,true,true,false,false))throw new InvalidOperationException("Missing original city prefab "+descriptor.Name);if(descriptor.Rotation!=0)p.RotateY(false,descriptor.Rotation);
+   // Loaded outside templateGate. Two threads may load the same file one after the other; the first result is used by both.
+   string key=descriptor.Name+":"+descriptor.Rotation;Prefab p,first;lock(templateGate)if(templates.TryGetValue(key,out p))return p;p=NativePrefabs.Load(descriptor.Name,descriptor.Rotation);if(p==null)throw new InvalidOperationException("Missing original city prefab "+descriptor.Name);
    if(descriptor.Index>=0)CheckTrader(descriptor,p);else{
    if(p.size!=new Vector3i(descriptor.Width,descriptor.Height,descriptor.Depth)||p.DifficultyTier!=descriptor.Tier||p.yOffset!=descriptor.YOffset||!p.Tags.Equals(NativePoiSync.PoiTagsForMetadata(descriptor.Tags))||!p.questTags.Equals(NativePoiSync.QuestTagsForMetadata(descriptor.QuestTags))||p.bTraderArea)throw new InvalidDataException("Original city prefab metadata differs: "+descriptor.Name+" size="+p.size+" tier="+p.DifficultyTier+" offset="+p.yOffset+" tags="+p.tags+" quests="+p.questTags+" expected="+descriptor.Tags+"/"+descriptor.QuestTags+" trader="+p.bTraderArea);
    for(int z=0;z<p.size.z;z++)for(int x=0;x<p.size.x;x++){int top=-1;string material="terrainFiller";for(int y=0;y<p.size.y;y++){var block=p.GetBlock(x,y,z);if(block.isTerrain){top=y;material=block.Block.GetBlockName();}}var expected=descriptor.Surface(x,z);if(top!=descriptor.TerrainOffset(x,z)||material!=(expected.HasValue?AdvancedWorldGenerator.BlockNames[(int)expected.Value]:"terrainFiller"))throw new InvalidDataException("Original city prefab terrain summary changed");}}
    lock(templateGate){if(templates.TryGetValue(key,out first))return first;if(templates.Count>=24)templates.Remove(templates.Keys.OrderBy(k=>k,StringComparer.Ordinal).First());templates.Add(key,p);}GameLog.Info("PP4_PREFAB_TEMPLATE name="+descriptor.Name+" rotation="+descriptor.Rotation+" tier="+descriptor.Tier+" savedTileEntities="+p.tileEntities.Count+" sleepers="+descriptor.SleeperVolumes+" originalTags="+p.tags);return p;
   }
   private static bool Addressable(long x,long z,int width,int depth){return x>=NativeCoordinateWindow.MinimumNativeBlock&&z>=NativeCoordinateWindow.MinimumNativeBlock&&(decimal)x+width<=NativeCoordinateWindow.NativeBlockLimit&&(decimal)z+depth<=NativeCoordinateWindow.NativeBlockLimit;}
+  /// <summary>
+  /// Sleepers, triggers and walls of a building that was built in an earlier run. The game reads them with the save and looks for their building at once
+  /// (World.SetupSleeperVolumes), long before IWE registers it. Without this step quests, triggers and the reset would not find them after a restart.
+  /// The building gets its complete lists before anybody knows it; the returned steps then let each volume look for its building again.
+  /// </summary>
+  private static List<Func<bool>> Stored(PrefabInstance place)
+  {
+   var links=new List<Func<bool>>();var world=GameManager.Instance.World;if(world==null)return links;var p=place.prefab;
+   foreach(var list in new PrefabVolumes.PrefabVolumeListAbs[]{p.SleeperVolumeList,p.TriggerVolumeList,p.WallVolumeList})for(int i=0;i<list.Count;i++)
+   {
+    var v=list.Get(i);var min=v.startPos+place.boundingBoxPosition;var max=min+v.size;int at;
+    if(ReferenceEquals(list,p.SleeperVolumeList)){if((at=world.FindSleeperVolume(min,max))>=0){var known=world.GetSleeperVolume(at);if(known!=null){place.AddSleeperVolume(known);links.Add(known.AddToPrefabInstance);}}}
+    else if(ReferenceEquals(list,p.TriggerVolumeList)){if((at=world.FindTriggerVolume(min,max))>=0){var known=world.GetTriggerVolume(at);if(known!=null){place.AddTriggerVolume(known);links.Add(known.AddToPrefabInstance);}}}
+    else if((at=world.FindWallVolume(min,max))>=0){var known=world.GetWallVolume(at);if(known!=null){place.AddWallVolume(known);links.Add(known.AddToPrefabInstance);}}
+   }
+   return links;
+  }
   // Runs inside the lane, at most once per place. Its record is durable before the engine knows the place: a failed write leaves no place without an identity.
   private static PlaceEntry<PrefabInstance,PoiMetadataFrame> Create(Binding world,string id,long x,int y,long z,Prefab prefab,byte rotation,bool trader,QuestRejection quest)
   {
@@ -92,7 +109,8 @@ namespace InfiniteWorld.Terrain.Experiment
    var instance=existing??new PrefabInstance(nativeId,prefab.location,position,rotation,prefab,0);
    // The second argument offers the place to the trader and quest search of the game. Worlds without planned traders never do that.
    bool candidate=trader||quest==QuestRejection.None;
-   record=new GlobalPoiRecord{Id=id,Prefab=prefab.location.Name,Tags=prefab.tags.ToString(),QuestTags=prefab.questTags.ToString(),X=x,Z=z,Y=y,Width=prefab.size.x,Height=prefab.size.y,Depth=prefab.size.z,NativeId=nativeId,Tier=prefab.DifficultyTier,Rotation=rotation};world.Index.Put(record);if(existing==null)owner.AddWorldPrefab(instance,candidate);
+   record=new GlobalPoiRecord{Id=id,Prefab=prefab.location.Name,Tags=prefab.tags.ToString(),QuestTags=prefab.questTags.ToString(),X=x,Z=z,Y=y,Width=prefab.size.x,Height=prefab.size.y,Depth=prefab.size.z,NativeId=nativeId,Tier=prefab.DifficultyTier,Rotation=rotation};world.Index.Put(record);
+   if(existing==null){var stored=Stored(instance);owner.AddWorldPrefab(instance,candidate);foreach(var link in stored)link();}
    lock(stateGate){world.Ids[instance]=id;if(quest==QuestRejection.None)world.Quests.Add(id);else if(quest==QuestRejection.NoRallyMarker&&world.Refused.Count<1024)world.Refused.Add(id);if(trader)world.Traders.Add(id);}if(trader)NativeTraders.Registered(id,instance);
    GameLog.Info("PP4_POI_REGISTERED id="+id+" nativeId="+nativeId+" prefab="+prefab.location.Name+" tier="+prefab.DifficultyTier+" rotation="+rotation+" position="+instance.boundingBoxPosition+" questCandidates="+(candidate?"true":"false")+" quest="+quest+" trader="+trader+" metadataPersisted=true");
    return new PlaceEntry<PrefabInstance,PoiMetadataFrame>(instance,new PoiMetadataFrame{Id=id,Prefab=record.Prefab,Tags=record.Tags,QuestTags=record.QuestTags,X=x,Z=z,Y=y,Width=record.Width,Height=record.Height,Depth=record.Depth,Tier=record.Tier,Rotation=rotation});

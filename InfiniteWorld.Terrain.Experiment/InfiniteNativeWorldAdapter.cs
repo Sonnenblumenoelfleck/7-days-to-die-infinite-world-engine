@@ -97,6 +97,8 @@ namespace InfiniteWorld.Terrain.Experiment
    if(BoundaryDiagnostics.Enabled)BoundaryDiagnostics.Trace("update",()=>DiagnosticState());
    if(!Owned(owner)||Model==null)return;
 #if IWE_TERRAIN_CLIENT
+   // The game only stores received trader areas and applies them while it loads a world. Places registered later need the same step.
+   if(World.traderAreas!=null)owner.SetupTraders();
    if(generationFailed)Fail();
 #endif
    IwePlayablePackage.Pump();IwePoiPackage.Pump();NativePoiSync.RefreshFinder();long now=clock.ElapsedMilliseconds;if(now<nextPulse)return;nextPulse=now+250;

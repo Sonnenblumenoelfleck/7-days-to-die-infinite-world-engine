@@ -1,48 +1,37 @@
 #if IWE_TERRAIN_SERVER
-using System;using System.Collections.Generic;using System.Linq;using System.Reflection;using InfiniteWorld.Bridge;using InfiniteWorld.Core;using InfiniteWorld.Generation;
+using System;using System.Collections.Generic;using System.Linq;using InfiniteWorld.Bridge;using InfiniteWorld.Core;using InfiniteWorld.Generation;
 namespace InfiniteWorld.Terrain.Experiment
 {
  /// <summary>
  /// Connects planned trader places with the trader areas of the game. Trader, dialogue, stock, prices, opening hours, protection and quests are
  /// entirely those of the game: they come from the original prefab and its area.
- /// Members that the reviewed references do not prove are looked up by name and used only if their form is exactly the expected one.
  /// </summary>
  internal static class NativeTraders
  {
   private sealed class Areas:ITraderAreas
   {
-   private readonly Func<World> world;private MethodInfo set,setup;private ConstructorInfo create;private bool resolved;
+   private readonly Func<World> world;
    public Areas(Func<World> world){this.world=world;}
    private static Vector3i Center(TraderPlace p){return new Vector3i(p.X+p.Width/2,p.Y+p.Height/2,p.Z+p.Depth/2);}
+   private DynamicPrefabDecorator Decorator(){var w=world();return w==null||w.ChunkCache==null||w.ChunkCache.ChunkProvider==null?null:w.ChunkCache.ChunkProvider.GetDynamicPrefabDecorator();}
    public bool Present(TraderPlace p){var w=world();return w!=null&&w.GetTraderAreaAt(Center(p))!=null;}
-   public void Refresh(){var w=world();if(w!=null)w.SetupTraders();}
-   private void Resolve()
-   {
-    if(resolved)return;resolved=true;var v=typeof(Vector3i);
-    set=typeof(World).GetMethod("SetWorldAreas",BindingFlags.Public|BindingFlags.Instance|BindingFlags.Static,null,new[]{typeof(List<TraderArea>)},null);
-    create=typeof(TraderArea).GetConstructors().FirstOrDefault(c=>{var a=c.GetParameters();return a.Length==4&&a[0].ParameterType==v&&a[1].ParameterType==v&&a[2].ParameterType==v&&Volumes(a[3].ParameterType)!=null;});
-    setup=typeof(NetPackageWorldAreas).GetMethods().FirstOrDefault(m=>m.Name=="Setup"&&m.GetParameters().Length==1&&m.GetParameters()[0].ParameterType.IsAssignableFrom(typeof(List<TraderArea>)));
-    GameLog.Info("IWE_TRADER_BINDING setAreas="+(set!=null)+" createArea="+(create!=null)+" clientAreas="+(setup!=null));
-   }
-   private static FieldInfo Field(string name,Type type){var f=typeof(Prefab).GetField(name);return f!=null&&(type==null||type.IsAssignableFrom(f.FieldType))?f:null;}
-   private static FieldInfo Volumes(Type type){return Field("TeleportVolumes",type);}
+   // The areas are entered directly. World.SetupTraders would first remove every area together with the trader who owns it.
+   public void Refresh(){}
    public bool Add(TraderPlace p)
    {
-    Resolve();var w=world();var protect=Field("TraderAreaProtect",typeof(Vector3i));if(w==null||set==null||create==null||protect==null)return false;var place=CityPoiRegistry.Find(p.Id);if(place==null)return false;
-    var volumes=Volumes(create.GetParameters()[3].ParameterType).GetValue(place.prefab);if(volumes==null)return false;
-    var area=(TraderArea)create.Invoke(new[]{(object)place.boundingBoxPosition,place.boundingBoxSize,protect.GetValue(place.prefab),volumes});
-    // A new list: readers of the old one are not disturbed.
-    var all=w.TraderAreas==null?new List<TraderArea>():new List<TraderArea>(w.TraderAreas);all.Add(area);set.Invoke(set.IsStatic?null:w,new object[]{all});return true;
+    // The same step with the same values as when the game reads a trader prefab from the prefab list of a world.
+    var decorator=Decorator();var place=CityPoiRegistry.Find(p.Id);if(decorator==null||place==null||place.prefab==null||!place.prefab.bTraderArea)return false;
+    decorator.AddTrader(new TraderArea(place.boundingBoxPosition,place.boundingBoxSize,place.prefab.TraderAreaProtect,place.prefab.TeleportVolumeList));return true;
    }
    public void Publish()
    {
-    Resolve();var w=world();if(w==null||w.TraderAreas==null)return;var clients=ConnectionManager.Instance.Clients.list.ToArray();if(clients.Length==0)return;if(setup==null)throw new MissingMethodException("NetPackageWorldAreas","Setup");
-    foreach(var client in clients){var package=setup.Invoke(NetPackageManager.GetPackage<NetPackageWorldAreas>(),new object[]{new List<TraderArea>(w.TraderAreas)})as NetPackage;if(package==null)throw new InvalidOperationException("NetPackageWorldAreas.Setup returned nothing");client.SendPackage(package);}
+    var w=world();if(w==null||w.TraderAreas==null)return;
+    foreach(var client in ConnectionManager.Instance.Clients.list.ToArray())client.SendPackage(NetPackageManager.GetPackage<NetPackageWorldAreas>().Setup(new List<TraderArea>(w.TraderAreas)));
    }
   }
   private static readonly TraderActivation activation=new TraderActivation(new Areas(()=>GameManager.Instance.World),(id,attempt,e)=>ServerHealth.Current.Report(new FaultContext("trader-area","place:"+id,"retry-later",attempt),e));
-  private static readonly VisitedPlaces visited=new VisitedPlaces();private static long nextVisit;
-  public static void Open(){activation.Clear();visited.Clear();nextVisit=0;ServerHealth.Current.Gauge("tradersWaiting",()=>activation.Waiting);ServerHealth.Current.Gauge("tradersActive",()=>activation.Active);ServerHealth.Current.Gauge("tradersFaulty",()=>activation.Faulty);}
+  private static readonly VisitedPlaces visited=new VisitedPlaces();private static long nextVisit,questPlaces;
+  public static void Open(){activation.Clear();visited.Clear();nextVisit=0;questPlaces=0;ServerHealth.Current.Gauge("tradersWaiting",()=>activation.Waiting);ServerHealth.Current.Gauge("tradersActive",()=>activation.Active);ServerHealth.Current.Gauge("tradersFaulty",()=>activation.Faulty);}
   public static void Close(){activation.Clear();visited.Clear();}
   public static void Registered(string id,PrefabInstance p){activation.Registered(new TraderPlace(id,p.boundingBoxPosition.x,p.boundingBoxPosition.y,p.boundingBoxPosition.z,p.boundingBoxSize.x,p.boundingBoxSize.y,p.boundingBoxSize.z));}
   public static void Removed(string id){activation.Removed(id);}
@@ -50,7 +39,9 @@ namespace InfiniteWorld.Terrain.Experiment
   public static void Pump(long now)
   {
    var source=AdvancedWorldAdapter.Source;var world=GameManager.Instance.World;if(world==null||source==null||source.Settings.Traders==null)return;activation.Pump(now);
-   if(!source.Settings.Traders.Quests||now<nextVisit)return;nextVisit=now+1000;var players=world.Players.list.Select(p=>{var at=p.GetBlockPosition();return new KeyValuePair<long,long>(at.x,at.z);}).ToArray();
+   // The game collects the quest buildings of a trader once and keeps the list. Here buildings are registered and released while the server runs, so the list is made again after a change.
+   long version=CityPoiRegistry.Version;if(version!=questPlaces&&now>=nextVisit){questPlaces=version;var quests=QuestEventManager.Current;quests.TraderPrefabList.Clear();quests.tierPrefabList.Clear();}
+   if(now<nextVisit)return;nextVisit=now+1000;if(!source.Settings.Traders.Quests)return;var players=world.Players.list.Select(p=>{var at=p.GetBlockPosition();return new KeyValuePair<long,long>(at.x,at.z);}).ToArray();
    var near=players.SelectMany(p=>CityPoiRegistry.Nearby(p.Key,p.Value,160)).Where(f=>CityPoiRegistry.IsQuestPlace(f.Id)).Select(f=>new VisitedPlaces.Area{Id=f.Id,X=f.X,Z=f.Z,Width=f.Width,Depth=f.Depth});
    foreach(var a in visited.Update(players,near))for(long cz=CoordinateConverter.FloorDivide(a.Z,16);cz<=CoordinateConverter.FloorDivide(a.Z+a.Depth-1,16);cz++)for(long cx=CoordinateConverter.FloorDivide(a.X,16);cx<=CoordinateConverter.FloorDivide(a.X+a.Width-1,16);cx++)StaticBlockLodService.Renew(new ChunkCoordinate(cx,cz));
   }

@@ -197,6 +197,14 @@ static class StabilityTests
    Check(ended&&stop.IsFaulted==fail,"shutdown during a save ends, failing="+fail);Check(lines.Any(l=>l.StartsWith("SESSION_SAVED"))!=fail,"success is only reported when it is true, failing="+fail);
   }
  }
+ [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]private static void Fill(SharedTemplates<byte[]> t,int from,int to,System.Collections.Generic.List<byte[]> users){for(int i=from;i<to;i++){var b=t.Add("p"+i,new byte[65536]);if(users!=null)users.Add(b);}}
+ private static void Templates()
+ {
+  var t=new SharedTemplates<byte[]>(4);var users=new System.Collections.Generic.List<byte[]>();Fill(t,0,40,users);GC.Collect();byte[] found;
+  Check(Enumerable.Range(0,40).All(i=>t.TryGet("p"+i,out found)&&ReferenceEquals(found,users[i])),"a template in use is found again and never loaded twice");
+  Check(ReferenceEquals(t.Add("p3",new byte[1]),users[3]),"the first loaded template is used by all");GC.KeepAlive(users);users=null;
+  var free=new SharedTemplates<byte[]>(4);Fill(free,0,400,null);GC.Collect();GC.WaitForPendingFinalizers();GC.Collect();Check(free.Count<200&&free.TryGet("p399",out found)&&free.TryGet("p396",out found),"unused templates are released, the last ones stay");free.Clear();Check(free.Count==0&&!free.TryGet("p399",out found),"nothing is left after a world");
+ }
  /// <summary>Start, stop and shared limits of the server, without the game.</summary>
  static void Runtime()
  {
@@ -222,6 +230,7 @@ static class StabilityTests
   var big=new IweInfiniteWorld("w",1,"p");for(int i=0;i<IweInfiniteWorld.MaximumActors;i++)Check(big.ConnectActor("a"+i,new WorldPosition(i*2000-60000,i*1500-40000),"w","p")!=Guid.Empty,"player "+i);Check(big.DesiredCount==IweInfiniteWorld.MaximumDesiredChunks,"every player has the full surroundings "+big.DesiredCount);Throws<InvalidOperationException>(()=>big.ConnectActor("more",new WorldPosition(0,0),"w","p"),"one above the limit");Check(big.DesiredCount==IweInfiniteWorld.MaximumDesiredChunks&&IweInfiniteWorld.Configuration.Contains("maxClients=16"),"refusal changes nothing; the identity of stored worlds is unchanged");
   // The game is asked without our lock: a callback from another thread must not wait for it.
   bool inTime=false;big.NativeAvailability(new WorldPosition(0,0),c=>{var other=Task.Run(()=>big.DesiredCount);inTime=other.Wait(5000);return true;});Check(inTime,"no lock is held while the game is asked");
+  Templates();
   var recent=new RecencyOrder<int>();for(int i=0;i<4;i++)recent.Touch(i);recent.Touch(0);int oldest;Check(recent.TryOldest(out oldest)&&oldest==1&&recent.Count==4,"used places stay");recent.Remove(1);recent.TryOldest(out oldest);Check(oldest==2,"next one");
   // Regions: unchanged ones leave without a write, also when writing is impossible.
   var store=new Store();var log=new Log();var manager=new WorldManager(Config(),new Generator(),store,new WorldEvents(log),log);var clean=manager.AcquireAsync(new RegionCoordinate(1,1)).Result;int saves=store.Saves;clean.Dispose();store.BadSave=c=>true;Check(manager.TryUnloadAsync(clean.Coordinate).Result&&store.Saves==saves,"no write for unchanged data");

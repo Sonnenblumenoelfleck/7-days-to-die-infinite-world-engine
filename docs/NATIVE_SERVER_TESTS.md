@@ -45,3 +45,13 @@ Needed: the dedicated server (default `~/7dtd-development/server-b10`), Mono wit
   nearest player.
 - Not covered: joining, chasing and attacks, blood moon attacks, hordes near players, dialogue, trade and quest progress, everything that is drawn.
   See the [ingame test plan](INGAME_TEST_PLAN.md).
+
+## Results of 28 December 2026
+
+Six cores, 12 GB, no player. Figures of this machine, not of a server with players.
+
+| Test | Result |
+|---|---|
+| Soak: one world, six starts, about 33 minutes | PASS; no error of IWE; 2.5 to 2.7 GB; server frame P50 50 ms (its target), P95 57 to 84 ms |
+| One start, 30 minutes of load, 953 far journeys, 14,628 buildings registered | PASS; 2.6 GB; managed memory 0.9 to 1.05 GB |
+| The same before templates were shared | 4.7 GB, managed memory still growing at 1.6 GB; buildings read from files 14,450 times instead of 1,574 |

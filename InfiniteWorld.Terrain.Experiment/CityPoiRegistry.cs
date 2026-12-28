@@ -23,7 +23,9 @@ namespace InfiniteWorld.Terrain.Experiment
   /// <summary>True for a building that the quest engine of the game may choose.</summary>
   public static bool IsQuestPlace(string id){var b=binding;if(b==null)return false;lock(stateGate)return b.Quests.Contains(id);}
   private static int Amount(Func<Binding,int> read){var b=binding;if(b==null)return 0;lock(stateGate)return read(b);}
-  private static volatile Binding binding;private static readonly Dictionary<string,Prefab> templates=new Dictionary<string,Prefab>();
+  private static volatile Binding binding;
+  // Every registered place holds its template. Loading it again beside that would be a second complete copy of the building.
+  private static readonly SharedTemplates<Prefab> templates=new SharedTemplates<Prefab>(24);
   // One place that cannot be registered is asked for again after a delay and does not keep the others from being registered.
   private static readonly WorkLedger<string> placeFaults=new WorkLedger<string>(new RetryPolicy(4,5000,60000,300000,3),1024,0);
   private static readonly Dictionary<ChunkCoordinate,ChunkCoordinate> pending=new Dictionary<ChunkCoordinate,ChunkCoordinate>();private static bool worker;private static Task running;private static int epoch;private static readonly Dictionary<ChunkCoordinate,long> requested=new Dictionary<ChunkCoordinate,long>();private static readonly Queue<ChunkCoordinate> requestOrder=new Queue<ChunkCoordinate>();
@@ -34,7 +36,7 @@ namespace InfiniteWorld.Terrain.Experiment
   /// <summary>Called when a world starts. Damaged identities are found here, before anybody can enter the affected region.</summary>
   public static void Open(ChunkProviderGenerateWorld provider)
   {
-   var source=AdvancedWorldAdapter.Source;if(source==null||!source.Features)return;ServerHealth.Current.Track("poiRegions",ledger);ServerHealth.Current.Track("poiPlaces",placeFaults);ServerHealth.Current.Gauge("poiQueue",()=>{lock(pendingGate)return pending.Count;});ServerHealth.Current.Gauge("poiActive",()=>places.Count);ServerHealth.Current.Gauge("poiNativeTimeouts",()=>lane.Timeouts);
+   var source=AdvancedWorldAdapter.Source;if(source==null||!source.Features)return;ServerHealth.Current.Track("poiRegions",ledger);ServerHealth.Current.Track("poiPlaces",placeFaults);ServerHealth.Current.Gauge("poiQueue",()=>{lock(pendingGate)return pending.Count;});ServerHealth.Current.Gauge("poiActive",()=>places.Count);ServerHealth.Current.Gauge("poiTemplates",()=>templates.Count);ServerHealth.Current.Gauge("poiNativeTimeouts",()=>lane.Timeouts);
    GameLog.Info("POI_INDEX_VERIFIED partitions="+Bind(provider).Index.Verify());
    var traders=source.RuralPois.Traders;if(traders==null)return;NativeTraders.Open();ServerHealth.Current.Gauge("tradersPlanned",()=>traders.Known);ServerHealth.Current.Gauge("tradersRegistered",()=>Amount(b=>b.Traders.Count));ServerHealth.Current.Gauge("questPlaces",()=>Amount(b=>b.Quests.Count));ServerHealth.Current.Gauge("questPlacesFaulty",()=>Amount(b=>b.Refused.Count));ServerHealth.Current.Gauge("placesHeld",()=>places.Held);ServerHealth.Current.Gauge("placesHoldReleased",()=>places.Released);
    var bound=Bind(provider);Task.Run(()=>{foreach(var at in bound.Recent.Rows)try{if(!places.Current(bound.World))return;Catchment(bound,source,at.Key,at.Value,false);}catch(Exception e)when(FaultPolicy.Handleable(e)){ServerHealth.Current.Report(new FaultContext("quest-traders","trader:"+at.Key+","+at.Value,"registered-on-approach"),e);}});
@@ -53,7 +55,7 @@ namespace InfiniteWorld.Terrain.Experiment
     var next=new Binding{Owner=owner,Index=new PoiSpatialIndex(root,profile),CounterPath=counter,Profile=profile,NextId=owner.id,TradersPath=Path.Combine(root,"quest-traders"),Recent=new RecentTraders(profile)};
     if(File.Exists(next.TradersPath)&&!next.Recent.Read(File.ReadAllText(next.TradersPath)))ServerHealth.Current.Report(new FaultContext("quest-traders",null,"registered-on-approach"),new InvalidDataException("List of recent traders is damaged and is made again."));
     if(File.Exists(counter)){var lines=File.ReadAllLines(counter);if(lines.Length!=3||lines[0]!="IWE-POI-IDS-1"||lines[1]!=profile)throw new InvalidDataException("Native POI allocator profile mismatch");int stored;if(!int.TryParse(lines[2],System.Globalization.NumberStyles.None,System.Globalization.CultureInfo.InvariantCulture,out stored))throw new InvalidDataException("Native POI allocator is damaged. It was left unchanged.");next.NextId=Math.Max(next.NextId,stored);}
-    owner.id=Math.Max(owner.id,next.NextId);lock(templateGate)templates.Clear();placeFaults.Clear();next.World=places.Open();binding=next;return next;
+    owner.id=Math.Max(owner.id,next.NextId);templates.Clear();placeFaults.Clear();next.World=places.Open();binding=next;return next;
    }
   }
   // Rally markers are blocks: without one the game cannot start a quest here. Unknown until the original prefab has been read.
@@ -76,12 +78,12 @@ namespace InfiniteWorld.Terrain.Experiment
   }
   private static Prefab Template(VanillaPrefabDescriptor descriptor)
   {
-   // Loaded outside templateGate. Two threads may load the same file one after the other; the first result is used by both.
-   string key=descriptor.Name+":"+descriptor.Rotation;Prefab p,first;lock(templateGate)if(templates.TryGetValue(key,out p))return p;p=NativePrefabs.Load(descriptor.Name,descriptor.Rotation);if(p==null)throw new InvalidOperationException("Missing original city prefab "+descriptor.Name);
+   // Two threads may load the same file one after the other; the first result is used by both.
+   string key=descriptor.Name+":"+descriptor.Rotation;Prefab p,first;if(templates.TryGet(key,out p))return p;p=NativePrefabs.Load(descriptor.Name,descriptor.Rotation);if(p==null)throw new InvalidOperationException("Missing original city prefab "+descriptor.Name);
    if(descriptor.Index>=0)CheckTrader(descriptor,p);else{
    if(p.size!=new Vector3i(descriptor.Width,descriptor.Height,descriptor.Depth)||p.DifficultyTier!=descriptor.Tier||p.yOffset!=descriptor.YOffset||!p.Tags.Equals(NativePoiSync.PoiTagsForMetadata(descriptor.Tags))||!p.questTags.Equals(NativePoiSync.QuestTagsForMetadata(descriptor.QuestTags))||p.bTraderArea)throw new InvalidDataException("Original city prefab metadata differs: "+descriptor.Name+" size="+p.size+" tier="+p.DifficultyTier+" offset="+p.yOffset+" tags="+p.tags+" quests="+p.questTags+" expected="+descriptor.Tags+"/"+descriptor.QuestTags+" trader="+p.bTraderArea);
    for(int z=0;z<p.size.z;z++)for(int x=0;x<p.size.x;x++){int top=-1;string material="terrainFiller";for(int y=0;y<p.size.y;y++){var block=p.GetBlock(x,y,z);if(block.isTerrain){top=y;material=block.Block.GetBlockName();}}var expected=descriptor.Surface(x,z);if(top!=descriptor.TerrainOffset(x,z)||material!=(expected.HasValue?AdvancedWorldGenerator.BlockNames[(int)expected.Value]:"terrainFiller"))throw new InvalidDataException("Original city prefab terrain summary changed");}}
-   lock(templateGate){if(templates.TryGetValue(key,out first))return first;if(templates.Count>=24)templates.Remove(templates.Keys.OrderBy(k=>k,StringComparer.Ordinal).First());templates.Add(key,p);}GameLog.Info("PP4_PREFAB_TEMPLATE name="+descriptor.Name+" rotation="+descriptor.Rotation+" tier="+descriptor.Tier+" savedTileEntities="+p.tileEntities.Count+" sleepers="+descriptor.SleeperVolumes+" originalTags="+p.tags);return p;
+   first=templates.Add(key,p);if(!ReferenceEquals(first,p))return first;GameLog.Info("PP4_PREFAB_TEMPLATE name="+descriptor.Name+" rotation="+descriptor.Rotation+" tier="+descriptor.Tier+" savedTileEntities="+p.tileEntities.Count+" sleepers="+descriptor.SleeperVolumes+" originalTags="+p.tags);return p;
   }
   private static bool Addressable(long x,long z,int width,int depth){return x>=NativeCoordinateWindow.MinimumNativeBlock&&z>=NativeCoordinateWindow.MinimumNativeBlock&&(decimal)x+width<=NativeCoordinateWindow.NativeBlockLimit&&(decimal)z+depth<=NativeCoordinateWindow.NativeBlockLimit;}
   /// <summary>
@@ -176,7 +178,7 @@ namespace InfiniteWorld.Terrain.Experiment
    places.Close();binding=null;NativeTraders.Close();
    // The worker ends after its current region. If a disk hangs, shutdown goes on without it; the next world binds to its own provider anyway.
    if(task!=null&&!task.Wait(StopLimitMs)){ServerHealth.Current.Report(FaultScope.Isolated,new FaultContext("poi-registry-stop",recovery:"worker-left-behind"),new TimeoutException("POI registry worker still busy"));return;}
-   ledger.Clear();lock(pendingGate){worker=false;running=null;}lock(templateGate)templates.Clear();placeFaults.Clear();}
+   ledger.Clear();lock(pendingGate){worker=false;running=null;}templates.Clear();placeFaults.Clear();}
   // Newest wish first. Wanted regions renew their request every five seconds, so an
   // older one belongs to a place everybody has left, for example by teleport.
   private static bool Next(out ChunkCoordinate center)

@@ -107,6 +107,22 @@ class TestDashboard(unittest.TestCase):
    self.assertEqual(self.request('/api/server/restart',{'confirmed':True,'pid':1},token=token,csrf=csrf)[0],400)
    self.assertEqual(self.request('/api/server/slots',{'maxPlayers':True},token=token,csrf=csrf)[0],400)
   finally:service.close()
+ def test_maintenance_requires_session_csrf_and_exact_fields(self):
+  calls=[]
+  class Equipment:
+   job=None
+   def overview(self):return {'worlds':[]}
+   def __getattr__(self,name):return lambda *a:calls.append((name,a)) or {'ok':True}
+  class Service:equipment=Equipment()
+  self.extra_app={'worlds':Service()};body={'world':'a'*32,'target':'classic','token':'t','name':'Welt'}
+  self.assertEqual(self.request('/api/equipment')[0],401);self.assertEqual(self.request('/api/equipment/migrate',body)[0],401);self.auth.set_password('correct horse battery staple');token,csrf=self.auth.login('correct horse battery staple')
+  self.assertEqual(self.request('/api/equipment',token=token)[0],200);self.assertEqual(self.request('/api/equipment/migrate',body,token)[0],403);self.assertEqual(self.request('/api/equipment/migrate',body,token,csrf,origin=False)[0],403)
+  for path,wrong in (('migrate',{'world':'a'*32}),('migrate',body|{'force':'1'}),('migrate',body|{'name':True}),('fix',{'world':'x'}),('run',{}),('snapshots',{}),('back',body)):self.assertEqual(self.request('/api/equipment/'+path,wrong,token,csrf)[0],400,path)
+  self.assertEqual(calls,[]);self.assertEqual(self.request('/api/equipment/migrate',body,token,csrf)[0],202);self.assertEqual(calls,[('migrate',('a'*32,'classic','t','Welt'))])
+ def test_status_without_history_and_fixed_files(self):
+  self.auth.set_password('correct horse battery staple');token,_=self.auth.login('correct horse battery staple');self.extra_app={'worlds':None};full,small=(json.loads(self.request(p,token=token)[2]) for p in ('/api/status','/api/status?history=0'))
+  self.assertEqual({k:{n:x for n,x in v.items() if n!='history'} for k,v in full['metrics'].items()},small['metrics']);self.assertEqual(self.request('/api/status?history=0')[0],401)
+  for path in ('/../core.py','/core.py','/scroll.js','/web/app.js'):self.assertIn(self.request(path)[0],(401,404),path)
  def test_rebind_discards_old_terminal_and_snapshot(self):
   self.bridge.refresh();self.assertTrue(self.bridge.data)
   self.bridge.rebind(self.state/'new-instance')

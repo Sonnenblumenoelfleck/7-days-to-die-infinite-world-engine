@@ -14,6 +14,8 @@ class Server(socketserver.ThreadingMixIn,http.server.HTTPServer):
  def process_request_thread(self,request,address):
   try:request.settimeout(5);super().process_request_thread(request,address)
   finally:self.slots.release()
+# Nothing else in the folder is served.
+FILES={'/':'index.html'}|{'/'+name:name for name in ('dom.js','app.js','worlds.js','seasons.js','equipment.js','style.css')}
 class Handler(http.server.BaseHTTPRequestHandler):
  server_version='IWE';sys_version=''
  def log_message(self,*args):pass
@@ -39,9 +41,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
     try:body=json.loads(self.rfile.read(length))
     except (ValueError,UnicodeError):raise Problem(400,'Ungültiges JSON.')
     if type(body) is not dict:raise Problem(400,'JSON-Objekt erforderlich.')
-   if not write and path in ('/','/app.js','/worlds.js','/seasons.js','/scroll.js','/style.css'):
-    file={'/':'index.html','/app.js':'app.js','/style.css':'style.css','/worlds.js':'worlds.js','/seasons.js':'seasons.js','/scroll.js':'scroll.js'}[path]
-    return self.reply(200,(WEB/file).read_bytes(),{'index.html':'text/html; charset=utf-8','app.js':'text/javascript; charset=utf-8','style.css':'text/css; charset=utf-8','worlds.js':'text/javascript; charset=utf-8','seasons.js':'text/javascript; charset=utf-8','scroll.js':'text/javascript; charset=utf-8'}[file])
+   if not write and path in FILES:return self.reply(200,(WEB/FILES[path]).read_bytes(),{'html':'text/html','js':'text/javascript','css':'text/css'}[FILES[path].rsplit('.',1)[1]]+'; charset=utf-8')
    if write and path=='/api/login':
     try:token,csrf=app['auth'].login(body.get('password'));app['audit'].add('login','accepted')
     except Problem:app['audit'].add('login','rejected');raise
@@ -92,7 +92,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
      return self.reply(202,result)
    else:
     if path=='/api/session':return self.reply(200,{'csrf':session['csrf'],'settings':{k:v for k,v in cfg.items() if k not in ('BridgeDirectory','StateDirectory','WorldStateDirectory','WorldSearchRoots')}})
-    if path=='/api/status':return self.reply(200,bridge.status())
+    if path=='/api/status':
+     value=bridge.status()
+     # The measured series are most of the answer. Pages without charts ask for the numbers only.
+     if urllib.parse.urlsplit(self.path).query=='history=0':value={**value,'metrics':{k:{n:x for n,x in v.items() if n!='history'} for k,v in value['metrics'].items()}}
+     return self.reply(200,value)
     if path=='/api/players':return self.reply(200,bridge.players())
     if path=='/api/world':return self.reply(200,bridge.world())
     if path=='/api/logs':return self.reply(200,bridge.log_rows())

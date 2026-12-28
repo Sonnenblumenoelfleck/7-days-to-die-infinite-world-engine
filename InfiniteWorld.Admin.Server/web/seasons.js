@@ -6,7 +6,7 @@ const IweSeasons=(()=>{
  const percent=v=>(v*100).toFixed(1).replace('.',',')+' %';
  const ready=()=>Boolean(current)&&!busy&&Boolean(server.online)&&server.data?.phase==='world_ready'&&!server.simulation;
  function mount(root){
-  const form=el('div',undefined,'panel season-form'),state=el('h2','Jahreszeiten'),detail=el('p','','muted'),problem=el('p','','error'),enabled=el('input'),length=el('select'),custom=el('input'),message=el('p','');enabled.type='checkbox';custom.type='number';custom.min=4;custom.max=1000;custom.step=1;custom.value=28;custom.title='Eigene Zykluslänge in Spieltagen, 4 bis 1000';message.setAttribute('role','status');
+  const form=el('div',undefined,'panel wide season-form'),state=el('h2','Jahreszeiten'),detail=el('p','','muted'),problem=el('p','','error'),enabled=el('input'),length=el('select'),custom=el('input'),message=el('p','');enabled.type='checkbox';custom.type='number';custom.min=4;custom.max=1000;custom.step=1;custom.value=28;custom.title='Eigene Zykluslänge in Spieltagen, 4 bis 1000';message.setAttribute('role','status');
   for(const n of presets){const o=el('option',n+' Tage ('+(n/4).toString().replace('.',',')+' je Jahreszeit)');o.value=n;length.append(o);}const own=el('option','Eigene Länge');own.value='custom';length.append(own);length.value='28';
   const save=button('Speichern und anwenden',()=>send('season_configure',{seasonsEnabled:enabled.checked,seasonDays:length.value==='custom'?Number(custom.value):Number(length.value)}));
   enabled.onchange=length.onchange=custom.oninput=()=>{touched=true;custom.hidden=length.value!=='custom';};

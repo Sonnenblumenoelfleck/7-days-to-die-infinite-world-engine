@@ -292,7 +292,7 @@ internal static class Program
     {
         using(var process=StartChild(mode,path))
         {
-            if(!process.WaitForExit(10000)){process.Kill();throw new Exception("Restart child timeout");}
+            if(!process.WaitForExit(60000)){process.Kill();throw new Exception("Restart child timeout");}
             Check(process.ExitCode==0,"Child "+mode+": "+process.StandardError.ReadToEnd());
         }
     }

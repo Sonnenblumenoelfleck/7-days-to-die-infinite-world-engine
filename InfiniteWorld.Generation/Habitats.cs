@@ -1,4 +1,4 @@
-using System;using InfiniteWorld.Core;
+using System;using System.Collections.Generic;using InfiniteWorld.Core;
 namespace InfiniteWorld.Generation
 {
  /// <summary>
@@ -23,6 +23,25 @@ namespace InfiniteWorld.Generation
    long ox=x,oz=z;double best=Score(world,x,z)+.1;bool moved=false;
    for(int i=0;i<8;i++){double a=i*Math.PI/4;int r=i%2==0?18:32;long cx=ox+(long)Math.Round(Math.Cos(a)*r),cz=oz+(long)Math.Round(Math.Sin(a)*r);if(!usable(cx,cz))continue;double score=Score(world,cx,cz);if(score>best){best=score;x=cx;z=cz;moved=true;}}
    return moved;
+  }
+ }
+ /// <summary>
+ /// Whether the plan of a place (settlements, roads, water) is in memory. Planning a new place takes seconds, for example after a restart when the game loads
+ /// stored chunks without asking the generator. The game thread asks here first; a worker plans the place, one at a time, and the caller does without it meanwhile.
+ /// </summary>
+ public sealed class PlannedPlaces
+ {
+  public const int Cell=256;private readonly object gate=new object();private readonly Dictionary<ChunkCoordinate,long> known=new Dictionary<ChunkCoordinate,long>();private readonly Action<Action> run;private readonly Action<long,long> plan;private readonly Action<Exception> failed;private readonly long keepMs;private bool busy;
+  /// <summary>keepMs: the planners forget old places, so a place must be planned again after this time.</summary>
+  public PlannedPlaces(Action<long,long> plan,Action<Exception> failed,Action<Action> run=null,long keepMs=60000){this.plan=plan;this.failed=failed;this.run=run??(work=>System.Threading.ThreadPool.QueueUserWorkItem(_=>work()));this.keepMs=keepMs;}
+  /// <summary>Never waits.</summary>
+  public bool Ready(long x,long z,long nowMs)
+  {
+   var key=new ChunkCoordinate(CoordinateConverter.FloorDivide(x,Cell),CoordinateConverter.FloorDivide(z,Cell));long since;
+   lock(gate){if(known.TryGetValue(key,out since)&&nowMs-since<keepMs)return true;if(busy)return false;busy=true;if(known.Count>=256)known.Clear();}
+   try{run(()=>{try{for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++)plan(key.X*Cell+Cell/2+i*(Cell/2+48),key.Z*Cell+Cell/2+j*(Cell/2+48));lock(gate)known[key]=nowMs;}catch(Exception e)when(FaultPolicy.Handleable(e)){failed(e);}finally{lock(gate)busy=false;}});}
+   catch{lock(gate)busy=false;throw;}
+   return false;
   }
  }
  public enum SpawnVerdict{Fine,Raise,Refuse}

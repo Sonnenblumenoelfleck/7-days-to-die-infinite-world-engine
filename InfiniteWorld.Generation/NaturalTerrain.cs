@@ -202,10 +202,12 @@ namespace InfiniteWorld.Generation
   // Soft limits instead of a clamp: summits and basins keep their shape.
   private static double Compress(double h){if(h>170)h=170+(h-170)/(1+(h-170)/62);if(h<48)h=48-(48-h)/(1+(48-h)/15);return h;}
 
+  // Apart from Get: the captured coordinates would otherwise be a new object at every call, also when the tile is in memory.
+  private Lazy<Tile> Order(long tx,long tz){return new Lazy<Tile>(()=>Build(tx,tz),LazyThreadSafetyMode.ExecutionAndPublication);}
   private Tile Get(long tx,long tz)
   {
    int set=((int)(tx&7)|(int)(tz&7)<<3)*Ways;var tile=Cached(set,tx,tz);if(tile!=null)return tile;
-   var key=new ChunkCoordinate(tx,tz);Lazy<Tile> work;lock(gate){tile=Cached(set,tx,tz);if(tile!=null)return tile;if(!building.TryGetValue(key,out work)){work=new Lazy<Tile>(()=>Build(tx,tz),LazyThreadSafetyMode.ExecutionAndPublication);building.Add(key,work);}}
+   var key=new ChunkCoordinate(tx,tz);Lazy<Tile> work;lock(gate){tile=Cached(set,tx,tz);if(tile!=null)return tile;if(!building.TryGetValue(key,out work)){work=Order(tx,tz);building.Add(key,work);}}
    try{tile=work.Value;}finally{lock(gate){if(work.IsValueCreated)Store(set,work.Value);Lazy<Tile> current;if(building.TryGetValue(key,out current)&&ReferenceEquals(current,work))building.Remove(key);}}return tile;
   }
   private static double Bilinear(byte[] v,int i,double a,double b){double p=v[i]+(v[i+1]-v[i])*a,q=v[i+Stored]+(v[i+Stored+1]-v[i+Stored])*a;return (p+(q-p)*b)/255;}

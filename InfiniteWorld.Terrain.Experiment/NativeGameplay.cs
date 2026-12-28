@@ -33,9 +33,15 @@ namespace InfiniteWorld.Terrain.Experiment
    if(asking==0||!__result||!InfiniteNativeWorldAdapter.DiagnosticScope)return;int reach=TraderPlanner.Reach;__0=new Vector3i(-reach,__0.y,-reach);__1=new Vector3i(reach,__1.y,reach);Interlocked.Increment(ref widened);
   }
 #if IWE_TERRAIN_SERVER
-  private static long resting,raised,refused,moved,enemies,animals;private static MethodInfo origin;private static bool originResolved;
+  private static long resting,raised,refused,moved,enemies,animals;
   // Which part of the game created the entity. Unknown counts as "not a wild animal", and nothing is moved.
-  private static bool Wild(Entity e){if(!originResolved){originResolved=true;origin=typeof(EntityAlive).GetMethod("GetSpawnerSource",Type.EmptyTypes);}var v=origin==null?null:origin.Invoke(e,null);return v!=null&&v.ToString()=="Biome";}
+  private static bool Wild(Entity e){return e.GetSpawnerSource()==EnumSpawnerSource.Biome;}
+  // The game has already counted an entity of the open country. Without this step the place would stay occupied for ever. It counts as killed, so the usual time passes before the next one.
+  private static void Drop(World world,Entity e)
+  {
+   try{var chunk=Wild(e)?world.GetChunkSync(e.GetSpawnerSourceChunkKey())as Chunk:null;var count=chunk==null?null:chunk.GetChunkBiomeSpawnData();if(count!=null)count.DecCount(e.GetSpawnerSourceBiomeIdHash(),true);}
+   finally{UnityEngine.Object.Destroy(e.gameObject);}
+  }
   private static int Floor(float v){return (int)Math.Floor((double)v);}
   /// <summary>One wrong position must neither end the server nor leave an entity below the ground. Players and vehicles are not touched.</summary>
   public static bool Spawning(World __instance,Entity __0)
@@ -45,19 +51,26 @@ namespace InfiniteWorld.Terrain.Experiment
    {
     var p=__0.position;int x=Floor(p.x),y=Floor(p.y),z=Floor(p.z);bool loaded=!float.IsNaN(p.x)&&!float.IsNaN(p.z)&&Math.Abs(p.x)<TraderPlanner.Reach&&Math.Abs(p.z)<TraderPlanner.Reach&&__instance.ChunkCache.GetChunkSync(WorldChunkCache.MakeChunkKey(x>>4,z>>4))!=null;
     bool solid=loaded&&y>0&&y<255&&__instance.GetBlock(new Vector3i(x,y,z)).isTerrain;var verdict=SpawnGuard.Check(p.x,p.y,p.z,TraderPlanner.Reach,solid);
-    if(verdict==SpawnVerdict.Refuse){Interlocked.Increment(ref refused);ServerHealth.Current.Report(new FaultContext("entity-spawn","type:"+__0.GetType().Name,"not-spawned"),new InvalidOperationException("Spawn position is outside the playable range"));UnityEngine.Object.Destroy(__0.gameObject);return false;}
+    if(verdict==SpawnVerdict.Refuse){Interlocked.Increment(ref refused);ServerHealth.Current.Report(new FaultContext("entity-spawn","type:"+__0.GetType().Name,"not-spawned"),new InvalidOperationException("Spawn position is outside the playable range"));Drop(__instance,__0);return false;}
     if(verdict==SpawnVerdict.Raise&&loaded){Move(__instance,__0,x,z);Interlocked.Increment(ref raised);}
     if(__0 is EntityAnimal)
     {
-     bool wild=Wild(__0);if(wild&&loaded&&!NativeSeasons.Appears(__instance,__0)){Interlocked.Increment(ref resting);UnityEngine.Object.Destroy(__0.gameObject);return false;}
+     bool wild=Wild(__0);if(wild&&loaded&&!NativeSeasons.Appears(__instance,__0)){Interlocked.Increment(ref resting);Drop(__instance,__0);return false;}
      Interlocked.Increment(ref animals);var source=AdvancedWorldAdapter.Source;long nx=x,nz=z;
      // Only animals the game places in the open near a player. Those of buildings and quests have a purpose at their place.
-     if(loaded&&__instance.GetPOIAtPosition(p,null,null)==null&&wild&&Habitats.Better(source,ref nx,ref nz,(ax,az)=>Open(__instance,ax,az))){Move(__instance,__0,(int)nx,(int)nz);Interlocked.Increment(ref moved);}
+     if(loaded&&__instance.GetPOIAtPosition(p,null,null)==null&&wild&&PlanKnown(source,x,z)&&Habitats.Better(source,ref nx,ref nz,(ax,az)=>Open(__instance,ax,az))){Move(__instance,__0,(int)nx,(int)nz);Interlocked.Increment(ref moved);}
     }
     else Interlocked.Increment(ref enemies);
    }
    catch(Exception e)when(FaultPolicy.Handleable(e)){ServerHealth.Current.Report(new FaultContext("entity-spawn-check","type:"+__0.GetType().Name,"native-position-kept"),e);}
    return true;
+  }
+  private static AdvancedWorldGenerator plannedFor;private static PlannedPlaces places;
+  // Only on the game thread. Until the place is planned the animal stays where the game has put it.
+  private static bool PlanKnown(AdvancedWorldGenerator source,long x,long z)
+  {
+   if(!object.ReferenceEquals(plannedFor,source)){plannedFor=source;places=new PlannedPlaces((ax,az)=>Habitats.Score(source,ax,az),e=>ServerHealth.Current.Report(new FaultContext("animal-habitat-planning",recovery:"native-position-kept"),e));}
+   return places.Ready(x,z,ServerHealth.ProcessClock());
   }
   private static void Move(World world,Entity e,int x,int z){e.SetPosition(new Vector3(x+.5f,world.GetHeightAt(x,z)+1.1f,z+.5f));}
   private static bool Open(World world,long x,long z)

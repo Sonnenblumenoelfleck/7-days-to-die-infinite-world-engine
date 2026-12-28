@@ -83,6 +83,13 @@ static class MapTests
  }
  static void Spawns()
  {
+  // A place whose plan is not in memory never makes the game thread wait: it is planned by a worker, one at a time.
+  {
+   var queue=new Queue<Action>();var points=new List<long[]>();var errors=0;bool bad=false;var places=new PlannedPlaces((x,z)=>{if(bad)throw new InvalidOperationException("test");points.Add(new[]{x,z});},e=>errors++,queue.Enqueue,1000);
+   Check(!places.Ready(-5,300,0)&&points.Count==0,"unknown place does not plan on the caller");Check(!places.Ready(9000,9000,0)&&queue.Count==1,"one worker at a time");queue.Dequeue()();Check(points.Count==9&&points.All(q=>q[0]>=-256-48&&q[0]<=48&&q[1]>=256-48&&q[1]<=512+48),"the whole cell with its border is planned");
+   Check(places.Ready(-256,511,999)&&!places.Ready(0,300,999),"known cell only");queue.Dequeue()();Check(!places.Ready(-5,300,1000),"planned again after the planners may have forgotten it");bad=true;queue.Dequeue()();Check(errors==1&&!places.Ready(-5,300,1001)&&queue.Count==1,"a failure is reported and tried again");
+   bad=false;queue.Dequeue()();Check(places.Ready(-5,300,1002),"planned after the failure");
+  }
   int reach=TraderPlanner.Reach;Check(SpawnGuard.Check(5,60,5,reach,false)==SpawnVerdict.Fine&&SpawnGuard.Check(-523000,20,1,reach,false)==SpawnVerdict.Fine,"far away and in a cellar");Check(SpawnGuard.Check(5,30,5,reach,true)==SpawnVerdict.Raise&&SpawnGuard.Check(5,-3,5,reach,false)==SpawnVerdict.Raise,"inside the ground");foreach(double bad in new[]{double.NaN,double.PositiveInfinity,600000,-600000})Check(SpawnGuard.Check(bad,60,0,reach,false)==SpawnVerdict.Refuse&&SpawnGuard.Check(0,60,bad,reach,false)==SpawnVerdict.Refuse,"invalid "+bad);
   var o=new WorldgenOptions("");foreach(long home in new[]{0L,-400000}){var w=new AdvancedWorldGenerator(new CoherentTerrainProvider(new CoherentProfile(7,-512,-512,512,512,"natural-v1",24,o)),true,65,o.Regional("20,30,25,20,5"));int moved=0;double before=0,after=0;
    for(int i=0;i<150;i++){long x=home+i*37%1500,z=i*91%1500,nx=x,nz=z,ax=x,az=z;bool a=Habitats.Better(w,ref nx,ref nz,(p,q)=>(p+q)%3!=0),b=Habitats.Better(w,ref ax,ref az,(p,q)=>(p+q)%3!=0);Check(a==b&&nx==ax&&nz==az,"repeatable");Check(Math.Abs(nx-x)<=32&&Math.Abs(nz-z)<=32&&(a?(nx+nz)%3!=0:nx==x&&nz==z),"close by and usable");double s=Habitats.Score(w,nx,nz);Check(!a||s>0,"not into water, road or town");before+=Habitats.Score(w,x,z);after+=s;if(a)moved++;}

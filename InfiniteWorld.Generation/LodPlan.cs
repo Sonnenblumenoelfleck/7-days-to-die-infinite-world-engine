@@ -5,39 +5,44 @@ using System.Threading;
 using InfiniteWorld.Core;
 namespace InfiniteWorld.Generation
 {
- /// <summary>Covered square in world blocks, end exclusive. Its edges lie on a lattice, so they move in steps while walking.</summary>
- public struct LodSquare:IEquatable<LodSquare>
+ /// <summary>Covered circle in world blocks: the same distance in every direction. Its centre moves in steps while walking.</summary>
+ public struct LodDisc:IEquatable<LodDisc>
  {
-  public readonly long MinX,MinZ,MaxX,MaxZ;
-  public LodSquare(long minX,long minZ,long maxX,long maxZ){MinX=minX;MinZ=minZ;MaxX=maxX;MaxZ=maxZ;}
-  /// <summary>At least radius blocks in every direction, at most 1/32 radius more.</summary>
-  public static LodSquare Around(long x,long z,int radius)
+  public readonly long X,Z;public readonly int Reach;
+  public LodDisc(long x,long z,int reach){X=x;Z=z;Reach=reach;}
+  /// <summary>At least radius blocks around the viewer, at most 1/16 radius more.</summary>
+  public static LodDisc Around(long x,long z,int radius)
   {
-   int snap=16;while(snap*32<radius)snap*=2;return new LodSquare(checked(CoordinateConverter.FloorDivide(checked(x-radius),snap)*snap),checked(CoordinateConverter.FloorDivide(checked(z-radius),snap)*snap),checked((CoordinateConverter.FloorDivide(checked(x+radius-1),snap)+1)*snap),checked((CoordinateConverter.FloorDivide(checked(z+radius-1),snap)+1)*snap));
+   int snap=16;while(snap*32<radius)snap*=2;return new LodDisc(checked(CoordinateConverter.FloorDivide(checked(x+snap/2),snap)*snap),checked(CoordinateConverter.FloorDivide(checked(z+snap/2),snap)*snap),checked(radius+snap));
   }
-  public bool Overlaps(ProceduralTile t){return t.OriginX<MaxX&&t.OriginZ<MaxZ&&t.OriginX+t.Size>MinX&&t.OriginZ+t.Size>MinZ;}
-  public bool Contains(ProceduralTile t){return t.OriginX>=MinX&&t.OriginZ>=MinZ&&t.OriginX+t.Size<=MaxX&&t.OriginZ+t.Size<=MaxZ;}
-  public bool Equals(LodSquare o){return MinX==o.MinX&&MinZ==o.MinZ&&MaxX==o.MaxX&&MaxZ==o.MaxZ;}public override bool Equals(object o){return o is LodSquare&&Equals((LodSquare)o);}public override int GetHashCode(){unchecked{return ((MinX.GetHashCode()*397^MinZ.GetHashCode())*397^MaxX.GetHashCode())*397^MaxZ.GetHashCode();}}
+  private bool Within(double dx,double dz){return dx*dx+dz*dz<=(double)Reach*Reach;}
+  public bool Contains(long x,long z){return Within(x-X,z-Z);}
+  // Differences first: world coordinates exceed what a double holds exactly.
+  private static double Near(long low,int size,long at){long d=low-at;return d>0?d:d+size<0?-(double)(d+size):0;}
+  private static double Far(long low,int size,long at){long d=low-at;return Math.Max(Math.Abs((double)d),Math.Abs((double)(d+size)));}
+  public bool Overlaps(ProceduralTile t){return Within(Near(t.OriginX,t.Size,X),Near(t.OriginZ,t.Size,Z));}
+  public bool Contains(ProceduralTile t){return Within(Far(t.OriginX,t.Size,X),Far(t.OriginZ,t.Size,Z));}
+  public bool Equals(LodDisc o){return X==o.X&&Z==o.Z&&Reach==o.Reach;}public override bool Equals(object o){return o is LodDisc&&Equals((LodDisc)o);}public override int GetHashCode(){unchecked{return (X.GetHashCode()*397^Z.GetHashCode())*397^Reach;}}
  }
- public static class LodSquarePlanner
+ public static class LodPlanner
  {
-  /// <summary>Quadtree leaves that cover the square completely, nearest first.</summary>
+  /// <summary>Quadtree leaves that cover the circle completely, nearest first.</summary>
   public static ProceduralTile[] Plan(long x,long z,int radius,int budget,CancellationToken token=default(CancellationToken))
   {
    if(radius<256||radius>16384||budget<64||budget>1024)throw new ArgumentOutOfRangeException("LOD budget/radius");
-   var square=LodSquare.Around(x,z,radius);int top=0;while(top<7&&(128<<top)<radius)top++;int size=128<<top;
+   var disc=LodDisc.Around(x,z,radius);int top=0;while(top<7&&(128<<top)<radius)top++;int size=128<<top;
    // A tile is split while the viewer is closer than its share of the size. Only
    // a very small budget lowers that share, evenly for the whole view.
    for(double share=.75;;share*=.9)
    {
     token.ThrowIfCancellationRequested();var tiles=new List<ProceduralTile>();bool fits=true;
-    for(long cz=CoordinateConverter.FloorDivide(square.MinZ,size);fits&&cz<=CoordinateConverter.FloorDivide(square.MaxZ-1,size);cz++)for(long cx=CoordinateConverter.FloorDivide(square.MinX,size);fits&&cx<=CoordinateConverter.FloorDivide(square.MaxX-1,size);cx++)fits=Visit(new ProceduralTile(cx,cz,top),x,z,square,share,budget,tiles);
-    if(fits)return tiles.OrderBy(t=>LodQualitySettings.Distance(t,x,z)).ThenBy(t=>t.Level).ThenBy(t=>t.X).ThenBy(t=>t.Z).ToArray();if(share<.05)throw new InvalidOperationException("LOD tile budget cannot cover the square");
+    for(long cz=CoordinateConverter.FloorDivide(disc.Z-disc.Reach,size);fits&&cz<=CoordinateConverter.FloorDivide(disc.Z+disc.Reach,size);cz++)for(long cx=CoordinateConverter.FloorDivide(disc.X-disc.Reach,size);fits&&cx<=CoordinateConverter.FloorDivide(disc.X+disc.Reach,size);cx++)fits=Visit(new ProceduralTile(cx,cz,top),x,z,disc,share,budget,tiles);
+    if(fits)return tiles.OrderBy(t=>LodQualitySettings.Distance(t,x,z)).ThenBy(t=>t.Level).ThenBy(t=>t.X).ThenBy(t=>t.Z).ToArray();if(share<.05)throw new InvalidOperationException("LOD tile budget cannot cover the circle");
    }
   }
-  private static bool Visit(ProceduralTile t,long x,long z,LodSquare square,double share,int budget,List<ProceduralTile> result)
+  private static bool Visit(ProceduralTile t,long x,long z,LodDisc disc,double share,int budget,List<ProceduralTile> result)
   {
-   if(!square.Overlaps(t))return true;if(t.Level>0&&LodQualitySettings.Distance(t,x,z)<t.Size*share){for(int i=0;i<4;i++)if(!Visit(new ProceduralTile(checked(t.X*2+(i&1)),checked(t.Z*2+(i>>1)),t.Level-1),x,z,square,share,budget,result))return false;return true;}
+   if(!disc.Overlaps(t))return true;if(t.Level>0&&LodQualitySettings.Distance(t,x,z)<t.Size*share){for(int i=0;i<4;i++)if(!Visit(new ProceduralTile(checked(t.X*2+(i&1)),checked(t.Z*2+(i>>1)),t.Level-1),x,z,disc,share,budget,result))return false;return true;}
    if(result.Count>=budget)return false;result.Add(t);return true;
   }
  }

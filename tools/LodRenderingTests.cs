@@ -38,7 +38,7 @@ static class LodRenderingTests
  }
  static void Seams(string shape,long seed)
  {
-  var g=World(shape,seed);double widest=0;int pairs=0;var plan=LodSquarePlanner.Plan(3000,-7000,4096,256);var built=new Dictionary<ProceduralTile,LodTile>();var meshes=new Dictionary<ProceduralTile,LodMesh>();var gate=new object();
+  var g=World(shape,seed);double widest=0;int pairs=0;var plan=LodPlanner.Plan(3000,-7000,4096,256);var built=new Dictionary<ProceduralTile,LodTile>();var meshes=new Dictionary<ProceduralTile,LodMesh>();var gate=new object();
   Parallel.ForEach(plan,k=>{int cells=k.Level<2?64:128;var t=LodTileBuilder.Build(g,k,LodTileStage.Landscape,cells,-1,none);var m=LodMesher.Build(t,Options(k),none).Terrain;lock(gate){built[k]=t;meshes[k]=m;}});
   foreach(var a in plan)foreach(var b in plan)for(int side=1;side<4;side+=2)
   {
@@ -60,9 +60,28 @@ static class LodRenderingTests
    int wet=0;Area(m.Water,(ax,az,bx,bz,qx,qz)=>{if(masked((ax+bx+qx)/3,(az+bz+qz)/3))wet++;});Check(wet==0,"water inside of a hidden chunk "+wet);var free=LodMesher.Build(t,Options(k),none);int kept=0;for(int i=0;i<t.Forest.Count;i++)if(!hidden.Contains(new ChunkCoordinate(CoordinateConverter.FloorDivide(k.OriginX+t.Forest.X[i],16),CoordinateConverter.FloorDivide(k.OriginZ+t.Forest.Z[i],16))))kept++;Check(free.Solids.Triangles==0||Math.Abs(m.Solids.Triangles/(double)free.Solids.Triangles-kept/(double)t.Forest.Count)<.12,"trees of hidden chunks");
    o.TerrainHidden=c=>true;Check(LodMesher.Build(t,o,none).Terrain.Indices.Length==0,"fully hidden tile is empty");
   }
-  // Square coverage: whole plan, cut at the square, without overlap.
-  foreach(int radius in new[]{1024,4096,16384})foreach(var at in new[]{new long[]{0,0},new long[]{-70013,1234567},new long[]{2000000000000,-3000000000001}}){var q=LodSquare.Around(at[0],at[1],radius);var plan=LodSquarePlanner.Plan(at[0],at[1],radius,256);Check(q.MinX<=at[0]-radius&&q.MaxX>=at[0]+radius&&q.MinZ<=at[1]-radius&&q.MaxZ>=at[1]+radius&&q.MaxX-q.MinX<=radius*2.1,"square extent "+radius);decimal sum=0;foreach(var k in plan)sum+=(decimal)Math.Max(0,Math.Min(q.MaxX,k.OriginX+k.Size)-Math.Max(q.MinX,k.OriginX))*Math.Max(0,Math.Min(q.MaxZ,k.OriginZ+k.Size)-Math.Max(q.MinZ,k.OriginZ));Check(sum==(decimal)(q.MaxX-q.MinX)*(q.MaxZ-q.MinZ),"plan covers the square once "+radius);Check(LodSquarePlanner.Plan(at[0],at[1],radius,128).Length<=128,"small budget "+radius);
-   foreach(var k in plan.Where(k=>!q.Contains(k)).Take(3)){int cells=Math.Min(128,k.Size);var flat=new float[(cells+3)*(cells+3)];var t=new LodTile(k,LodTileStage.Landscape,cells,flat,new byte[(cells+1)*(cells+1)],null,null,null,null);var o=Options(k);o.Square=q;double want=(double)(Math.Min(q.MaxX,k.OriginX+k.Size)-Math.Max(q.MinX,k.OriginX))*(Math.Min(q.MaxZ,k.OriginZ+k.Size)-Math.Max(q.MinZ,k.OriginZ));Check(Math.Abs(Area(LodMesher.Build(t,o,none).Terrain)-want)<1,"tile is cut at the square "+radius);}}
+  // Circular coverage: the whole plan, cut at the circle, without overlap, equally far in every direction.
+  foreach(int radius in new[]{1024,4096,8192,16384})foreach(var at in new[]{new long[]{0,0},new long[]{-70013,1234567},new long[]{2000000000000,-3000000000001}})
+  {
+   var q=LodDisc.Around(at[0],at[1],radius);var plan=LodPlanner.Plan(at[0],at[1],radius,256);Check(LodPlanner.Plan(at[0],at[1],radius,128).Length<=128,"small budget "+radius);Check(q.Reach<=radius*1.07,"circle extent "+radius);
+   for(int i=0;i<72;i++){double a=i*Math.PI/36,dx=Math.Sin(a),dz=Math.Cos(a);for(int d=0;d<=radius;d+=61){long x=at[0]+(long)Math.Round(dx*d),z=at[1]+(long)Math.Round(dz*d);if(!q.Contains(x,z)){Check(false,"circle does not reach "+radius+" at "+i*5);break;}int n=0;foreach(var k in plan)if(x>=k.OriginX&&z>=k.OriginZ&&x<k.OriginX+k.Size&&z<k.OriginZ+k.Size)n++;if(n!=1){Check(false,"plan has "+n+" tiles at "+d+" of "+radius);break;}}}
+   double sum=0;foreach(var k in plan){int cells=Math.Min(128,k.Size);var t=new LodTile(k,LodTileStage.Landscape,cells,new float[(cells+3)*(cells+3)],new byte[(cells+1)*(cells+1)],null,null,null,null);var o=Options(k);o.Disc=q;bool outside=false;sum+=Area(LodMesher.Build(t,o,none).Terrain,(ax,az,bx,bz,cx,cz)=>{if(!q.Contains(k.OriginX+(long)Math.Min(ax,Math.Min(bx,cx)),k.OriginZ+(long)Math.Min(az,Math.Min(bz,cz)))&&!q.Contains(k.OriginX+(long)Math.Max(ax,Math.Max(bx,cx)),k.OriginZ+(long)Math.Max(az,Math.Max(bz,cz)))&&Math.Max(Math.Abs(ax-cx),Math.Abs(az-cz))>radius*.3)outside=true;});Check(!outside,"large ground piece across the rim "+radius);}
+   double full=Math.PI*q.Reach*(double)q.Reach;Check(sum>=full&&sum<full*1.12,"ground of the circle "+radius+" "+(sum/full).ToString("0.000"));
+  }
+ }
+ // What the camera has to allow so that a chosen distance is really seen.
+ static void Visibility()
+ {
+  foreach(int radius in new[]{1024,2048,4096,8192,16384})
+  {
+   Check(LodVisibility.FarClip(LodVisibility.GameFarClip,radius,0)>=radius,"far plane cuts "+radius);
+   // Straight ahead is the critical direction: a far plane limits depth.
+   foreach(double angle in new[]{0d,15,30,45})Check(LodVisibility.AtAngle(LodVisibility.FarClip(LodVisibility.GameFarClip,radius,0),angle)>=radius,"far plane at "+angle+" "+radius);
+   foreach(double fog in new[]{.05,.07,.1,.13}){double d=LodVisibility.Density(fog),clear=LodVisibility.Adapted(d,0,radius);Check(clear<=d&&LodVisibility.Effective(radius,clear)==radius,"clear air closes the view "+radius+" "+fog);Check(LodVisibility.Transmission(clear,radius)>=.099,"nothing left of the light at "+radius);Check(LodVisibility.Adapted(d,.2,radius)==d,"weather fog was thinned");Check(LodVisibility.Effective(radius,d)<=LodVisibility.FarClip(LodVisibility.GameFarClip,radius,d)+1,"far plane nearer than the view");}
+  }
+  double before=0;foreach(int radius in new[]{4096,8192,16384}){double now=LodVisibility.Effective(radius,LodVisibility.Adapted(LodVisibility.Density(.1),0,radius));Check(now>before*1.9,"a larger setting shows more "+radius);before=now;}
+  // The old limit: the same 2,800 for every setting, and 45 % more at the side of a wide picture.
+  Check(Math.Abs(LodVisibility.AtAngle(2800,46)/2800-1.44)<.01,"depth against distance");Check(LodVisibility.Effective(16384,LodVisibility.Density(.3))<700,"thick fog ends the view");
  }
  static void Rivers(string shape,long seed)
  {
@@ -188,14 +207,15 @@ static class LodRenderingTests
    var s=new LodStreamer(g,new LodTileStore(root,"w",1<<28),set,edits);var gpu=new Dictionary<ProceduralTile,LodTileMeshes>();double longest=0;int frames=0;var steps=new List<double>();
    Action<long,long> frame=(x,z)=>{var w=System.Diagnostics.Stopwatch.StartNew();s.Update(x,z,clock.Elapsed.TotalSeconds,4,1080,60);foreach(var k in s.DrainRemoved())gpu.Remove(k);ProceduralTile key;LodTileMeshes m;for(int i=0;i<4&&s.TryUpload(out key,out m);i++){gpu[key]=m;s.Uploaded(key);}if(frames++>30){double ms=w.Elapsed.TotalMilliseconds;steps.Add(ms);longest=Math.Max(longest,ms);}
     var shown=s.Shown.ToArray();Check(shown.All(gpu.ContainsKey),"shown tile without mesh");for(int i=0;i<shown.Length;i++)for(int j=0;j<i;j++)if(LodStreamingPolicy.Overlaps(shown[i],shown[j])){Check(false,"two tiles over the same ground");return;}Check(s.Tiles<=600&&s.Jobs<=5,"bounded tiles/jobs "+s.Tiles+"/"+s.Jobs);Thread.Sleep(4);};
-   Func<long,long,int,bool> settle=(x,z,ms)=>{var w=System.Diagnostics.Stopwatch.StartNew();while(w.ElapsedMilliseconds<ms){frame(x,z);if(s.Settled)return true;}return false;};Func<long> area=()=>s.Shown.Sum(k=>Math.Max(0,Math.Min(s.Square.MaxX,k.OriginX+k.Size)-Math.Max(s.Square.MinX,k.OriginX))*Math.Max(0,Math.Min(s.Square.MaxZ,k.OriginZ+k.Size)-Math.Max(s.Square.MinZ,k.OriginZ)));Func<long> full=()=>(s.Square.MaxX-s.Square.MinX)*(s.Square.MaxZ-s.Square.MinZ);
+   Func<long,long,int,bool> settle=(x,z,ms)=>{var w=System.Diagnostics.Stopwatch.StartNew();while(w.ElapsedMilliseconds<ms){frame(x,z);if(s.Settled)return true;}return false;};// Points of the circle, in steps of 32 blocks, that lie on a shown tile.
+   Func<long> full=()=>{long n=0;var d=s.Disc;for(long pz=d.Z-d.Reach;pz<=d.Z+d.Reach;pz+=32)for(long px=d.X-d.Reach;px<=d.X+d.Reach;px+=32)if(d.Contains(px,pz))n++;return n;};Func<long> area=()=>{long n=0;var d=s.Disc;var keys=s.Shown.ToArray();for(long pz=d.Z-d.Reach;pz<=d.Z+d.Reach;pz+=32)for(long px=d.X-d.Reach;px<=d.X+d.Reach;px+=32)if(d.Contains(px,pz)&&keys.Any(k=>px>=k.OriginX&&pz>=k.OriginZ&&px<k.OriginX+k.Size&&pz<k.OriginZ+k.Size))n++;return n;};
    Check(settle(0,0,30000)&&area()==full(),"first view completes "+s.Stats.LastFailure);double first=clock.Elapsed.TotalMilliseconds;long built=s.Stats.Completed;
    // Walking must never open a hole in what was covered before.
    // Every 64 m cell that was on screen and is still in range has to stay on screen.
    Func<HashSet<ChunkCoordinate>> covered=()=>{var cells=new HashSet<ChunkCoordinate>();foreach(var k in s.Shown)for(long cz=k.OriginZ/64;cz<(k.OriginZ+k.Size)/64;cz++)for(long cx=k.OriginX/64;cx<(k.OriginX+k.Size)/64;cx++)cells.Add(new ChunkCoordinate(cx,cz));return cells;};var seen=covered();
-   int holes=0,kept=0;for(int i=1;i<=60;i++){long x=i*12;frame(x,0);var now=covered();foreach(var c in seen)if(c.X*64>=x-896&&c.X*64+64<=x+896&&c.Z*64>=-896&&c.Z*64+64<=896){kept++;if(!now.Contains(c))holes++;}seen=now;}Check(kept>20000,"walk covers ground "+kept);Check(holes==0,"holes while walking "+holes);Check(settle(720,0,30000)&&area()==full(),"walk settles");
+   int holes=0,kept=0;for(int i=1;i<=60;i++){long x=i*12;frame(x,0);var now=covered();foreach(var c in seen)if((c.X*64+32-x)*(c.X*64+32-x)+(c.Z*64+32)*(c.Z*64+32)<960*960){kept++;if(!now.Contains(c))holes++;}seen=now;}Check(kept>20000,"walk covers ground "+kept);Check(holes==0,"holes while walking "+holes);Check(settle(720,0,30000)&&area()==full(),"walk settles");
    // Native chunks around the player, then an edit that is still on its way, then known.
-   var native=new HashSet<ChunkCoordinate>();for(int z=-4;z<=4;z++)for(int x=-4;x<=4;x++)native.Add(new ChunkCoordinate(45+x,z));s.SetMasks(new LodMasks(native,native,native,native));long meshed=s.Stats.Meshed;Check(settle(720,0,20000),"mask settles");Check(s.Stats.Meshed-meshed<30,"mask touches only near tiles "+(s.Stats.Meshed-meshed));double ground=s.Shown.Sum(k=>Area(gpu[k].Terrain));Check(Math.Abs(ground-(full()-native.Count*256.0))<4,"native chunks are cut out exactly "+ground);
+   var native=new HashSet<ChunkCoordinate>();for(int z=-4;z<=4;z++)for(int x=-4;x<=4;x++)native.Add(new ChunkCoordinate(45+x,z));double whole=s.Shown.Sum(k=>Area(gpu[k].Terrain));s.SetMasks(new LodMasks(native,native,native,native));long meshed=s.Stats.Meshed;Check(settle(720,0,20000),"mask settles");Check(s.Stats.Meshed-meshed<30,"mask touches only near tiles "+(s.Stats.Meshed-meshed));double ground=s.Shown.Sum(k=>Area(gpu[k].Terrain));Check(Math.Abs(whole-ground-native.Count*256.0)<4,"native chunks are cut out exactly "+(whole-ground));
    lock(gate){edited.Add(new ChunkCoordinate(60,5));pending=true;}s.Changed(new ChunkCoordinate(60,5));long before=s.Stats.Meshed;for(int i=0;i<400;i++)frame(720,0);Check(!s.Settled&&s.Stats.EditRetries>1,"pending edit is retried");Check(s.Stats.Meshed-before<=8,"waiting for an answer does not rebuild meshes "+(s.Stats.Meshed-before));lock(gate)pending=false;Check(settle(720,0,20000),"edit arrives");Check(s.Shown.Any(k=>k.OriginX<=964&&k.OriginX+k.Size>964&&k.OriginZ<=84&&k.OriginZ+k.Size>84&&Enumerable.Range(0,gpu[k].Terrain.Vertices).Any(i=>Math.Abs(gpu[k].Terrain.Positions[i*3+1]-151)<1.5)),"edit is visible");
    // Teleports: useless work is cancelled at once and everything old is freed.
    for(int i=0;i<12;i++){long far=(i%2==0?1:-1)*(1L<<(22+i*2));frame(far,-far);frame(far+40,-far);}Check(s.Stats.Cancelled>=2,"teleport cancels "+s.Stats.Cancelled);Check(settle(3000000000000,-2000000000000,40000)&&area()==full(),"far teleport settles "+s.Stats.LastFailure);Check(s.Tiles==s.Planned&&gpu.Count==s.Planned,"old tiles are freed "+gpu.Count+"/"+s.Planned);long failed=s.Stats.Failed;Check(failed==0,"failures "+s.Stats.LastFailure);
@@ -207,7 +227,7 @@ static class LodRenderingTests
  }
  static int Main(string[] a)
  {
-  long seed=long.Parse(a[1]);string shape=a.Length>2?a[2]:"natural-v1";switch(a[0]){case "geometry":Geometry(shape,seed);break;case "seams":Seams(shape,seed);break;case "masks":Masks(shape,seed);break;case "rivers":Rivers(shape,seed);break;case "forests":Forests(shape,seed);break;case "edits":Edits(shape,seed);break;case "store":Store(shape,seed);break;case "structures":Tones();Structures(shape,seed);break;case "impostors":Impostors(shape,seed);break;case "streaming":Streaming(shape,seed);break;case "cities":Cities(shape,seed);break;default:return 2;}
+  long seed=long.Parse(a[1]);string shape=a.Length>2?a[2]:"natural-v1";switch(a[0]){case "geometry":Geometry(shape,seed);break;case "seams":Seams(shape,seed);break;case "masks":Masks(shape,seed);Visibility();break;case "rivers":Rivers(shape,seed);break;case "forests":Forests(shape,seed);break;case "edits":Edits(shape,seed);break;case "store":Store(shape,seed);break;case "structures":Tones();Structures(shape,seed);break;case "impostors":Impostors(shape,seed);break;case "streaming":Streaming(shape,seed);break;case "cities":Cities(shape,seed);break;default:return 2;}
   foreach(var f in failures)Console.WriteLine("  FAIL "+f);Console.WriteLine((failures.Count==0?"PASS ":"FAIL ")+a[0]+" "+shape+" "+seed+" checks="+checks);return failures.Count==0?0:1;
  }
 }

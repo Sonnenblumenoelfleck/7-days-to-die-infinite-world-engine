@@ -35,8 +35,8 @@ namespace InfiniteWorld.Generation
   /// <summary>Pictures of the installed tree models, or null.</summary>
   public LodImpostorSheet Impostors;
   public IDictionary<ChunkCoordinate,LodChunkEdit> Edits;
-  /// <summary>Everything outside of the covered square is cut off. Null draws the whole tile.</summary>
-  public LodSquare? Square;
+  /// <summary>Everything outside of the covered circle is left out. Null draws the whole tile.</summary>
+  public LodDisc? Disc;
   /// <summary>Texture layer per material; identity if null.</summary>
   public byte[] LayerOf;
  }
@@ -99,18 +99,23 @@ namespace InfiniteWorld.Generation
   }
   private sealed class Ground
   {
-   private readonly float[] heights;private readonly LodMeshOptions options;private readonly int n,w,step,chunk;private readonly float[] errors;private readonly bool masked;private readonly bool[] hidden;private readonly int chunks;private readonly bool cut;private readonly int cx0,cz0,cx1,cz1;
+   private readonly float[] heights;private readonly LodMeshOptions options;private readonly int n,w,step,chunk;private readonly float[] errors;private readonly bool masked;private readonly bool[] hidden;private readonly int chunks;private readonly bool cut;private readonly double discX,discZ,reach;private readonly int rim;
    private readonly int[] vertex,skirt;private readonly List<int> indices=new List<int>(16384);private float[] positions=new float[12288],normals=new float[12288];private int count;private float depth;
    public Ground(LodTile tile,float[] heights,LodMeshOptions options)
    {
     this.heights=heights;this.options=options;n=tile.Cells;w=n+1;step=tile.Step;errors=new float[w*w];vertex=new int[w*w];skirt=new int[w*w];chunk=step<=16?16/step:0;
-    cx1=cz1=n;if(options.Square.HasValue&&!options.Square.Value.Contains(tile.Key)){var q=options.Square.Value;cut=true;cx0=Local(q.MinX-tile.Key.OriginX);cz0=Local(q.MinZ-tile.Key.OriginZ);cx1=Local(q.MaxX-tile.Key.OriginX);cz1=Local(q.MaxZ-tile.Key.OriginZ);}
+    // Lattice coordinates of the circle. Its rim is cut in pieces of about 1/32 of the distance.
+    if(options.Disc.HasValue&&!options.Disc.Value.Contains(tile.Key)){var q=options.Disc.Value;cut=true;discX=(q.X-tile.Key.OriginX)/(double)step;discZ=(q.Z-tile.Key.OriginZ)/(double)step;reach=q.Reach/(double)step;rim=Math.Max(1,q.Reach/32/step);}
     // Coarser lattices cannot cut out a chunk; nothing detailed is drawn there.
     if(options.AnyTerrainHidden&&chunk>0){chunks=tile.Key.Size/16;hidden=new bool[chunks*chunks];long cx=CoordinateConverter.FloorDivide(tile.Key.OriginX,16),cz=CoordinateConverter.FloorDivide(tile.Key.OriginZ,16);for(int z=0;z<chunks;z++)for(int x=0;x<chunks;x++)if(options.TerrainHidden(new ChunkCoordinate(cx+x,cz+z))){hidden[z*chunks+x]=true;masked=true;}}
    }
    public ChunkCoordinate[] Cut(ProceduralTile key){if(!masked)return new ChunkCoordinate[0];var list=new List<ChunkCoordinate>();long cx=CoordinateConverter.FloorDivide(key.OriginX,16),cz=CoordinateConverter.FloorDivide(key.OriginZ,16);for(int i=0;i<hidden.Length;i++)if(hidden[i])list.Add(new ChunkCoordinate(cx+i%chunks,cz+i/chunks));return list.ToArray();}
-   private int Local(long blocks){return (int)Math.Max(0,Math.Min(n,(blocks+step/2)/step));}
-   private static bool Across(int a,int b,int c,int line){return Math.Min(a,Math.Min(b,c))<line&&Math.Max(a,Math.Max(b,c))>line;}
+   // Box of a triangle against the circle: 0 inside, 1 across the rim, 2 outside. The box of a part never leaves that of the whole.
+   private int Side(int ax,int az,int bx,int bz,int cx,int cz)
+   {
+    double x0=Math.Min(ax,Math.Min(bx,cx))-discX,x1=Math.Max(ax,Math.Max(bx,cx))-discX,z0=Math.Min(az,Math.Min(bz,cz))-discZ,z1=Math.Max(az,Math.Max(bz,cz))-discZ,nx=x0>0?x0:x1<0?x1:0,nz=z0>0?z0:z1<0?z1:0,fx=Math.Max(Math.Abs(x0),Math.Abs(x1)),fz=Math.Max(Math.Abs(z0),Math.Abs(z1)),r=reach*reach;
+    return nx*nx+nz*nz>r?2:fx*fx+fz*fz>r?1:0;
+   }
    private float H(int x,int z){return heights[(z+1)*(n+3)+x+1];}
    private float SX(int x,int z){int i=(z+1)*(n+3)+x+1;return (heights[i+1]-heights[i-1])/(2*step);}
    private float SZ(int x,int z){int i=(z+1)*(n+3)+x+1;return (heights[i+n+3]-heights[i-n-3])/(2*step);}
@@ -127,7 +132,7 @@ namespace InfiniteWorld.Generation
      {
       int x0=Math.Min(ax,Math.Min(bx,cx))/chunk,x1=(Math.Max(ax,Math.Max(bx,cx))-1)/chunk,z0=Math.Min(az,Math.Min(bz,cz))/chunk,z1=(Math.Max(az,Math.Max(bz,cz))-1)/chunk,s=chunks+1;if(sum[(z1+1)*s+x1+1]-sum[z0*s+x1+1]-sum[(z1+1)*s+x0]+sum[z0*s+x0]>0)error=float.MaxValue;
      }
-     if(cut&&(Across(ax,bx,cx,cx0)||Across(ax,bx,cx,cx1)||Across(az,bz,cz,cz0)||Across(az,bz,cz,cz1)))error=float.MaxValue;
+     if(cut&&Math.Max(Math.Abs(ax-cx),Math.Abs(az-cz))>rim&&Side(ax,az,bx,bz,cx,cz)==1)error=float.MaxValue;
      if(error>errors[m])errors[m]=error;
     }
    }
@@ -143,7 +148,7 @@ namespace InfiniteWorld.Generation
    private void Split(int ax,int az,int bx,int bz,int cx,int cz)
    {
     int mx=(ax+bx)>>1,mz=(az+bz)>>1;if(Math.Abs(ax-cx)+Math.Abs(az-cz)>1&&errors[mz*w+mx]>options.Error){Split(cx,cz,ax,az,mx,mz);Split(bx,bz,cx,cz,mx,mz);return;}
-    if(cut&&(Math.Min(ax,Math.Min(bx,cx))<cx0||Math.Min(az,Math.Min(bz,cz))<cz0||Math.Max(ax,Math.Max(bx,cx))>cx1||Math.Max(az,Math.Max(bz,cz))>cz1))return;
+    if(cut&&Side(ax,az,bx,bz,cx,cz)==2)return;
     if(masked){int x=Math.Min(ax,Math.Min(bx,cx))/chunk,z=Math.Min(az,Math.Min(bz,cz))/chunk;if(hidden[z*chunks+x])return;}
     // Winding: upward facing.
     if((bz-az)*(cx-ax)-(bx-ax)*(cz-az)<0){int t=bx;bx=cx;cx=t;t=bz;bz=cz;cz=t;}int a=Vertex(ax,az),b=Vertex(bx,bz),c=Vertex(cx,cz);indices.Add(a);indices.Add(b);indices.Add(c);Edge(ax,az,bx,bz,a,b);Edge(bx,bz,cx,cz,b,c);Edge(cx,cz,ax,az,c,a);
@@ -174,11 +179,21 @@ namespace InfiniteWorld.Generation
   private struct V{public float X,Y,Z;public static V Mix(V a,V b,float t){return new V{X=a.X+(b.X-a.X)*t,Y=a.Y+(b.Y-a.Y)*t,Z=a.Z+(b.Z-a.Z)*t};}}
   private sealed class Sheet
   {
-   public readonly List<float> P=new List<float>();public readonly List<int> I=new List<int>();private readonly Func<ChunkCoordinate,bool> hidden;private readonly long cx,cz;private readonly bool cut;private readonly float x0,z0,x1,z1;
-   public Sheet(LodTile tile,Func<ChunkCoordinate,bool> hidden,LodSquare? square){this.hidden=hidden;if(square.HasValue&&!square.Value.Contains(tile.Key)){cut=true;var q=square.Value;x0=q.MinX-tile.Key.OriginX;z0=q.MinZ-tile.Key.OriginZ;x1=q.MaxX-tile.Key.OriginX;z1=q.MaxZ-tile.Key.OriginZ;}cx=CoordinateConverter.FloorDivide(tile.Key.OriginX,16);cz=CoordinateConverter.FloorDivide(tile.Key.OriginZ,16);}
+   public readonly List<float> P=new List<float>();public readonly List<int> I=new List<int>();private readonly Func<ChunkCoordinate,bool> hidden;private readonly long cx,cz;private readonly bool cut;private readonly double discX,discZ,reach;
+   public Sheet(LodTile tile,Func<ChunkCoordinate,bool> hidden,LodDisc? disc){this.hidden=hidden;if(disc.HasValue&&!disc.Value.Contains(tile.Key)){cut=true;var q=disc.Value;discX=q.X-tile.Key.OriginX;discZ=q.Z-tile.Key.OriginZ;reach=q.Reach;}cx=CoordinateConverter.FloorDivide(tile.Key.OriginX,16);cz=CoordinateConverter.FloorDivide(tile.Key.OriginZ,16);}
    public void Quad(V a,V b,V c,V d){if(hidden==null&&!cut){int s=P.Count/3;Put(a);Put(b);Put(c);Put(d);I.Add(s);I.Add(s+1);I.Add(s+2);I.Add(s);I.Add(s+2);I.Add(s+3);}else Cut(new List<V>(4){a,b,c,d});}
    public void Triangle(V a,V b,V c){if(hidden==null&&!cut){int s=P.Count/3;Put(a);Put(b);Put(c);I.Add(s);I.Add(s+1);I.Add(s+2);}else Cut(new List<V>(3){a,b,c});}
-   private void Cut(List<V> poly){if(cut){poly=Half(poly,true,x0,false);if(poly.Count>2)poly=Half(poly,true,x1,true);if(poly.Count>2)poly=Half(poly,false,z0,false);if(poly.Count>2)poly=Half(poly,false,z1,true);}Clip(poly);}
+   // Pieces outside of the circle are dropped; large ones across its rim are divided first.
+   private void Cut(List<V> poly)
+   {
+    if(poly.Count<3)return;if(cut)
+    {
+     double x0=double.MaxValue,x1=double.MinValue,z0=double.MaxValue,z1=double.MinValue;foreach(var v in poly){x0=Math.Min(x0,v.X-discX);x1=Math.Max(x1,v.X-discX);z0=Math.Min(z0,v.Z-discZ);z1=Math.Max(z1,v.Z-discZ);}
+     double nx=x0>0?x0:x1<0?x1:0,nz=z0>0?z0:z1<0?z1:0,fx=Math.Max(Math.Abs(x0),Math.Abs(x1)),fz=Math.Max(Math.Abs(z0),Math.Abs(z1));if(nx*nx+nz*nz>reach*reach)return;
+     if(fx*fx+fz*fz>reach*reach&&Math.Max(x1-x0,z1-z0)>Math.Max(32,reach/16)){bool alongX=x1-x0>=z1-z0;float line=(float)(alongX?(x0+x1)/2+discX:(z0+z1)/2+discZ);Cut(Half(poly,alongX,line,true));Cut(Half(poly,alongX,line,false));return;}
+    }
+    Clip(poly);
+   }
    private void Put(V v){P.Add(v.X+.5f);P.Add(v.Y);P.Add(v.Z+.5f);}
    // Cuts a polygon at chunk lines, but only where a hidden chunk is near.
    private void Clip(List<V> poly)
@@ -194,7 +209,7 @@ namespace InfiniteWorld.Generation
   {
    Dictionary<ChunkCoordinate,LodChunkEdit> edits=null;if(options.Edits!=null)foreach(var pair in options.Edits)if(pair.Value!=null&&!pair.Value.Pending){if(edits==null)edits=new Dictionary<ChunkCoordinate,LodChunkEdit>();edits[pair.Key]=pair.Value;}
    if(!tile.Water.Any&&edits==null)return LodMesh.Empty;Func<ChunkCoordinate,bool> native=options.AnyWaterHidden?options.WaterHidden:null,hidden=edits==null?native:c=>edits.ContainsKey(c)||native!=null&&native(c);
-   var sheet=new Sheet(tile,hidden,options.Square);int step=tile.Step;bool coarse=step>4;float lift=(float)Math.Min(12,.15+options.Error*.6);
+   var sheet=new Sheet(tile,hidden,options.Disc);int step=tile.Step;bool coarse=step>4;float lift=(float)Math.Min(12,.15+options.Error*.6);
    // On a fine lattice the channel exists and the banks cut the edge of the
    // sheet. On a coarse one the sheet rests on the simplified ground instead.
    Func<double,double,double,float> level=(x,z,y)=>coarse?(float)Math.Max(y,LodTile.Height(heights,tile.Cells,step,x,z)+1+lift):(float)y;
@@ -216,7 +231,7 @@ namespace InfiniteWorld.Generation
    if(edits!=null)
    {
     // Saved water replaces planned water completely, also where it was drained.
-    var saved=new Sheet(tile,native,options.Square);int size=Math.Max(1,Math.Min(16,step/2));foreach(var pair in edits){if(pair.Value.Water==null||native!=null&&native(pair.Key))continue;long ox=pair.Key.X*16-tile.Key.OriginX,oz=pair.Key.Z*16-tile.Key.OriginZ;if(ox<0||oz<0||ox>=tile.Key.Size||oz>=tile.Key.Size)continue;
+    var saved=new Sheet(tile,native,options.Disc);int size=Math.Max(1,Math.Min(16,step/2));foreach(var pair in edits){if(pair.Value.Water==null||native!=null&&native(pair.Key))continue;long ox=pair.Key.X*16-tile.Key.OriginX,oz=pair.Key.Z*16-tile.Key.OriginZ;if(ox<0||oz<0||ox>=tile.Key.Size||oz>=tile.Key.Size)continue;
      for(int z=0;z<16;z+=size)for(int x=0;x<16;x+=size){int wet=0;float top=0;for(int k=0;k<size*size;k++){float y=pair.Value.Water[(z+k/size)*16+x+k%size];if(float.IsNaN(y))continue;wet++;top=Math.Max(top,y);}if(wet*2<size*size||wet==0)continue;float px=ox+x-.5f,pz=oz+z-.5f,h=level(px+size*.5,pz+size*.5,top);saved.Quad(new V{X=px,Y=h,Z=pz},new V{X=px,Y=h,Z=pz+size},new V{X=px+size,Y=h,Z=pz+size},new V{X=px+size,Y=h,Z=pz});}}
     int offset=sheet.P.Count/3;sheet.P.AddRange(saved.P);foreach(int i in saved.I)sheet.I.Add(i+offset);
    }
@@ -274,22 +289,22 @@ namespace InfiniteWorld.Generation
     float u=LodTone.U(tone),v=LodTone.V(tone),mx=(at[i*3]+at[k*3])/2-x,mz=(at[i*3+2]+at[k*3+2])/2-z,l=(float)Math.Sqrt(mx*mx+mz*mz);if(l<1e-4f)return;mx/=l;mz/=l;int a=Solids.Put(at[i*3],at[i*3+1],at[i*3+2],mx,up,mz,u,v),b=Solids.Put(at[k*3],at[k*3+1],at[k*3+2],mx,up,mz,u,v),c=Solids.Put(x,tip,z,mx,top?1.2f:-.4f,mz,u,v);if(top)Solids.Triangle(a,c,b);else Solids.Triangle(a,b,c);
    }
   }
-  private static void Structures(LodTile tile,LodMeshOptions options,Sink sink,bool cut,LodSquare square)
+  private static void Structures(LodTile tile,LodMeshOptions options,Sink sink,bool cut,LodDisc disc)
   {
    long ox=tile.Key.OriginX,oz=tile.Key.OriginZ;var edits=options.Edits!=null&&options.Edits.Count>0?options.Edits:null;var hidden=options.AnyBuildingsHidden?options.BuildingsHidden:null;Func<double,double,bool> gone=null;if(hidden!=null||edits!=null)gone=(x,z)=>{var c=new ChunkCoordinate(CoordinateConverter.FloorDivide(ox+(long)Math.Floor(x),16),CoordinateConverter.FloorDivide(oz+(long)Math.Floor(z),16));return hidden!=null&&hidden(c)||edits!=null&&edits.ContainsKey(c);};
    int cell=1;while(cell<8&&cell<options.Error*1.5)cell*=2;
-   if(options.MassOf!=null)foreach(var s in tile.Structures.Sites){if(cut&&(ox+s.X<square.MinX||oz+s.Z<square.MinZ||ox+s.X>=square.MaxX||oz+s.Z>=square.MaxZ))continue;var mass=options.MassOf(s.Prefab);if(mass==null)continue;double ground=LodTile.Height(tile.Heights,tile.Cells,tile.Step,s.X+mass.Width/2,s.Z+mass.Depth/2)-options.Error-3;LodStructureMesh.Mass(sink,mass,s.X-.5f,s.Y,s.Z-.5f,(float)ground,cell,gone==null?(Func<int,int,bool>)null:(x,z)=>gone(s.X+x,s.Z+z));}
-   foreach(var d in tile.Structures.Decks){double x=(d.X0+d.X1)/2,z=(d.Z0+d.Z1)/2;if(gone!=null&&gone(x,z)||cut&&(ox+x<square.MinX||oz+z<square.MinZ||ox+x>=square.MaxX||oz+z>=square.MaxZ))continue;LodStructureMesh.Deck(sink,d);}
+   if(options.MassOf!=null)foreach(var s in tile.Structures.Sites){if(cut&&!disc.Contains(ox+s.X,oz+s.Z))continue;var mass=options.MassOf(s.Prefab);if(mass==null)continue;double ground=LodTile.Height(tile.Heights,tile.Cells,tile.Step,s.X+mass.Width/2,s.Z+mass.Depth/2)-options.Error-3;LodStructureMesh.Mass(sink,mass,s.X-.5f,s.Y,s.Z-.5f,(float)ground,cell,gone==null?(Func<int,int,bool>)null:(x,z)=>gone(s.X+x,s.Z+z));}
+   foreach(var d in tile.Structures.Decks){double x=(d.X0+d.X1)/2,z=(d.Z0+d.Z1)/2;if(gone!=null&&gone(x,z)||cut&&!disc.Contains(ox+(long)x,oz+(long)z))continue;LodStructureMesh.Deck(sink,d);}
    if(edits!=null)foreach(var pair in edits){var e=pair.Value;if(e==null||e.Pending||e.Mass==null||hidden!=null&&hidden(pair.Key))continue;long cx=pair.Key.X*16-ox,cz=pair.Key.Z*16-oz;if(cx<0||cz<0||cx>=tile.Key.Size||cz>=tile.Key.Size)continue;float floor=float.MaxValue;foreach(float h in e.Heights)floor=Math.Min(floor,h);LodStructureMesh.Mass(sink,e.Mass,cx-.5f,0,cz-.5f,floor-2,cell,null);}
   }
   public static void Build(LodTile tile,float[] heights,LodMeshOptions options,out LodMesh trees,out LodMesh solids)
   {
    var forest=tile.Forest;var crowns=new Crowns(tile,heights,options.Impostors);long ox=tile.Key.OriginX,oz=tile.Key.OriginZ;var hidden=options.AnyTreesHidden?options.TreesHidden:null;bool edited=options.Edits!=null&&options.Edits.Count>0;
-   bool cut=options.Square.HasValue&&!options.Square.Value.Contains(tile.Key);var square=options.Square.GetValueOrDefault();
-   for(int i=0;i<forest.Count;i++){long x=ox+forest.X[i],z=oz+forest.Z[i];if(cut&&(x<square.MinX||z<square.MinZ||x>=square.MaxX||z>=square.MaxZ))continue;if(hidden!=null||edited){var c=new ChunkCoordinate(CoordinateConverter.FloorDivide(x,16),CoordinateConverter.FloorDivide(z,16));if(hidden!=null&&hidden(c)||edited&&options.Edits.ContainsKey(c))continue;}crowns.Add(forest.X[i],forest.Z[i],forest.Species[i],forest.Share,AdvancedWorldGenerator.Hash(x,z,0,9200));}
+   bool cut=options.Disc.HasValue&&!options.Disc.Value.Contains(tile.Key);var disc=options.Disc.GetValueOrDefault();
+   for(int i=0;i<forest.Count;i++){long x=ox+forest.X[i],z=oz+forest.Z[i];if(cut&&!disc.Contains(x,z))continue;if(hidden!=null||edited){var c=new ChunkCoordinate(CoordinateConverter.FloorDivide(x,16),CoordinateConverter.FloorDivide(z,16));if(hidden!=null&&hidden(c)||edited&&options.Edits.ContainsKey(c))continue;}crowns.Add(forest.X[i],forest.Z[i],forest.Species[i],forest.Share,AdvancedWorldGenerator.Hash(x,z,0,9200));}
    // A changed chunk shows exactly the trees that were saved, or none until they are known.
    if(edited){ulong mask=forest.Share==0?0UL:(1UL<<(forest.Share*2))-1;foreach(var pair in options.Edits){var e=pair.Value;if(e==null||e.Pending||e.TreeX==null||hidden!=null&&hidden(pair.Key))continue;long cx=pair.Key.X*16-ox,cz=pair.Key.Z*16-oz;if(cx<0||cz<0||cx>=tile.Key.Size||cz>=tile.Key.Size)continue;for(int i=0;i<e.TreeX.Length;i++){ulong h=AdvancedWorldGenerator.Hash(cx+ox+e.TreeX[i],cz+oz+e.TreeZ[i],0,9200);if(((h>>20)&mask)==0)crowns.Add(cx+e.TreeX[i],cz+e.TreeZ[i],e.TreeSpecies[i],forest.Share,h);}}}
-   Structures(tile,options,crowns.Solids,cut,square);trees=crowns.Pictures.Mesh;solids=crowns.Solids.Mesh;
+   Structures(tile,options,crowns.Solids,cut,disc);trees=crowns.Pictures.Mesh;solids=crowns.Solids.Mesh;
   }
  }
 }

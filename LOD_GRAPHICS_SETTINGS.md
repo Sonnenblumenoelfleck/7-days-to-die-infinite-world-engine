@@ -14,12 +14,34 @@ Assembly gelesen. Der eigene Controller wird assemblyqualifiziert durch
 `ReflectionHelpers.GetTypeWithPrefix` geladen. Es werden keine neuen Harmony-
 Patches für das Menü und keine zusätzlichen Vanilla-GamePrefs-Enumwerte erfunden.
 
+## Stand LOD 2.0
+
+Alle Optionen wirken im laufenden Spiel. Jede Einzeländerung stellt das Profil auf „Benutzerdefiniert“.
+
+| Option | Performance | Balanced | Quality | Ultra |
+|---|---|---|---|---|
+| Sichtweite (bis 16.384) | 2.048 | 4.096 | 8.192 | 16.384 |
+| Geometrie / Material | niedrig | mittel | hoch | hoch |
+| Bäume (echte Modelle) | Leistung | Ausgewogen | Qualität | Ultra |
+| Gebäude mit echten Blöcken bis | 192 | 320 | 512 | 768 |
+| Schatten | Niedrig | Mittel | Hoch | Ultra |
+| Übergang (Vorbereitung) | kurz | normal | normal | weit |
+| CPU-Cache (Kacheln) | 64 | 128 | 256 | 512 |
+| Mesh-Uploads pro Frame | 1 | 2 | 3 | 4 |
+
+- **Sichtweite** gilt in jede Richtung gleich.
+- **Dunst**: „Klar“ verdünnt den Dunst bei gutem Wetter, damit die gewählte Weite erkennbar ist. „Wie im Spiel“ ändert nichts.
+- **Geladene Chunks (Radius)** ist die Chunkdistanz des Spiels, 4 bis 64. Sie wirkt sofort, der Server entscheidet. Er lädt etwa 40 bis 45
+  Chunks je Sekunde; 32 bedeutet 4.489 Chunks. Beim Fahren füllt sich der äußere Ring deshalb nicht.
+
+Technik und Messwerte: [M8_LOD_REWORK.md](M8_LOD_REWORK.md). Die folgenden Abschnitte beschreiben ältere Stände.
+
 ## Verfügbare, wirksame Optionen
 
-Seit dem [LOD-Rework](M8_LOD_REWORK.md) gilt: Die Reichweite ist ein Quadrat. „Geometrie“ bestimmt den
+Seit dem [LOD-Rework](M8_LOD_REWORK.md) gilt: „Geometrie“ bestimmt den
 erlaubten Höhenfehler (3 / 1,5 / 0,75 Pixel) und das Raster je Kachel (64 / 128 / 128 Zellen), „Material“ hebt
 das Raster bei hoher Stufe auf bis zu 256 an. „Statische Objekte und Bäume“ betrifft die echten Modelle in
-der Nähe (256 / 512 / 768 Blöcke); ferne Wälder und Gebäude gehören zur Kachel und zeigen in jeder Stufe die
+der Nähe; ferne Wälder und Gebäude gehören zur Kachel und zeigen in jeder Stufe die
 Bilder der installierten Baummodelle und die echten Blockfarben. Je höher die Stufe, desto weiter reicht jeder einzelne Baum. Die Tabelle beschreibt sonst den Stand vor dem Rework.
 
 | Option | Verhalten |

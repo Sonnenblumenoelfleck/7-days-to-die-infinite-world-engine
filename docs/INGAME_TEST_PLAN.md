@@ -71,6 +71,22 @@ Client log: `IWE_LOD_WATER game-distant-water` and `IWE_LOD_TREE_IMPOSTORS model
 `Ctrl+F8` shows the HUD, `Ctrl+F9` writes a snapshot. The log lines `PP7_LOD_STATE` contain tile numbers,
 memory, `failed=`, `failedUploads=` and `lastFailure=`; both counters should stay 0.
 
+### LOD 2.0: distance, hand-over, shadows
+
+Needs a world made with this version. Note the `PP7_LOD_STATE` line for each case.
+
+| No. | Action | Expected |
+|---|---|---|
+| 15 | On a hill in clear weather, one spot, distance 4096, 8192, 16384 | Clearly further each time; `farClip=` grows |
+| 16 | Turn once round, also with a landmark at the edge and then in the middle of the picture | It stays visible; `landShown=` has nearly equal values |
+| 17 | Native distance 8, 12, 20, 32, standing two minutes each | `nativeGranted=` changes at once, `nativeDisplayed=` grows; no hole at the edge |
+| 18 | Motorcycle and 4x4 at full speed for 3 minutes, look back, brake hard, turn round | Never empty ground; `visibleGaps=0` |
+| 19 | Houses with gabled roofs, ramps, stairs from 100 m to 1 km | Slopes stay slopes; no jump in size or colour |
+| 20 | Shadows Off to Ultra, morning, noon, evening | Shade turns with the sun; no double shadow at the edge of the loaded chunks |
+| 21 | Each preset, then single options | Works without a restart |
+| 22 | Average and 1% low FPS for 15 and 18, each preset | Please send the numbers; none were measured without a GPU |
+| 23 | Dashboard: shut down with a player online, start the same world again, rejoin | `Server gestoppt`, player position, inventory and buildings unchanged |
+
 ## 5. Performance
 
 The frame probe belongs only into a marked isolated client copy, never into a package.

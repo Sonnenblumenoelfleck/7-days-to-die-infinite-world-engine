@@ -15,15 +15,106 @@ the triangles.
 
 ![Full detail and LOD](docs/images/lod/full-detail-vs-lod-2km.png)
 
+## LOD 2.0: distance, levels, shadows, hand-over
+
+Status: the generation part is tested headless, the server part in the real dedicated server. **The client part is type-checked only; picture
+and frame rate in the game are open.**
+
+![Town with real shapes and shadows, computed headless](docs/images/lod/town-shapes-and-shadows.png)
+
+### Why the chosen distance had no effect
+
+| Seen in the game | Cause | Now |
+|---|---|---|
+| Further view at the sides than ahead | `SkyManager.Update` sets the far plane of the camera every frame, at most 2,800 blocks. A far plane limits depth, not distance: at the edge of a wide picture that is about 1.4 times as far. The covered area was also a square | The far plane follows the chosen distance (`Camera.onPreCull`, no patch) and the covered area is a circle |
+| 4096, 8192 and 16384 look the same | The same limit, and the haze of the game, which leaves under 2% of the light at 4 km | Same fix; "Haze: Clear" thins the haze in good weather. Rain, storms, water and fog commands stay as the game wants them |
+| Native distance 32 hardly larger | Three causes: the value was only negotiated while joining; the server lights about 40 chunks per second and player and plans about 45; 32 needs 4,489 chunks, thus about two minutes standing still | Changes apply while playing. The rest is the speed of the game: while driving the outer ring cannot fill. The distant view starts behind what is really loaded |
+
+The size 1024 of a world is only its start area. The generator has no border there, and the real server confirms it (`fixedSize=false`).
+
+### Levels
+
+Every level is a real mesh of its own. The error limit is in pixels of the screen (3, 1.5 or 0.75).
+
+| Level | Distance from | Ground grid, Balanced | Trees | Buildings |
+|---|---|---|---|---|
+| Loaded chunks | 0 | the game | the game | the game |
+| Real blocks | edge of the loaded chunks | – | the game's models with their own levels | the game's block shapes and textures, 192 to 768 blocks |
+| L0 | 0 | 1 m | four crossing pictures per tree | block outlines with sloped roofs, ramps and stairs, recessed windows |
+| L1 | 256 | 2 m | four, then two pictures | outline in 2 m steps |
+| L2 | 512 | 4 m | two pictures | coarser outline |
+| L3 | 1,024 | 8 m | two pictures | coarser outline |
+| L4 | 2,048 | 16 m | rows for groups | tall silhouettes |
+| L5, L6, L7 | 4,096, 8,192, 16,384 | 32 m and more | rows for groups | tall silhouettes |
+
+4 km uses L0 to L5, 8 km L0 to L6, 16 km L0 to L7. Shapes of blocks are read from the block meshes of the game, so a roof block is a slope and
+not a cube. All 2,108 buildings were read that way in the real server.
+
+### Shadows
+
+| Setting | Effect |
+|---|---|
+| Off | No additional shadow |
+| Low | Hills shade the land (ray along the real heights) |
+| Medium | Also trees and buildings of the distant view |
+| High | Also real shadows of near buildings, as far as the game draws shadows |
+| Ultra | Also of near trees |
+
+The distant shade is computed on a worker from the direction of the sun and mixed into the ground. It is renewed as the sun moves, tile by tile.
+Where the chunk is loaded only the game draws, so there is no double shadow. Buildings and crowns themselves receive no distant shadow.
+
+### Hand-over between loaded chunks and distant view
+
+Before, the distant ground had a hole under every loaded chunk. When the game removed one, a worker had to build a new mesh first.
+Tiles near the player now hold every chunk, sorted. Showing or hiding one selects finished triangles (0.03 to 0.07 ms) before the same
+picture is drawn. A chunk replaces the distant form only after its last mesh is there. Tiles, near models and trees are prepared inside of the
+loaded edge and in the direction of travel; what lies behind stays.
+
+`tools/test-lod.sh 414141 natural-v1 driving` drives with real tiles and a model of the loaded chunks:
+
+| Case | Chunks handed over | Gaps now | Gaps with the old method |
+|---|---|---|---|
+| 16 m/s | 85 | 0 | 85, up to 0.29 s |
+| 30 m/s | 170 | 0 | 169, up to 0.25 s |
+| 60 m/s | 322 | 0 | 322, up to 0.26 s |
+| Turn round at 60 m/s | 218 | 0 | 218, up to 0.27 s |
+| Every third chunk never arrives | 234 | 0 | 233, up to 0.28 s |
+| No work possible for 3 s | 93 | 0 | 93, up to 0.23 s |
+
+After a teleport ground stood everywhere nearby after 1.1 s. That wait remains, because nothing can be prepared for an unknown place.
+
+There is no soft blend between two levels: the materials of the game offer none, and a new shader cannot be built or checked here.
+
+### Cost
+
+| Balanced, 4 km | Triangles before | Now | Mesh memory before | Now |
+|---|---|---|---|---|
+| Forest | 486,000 | 471,000 | 30 MB | 29 MB |
+| Centre of a large city | 1,129,000 | 1,358,000, of these 795,000 buildings | 67 MB | 84 MB |
+
+Shade costs about 12 ms of a worker per tile. The shapes of all buildings take 91 MB instead of 46 MB.
+
+### Diagnostics
+
+`PP7_LOD_STATE` in the client log and the HUD (`Ctrl+F8`) show: chosen and visible distance, far plane, fog, land shown in eight directions,
+native distance wanted, granted and displayed, waiting chunks, tiles per level, `chunksHandedToLod`, `visibleGaps`, `longestGapMs` and whether the
+world has a border.
+
+### Existing worlds
+
+The generator and all 32 reference digests are unchanged. A world stays bound to the build it was made with, so an older test world keeps the
+older distant view. Create a new test world for this version; nothing is converted.
+
 ## Part 1: LOD rework
 
 ### Structure
 
 | File in `InfiniteWorld.Generation` | Task |
 |---|---|
-| `LodPlan.cs` | Square view area and its quadtree of tiles |
+| `LodPlan.cs` | Round view area and its quadtree of tiles |
 | `LodTile.cs`, `LodWater.cs`, `LodForest.cs`, `LodStructures.cs` | One tile: ground, textures, roads, rivers, lakes, trees, buildings, bridges |
 | `LodMesher.cs` | Meshes, edges, cut-outs, saved changes, texture weights |
+| `LodSwitch.cs`, `LodShade.cs` | Hand-over of single chunks, look-ahead, count of gaps; shade |
 | `LodStreamer.cs` | What is built, uploaded, shown and freed, and when |
 | `LodTileStore.cs` | Tiles on disk and in memory |
 | `LodEditLedger.cs` | Which chunks were changed, across sessions |
@@ -35,7 +126,7 @@ None of these files uses Unity, so all of it is tested headless. The client clas
 
 | Topic | Before | Now |
 |---|---|---|
-| Covered area | Circle (since Preview 13) | Square, at least the chosen radius in every direction |
+| Covered area | Circle (since Preview 13) | Square; since LOD 2.0 a circle again, with the chosen radius in every direction |
 | Ground | Regular grid per tile | Adaptive mesh with a bounded height error; flat land costs little |
 | Tile borders | Seams repaired after the fact | Same heights on both sides, plus skirts |
 | Changing detail | Tile by tile | A whole branch swaps at once; no hole, no double surface |
@@ -66,7 +157,7 @@ shader draws water in the colour of the game's map; the log then says `fallback`
 
 | Distance | Shape |
 |---|---|
-| Near radius (256, 512 or 768 blocks) | The game's models, from full detail to their own picture level |
+| Near trees, by budget | The game's models, from full detail to their own picture level |
 | Tiles with every tree | Two crossing pictures per tree, same size, direction and place as the model |
 | Coarser tiles | Two crossing rows of several trees for a group of trees |
 
@@ -166,7 +257,7 @@ In the dedicated server all 2,108 buildings of the catalogue were read with thei
 
 ### Cost in picture quality
 
-- Trees in the distance cast no shadows. Far away one row of pictures stands for several trees.
+- Since LOD 2.0 distant trees shade the ground, but not each other. Far away one row of pictures stands for several trees.
 - Far ground may be off by the set pixel error: 3, 1.5 or 0.75 pixels.
 - Release landscapes and generated `natural-v1` ground were not simplified for speed.
 

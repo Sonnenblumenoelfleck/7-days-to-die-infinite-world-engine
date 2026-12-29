@@ -64,7 +64,7 @@ namespace InfiniteWorld.Terrain.Experiment
     {
      nextMap=now+.1f;var clock=System.Diagnostics.Stopwatch.StartNew();bool region=db is MapChunkDatabaseByRegion;
      bool changed=tiles.Update(at.x,at.z,settings.Range,c=>region?c.X>=int.MinValue/16&&c.X<int.MaxValue/16&&c.Z>=int.MinValue/16&&c.Z<int.MaxValue/16?db.GetMapColors(WorldChunkCache.MakeChunkKey((int)c.X,(int)c.Z)):null:c.X>=short.MinValue&&c.X<=short.MaxValue&&c.Z>=short.MinValue&&c.Z<=short.MaxValue?db.GetMapColors(WorldChunkCache.MakeChunkKey((int)c.X,(int)c.Z)):null);
-     if(texture==null){texture=new Texture2D(MinimapTiles<Color32>.Window,MinimapTiles<Color32>.Window,TextureFormat.RGBA32,false){name="IWE minimap",wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Bilinear};changed=true;}
+     if(texture==null){texture=new Texture2D(MinimapTiles<Color32>.Window,MinimapTiles<Color32>.Window,TextureFormat.RGBA32,false,true){name="IWE minimap",wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Bilinear};changed=true;}
      if(changed){texture.SetPixels32(tiles.Pixels);texture.Apply(false);}updateMs=clock.Elapsed.TotalMilliseconds;
     }
     if(now>=nextSymbols){nextSymbols=now+.25f;if(native==null){native=new NativeMapSymbols();if(!native.Available)GameLog.Info("IWE_MINIMAP_SYMBOLS_UNAVAILABLE game members differ");}native.Collect(symbols,player);Places(db,at,settings);}
@@ -109,11 +109,14 @@ foreach(var row in NativePoiSync.LodInstances()){var p=row.Value;int x=p.boundin
   }
   private void Draw(MinimapSettings settings)
   {
-   var player=GameManager.Instance.World.GetPrimaryPlayer();if(player==null||player.playerCamera==null)return;var pos=player.position;double heading=player.playerCamera.transform.eulerAngles.y;float radius=disc.width/2,px=(float)pixels;var center=disc.center;var m=Surface();
-   GL.PushMatrix();
+   var player=GameManager.Instance.World.GetPrimaryPlayer();if(player==null||player.playerCamera==null)return;var pos=player.position;double heading=player.playerCamera.transform.eulerAngles.y;float radius=disc.width/2,px=(float)pixels;var center=disc.center;var m=Surface();var tint=InfiniteMapAdapter.Tint;tint.a=1;
+   // The game works in linear colours, but this drawing step writes to the screen without the conversion back. The texture is therefore read without
+   // conversion as well: what the exploration record holds arrives unchanged, like on the world map. Before, only the first half was done, which made
+   // the round map much too dark. The tint is the one the interface of the game gives its map.
+   bool write=GL.sRGBWrite;GL.sRGBWrite=false;GL.PushMatrix();
    try
    {
-    GL.LoadPixelMatrix(0,Screen.width,0,Screen.height);m.mainTexture=texture;m.SetPass(0);GL.Begin(GL.TRIANGLES);GL.Color(Color.white);double ox=tiles.OffsetX(pos.x),oz=tiles.OffsetZ(pos.z);
+    GL.LoadPixelMatrix(0,Screen.width,0,Screen.height);m.mainTexture=texture;m.SetPass(0);GL.Begin(GL.TRIANGLES);GL.Color(tint);double ox=tiles.OffsetX(pos.x),oz=tiles.OffsetZ(pos.z);
     for(int i=0;i<Segments;i++){Corner(0,0,center,radius,ox,oz,heading,settings);Corner(Mathf.Cos((i+1)*2*Mathf.PI/Segments),Mathf.Sin((i+1)*2*Mathf.PI/Segments),center,radius,ox,oz,heading,settings);Corner(Mathf.Cos(i*2*Mathf.PI/Segments),Mathf.Sin(i*2*Mathf.PI/Segments),center,radius,ox,oz,heading,settings);}
     GL.End();m.mainTexture=Texture2D.whiteTexture;m.SetPass(0);GL.Begin(GL.TRIANGLES);
     var clear=new Color(0,0,0,0);var dark=new Color(.05f,.055f,.05f,.95f);var light=new Color(.47f,.45f,.39f,.9f);Ring(center,radius-3*px,radius-1.5f*px,clear,dark);Ring(center,radius-1.5f*px,radius+1.5f*px,light,light);Ring(center,radius+1.5f*px,radius+3*px,dark,dark);Ring(center,radius+3*px,radius+4.5f*px,dark,clear);
@@ -122,7 +125,7 @@ foreach(var row in NativePoiSync.LodInstances()){var p=row.Value;int x=p.boundin
     foreach(var s in symbols){if(!settings.Shows(s.Kind))continue;var c=s.Kind==MinimapSymbols.Quests?new Color(1,.82f,.2f):s.Kind==MinimapSymbols.Traders?new Color(.55f,.85f,1):s.Kind==MinimapSymbols.Party?new Color(.45f,.9f,.45f):new Color(.95f,.95f,.95f);Mark(s.Position.x-pos.x,s.Position.z-pos.z,center,radius,heading,settings,s.Kind!=MinimapSymbols.Traders,4.5f*px,s.Kind==MinimapSymbols.Party?12:s.Kind==MinimapSymbols.Quests?3:4,c);}
     Arrow(center,(float)MinimapGeometry.Arrow(heading,settings.Rotate),px);GL.End();
    }
-   finally{GL.PopMatrix();}
+   finally{GL.PopMatrix();GL.sRGBWrite=write;}
    if(north==null)north=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Bold};north.fontSize=Math.Max(9,(int)(14*px));var n=MinimapGeometry.Project(0,settings.Range,settings.Range,heading,settings.Rotate);float nx=center.x+(float)n.X*(radius-11*px),ny=Screen.height-(center.y+(float)n.Y*(radius-11*px));var box=new Rect(nx-12*px,ny-12*px,24*px,24*px);
    var old=GUI.color;GUI.color=Color.black;GUI.Label(new Rect(box.x+1,box.y+1,box.width,box.height),"N",north);GUI.color=new Color(.95f,.93f,.85f);GUI.Label(box,"N",north);GUI.color=old;
   }

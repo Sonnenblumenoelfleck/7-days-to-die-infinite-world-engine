@@ -1,7 +1,24 @@
 using System;using System.Collections.Generic;using System.Globalization;using System.IO;using System.Linq;using InfiniteWorld.Core;
 namespace InfiniteWorld.Generation
 {
- [Flags]public enum MinimapSymbols{None=0,Quests=1,Traders=2,Places=4,Party=8,Waypoints=16,All=31}
+ [Flags]public enum MinimapSymbols{None=0,Quests=1,Traders=2,Places=4,Party=8,Waypoints=16,Vehicles=32,Others=64,All=127}
+ /// <summary>Which switch of the round map a symbol of the game belongs to. Names are the classes in nav_objects.xml.</summary>
+ public static class MinimapCategory
+ {
+  public static MinimapSymbols Of(string name,bool player)
+  {
+   if(player)return MinimapSymbols.Party;switch((name??"").ToLowerInvariant())
+   {
+    case "player":case "ally":case "party":return MinimapSymbols.Party;
+    // Own places, the quick marker and places another player has shared.
+    case "waypoint":case "quick_waypoint":case "waypoint_invite":return MinimapSymbols.Waypoints;
+    case "quest":case "rally":case "treasure":case "treasure_direct":case "go_to_trader":case "return_to_trader":case "clear_sleeper":case "sleeper_volume":return MinimapSymbols.Quests;
+    case "trader":case "vending_machine":return MinimapSymbols.Traders;
+    case "bicycle":case "minibike":case "motorcycle":case "4x4":case "gyrocopter":case "raft":case "nojunkdrone":return MinimapSymbols.Vehicles;
+    default:return MinimapSymbols.Others;
+   }
+  }
+ }
  /// <summary>Player settings of the round map in the HUD. Off by default. A damaged file gives the defaults and is left as it is until the next change.</summary>
  public sealed class MinimapSettings
  {
@@ -13,12 +30,13 @@ namespace InfiniteWorld.Generation
   public bool Shows(MinimapSymbols s){return (Symbols&s)!=0;}
   public MinimapSettings Copy(){return (MinimapSettings)MemberwiseClone();}
   public void Validate(){if(Size<0||Size>2||Zoom<0||Zoom>2||Offset<0||Offset>400||(Symbols&~MinimapSymbols.All)!=0)throw new InvalidDataException("Minimap settings");}
-  public string Canonical{get{Validate();return string.Format(CultureInfo.InvariantCulture,"IWE-MINIMAP-1\nenabled={0}\nrotate={1}\nsize={2}\nzoom={3}\noffset={4}\nsymbols={5}\n",Enabled?1:0,Rotate?1:0,Size,Zoom,Offset,(int)Symbols);}}
+  public string Canonical{get{Validate();return string.Format(CultureInfo.InvariantCulture,"IWE-MINIMAP-2\nenabled={0}\nrotate={1}\nsize={2}\nzoom={3}\noffset={4}\nsymbols={5}\n",Enabled?1:0,Rotate?1:0,Size,Zoom,Offset,(int)Symbols);}}
   public static MinimapSettings Parse(string text)
   {
-   if(text==null||text.Length>1024||!text.Replace("\r","").StartsWith("IWE-MINIMAP-1\n",StringComparison.Ordinal))throw new InvalidDataException("Minimap settings");var s=new MinimapSettings();
+   if(text==null||text.Length>1024)throw new InvalidDataException("Minimap settings");string plain=text.Replace("\r","");bool first=plain.StartsWith("IWE-MINIMAP-1\n",StringComparison.Ordinal);if(!first&&!plain.StartsWith("IWE-MINIMAP-2\n",StringComparison.Ordinal))throw new InvalidDataException("Minimap settings");var s=new MinimapSettings();
    foreach(string line in text.Replace("\r","").Split('\n').Skip(1)){int at=line.IndexOf('=');if(at<1)continue;int v;if(!int.TryParse(line.Substring(at+1),NumberStyles.None,CultureInfo.InvariantCulture,out v))throw new InvalidDataException("Minimap settings");switch(line.Substring(0,at)){case "enabled":s.Enabled=Bit(v);break;case "rotate":s.Rotate=Bit(v);break;case "size":s.Size=v;break;case "zoom":s.Zoom=v;break;case "offset":s.Offset=v;break;case "symbols":s.Symbols=(MinimapSymbols)v;break;}}
-   s.Validate();return s;
+   // The first version knew five kinds. Those it did not know are shown.
+   if(first){if(((int)s.Symbols&~31)!=0&&s.Symbols!=MinimapSymbols.All)throw new InvalidDataException("Minimap settings");s.Symbols|=MinimapSymbols.Vehicles|MinimapSymbols.Others;}s.Validate();return s;
   }
   private static bool Bit(int v){if(v!=0&&v!=1)throw new InvalidDataException("Minimap settings");return v==1;}
   public static MinimapSettings Load(string path,out string error){error=null;try{return File.Exists(path)?Parse(File.ReadAllText(path)):new MinimapSettings();}catch(Exception e)when(e is IOException||e is InvalidDataException||e is UnauthorizedAccessException){error=e.GetType().Name;return new MinimapSettings();}}

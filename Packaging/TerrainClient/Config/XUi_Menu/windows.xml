@@ -104,8 +104,16 @@
             <label pos="0,0" width="485" height="40" text_key="iweMapWaypoints" font_size="28" pivot="topleft" />
             <combobox name="iweMapWaypoints" pos="495,0" width="320" height="40" type="ComboBoxBool" value_wrap="false" localization_prefix="xuiComboOnOff" />
           </rect>
+          <rect width="1000" height="42">
+            <label pos="0,0" width="485" height="40" text_key="iweMapVehicles" font_size="28" pivot="topleft" />
+            <combobox name="iweMapVehicles" pos="495,0" width="320" height="40" type="ComboBoxBool" value_wrap="false" localization_prefix="xuiComboOnOff" />
+          </rect>
+          <rect width="1000" height="42">
+            <label pos="0,0" width="485" height="40" text_key="iweMapOthers" font_size="28" pivot="topleft" />
+            <combobox name="iweMapOthers" pos="495,0" width="320" height="40" type="ComboBoxBool" value_wrap="false" localization_prefix="xuiComboOnOff" />
+          </rect>
         </grid>
-        <label pos="8,-480" width="1000" height="60" text="{iweMapStatus}" font_size="22" />
+        <label pos="8,-560" width="1000" height="60" text="{iweMapStatus}" font_size="22" />
       </rect>
     </rect>
   </append>
@@ -210,8 +218,16 @@
             <label pos="0,0" width="485" height="40" text_key="iweMapWaypoints" font_size="28" pivot="topleft" />
             <combobox name="iweMapWaypoints" pos="495,0" width="320" height="40" type="ComboBoxBool" value_wrap="false" localization_prefix="xuiComboOnOff" />
           </rect>
+          <rect width="1000" height="42">
+            <label pos="0,0" width="485" height="40" text_key="iweMapVehicles" font_size="28" pivot="topleft" />
+            <combobox name="iweMapVehicles" pos="495,0" width="320" height="40" type="ComboBoxBool" value_wrap="false" localization_prefix="xuiComboOnOff" />
+          </rect>
+          <rect width="1000" height="42">
+            <label pos="0,0" width="485" height="40" text_key="iweMapOthers" font_size="28" pivot="topleft" />
+            <combobox name="iweMapOthers" pos="495,0" width="320" height="40" type="ComboBoxBool" value_wrap="false" localization_prefix="xuiComboOnOff" />
+          </rect>
         </grid>
-        <label pos="8,-480" width="1000" height="60" text="{iweMapStatus}" font_size="22" />
+        <label pos="8,-560" width="1000" height="60" text="{iweMapStatus}" font_size="22" />
       </rect>
     </rect>
   </append>

@@ -114,6 +114,8 @@ iweMapTraders,UI,,true,false,Show traders,Trader anzeigen
 iweMapPlaces,UI,,true,false,Show discovered places,Entdeckte Orte anzeigen
 iweMapParty,UI,,true,false,Show group members,Gruppenmitglieder anzeigen
 iweMapWaypoints,UI,,true,false,Show waypoints,Wegpunkte anzeigen
+iweMapVehicles,UI,,true,false,Show own vehicles,Eigene Fahrzeuge anzeigen
+iweMapOthers,UI,,true,false,Show other map symbols,Übrige Kartensymbole anzeigen
 iweMapNote,UI,,true,false,Takes effect at once and is saved. Unexplored areas stay hidden.,Wirkt sofort und wird gespeichert. Unentdeckte Gebiete bleiben verborgen.
 iweMapSaveFailed,UI,,true,false,Active now but could not be saved. See the log.,Jetzt aktiv konnte aber nicht gespeichert werden. Siehe Protokoll.
 iweMapValueSmall,UI,,true,false,Small,Klein

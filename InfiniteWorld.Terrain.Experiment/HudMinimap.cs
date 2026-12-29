@@ -10,7 +10,7 @@ namespace InfiniteWorld.Terrain.Experiment
   public static void Apply(MinimapSettings next){next.Validate();var unused=Current;current=next.Copy();try{current.Save(path);SaveFailed=false;}catch(Exception e)when(FaultPolicy.Handleable(e)){SaveFailed=true;new GameLog().Error("IWE_MINIMAP_SAVE_FAILED",e);}}
  }
  /// <summary>
- /// Symbols the game itself shows on its map: quests, traders, group, waypoints. What the game hides there does not appear here either. The
+ /// Symbols the game itself shows on its map: quests, traders, group, waypoints, vehicles and everything else. What the game hides there does not appear here either. The
  /// members are looked up by name; if the game has others, there are no symbols and the map still works.
  /// </summary>
  internal sealed class NativeMapSymbols
@@ -30,8 +30,7 @@ namespace InfiniteWorld.Terrain.Experiment
    into.Clear();if(!Available)return;var all=Read(list,instance.GetValue(null,null))as IEnumerable;if(all==null)return;
    foreach(object o in all)
    {
-    if(o==null||Read(settings,o)==null)continue;var c=Read(kind,o);if(c==null)continue;var tracked=entity==null?null:Read(entity,o);if(object.ReferenceEquals(tracked,self))continue;string text=((Read(name,c)as string)??"").ToLowerInvariant();MinimapSymbols k;
-    if(tracked is EntityPlayer||text.Contains("party")||text.Contains("ally"))k=MinimapSymbols.Party;else if(text.Contains("quest")||text.Contains("return"))k=MinimapSymbols.Quests;else if(text.Contains("trader"))k=MinimapSymbols.Traders;else if(text.Contains("waypoint")||text.Contains("marker"))k=MinimapSymbols.Waypoints;else continue;
+    if(o==null||Read(settings,o)==null)continue;var c=Read(kind,o);if(c==null)continue;var tracked=entity==null?null:Read(entity,o);if(object.ReferenceEquals(tracked,self))continue;var k=MinimapCategory.Of(Read(name,c)as string,tracked is EntityPlayer);if(k==MinimapSymbols.Others&&into.Count>=96)continue;
     into.Add(new Symbol{Kind=k,Position=(Vector3)position.Invoke(o,null)});if(into.Count>=128)return;
    }
   }
@@ -62,8 +61,8 @@ namespace InfiniteWorld.Terrain.Experiment
     float now=Time.realtimeSinceStartup;var at=player.GetBlockPosition();
     if(now>=nextMap)
     {
-     nextMap=now+.1f;var clock=System.Diagnostics.Stopwatch.StartNew();bool region=db is MapChunkDatabaseByRegion;
-     bool changed=tiles.Update(at.x,at.z,settings.Range,c=>region?c.X>=int.MinValue/16&&c.X<int.MaxValue/16&&c.Z>=int.MinValue/16&&c.Z<int.MaxValue/16?db.GetMapColors(WorldChunkCache.MakeChunkKey((int)c.X,(int)c.Z)):null:c.X>=short.MinValue&&c.X<=short.MaxValue&&c.Z>=short.MinValue&&c.Z<=short.MaxValue?db.GetMapColors(WorldChunkCache.MakeChunkKey((int)c.X,(int)c.Z)):null);
+     nextMap=now+.1f;var clock=System.Diagnostics.Stopwatch.StartNew();
+     bool changed=tiles.Update(at.x,at.z,settings.Range,c=>InfiniteMapAdapter.Record(db,c));
      if(texture==null){texture=new Texture2D(MinimapTiles<Color32>.Window,MinimapTiles<Color32>.Window,TextureFormat.RGBA32,false,true){name="IWE minimap",wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Bilinear};changed=true;}
      if(changed){texture.SetPixels32(tiles.Pixels);texture.Apply(false);}updateMs=clock.Elapsed.TotalMilliseconds;
     }
@@ -122,7 +121,7 @@ foreach(var row in NativePoiSync.LodInstances()){var p=row.Value;int x=p.boundin
     var clear=new Color(0,0,0,0);var dark=new Color(.05f,.055f,.05f,.95f);var light=new Color(.47f,.45f,.39f,.9f);Ring(center,radius-3*px,radius-1.5f*px,clear,dark);Ring(center,radius-1.5f*px,radius+1.5f*px,light,light);Ring(center,radius+1.5f*px,radius+3*px,dark,dark);Ring(center,radius+3*px,radius+4.5f*px,dark,clear);
     foreach(var p in places)Mark(p.x-pos.x,p.y-pos.z,center,radius,heading,settings,false,2.6f*px,4,new Color(.82f,.82f,.78f,.95f));
     foreach(var p in landmarks)Mark(p.x-pos.x,p.y-pos.z,center,radius,heading,settings,false,5.5f*px,3,new Color(.79f,.71f,1));
-    foreach(var s in symbols){if(!settings.Shows(s.Kind))continue;var c=s.Kind==MinimapSymbols.Quests?new Color(1,.82f,.2f):s.Kind==MinimapSymbols.Traders?new Color(.55f,.85f,1):s.Kind==MinimapSymbols.Party?new Color(.45f,.9f,.45f):new Color(.95f,.95f,.95f);Mark(s.Position.x-pos.x,s.Position.z-pos.z,center,radius,heading,settings,s.Kind!=MinimapSymbols.Traders,4.5f*px,s.Kind==MinimapSymbols.Party?12:s.Kind==MinimapSymbols.Quests?3:4,c);}
+    foreach(var s in symbols){if(!settings.Shows(s.Kind))continue;var c=s.Kind==MinimapSymbols.Quests?new Color(1,.82f,.2f):s.Kind==MinimapSymbols.Traders?new Color(.55f,.85f,1):s.Kind==MinimapSymbols.Party?new Color(.45f,.9f,.45f):s.Kind==MinimapSymbols.Vehicles?new Color(1,.62f,.3f):s.Kind==MinimapSymbols.Others?new Color(.75f,.75f,.75f):new Color(.95f,.95f,.95f);Mark(s.Position.x-pos.x,s.Position.z-pos.z,center,radius,heading,settings,s.Kind!=MinimapSymbols.Traders&&s.Kind!=MinimapSymbols.Others,(s.Kind==MinimapSymbols.Others?3.2f:4.5f)*px,s.Kind==MinimapSymbols.Party?12:s.Kind==MinimapSymbols.Quests?3:4,c);}
     Arrow(center,(float)MinimapGeometry.Arrow(heading,settings.Rotate),px);GL.End();
    }
    finally{GL.PopMatrix();GL.sRGBWrite=write;}
@@ -143,20 +142,20 @@ foreach(var row in NativePoiSync.LodInstances()){var p=row.Value;int x=p.boundin
 /// <summary>Tab for the round map in the video options.</summary>
 public sealed class XUiC_IweMinimapSettings:XUiController
 {
- private XUiC_ComboBoxBool enabled,quests,traders,places,party,waypoints;private XUiC_ComboBoxList<string> size,zoom,mode,offset;private bool loading;
+ private XUiC_ComboBoxBool enabled,quests,traders,places,party,waypoints,vehicles,others;private XUiC_ComboBoxList<string> size,zoom,mode,offset;private bool loading;
  public override void Init()
  {
-  base.Init();enabled=Switch("iweMapEnabled");quests=Switch("iweMapQuests");traders=Switch("iweMapTraders");places=Switch("iweMapPlaces");party=Switch("iweMapParty");waypoints=Switch("iweMapWaypoints");size=List("iweMapSize");zoom=List("iweMapZoom");mode=List("iweMapMode");offset=List("iweMapOffset");
+  base.Init();enabled=Switch("iweMapEnabled");quests=Switch("iweMapQuests");traders=Switch("iweMapTraders");places=Switch("iweMapPlaces");party=Switch("iweMapParty");waypoints=Switch("iweMapWaypoints");vehicles=Switch("iweMapVehicles");others=Switch("iweMapOthers");size=List("iweMapSize");zoom=List("iweMapZoom");mode=List("iweMapMode");offset=List("iweMapOffset");
  }
  private XUiC_ComboBoxBool Switch(string id){var c=(XUiC_ComboBoxBool)GetChildById(id);c.OnValueChanged+=(sender,before,now)=>Changed();return c;}
  private XUiC_ComboBoxList<string> List(string id){var c=(XUiC_ComboBoxList<string>)GetChildById(id);c.OnValueChanged+=(sender,before,now)=>Changed();return c;}
  public override void OnOpen()
  {
-  base.OnOpen();loading=true;try{var s=InfiniteWorld.Terrain.Experiment.MinimapOptions.Current;enabled.Value=s.Enabled;quests.Value=s.Shows(InfiniteWorld.Generation.MinimapSymbols.Quests);traders.Value=s.Shows(InfiniteWorld.Generation.MinimapSymbols.Traders);places.Value=s.Shows(InfiniteWorld.Generation.MinimapSymbols.Places);party.Value=s.Shows(InfiniteWorld.Generation.MinimapSymbols.Party);waypoints.Value=s.Shows(InfiniteWorld.Generation.MinimapSymbols.Waypoints);size.SelectedIndex=s.Size;zoom.SelectedIndex=s.Zoom;mode.SelectedIndex=s.Rotate?1:0;offset.SelectedIndex=Math.Min(8,s.Offset/50);}finally{loading=false;}
+  base.OnOpen();loading=true;try{var s=InfiniteWorld.Terrain.Experiment.MinimapOptions.Current;enabled.Value=s.Enabled;quests.Value=s.Shows(InfiniteWorld.Generation.MinimapSymbols.Quests);traders.Value=s.Shows(InfiniteWorld.Generation.MinimapSymbols.Traders);places.Value=s.Shows(InfiniteWorld.Generation.MinimapSymbols.Places);party.Value=s.Shows(InfiniteWorld.Generation.MinimapSymbols.Party);waypoints.Value=s.Shows(InfiniteWorld.Generation.MinimapSymbols.Waypoints);vehicles.Value=s.Shows(InfiniteWorld.Generation.MinimapSymbols.Vehicles);others.Value=s.Shows(InfiniteWorld.Generation.MinimapSymbols.Others);size.SelectedIndex=s.Size;zoom.SelectedIndex=s.Zoom;mode.SelectedIndex=s.Rotate?1:0;offset.SelectedIndex=Math.Min(8,s.Offset/50);}finally{loading=false;}
  }
  private void Changed()
  {
-  if(loading)return;var s=new InfiniteWorld.Generation.MinimapSettings{Enabled=enabled.Value,Size=size.SelectedIndex,Zoom=zoom.SelectedIndex,Rotate=mode.SelectedIndex==1,Offset=offset.SelectedIndex*50,Symbols=(quests.Value?InfiniteWorld.Generation.MinimapSymbols.Quests:0)|(traders.Value?InfiniteWorld.Generation.MinimapSymbols.Traders:0)|(places.Value?InfiniteWorld.Generation.MinimapSymbols.Places:0)|(party.Value?InfiniteWorld.Generation.MinimapSymbols.Party:0)|(waypoints.Value?InfiniteWorld.Generation.MinimapSymbols.Waypoints:0)};
+  if(loading)return;var s=new InfiniteWorld.Generation.MinimapSettings{Enabled=enabled.Value,Size=size.SelectedIndex,Zoom=zoom.SelectedIndex,Rotate=mode.SelectedIndex==1,Offset=offset.SelectedIndex*50,Symbols=(quests.Value?InfiniteWorld.Generation.MinimapSymbols.Quests:0)|(traders.Value?InfiniteWorld.Generation.MinimapSymbols.Traders:0)|(places.Value?InfiniteWorld.Generation.MinimapSymbols.Places:0)|(party.Value?InfiniteWorld.Generation.MinimapSymbols.Party:0)|(waypoints.Value?InfiniteWorld.Generation.MinimapSymbols.Waypoints:0)|(vehicles.Value?InfiniteWorld.Generation.MinimapSymbols.Vehicles:0)|(others.Value?InfiniteWorld.Generation.MinimapSymbols.Others:0)};
   InfiniteWorld.Terrain.Experiment.MinimapOptions.Apply(s);IsDirty=true;
  }
  public override bool GetBindingValueInternal(ref string value,string bindingName){if(bindingName=="iweMapStatus"){value=Localization.Get(InfiniteWorld.Terrain.Experiment.MinimapOptions.SaveFailed?"iweMapSaveFailed":"iweMapNote");return true;}return base.GetBindingValueInternal(ref value,bindingName);}

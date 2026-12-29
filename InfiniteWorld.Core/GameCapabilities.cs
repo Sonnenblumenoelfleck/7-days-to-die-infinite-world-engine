@@ -60,7 +60,7 @@ namespace InfiniteWorld.Core
    Action<GameCapability,string> add=(c,names)=>{foreach(string name in names.Split(' '))map.Add(name,c);};
    add(GameCapability.ModRuntime,"RuntimeGuard GameLog StandaloneWorldIntegration ServerMod ClientMod InlinedGameValues");
    add(GameCapability.NetworkSync,"IweHelloPackage IwePlayablePackage IwePoiPackage IweStaticBlocksPackage PeerFaults NativePoiSync");
-   add(GameCapability.TerrainGeneration,"CoherentTerrainMod AdvancedWorldAdapter NativeBiomeConsistency NativeHydrology NativeFeatureDecorator NativeFeatures");
+   add(GameCapability.TerrainGeneration,"CoherentTerrainMod AdvancedWorldAdapter NativeBiomeConsistency NativeHydrology NativeFeatureDecorator NativeFeatures MapRoadColors");
    add(GameCapability.WorldCoordinates,"InfiniteNativeWorldAdapter PlayableCorridorAdapter MultiplayerClientContext");
    add(GameCapability.ChunkAccess,"NativeWorldObserver");
    add(GameCapability.PrefabPlacement,"CityPoiRegistry NativeVanillaPoi NativePrefabs NativeTraders");

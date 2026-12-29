@@ -90,7 +90,7 @@ namespace InfiniteWorld.Terrain.Experiment
    // Without it the world runs, but hordes, vehicles and water keep the limits of the start world.
    try{NativeGameplay.Install(harmony);}catch(Exception e)when(FaultPolicy.Handleable(e)){new GameLog().Error("IWE_GAMEPLAY_UNAVAILABLE",e);}
    NativeBiomeConsistency.Install(harmony);
-   NativePoiSync.Install();
+   NativePoiSync.Install();MapRoadColors.Install();
 #if IWE_TERRAIN_SERVER
    NativeWeather.Install(harmony);
 #endif

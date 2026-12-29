@@ -131,7 +131,7 @@ namespace InfiniteWorld.Terrain.Experiment
   // Returns the chunks whose ground is cut out of what is on screen.
   private HashSet<ChunkCoordinate> Draw()
   {
-   drawnTiles=drawCalls=foggedTiles=0;var eye=camera.transform.position;double seen=DistantViewCamera.Installed?DistantViewCamera.Visible+LodVisibility.Margin:1e9;drawnTriangles=0;var cut=new HashSet<ChunkCoordinate>();bool any=false;
+   drawnTiles=drawCalls=foggedTiles=0;var eye=camera.transform.position;double seen=DistantViewCamera.Visible+LodVisibility.Margin;drawnTriangles=0;var cut=new HashSet<ChunkCoordinate>();bool any=false;
    foreach(var row in gpu)
    {
     if(!streamer.IsShown(row.Key))continue;any=true;var tile=row.Value;foreach(var c in tile.Cut)cut.Add(c);var offset=new Vector3((float)((decimal)row.Key.OriginX-(decimal)Origin.position.x),-Origin.position.y,(float)((decimal)row.Key.OriginZ-(decimal)Origin.position.z));var bounds=tile.Bounds;bounds.center+=offset;if(!GeometryUtility.TestPlanesAABB(planes,bounds))continue;var nearest=bounds.ClosestPoint(eye)-eye;if(nearest.x*nearest.x+nearest.z*nearest.z>seen*seen){foggedTiles++;continue;}drawnTiles++;drawnTriangles+=tile.Triangles;var matrix=Matrix4x4.TRS(offset,Quaternion.identity,Vector3.one);

@@ -59,13 +59,13 @@ namespace InfiniteWorld.Core
    var map=new Dictionary<string,GameCapability>(StringComparer.Ordinal);
    Action<GameCapability,string> add=(c,names)=>{foreach(string name in names.Split(' '))map.Add(name,c);};
    add(GameCapability.ModRuntime,"RuntimeGuard GameLog StandaloneWorldIntegration ServerMod ClientMod InlinedGameValues");
-   add(GameCapability.NetworkSync,"IweHelloPackage IwePlayablePackage IwePoiPackage IweStaticBlocksPackage PeerFaults NativePoiSync");
+   add(GameCapability.NetworkSync,"IweHelloPackage IwePlayablePackage IwePoiPackage IweStaticBlocksPackage IweViewDistancePackage PeerFaults NativePoiSync");
    add(GameCapability.TerrainGeneration,"CoherentTerrainMod AdvancedWorldAdapter NativeBiomeConsistency NativeHydrology NativeFeatureDecorator NativeFeatures MapRoadColors");
    add(GameCapability.WorldCoordinates,"InfiniteNativeWorldAdapter PlayableCorridorAdapter MultiplayerClientContext");
    add(GameCapability.ChunkAccess,"NativeWorldObserver");
    add(GameCapability.PrefabPlacement,"CityPoiRegistry NativeVanillaPoi NativePrefabs NativeTraders");
    add(GameCapability.DistantView,"StaticBlockLodService StaticLodPendingException StaticBlockSource BuildingTones StaticObjectLod StaticBlockProxies StaticMeshCache StaticTerrainVolume VanillaLodMaterials DistantWater TreeImpostors ProceduralDistantRenderer CoherentDistantAdapter DistantViewCamera BuildingLodOwnership LodClientSettings LodGraphicsController XUiC_IweLodSettings NativeViewOption XUiC_IweNativeViewOption");
-   add(GameCapability.ViewDistance,"NativeChunkStreaming");
+   add(GameCapability.ViewDistance,"NativeChunkStreaming NativeViewChange");
    add(GameCapability.TerrainRendering,"NativeTerrainRendering NativeTerrainMaskBinding");
    add(GameCapability.WorldMap,"InfiniteMapAdapter VanillaTerrainMap");
    add(GameCapability.Minimap,"HudMinimap NativeMapSymbols MinimapOptions XUiC_IweMinimapSettings");
@@ -114,7 +114,6 @@ namespace InfiniteWorld.Core
    P(GameCapability.DistantView,false,"both","System.Void WaterSimulationApplyChanges::ApplyChanges(Chunk,System.Collections.Generic.Dictionary`2<System.Int32,WaterValue>)"),
    P(GameCapability.DistantView,false,"client","System.Void PrefabLODManager::UpdatePrefabsAround(System.Collections.Generic.Dictionary`2<System.Int32,PrefabInstance>,System.Collections.Generic.Dictionary`2<System.Int32,PrefabInstance>)"),
    P(GameCapability.DistantView,false,"client","System.Void PrefabLODManager::FrameUpdate()"),
-   N(GameCapability.DistantView,"client","System.Void SkyManager::Update()"),
    P(GameCapability.ViewDistance,true,"both","System.Void GameManager::RequestToSpawn(System.Int32)"),
    P(GameCapability.ViewDistance,true,"both","System.Void GameManager::RequestToSpawnPlayer(ClientInfo,System.Int32,PlayerProfile,System.Int32)"),
    P(GameCapability.ViewDistance,true,"both","System.Void GameManager::PlayerId(System.Int32,System.Int32,PlayerDataFile,System.Int32)"),

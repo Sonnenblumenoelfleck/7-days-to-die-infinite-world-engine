@@ -15,9 +15,9 @@ namespace InfiniteWorld.Terrain.Experiment
   {
    if(!InfiniteNativeWorldAdapter.Enabled||active)return;
    if(!RuntimeGuard.Enabled(GameCapability.ViewDistance)){GameLog.Info("IWE_NATIVE_VIEW_POLICY maximum=12 reason=capability-disabled");return;}
-   try{Patches(harmony);active=true;}
+   try{Patches(harmony);active=true;NativeViewChange.Install();}
    catch(Exception error)when(FaultPolicy.Handleable(error)){ServerHealth.Current.Report(FaultScope.Isolated,new FaultContext("native-view-distance",recovery:"game-limit-of-12-stays"),error);return;}
-   GameLog.Info("IWE_NATIVE_VIEW_POLICY maximum="+NativeViewPolicy.Maximum+" ringCapacity="+Rings()+" negotiation=server-authoritative reconnectRequired=true nativeQueues=unchanged");
+   GameLog.Info("IWE_NATIVE_VIEW_POLICY maximum="+NativeViewPolicy.Maximum+" ringCapacity="+Rings()+" negotiation=server-authoritative reconnectRequired=false");
   }
   private static void Patches(Harmony harmony)
   {

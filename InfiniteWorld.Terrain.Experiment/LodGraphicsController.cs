@@ -18,7 +18,7 @@ public sealed class XUiC_IweLodSettings : XUiController
   foreach(var combo in new[]{radius,geometry,material,cache,tiles,objects})combo.OnValueChanged+=(sender,oldValue,newValue)=>{if(!loading){loading=true;profile.SelectedIndex=4;loading=false;}};
   ((XUiC_SimpleButton)GetChildById("iweRegenerate")).OnPressed+=(sender,button)=>{ProceduralDistantRenderer.RegenerateLoaded();IsDirty=true;};
   ((XUiC_SimpleButton)GetChildById("iweApply")).OnPressed+=(sender,button)=>{
-   try{Read();LodClientSettings.Apply(draft);var nativeEntry=NativeViewEntry();if(nativeEntry!=null)nativeEntry.ApplySelection();GamePrefs.Set(EnumGamePrefs.OptionsGfxViewDistance,NativeViewPolicy.Validate(nativeDraft));GamePrefs.Instance.Save();statusKey="iweLodSaved";IsDirty=true;Populate();}
+   try{Read();LodClientSettings.Apply(draft);var nativeEntry=NativeViewEntry();if(nativeEntry!=null)nativeEntry.ApplySelection();GamePrefs.Set(EnumGamePrefs.OptionsGfxViewDistance,NativeViewPolicy.Validate(nativeDraft));GamePrefs.Instance.Save();NativeViewChange.Request(nativeDraft);statusKey="iweLodSaved";IsDirty=true;Populate();}
    catch(Exception error){statusKey="iweLodSaveFailed";IsDirty=true;new InfiniteWorld.Bridge.GameLog().Error("IWE_LOD_SETTINGS_SAVE_FAILED",error);}
   };
  }
@@ -41,7 +41,7 @@ public sealed class XUiC_IweLodSettings : XUiController
  }
  public override bool GetBindingValueInternal(ref string value,string bindingName)
  {
-  if(bindingName=="iweStatus"){value="Native requested="+GamePrefs.GetInt(EnumGamePrefs.OptionsGfxViewDistance)+" activeObserver="+(GameManager.Instance!=null&&GameManager.Instance.World!=null&&GameManager.Instance.World.GetPrimaryPlayer()!=null&&GameManager.Instance.World.GetPrimaryPlayer().ChunkObserver!=null?GameManager.Instance.World.GetPrimaryPlayer().ChunkObserver.viewDim.ToString():"not joined")+" granted="+(GameManager.Instance!=null&&GameManager.Instance.World!=null&&GameManager.Instance.World.GetPrimaryPlayer()!=null?GameUtils.GetViewDistance().ToString():"not joined")+" supported=4..64 (native observer rings; server cap authoritative); reconnect required. Larger radius increases CPU/RAM/chunk requests quadratically | "+ProceduralDistantRenderer.RegenerationStatus+" | "+Localization.Get(LodClientSettings.DebugOverrides?"iweLodDebug":statusKey);return true;}
+  if(bindingName=="iweStatus"){value="Native requested="+GamePrefs.GetInt(EnumGamePrefs.OptionsGfxViewDistance)+" activeObserver="+(GameManager.Instance!=null&&GameManager.Instance.World!=null&&GameManager.Instance.World.GetPrimaryPlayer()!=null&&GameManager.Instance.World.GetPrimaryPlayer().ChunkObserver!=null?GameManager.Instance.World.GetPrimaryPlayer().ChunkObserver.viewDim.ToString():"not joined")+" granted="+(GameManager.Instance!=null&&GameManager.Instance.World!=null&&GameManager.Instance.World.GetPrimaryPlayer()!=null?GameUtils.GetViewDistance().ToString():"not joined")+" supported=4..64 (the server decides; applies at once in an IWE world). Larger radius increases CPU/RAM/chunk requests quadratically | "+ProceduralDistantRenderer.RegenerationStatus+" | "+Localization.Get(LodClientSettings.DebugOverrides?"iweLodDebug":statusKey);return true;}
   return base.GetBindingValueInternal(ref value,bindingName);
  }
  private void Read()

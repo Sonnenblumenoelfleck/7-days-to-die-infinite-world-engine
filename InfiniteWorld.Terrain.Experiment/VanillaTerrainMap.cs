@@ -15,7 +15,7 @@ namespace InfiniteWorld.Terrain.Experiment
   public static Shader BundledShader(string name){Resolve();return shaders.FirstOrDefault(s=>s!=null&&s.name==name&&s.isSupported);}
   public static VanillaTerrainMap Create(ProceduralTile tile,LodTileMeshes data,VanillaLodMaterials pool)
   {
-   Resolve();var first=baseShader;var add=addShader;if(first==null||add==null||!first.isSupported||!add.isSupported)throw new InvalidOperationException("LOD forward terrain shader unsupported");
+   Resolve();var first=RadialFog.Find(RadialFog.Ground)??baseShader;var add=RadialFog.Find(RadialFog.GroundAdd)??addShader;if(first==null||add==null||!first.isSupported||!add.isSupported)throw new InvalidOperationException("LOD forward terrain shader unsupported");
    var result=new VanillaTerrainMap();try{int n=data.MapSize;float cell=tile.Size/(float)(n-1);
     // Texel centres are lattice points, therefore scale and offset differ from size/16 by half a cell.
     var scale=new Vector4(n*cell/16,n*cell/16,(.5f-.5f*cell)/16,(.5f-.5f*cell)/16);

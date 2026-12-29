@@ -63,6 +63,7 @@ class Build(unittest.TestCase):
   terrain=(ROOT/'tools/build-terrain-experiment.sh').read_text();line=[l for l in terrain.splitlines() if 'Assembly-CSharp.dll' in l][0];sources=''.join(p.read_text() for p in (ROOT/'InfiniteWorld.Terrain.Experiment').glob('*.cs'))
   for module,types in {'TextRenderingModule':('TextAnchor','FontStyle'),'IMGUIModule':('GUIStyle','GUILayout'),'InputLegacyModule':('Input',),'JSONSerializeModule':('JsonUtility',),'AssetBundleModule':('AssetBundle',)}.items():
    if any(re.search(r'\b'+name+r'\.',sources) or re.search(r'\b'+name+r'\b\s+\w',sources) for name in types):self.assertIn('UnityEngine.'+module+'.dll',line)
+  self.assertIn('Unity.Postprocessing.Runtime.dll',line)  # RadialFog replaces one shader of the picture effects.
  def test_listed_sources_exist_and_are_complete(self):
   text=(ROOT/'tools/build-terrain-experiment.sh').read_text();lists=[l.split() for l in re.findall(r'sources=\(([^)]*)\)',text)];self.assertEqual(len(lists),2)
   for files in lists:

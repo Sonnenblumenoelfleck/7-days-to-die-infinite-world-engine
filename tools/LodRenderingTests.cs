@@ -101,14 +101,45 @@ static class LodRenderingTests
  {
   foreach(int radius in new[]{1024,2048,4096,8192,16384})
   {
-   Check(LodVisibility.FarClip(LodVisibility.GameFarClip,radius,0)>=radius,"far plane cuts "+radius);
+   Check(LodVisibility.FarClip(LodVisibility.GameFarClip,radius)>=radius,"far plane cuts "+radius);
    // Straight ahead is the critical direction: a far plane limits depth.
-   foreach(double angle in new[]{0d,15,30,45})Check(LodVisibility.AtAngle(LodVisibility.FarClip(LodVisibility.GameFarClip,radius,0),angle)>=radius,"far plane at "+angle+" "+radius);
-   foreach(double fog in new[]{.05,.07,.1,.13}){double d=LodVisibility.Density(fog),clear=LodVisibility.Adapted(d,0,radius);Check(clear<=d&&LodVisibility.Effective(radius,clear)==radius,"clear air closes the view "+radius+" "+fog);Check(LodVisibility.Transmission(clear,radius)>=.099,"nothing left of the light at "+radius);Check(LodVisibility.Adapted(d,.2,radius)==d,"weather fog was thinned");Check(LodVisibility.Effective(radius,d)<=LodVisibility.FarClip(LodVisibility.GameFarClip,radius,d)+1,"far plane nearer than the view");}
+   foreach(double angle in new[]{0d,15,30,45})Check(LodVisibility.AtAngle(LodVisibility.FarClip(LodVisibility.GameFarClip,radius),angle)>=radius,"far plane at "+angle+" "+radius);
+   foreach(double fog in new[]{.05,.07,.1,.13}){double d=LodVisibility.Density(fog),clear=LodVisibility.Adapted(d,0,radius);Check(clear<=d&&LodVisibility.Effective(radius,clear)==radius,"clear air closes the view "+radius+" "+fog);Check(LodVisibility.Transmission(clear,radius)>=.099,"nothing left of the light at "+radius);Check(LodVisibility.Adapted(d,.2,radius)==d,"weather fog was thinned");Check(LodVisibility.Effective(radius,d)<=LodVisibility.FarClip(LodVisibility.GameFarClip,radius)+1,"far plane nearer than the view");}
   }
   double before=0;foreach(int radius in new[]{4096,8192,16384}){double now=LodVisibility.Effective(radius,LodVisibility.Adapted(LodVisibility.Density(.1),0,radius));Check(now>before*1.9,"a larger setting shows more "+radius);before=now;}
   // The old limit: the same 2,800 for every setting, and 45 % more at the side of a wide picture.
-  Check(Math.Abs(LodVisibility.AtAngle(2800,46)/2800-1.44)<.01,"depth against distance");Check(LodVisibility.Effective(16384,LodVisibility.Density(.3))<700,"thick fog ends the view");
+  Check(Math.Abs(LodVisibility.AtAngle(2800,46)/2800-1.44)<.01,"depth against distance");Check(LodVisibility.Effective(16384,LodVisibility.Density(.3))<700,"thick fog ends the view");Directions();
+ }
+ // One place, seen in the middle of the picture and at its side: turning the camera must not decide whether it is shown.
+ // Position fixed, view turned in steps up to 50 degrees. Apart are: place inside the picture (frustum), depth in front of
+ // the far plane, tile released by distance, light left by the haze. IWE_VISIBILITY_LOG names a file for every single row.
+ static void Directions()
+ {
+  const long px=123456789,pz=-987654321;const double eyeY=70,upright=75,aspect=16/9.0;double tanY=Math.Tan(upright*Math.PI/360),tanX=tanY*aspect;string path=Environment.GetEnvironmentVariable("IWE_VISIBILITY_LOG");var log=new System.Text.StringBuilder("chosen,farClip,cameraYaw,angle,worldX,worldY,worldZ,distance,distanceOnGround,depth,tile,level,tileInFrustum,placeInFrustum,beforeFarPlane,tileReleased,insideChosen,lightByDepth,lightByDistance,shown\n");int rows=0,revealed=0;
+  foreach(int radius in new[]{4096,8192,16384})
+  {
+   double density=LodVisibility.Adapted(LodVisibility.Density(.1),0,radius),far=LodVisibility.FarClip(LodVisibility.GameFarClip,radius);var plan=LodPlanner.Plan(px,pz,radius,256);var disc=LodDisc.Around(px,pz,radius);
+   // Nothing that is drawn may lie behind the far plane, whichever way the camera looks.
+   Check(far>=disc.Reach+Math.Sqrt(Math.Pow(px-disc.X,2)+Math.Pow(pz-disc.Z,2)),"far plane inside the covered circle "+radius);
+   for(int bearing=0;bearing<360;bearing+=45)foreach(double share in new[]{.5,.9,.99,.999,1.001,1.01,1.03})foreach(double height in new[]{0d,150})
+   {
+    // The world position belongs to the bearing alone; only the camera turns.
+    double b=(bearing+7)*Math.PI/180,ground=Math.Sqrt(Math.Pow(share*radius,2)-Math.Pow(height+10-eyeY,2)),dx=Math.Sin(b)*ground,dz=Math.Cos(b)*ground,dy=height+10-eyeY,distance=Math.Sqrt(dx*dx+dy*dy+dz*dz);long wx=px+(long)Math.Floor(dx),wz=pz+(long)Math.Floor(dz);var tile=plan.FirstOrDefault(t=>wx>=t.OriginX&&wx<t.OriginX+t.Size&&wz>=t.OriginZ&&wz<t.OriginZ+t.Size);bool covered=tile.Size>0&&plan.Contains(tile)&&wx>=tile.OriginX&&wx<tile.OriginX+tile.Size;
+    Check(covered||share>1,"no land planned at "+share+" of "+radius);double nx=Math.Max(0,Math.Max(tile.OriginX-px,px-tile.OriginX-tile.Size)),nz=Math.Max(0,Math.Max(tile.OriginZ-pz,pz-tile.OriginZ-tile.Size));bool released=covered&&Math.Sqrt(nx*nx+nz*nz)<=LodVisibility.Effective(radius,density);bool first=true,shownFirst=false;double lightFirst=0,depthFirst=0;
+    foreach(double angle in new[]{0d,10,20,30,40,50,-50})
+    {
+     double yaw=b-angle*Math.PI/180;Func<double,double,double> depthOf=(x,z)=>x*Math.Sin(yaw)+z*Math.Cos(yaw),sideOf=(x,z)=>x*Math.Cos(yaw)-z*Math.Sin(yaw);double depth=depthOf(dx,dz);bool inPicture=depth>.05&&Math.Abs(sideOf(dx,dz))<=depth*tanX&&Math.Abs(dy)<=depth*tanY;
+     // The box of the tile, as the renderer asks Unity: outside if all its corners are behind one plane.
+     bool boxed=false;if(covered){var outside=new[]{true,true,true,true,true};for(int c=0;c<8;c++){double cx=tile.OriginX-px-16+(c&1)*(tile.Size+32),cz=tile.OriginZ-pz-16+(c>>1&1)*(tile.Size+32),cy=(c>>2)*296-20-eyeY,d=depthOf(cx,cz),s=sideOf(cx,cz);outside[0]&=s>d*tanX;outside[1]&=-s>d*tanX;outside[2]&=cy>d*tanY;outside[3]&=-cy>d*tanY;outside[4]&=d<0||d>far;}boxed=!outside.Any(v=>v);}
+     double old=LodVisibility.LightByDepth(density,distance,Math.Acos(Math.Min(1,depth/distance))*180/Math.PI),now=LodVisibility.Light(density,distance,radius);bool shown=inPicture&&released&&depth<=far&&now>0;
+     Check(inPicture,"the place has to be inside the picture at "+angle);Check(!covered||boxed,"tile of a visible place was culled at "+angle);Check(depth<=far,"far plane cuts at "+angle+" degrees "+share+" of "+radius);
+     Check(share<1?shown:!shown,"shown at "+angle+" degrees, "+share+" of "+radius+": "+shown);if(share>1&&old>.1)revealed++;
+     if(first){first=false;shownFirst=shown;lightFirst=now;depthFirst=old;}else{Check(shown==shownFirst&&now==lightFirst,"direction decides at "+angle+" degrees "+share+" of "+radius);if(Math.Abs(angle)==50&&share==1.03)Check(old>depthFirst*1.5,"the old fog has to show the fault");}
+     rows++;log.Append(string.Join(",",new object[]{radius,far.ToString("F0"),(yaw*180/Math.PI).ToString("F1"),angle,wx,(height+10).ToString("F0"),wz,distance.ToString("F1"),ground.ToString("F1"),depth.ToString("F1"),tile.X+":"+tile.Z,tile.Level,boxed,inPicture,depth<=far,released,distance<=radius,old.ToString("F4"),now.ToString("F4"),shown}.Select(v=>Convert.ToString(v,System.Globalization.CultureInfo.InvariantCulture)).ToArray())).Append('\n');
+    }
+   }
+  }
+  Check(revealed>0,"the old fog has to reveal land behind the chosen distance");if(path!=null)File.WriteAllText(path,log.ToString());Console.WriteLine("VISIBILITY rows="+rows+" revealedByOldFog="+revealed+" revealedNow=0");
  }
  static void Rivers(string shape,long seed)
  {

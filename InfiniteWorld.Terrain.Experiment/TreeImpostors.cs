@@ -35,7 +35,7 @@ namespace InfiniteWorld.Terrain.Experiment
   private bool Finish(string status){finished=true;sources.Clear();known.Clear();Status=status+" captureMs="+captureMs.ToString("F1")+" longestFrameMs="+longestMs.ToString("F1")+" lastProblem="+reason;InfiniteWorld.Bridge.GameLog.Info("IWE_LOD_TREE_IMPOSTORS "+Status);return true;}
   private static Material CreateMaterial(LodImpostorSheet sheet)
   {
-   var shader=VanillaTerrainMap.BundledShader("IWE/Vegetation/CutoutTwoSided");sheet.TwoSided=shader!=null;if(shader==null){shader=new[]{"Legacy Shaders/Transparent/Cutout/VertexLit","Legacy Shaders/Transparent/Cutout/Diffuse"}.Select(VanillaLodMaterials.InstalledShader).FirstOrDefault(s=>s!=null&&s.isSupported);if(shader==null)return null;}
+   var shader=RadialFog.Find(RadialFog.Cutout)??VanillaTerrainMap.BundledShader("IWE/Vegetation/CutoutTwoSided");sheet.TwoSided=shader!=null;if(shader==null){shader=new[]{"Legacy Shaders/Transparent/Cutout/VertexLit","Legacy Shaders/Transparent/Cutout/Diffuse"}.Select(VanillaLodMaterials.InstalledShader).FirstOrDefault(s=>s!=null&&s.isSupported);if(shader==null)return null;}
    var material=new Material(shader){name="IWE distant trees",color=Color.white};VanillaLodMaterials.ConfigureTerrain(material);if(material.HasProperty("_Cutoff"))material.SetFloat("_Cutoff",LodImpostorSheet.Cutoff);if(material.HasProperty("_Emission"))material.SetColor("_Emission",Color.black);return material;
   }
   private void Collect(int species,ref bool captured)

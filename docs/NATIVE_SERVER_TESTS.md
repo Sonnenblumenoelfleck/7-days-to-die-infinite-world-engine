@@ -64,5 +64,5 @@ Six cores, 12 GB, no player. Figures of this machine, not of a server with playe
 If the game thread stands still for more than three seconds, the stacks of all threads are written to `logs/*-probe.jsonl.stacks` of the test world.
 
 Known weakness: run alone, `gameplay` sometimes ends with `the zombie does not reach its goal: path=False`. The state before the first distant level did the same in 2 of 4
-runs on 2026-12-29, the present one in 1 of 6. In runs of all probes it has not happened. The first animal took 0.9 and 1.3 s in two of the starts of that day; both
+runs on 2026-12-29, the present one in 1 of 4. The full runs of that day did not show it. The first animal took 0.9 and 1.3 s in two of the starts of that day; both
 were measured before model loading and spawning were timed apart, so the share of each is unknown there. Since then the part after loading took 8 to 25 ms.

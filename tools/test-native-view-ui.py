@@ -27,7 +27,7 @@ class NativeViewUI(unittest.TestCase):
   wanted=set(re.findall(r'Combo\("(\w+)"\)',code))|{'iweEnabled'};tabs=[n for n in doc.getroot().iter('rect') if n.get('name')=='iweLodTab'];self.assertEqual(len(tabs),2)
   with (ROOT/'Packaging/TerrainClient/Config/Localization.txt').open() as f:labels={r[0] for r in csv.reader(f) if r}
   # One choice per value of the setting: LodGraphicsSettings.Validate.
-  sizes={'iweObjects':5,'iweBuildings':4,'iweShadows':5,'iweTransition':3,'iweHaze':2,'iweGeometry':3,'iweMaterial':3,'iweUploads':4,'iweCache':6,'iweTiles':2,'iweRadius':5,'iweProfile':5,'iweNativeDistance':61}
+  sizes={'iweObjects':5,'iweBuildings':4,'iweNearDetail':4,'iweShadows':5,'iweTransition':3,'iweHaze':2,'iweGeometry':3,'iweMaterial':3,'iweUploads':4,'iweCache':6,'iweTiles':2,'iweRadius':5,'iweProfile':5,'iweNativeDistance':61}
   for tab in tabs:
    boxes={n.get('name'):n for n in tab.iter('combobox')};self.assertEqual(set(boxes),wanted)
    for name,count in sizes.items():self.assertEqual(len(boxes[name].get('values').split(',')),count,name)

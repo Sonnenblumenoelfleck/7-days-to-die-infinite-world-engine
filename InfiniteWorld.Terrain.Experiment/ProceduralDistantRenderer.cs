@@ -103,7 +103,7 @@ namespace InfiniteWorld.Terrain.Experiment
    int workers=workBudget.BackgroundAllowed?Math.Max(other==0||workBudget.Workers>1?1:0,workBudget.Workers-other-objectReserve):0;if(!FreezeSelection||!frozen){frozenX=position.x;frozenZ=position.z;frozen=true;}streamer.Update(frozenX,frozenZ,now,Math.Max(0,workers-(shading!=null?1:0)),camera.pixelHeight,camera.fieldOfView,InView);
    foreach(var key in streamer.DrainRemoved()){Tile gone;if(gpu.TryGetValue(key,out gone)){FreeTile(gone);gpu.Remove(key);}}
    Upload(now);Relight(now,workers);Refresh();gaps.Check(Covered,Wanted,now);var cut=Draw();vanillaMaterials.SetDetail(settings.Material);
-   proxies.Update(world,native,cut,camera,runtime,streamer.Jobs+objects.PendingJobs+objectReserve,streamer.Coarse>0,Math.Max(1,settings.Uploads),vanillaMaterials);objects.Update(world,native,camera,runtime,streamer.Jobs+proxies.PendingJobs);if(objectSlot&&objects.PendingJobs>0)nextObjectWork=now+.1f;
+   proxies.Update(world,native,cut,camera,runtime,streamer.Jobs+objects.PendingJobs+objectReserve,streamer.Coarse>0,Math.Max(1,settings.Uploads));objects.Update(world,native,camera,runtime,streamer.Jobs+proxies.PendingJobs);if(objectSlot&&objects.PendingJobs>0)nextObjectWork=now+.1f;
    if(ledgerWrite!=null&&ledgerWrite.IsCompleted)ledgerWrite=null;if(ledgerWrite==null&&now>=nextLedger){nextLedger=now+15;var l=ledger;ledgerWrite=Task.Run(()=>{l.Save();});}
    if(manualRunning||recovering){int left=streamer.Coarse,total=Math.Max(manualTotal,streamer.Planned);bool done=streamer.Settled&&proxies.ManualPending==0&&objects.ManualPending==0;RegenerationStatus=(done?"Completed ":proxies.ManualErrors>0?"Failed / retrying ":"Rebuilding ")+(total-left)+"/"+total;if(done)manualRunning=recovering=false;}
    mainLodMs=clock.Elapsed.TotalMilliseconds;timings.Observe("main-thread-lod",mainLodMs);timings.Observe("frame",Time.unscaledDeltaTime*1000);if(now>=nextReport){nextReport=now+2;Report(world,player.GetBlockPosition());}
@@ -211,7 +211,7 @@ namespace InfiniteWorld.Terrain.Experiment
    var found=new HashSet<ChunkCoordinate>(loaded.Keys);if(!native.SetEquals(found)){transitions++;native=found;}else found=native;
    var ground=new HashSet<ChunkCoordinate>(found);ground.UnionWith(proxies.TerrainReady());var crowns=new HashSet<ChunkCoordinate>(found);crowns.UnionWith(ownedSeen);var built=new HashSet<ChunkCoordinate>(ground);built.UnionWith(fallbackSeen);
    // Unchanged sets keep their identity; the streamer compares nothing then.
-   var next=new LodMasks(masks.Terrain.SetEquals(ground)?masks.Terrain:ground,masks.Water.SetEquals(found)?masks.Water:found,masks.Trees.SetEquals(crowns)?masks.Trees:crowns,masks.Buildings.SetEquals(built)?masks.Buildings:built);
+   var next=new LodMasks(masks.Terrain.SetEquals(ground)?masks.Terrain:ground,masks.Water.SetEquals(ground)?masks.Water:ground,masks.Trees.SetEquals(crowns)?masks.Trees:crowns,masks.Buildings.SetEquals(built)?masks.Buildings:built);
    foreach(var c in revealed)Mark(c);revealed.Clear();if(object.ReferenceEquals(next.Terrain,masks.Terrain)&&object.ReferenceEquals(next.Water,masks.Water)&&object.ReferenceEquals(next.Trees,masks.Trees)&&object.ReferenceEquals(next.Buildings,masks.Buildings))return;masks=next;foreach(var c in streamer.SetMasks(next))Mark(c);
   }
   private bool combineLater;

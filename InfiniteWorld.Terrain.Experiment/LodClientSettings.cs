@@ -26,7 +26,7 @@ namespace InfiniteWorld.Terrain.Experiment
    s.Validate();
   }return s;}}
   public static void Apply(LodGraphicsSettings settings)
-  {Initialize();settings.Validate();if(settings.Canonical==saved.Canonical)return;settings.Save(path);if(settings.Enabled!=saved.Enabled||settings.Radius!=saved.Radius||settings.Objects!=saved.Objects||settings.CacheTiles!=saved.CacheTiles||settings.Buildings!=saved.Buildings||settings.Transition!=saved.Transition)SourceRevision++;saved=settings.Copy();Revision++;GameLog.Info("IWE_LOD_SETTINGS_APPLIED revision="+Revision+" sourceRevision="+SourceRevision+" profile="+saved.Profile+" radius="+saved.Radius+" generatorChanged=false");}
+  {Initialize();settings.Validate();if(settings.Canonical==saved.Canonical)return;settings.Save(path);if(settings.Enabled!=saved.Enabled||settings.Radius!=saved.Radius||settings.Objects!=saved.Objects||settings.CacheTiles!=saved.CacheTiles||settings.Buildings!=saved.Buildings||settings.Transition!=saved.Transition||settings.NearDetail!=saved.NearDetail)SourceRevision++;saved=settings.Copy();Revision++;GameLog.Info("IWE_LOD_SETTINGS_APPLIED revision="+Revision+" sourceRevision="+SourceRevision+" profile="+saved.Profile+" radius="+saved.Radius+" generatorChanged=false");}
  }
 }
 #endif

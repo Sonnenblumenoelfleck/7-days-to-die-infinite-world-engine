@@ -135,6 +135,9 @@ iweLodNativeTip,UI,,true,false,Real chunks around the player from 4 to 64. Appli
 iweLodObjectsTip,UI,,true,false,How many trees close by are real models. Further away pictures of the same models follow.,Wie viele nahe Bäume echte Modelle sind. Weiter weg folgen Bilder derselben Modelle.
 iweLodBuildings,UI,,true,false,Buildings,Gebäude
 iweLodBuildingsTip,UI,,true,false,How far buildings show their real blocks: 192 or 320 or 512 or 768 blocks. Then outlines with sloped roofs follow.,Wie weit Gebäude ihre echten Blöcke zeigen: 192 oder 320 oder 512 oder 768 Blöcke. Danach folgen Umrisse mit Dachschrägen.
+iweLodNearDetail,UI,,true,false,Behind loaded chunks,Hinter Chunks
+iweLodNearDetailTip,UI,,true,false,First level behind the loaded chunks with the meshes of the game and real 3D trees: 32 or 64 or 112 or 176 blocks wide. Near native needs much graphics memory.,Erste Stufe hinter den geladenen Chunks mit den Modellen des Spiels und echten 3D-Bäumen: 32 oder 64 oder 112 oder 176 Blöcke breit. Nahezu nativ braucht viel Grafikspeicher.
+iweObjectNative,UI,,true,false,Near native,Nahezu nativ
 iweLodShadows,UI,,true,false,Shadows,Schatten
 iweLodShadowsTip,UI,,true,false,Low: hills. Medium: trees and buildings too. High: real shadows of near buildings. Ultra: and of near trees.,Niedrig: Berge. Mittel: auch Bäume und Gebäude. Hoch: echte Schatten naher Gebäude. Ultra: auch naher Bäume.
 iweLodTransition,UI,,true,false,Transition,Übergang

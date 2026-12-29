@@ -349,10 +349,36 @@ static class LodRenderingTests
   px+=200000;pz-=90000;loaded.Clear();masked=new HashSet<ChunkCoordinate>();look.Reset();meter=new LodGapMeter();double jump=clock.Elapsed.TotalSeconds,seen=0;step();while(seen==0&&clock.Elapsed.TotalSeconds-jump<40){for(int i=0;i<20;i++)step();if(emptyNow==0)seen=clock.Elapsed.TotalSeconds-jump;}Check(seen>0,"ground after a jump");Console.WriteLine("driving jump groundEverywhereAfter="+seen.ToString("0.0")+"s");Check(settle(40000),"jump settles");emptyMost=0;meter=new LodGapMeter();drive(30,0,3);report("after a jump",0);
   Check(s.Stats.Failed==0,"failures "+s.Stats.LastFailure);s.Dispose();
  }
+ // The first level behind the loaded chunks: which chunks, which tree models, which blocks of a house.
+ static void Ring(string shape,long seed)
+ {
+  var player=new ChunkCoordinate(-41,1007);
+  for(int near=0;near<4;near++)foreach(int loaded in new[]{4,8,12,20,32})
+  {
+   var s=new LodGraphicsSettings{NearDetail=near};var native=new HashSet<ChunkCoordinate>();for(int z=-loaded;z<=loaded;z++)for(int x=-loaded;x<=loaded;x++)native.Add(new ChunkCoordinate(player.X+x,player.Z+z));
+   var ring=NearRing.Select(player,loaded,s,native,null);var set=new HashSet<ChunkCoordinate>(ring);string at=NearRing.Names[near]+" loaded="+loaded;Check(set.Count==ring.Count,"chunk twice "+at);int open=ring.Count(c=>!native.Contains(c)),side=2*(loaded+NearRing.Width(s))+1,whole=side*side-native.Count;Check(open==Math.Min(whole,Math.Max(NearRing.Chunks(s),8*(loaded+1))),"ring size "+open+"/"+whole+" "+at);
+   for(int i=-loaded-1;i<=loaded+1;i++)foreach(var c in new[]{new ChunkCoordinate(player.X+i,player.Z+loaded+1),new ChunkCoordinate(player.X+i,player.Z-loaded-1),new ChunkCoordinate(player.X+loaded+1,player.Z+i),new ChunkCoordinate(player.X-loaded-1,player.Z+i)})Check(set.Contains(c),"hole right behind the loaded chunks "+at);
+   Check(ring.All(c=>NearRing.Away(c,player)<=loaded+NearRing.Width(s)),"chunk outside "+at);Check(ring.Zip(ring.Skip(1),(a,b)=>NearRing.Away(a,player)<=NearRing.Away(b,player)).All(v=>v),"order "+at);
+   // Loaded chunks never take a place from the ring, and a hole in the loaded area is filled at once.
+   var hole=new ChunkCoordinate(player.X+1,player.Z);native.Remove(hole);Check(NearRing.Select(player,loaded,s,native,null).Contains(hole),"missing loaded chunk "+at);native.Add(hole);
+   // On foot or by car: what the game removes behind the player was prepared one step before.
+   var before=set;for(int step=1;step<=6;step++){var here=new ChunkCoordinate(player.X+step,player.Z);var now=new HashSet<ChunkCoordinate>();for(int z=-loaded;z<=loaded;z++)for(int x=-loaded;x<=loaded;x++)now.Add(new ChunkCoordinate(here.X+x,here.Z+z));foreach(var c in native)if(!now.Contains(c))Check(before.Contains(c),"removed chunk was not prepared "+at);native=now;before=new HashSet<ChunkCoordinate>(NearRing.Select(here,loaded,s,native,before));}
+   // To and fro over one border: nothing is dropped and built again.
+   if(whole+8*(loaded+NearRing.Width(s)+1)<NearRing.Chunks(s)){var a=new HashSet<ChunkCoordinate>(NearRing.Select(player,loaded,s,native,before));var b=new HashSet<ChunkCoordinate>(NearRing.Select(new ChunkCoordinate(player.X+1,player.Z),loaded,s,native,a));Check(NearRing.Select(player,loaded,s,native,b).Where(c=>a.Contains(c)&&!native.Contains(c)).Count()==a.Count(c=>!native.Contains(c)),"border "+at);}
+  }
+  var costs=Enumerable.Range(0,100).Select(i=>new long[]{900,300,100}).ToList();foreach(long budget in new long[]{0,5000,10000,20000,40000,100000}){var l=NearRing.TreeLevels(costs,0,budget);long used=0;for(int i=0;i<100;i++)if(l[i]>=0)used+=costs[i][l[i]];Check(used<=budget,"tree budget "+used+"/"+budget);Check(l.Zip(l.Skip(1),(a,b)=>b<0||a>=0&&a<=b).All(v=>v),"finer trees behind coarser ones");if(budget>=10000)Check(l.All(v=>v>=0),"a chunk without solid trees although level 2 fits");if(budget>=90000)Check(l.All(v=>v==0),"finest level");}
+  Check(NearRing.TreeLevels(costs,1,1000000).All(v=>v==1),"finest tree of the setting");
+  // A house of 10 x 8 x 10 with a room, an inner wall, an open door, a canopy in front of it and a cellar.
+  Func<int,int,int,bool> solid=(x,y,z)=>y<4&&!(x>8&&x<12&&z>8&&z<12&&y>0&&y<3)||x>=5&&x<15&&z>=5&&z<15&&y>=4&&y<12&&(x==5||x==14||z==5||z==14||y==11||y==7||x==10&&z<14)||y==9&&z<5&&z>2&&x>3&&x<16;
+  Func<bool,BuildingHull> hull=door=>new BuildingHull(20,24,20,(x,y,z)=>!solid(x,y,z)||door&&z==5&&x==7&&y>=4&&y<7);var closed=hull(false);Check(closed.Visible(5,8,9)&&closed.Visible(14,5,5)&&closed.Visible(9,11,9)&&closed.Visible(8,9,4),"outer wall, corner, roof, canopy");Check(closed.Visible(8,5,5),"wall under the canopy");Check(!closed.Visible(10,9,9)&&!closed.Visible(7,7,8)&&!closed.Visible(10,1,8),"inner wall, floor and cellar are left out");var opened=hull(true);Check(opened.Visible(10,5,9)&&opened.Visible(7,7,8)&&!opened.Visible(12,7,9),"an open door shows its room only");
+  var round=LodGraphicsSettings.Parse(new LodGraphicsSettings{NearDetail=3}.Canonical);Check(round.NearDetail==3&&LodGraphicsSettings.Parse("IWE-LOD-1\nprofile=Ultra\n").NearDetail==3&&LodGraphicsSettings.Parse("IWE-LOD-1\nprofile=Custom\n").NearDetail==1,"setting");bool refused=false;try{new LodGraphicsSettings{NearDetail=4}.Validate();}catch(Exception){refused=true;}Check(refused,"unknown setting");
+  // How many trees a wooded ring has, for the triangle budgets.
+  var g=World(shape,seed);var planner=new IweDecorationPlanner(g);int most=0;long all=0;int chunks=0;for(int az=-3;az<=3;az++)for(int ax=-3;ax<=3;ax++){int n=planner.Plan(ax*1536,az*1536,128,128,DecorationLayer.Canopy).Length;most=Math.Max(most,n);all+=n;chunks+=64;}Console.WriteLine("ring treesPerChunk="+((double)all/chunks).ToString("0.00")+" densest="+(most/64.0).ToString("0.00"));
+ }
  static int emptyNow,emptyMost;
  static int Main(string[] a)
  {
-  long seed=long.Parse(a[1]);string shape=a.Length>2?a[2]:"natural-v1";switch(a[0]){case "geometry":Geometry(shape,seed);break;case "seams":Seams(shape,seed);break;case "masks":Masks(shape,seed);Visibility();break;case "shade":Shade(shape,seed);Slopes();break;case "rivers":Rivers(shape,seed);break;case "forests":Forests(shape,seed);break;case "edits":Edits(shape,seed);break;case "store":Store(shape,seed);break;case "structures":Tones();Structures(shape,seed);break;case "impostors":Impostors(shape,seed);break;case "streaming":Streaming(shape,seed);break;case "driving":Driving(shape,seed);break;case "cities":Cities(shape,seed);break;default:return 2;}
+  long seed=long.Parse(a[1]);string shape=a.Length>2?a[2]:"natural-v1";switch(a[0]){case "geometry":Geometry(shape,seed);break;case "seams":Seams(shape,seed);break;case "masks":Masks(shape,seed);Visibility();break;case "shade":Shade(shape,seed);Slopes();break;case "rivers":Rivers(shape,seed);break;case "forests":Forests(shape,seed);break;case "edits":Edits(shape,seed);break;case "store":Store(shape,seed);break;case "structures":Tones();Structures(shape,seed);break;case "impostors":Impostors(shape,seed);break;case "streaming":Streaming(shape,seed);break;case "driving":Driving(shape,seed);break;case "cities":Cities(shape,seed);break;case "ring":Ring(shape,seed);break;default:return 2;}
   foreach(var f in failures)Console.WriteLine("  FAIL "+f);Console.WriteLine((failures.Count==0?"PASS ":"FAIL ")+a[0]+" "+shape+" "+seed+" checks="+checks);return failures.Count==0?0:1;
  }
 }

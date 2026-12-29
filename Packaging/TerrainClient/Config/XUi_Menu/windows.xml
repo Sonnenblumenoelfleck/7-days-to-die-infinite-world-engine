@@ -14,8 +14,10 @@
             <combobox name="iweHaze" pos="715,0" width="250" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" tooltip_key="iweLodHazeTip" values="Game,Clear" localization_prefix="iweHaze" />
           </rect>
           <rect width="1000" height="42">
-            <label pos="0,0" width="485" height="40" text_key="iweLodProfile" tooltip_key="iweLodProfileTip" font_size="28" pivot="topleft" />
-            <combobox name="iweProfile" pos="495,0" width="320" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" tooltip_key="iweLodProfileTip" values="Performance,Balanced,Quality,Ultra,Custom" localization_prefix="iwePreset" />
+            <label pos="0,0" width="215" height="40" text_key="iweLodProfile" tooltip_key="iweLodProfileTip" font_size="24" pivot="topleft" />
+            <combobox name="iweProfile" pos="220,0" width="250" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" tooltip_key="iweLodProfileTip" values="Performance,Balanced,Quality,Ultra,Custom" localization_prefix="iwePreset" />
+            <label pos="495,0" width="215" height="40" text_key="iweLodNearDetail" tooltip_key="iweLodNearDetailTip" font_size="24" pivot="topleft" />
+            <combobox name="iweNearDetail" pos="715,0" width="250" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" tooltip_key="iweLodNearDetailTip" values="Performance,Balanced,Quality,Native" localization_prefix="iweObject" />
           </rect>
           <rect width="1000" height="42">
             <label pos="0,0" width="485" height="40" text_key="iweLodRadius" tooltip_key="iweLodRadiusTip" font_size="28" pivot="topleft" />
@@ -134,8 +136,10 @@
             <combobox name="iweHaze" pos="715,0" width="250" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" tooltip_key="iweLodHazeTip" values="Game,Clear" localization_prefix="iweHaze" />
           </rect>
           <rect width="1000" height="42">
-            <label pos="0,0" width="485" height="40" text_key="iweLodProfile" tooltip_key="iweLodProfileTip" font_size="28" pivot="topleft" />
-            <combobox name="iweProfile" pos="495,0" width="320" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" tooltip_key="iweLodProfileTip" values="Performance,Balanced,Quality,Ultra,Custom" localization_prefix="iwePreset" />
+            <label pos="0,0" width="215" height="40" text_key="iweLodProfile" tooltip_key="iweLodProfileTip" font_size="24" pivot="topleft" />
+            <combobox name="iweProfile" pos="220,0" width="250" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" tooltip_key="iweLodProfileTip" values="Performance,Balanced,Quality,Ultra,Custom" localization_prefix="iwePreset" />
+            <label pos="495,0" width="215" height="40" text_key="iweLodNearDetail" tooltip_key="iweLodNearDetailTip" font_size="24" pivot="topleft" />
+            <combobox name="iweNearDetail" pos="715,0" width="250" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" tooltip_key="iweLodNearDetailTip" values="Performance,Balanced,Quality,Native" localization_prefix="iweObject" />
           </rect>
           <rect width="1000" height="42">
             <label pos="0,0" width="485" height="40" text_key="iweLodRadius" tooltip_key="iweLodRadiusTip" font_size="28" pivot="topleft" />

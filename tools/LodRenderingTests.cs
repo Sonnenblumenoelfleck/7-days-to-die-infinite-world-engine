@@ -325,3 +325,13 @@ static class LodRenderingTests
   foreach(var f in failures)Console.WriteLine("  FAIL "+f);Console.WriteLine((failures.Count==0?"PASS ":"FAIL ")+a[0]+" "+shape+" "+seed+" checks="+checks);return failures.Count==0?0:1;
  }
 }
+/// <summary>Counts and areas of one drawn building.</summary>
+ internal sealed class LodStructureProbe
+ {
+  private sealed class Sink:LodStructureMesh.ISink{public readonly List<float> P=new List<float>(),N=new List<float>();public readonly List<int> I=new List<int>();public int Part{set{}}public int Put(float x,float y,float z,float nx,float ny,float nz,float u,float v){P.Add(x);P.Add(y);P.Add(z);N.Add(nx);N.Add(ny);N.Add(nz);return P.Count/3-1;}public void Triangle(int a,int b,int c){I.Add(a);I.Add(b);I.Add(c);}}
+  public int Triangles,Inward;public double UpArea,DownArea;
+  public static LodStructureProbe Draw(LodMass mass,int cell)
+  {
+   var s=new Sink();LodStructureMesh.Mass(s,mass,0,0,0,-100,cell,null);var r=new LodStructureProbe{Triangles=s.I.Count/3};for(int i=0;i<s.I.Count;i+=3){int a=s.I[i]*3,b=s.I[i+1]*3,c=s.I[i+2]*3;double ux=s.P[b]-s.P[a],uy=s.P[b+1]-s.P[a+1],uz=s.P[b+2]-s.P[a+2],vx=s.P[c]-s.P[a],vy=s.P[c+1]-s.P[a+1],vz=s.P[c+2]-s.P[a+2],x=uy*vz-uz*vy,y=uz*vx-ux*vz,z=ux*vy-uy*vx,area=Math.Sqrt(x*x+y*y+z*z)/2;if(x*s.N[a]+y*s.N[a+1]+z*s.N[a+2]<-1e-6)r.Inward++;if(area>0&&y/(2*area)>.05)r.UpArea+=area;if(area>0&&y/(2*area)<-.05)r.DownArea+=area;}return r;
+  }
+ }

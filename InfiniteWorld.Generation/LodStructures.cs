@@ -133,7 +133,7 @@ namespace InfiniteWorld.Generation
    name=name.ToLowerInvariant();if(name.Contains("glass")||name.Contains("window"))return Shade.Glass;if(name.Contains("roof")||name.Contains("shingle")||name.Contains("asphalt"))return Shade.Roof;if(name.Contains("brick"))return Shade.Brick;if(name.Contains("steel")||name.Contains("metal")||name.Contains("iron")||name.Contains("corrugated"))return Shade.Metal;if(name.Contains("plaster")||name.Contains("drywall")||name.Contains("white"))return Shade.Plaster;if(name.Contains("concrete")||name.Contains("cement")||name.Contains("cobble")||name.Contains("stone"))return Shade.Concrete;return Shade.Wood;
   }
  }
- internal static class LodStructureMesh
+ public static class LodStructureMesh
  {
   /// <summary>Part: the chunk of the tile that receives the next triangles.</summary>
   public interface ISink{int Part{set;}int Put(float x,float y,float z,float nx,float ny,float nz,float u,float v);void Triangle(int a,int b,int c);}
@@ -257,16 +257,6 @@ namespace InfiniteWorld.Generation
    else if(side==LodMass.North){float z=z0+(line+1)*scale-back;Quad(sink,tone,x0+to,b1,z,x0+to,t1,z,x0+from,t0,z,x0+from,b0,z,0,0,1);}
    else if(side==LodMass.West){float x=x0+line*scale+back;Quad(sink,tone,x,b1,z0+to,x,t1,z0+to,x,t0,z0+from,x,b0,z0+from,-1,0,0);}
    else{float x=x0+(line+1)*scale-back;Quad(sink,tone,x,b0,z0+from,x,t0,z0+from,x,t1,z0+to,x,b1,z0+to,1,0,0);}
-  }
- }
- /// <summary>Counts and areas of one drawn building, for tests and tools.</summary>
- public sealed class LodStructureProbe
- {
-  private sealed class Sink:LodStructureMesh.ISink{public readonly List<float> P=new List<float>(),N=new List<float>();public readonly List<int> I=new List<int>();public int Part{set{}}public int Put(float x,float y,float z,float nx,float ny,float nz,float u,float v){P.Add(x);P.Add(y);P.Add(z);N.Add(nx);N.Add(ny);N.Add(nz);return P.Count/3-1;}public void Triangle(int a,int b,int c){I.Add(a);I.Add(b);I.Add(c);}}
-  public int Triangles,Inward;public double UpArea,DownArea;
-  public static LodStructureProbe Draw(LodMass mass,int cell)
-  {
-   var s=new Sink();LodStructureMesh.Mass(s,mass,0,0,0,-100,cell,null);var r=new LodStructureProbe{Triangles=s.I.Count/3};for(int i=0;i<s.I.Count;i+=3){int a=s.I[i]*3,b=s.I[i+1]*3,c=s.I[i+2]*3;double ux=s.P[b]-s.P[a],uy=s.P[b+1]-s.P[a+1],uz=s.P[b+2]-s.P[a+2],vx=s.P[c]-s.P[a],vy=s.P[c+1]-s.P[a+1],vz=s.P[c+2]-s.P[a+2],x=uy*vz-uz*vy,y=uz*vx-ux*vz,z=ux*vy-uy*vx,area=Math.Sqrt(x*x+y*y+z*z)/2;if(x*s.N[a]+y*s.N[a+1]+z*s.N[a+2]<-1e-6)r.Inward++;if(area>0&&y/(2*area)>.05)r.UpArea+=area;if(area>0&&y/(2*area)<-.05)r.DownArea+=area;}return r;
   }
  }
 }

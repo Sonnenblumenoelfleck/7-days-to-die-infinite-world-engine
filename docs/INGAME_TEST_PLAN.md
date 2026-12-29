@@ -1,6 +1,7 @@
 # In-game test plan: natural landscapes and the new distant view
 
-Nothing in this list has been tested yet. The plan needs the main PC with the game (V3.4.0 b10), the
+World start, `natural-v1` and the distant terrain were seen working in the game (Linux, Vulkan). Everything else in this list is still
+open, above all the corrected water, trees, buildings, map and minimap. The plan needs the main PC with the game (V3.4.0 b10), the
 dedicated server and Linux. Existing worlds, saves and release archives are not touched.
 
 ## 1. Build
@@ -58,6 +59,14 @@ Give the test player the God buff and confirm it after every rejoin. Zombies and
 | 7 | Fell trees, remove and build walls, walk 1 km away, look back | The changes stay visible |
 | 8 | Restart client and server, look again from far away | No felled tree returns, not even briefly |
 | 9 | Switch IWE distant terrain off and on, press regenerate | Clean recovery |
+| 10 | Look at a lake and a river from 300 m, 1 km and 4 km, by day, at dusk and at night | Water with waves and a colour like near water. No black, dark grey, pink or missing surface. No strip or step where near water ends |
+| 11 | Same places from a boat height and from a mountain, camera turning | No flicker between water and ground |
+| 12 | Forest of each biome from 300 m to 2 km | Trunk, gaps between the leaves and colour of the real species. No cones except for azalea, stump and plains shrub |
+| 13 | Walk towards one distant tree | It keeps position, height and picture while the game's model takes over |
+| 14 | A town with glass towers and brick houses from 300 m, 1 km and 2 km | Brick stays red-brown, wood brown, concrete grey. No blue house |
+
+Client log: `IWE_LOD_WATER game-distant-water` and `IWE_LOD_TREE_IMPOSTORS models=… species=…`. Words like `fallback`, `failed` or
+`unavailable` in these lines mean that the installed shaders or models differ; please send these lines.
 
 `Ctrl+F8` shows the HUD, `Ctrl+F9` writes a snapshot. The log lines `PP7_LOD_STATE` contain tile numbers,
 memory, `failed=`, `failedUploads=` and `lastFailure=`; both counters should stay 0.
@@ -185,7 +194,11 @@ Closing time and trader protection: players are put outside, blocks cannot be da
 Background: [World map and minimap](../M8_MAP_MINIMAP.md).
 
 1. World map: drag for a minute, zoom fully in and out. No flicker, no jump, no repeated opposite side, no old tiles. Newly explored areas appear within seconds.
-2. Minimap: round, no square corners, unexplored areas dark. Each size, zoom, direction and symbol group.
+   Open it in a long explored world, close it, open it again. Send both `IWE_MAP_PERFORMANCE` lines of the client log.
+   An unpaved road has the grey-brown of a gravel road. Near roads explored with an older version, walk past once first.
+2. Minimap: round, no square corners, unexplored areas dark. Each size, zoom, direction and symbol group. Colours equal those of the world map.
+   Esc → Options → Video → “IWE – Minimap” → “Show waypoints” off: own and quick waypoints vanish from the minimap only.
+   Quests, traders, vehicles and the player arrow stay. Leave and rejoin: the choice is kept.
 3. At 3840×2160 and at 1080p, with two interface scales: top right, not over quest list or other parts of the HUD.
 4. Switch it off and on in the settings; the choice survives a restart of the client.
 5. Compare the position with the game's coordinates in all four quadrants, also with negative X and Z and beyond 10,000.

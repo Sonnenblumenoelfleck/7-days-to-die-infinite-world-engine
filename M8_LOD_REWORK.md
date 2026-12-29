@@ -40,12 +40,43 @@ None of these files uses Unity, so all of it is tested headless. The client clas
 | Tile borders | Seams repaired after the fact | Same heights on both sides, plus skirts |
 | Changing detail | Tile by tile | A whole branch swaps at once; no hole, no double surface |
 | Rivers | Up to 256,000 triangles per far tile | Ribbons that follow the river, 19,000 triangles in a whole 8 km radius view |
-| Forests | Sparse pages of real tree models within a budget | Real models near, simplified crowns of every species up to the horizon |
+| Forests | Sparse pages of real tree models within a budget | Real models near, pictures of the same models up to the horizon |
 | Far trees | Dropped by budget | A fixed share, enlarged so that the forest keeps its density |
 | Crown sizes | – | Measured from the installed tree models at start |
 | Buildings | Block copies up to a budget | Also outlines from the real prefab blocks, at every distance |
 | Bridges, roads | Partly missing far away | Bridge decks as geometry, road surfaces blended into the ground |
 | Turning the camera | Could swap trees | Near trees are chosen by distance only |
+
+### Water, trees and buildings in their real look
+
+First seen in the game: distant water looked like a missing texture, trees like cones, and many buildings turned blue. The causes:
+
+| Seen | Cause | Now |
+|---|---|---|
+| Water like a void texture | The material asked for the transparent variant of Unity's “Standard” shader. The game ships that variant only together with emission, so another one was used, with one flat dark colour | The game's own shader for distant water, `Game/Water Distant Surface`, with the textures of the game's water material |
+| Trees as cones | Simple crowns were the only distant shape | The picture level every installed tree model already has (eight views of the real tree) |
+| Blue buildings | Each column took the colour of its topmost block for roof and walls, and glass was a fixed blue. One glass railing coloured a whole wall, and every coarser step took the highest column | Every exposed wall block and roof column has the average colour the game stores with its texture, paint and rotation included. Coarser steps average |
+
+**Water.** The shader lays its waves in world space, so near and far water continue each other. Far water is opaque, as the shader makes it
+by itself at a distance. The meshes carry the tangents the shader needs. The shader drops pixels where the depth picture of the scene holds
+no ground; distant ground is not in it on every path, so a neutral depth is bound for distant water. If the shader is missing, the ground
+shader draws water in the colour of the game's map; the log then says `fallback`.
+
+**Trees.** Near trees are the game's models with all their detail levels, as before. Beyond them the same picture is drawn from one sheet:
+
+| Distance | Shape |
+|---|---|
+| Near radius (256, 512 or 768 blocks) | The game's models, from full detail to their own picture level |
+| Tiles with every tree | Two crossing pictures per tree, same size, direction and place as the model |
+| Coarser tiles | Two crossing rows of several trees for a group of trees |
+
+At start the client reads the pictures from the installed models, one per frame, and a worker joins them to a sheet of 2048×2048 pixels
+(22 MB with its smaller versions). Nothing of it is stored or part of a package. The smaller versions keep the covered area and the colour at the
+leaf edges, so crowns do not get thin or dark with distance. 29 of 32 species have such a picture; azalea, stump and plains shrub keep the
+simple crown. `tools/export-lod-view-assets.py` makes the same data from a local installation for the preview pictures.
+
+**Buildings.** All tones lie in one small lookup texture, so a whole town remains one material. Equal neighbours are joined to larger faces;
+the permitted difference grows with distance.
 
 ### Saved changes
 
@@ -102,6 +133,22 @@ one lock for all planners, and neighbours planned one after another.
 
 At 4 km, Quality and Ultra give the same meshes. Ultra differs through radius, near objects and cache size.
 
+### Real look of water, trees and buildings
+
+Computed by `tools/headless-lod.sh` with tree pictures and buildings of an installed game. Meshes and times are real, frame rates are not measured.
+
+| Balanced | Triangles | Mesh memory |
+|---|---|---|
+| Forest, 4 km radius, before | 703,000 | 28 MB |
+| Forest, 4 km radius, now | 486,000 | 30 MB |
+| Centre of a large city (477 lots), 4 km, now | 1,129,000, of these 537,000 buildings | 67 MB |
+| Same, 8 km | 1,454,000, of these 551,000 buildings | 88 MB |
+
+There is one additional draw call per visible tile with trees. The tree sheet takes 22 MB of graphics memory, the building tones 0.25 MB.
+
+In the dedicated server all 2,108 buildings of the catalogue were read with their real textures: 129 different tones, none with a blue average,
+46 MB for all of them together, 16 ms per building including loading (on a worker, once).
+
 ### Main threads
 
 | Item | Before | Now |
@@ -119,7 +166,7 @@ At 4 km, Quality and Ultra give the same meshes. Ultra differs through radius, n
 
 ### Cost in picture quality
 
-- Trees in the distance are simple crowns without shadows. Far away one crown stands for several trees.
+- Trees in the distance cast no shadows. Far away one row of pictures stands for several trees.
 - Far ground may be off by the set pixel error: 3, 1.5 or 0.75 pixels.
 - Release landscapes and generated `natural-v1` ground were not simplified for speed.
 
@@ -134,16 +181,16 @@ tools/headless-lod.sh region natural-v1 414141 32 4
 ```
 
 `test-lod.sh` checks height error, borders between all levels, cut-outs for native chunks, rivers, lakes,
-forest density, saved changes, the tile store, buildings, bridges, streaming (first view, walking, late
+forest density, tree pictures, building colours, saved changes, the tile store, buildings, bridges, streaming (first view, walking, late
 answers, teleports to ±3 × 10¹², rejoin) and town layouts.
 
 ## Known limitations
 
-- The client and server mods could not be compiled here, because the game assemblies are missing. Their
-  sources were type-checked against Unity 2022.3.62 and Harmony; calls into the game itself stay unchecked.
+- The client mod cannot be compiled on the development machine without the game client. Its sources are type-checked against
+  Unity 2022.3.62, Harmony and the recorded functions of the game. The server mod is compiled and run in the real dedicated server.
 - No blending between detail levels: a tile switches in one frame. That would need a new shader, which
   cannot be validated without a GPU.
-- Trees and buildings share one material with a small colour table, not the game's textures.
+- Distant buildings have the average colour per block, not the texture itself: windows and bricks are visible as areas, not as patterns.
 - A first visit to new land still takes seconds until its first chunk is ready.
 - Rural planning is the largest part of a cold distant view.
 - Native chunks still end at blocks −524,288 to 524,287.

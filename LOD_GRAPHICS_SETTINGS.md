@@ -19,7 +19,8 @@ Patches für das Menü und keine zusätzlichen Vanilla-GamePrefs-Enumwerte erfun
 Seit dem [LOD-Rework](M8_LOD_REWORK.md) gilt: Die Reichweite ist ein Quadrat. „Geometrie“ bestimmt den
 erlaubten Höhenfehler (3 / 1,5 / 0,75 Pixel) und das Raster je Kachel (64 / 128 / 128 Zellen), „Material“ hebt
 das Raster bei hoher Stufe auf bis zu 256 an. „Statische Objekte und Bäume“ betrifft die echten Modelle in
-der Nähe; ferne Wälder und Gebäude gehören zur Kachel. Die Tabelle beschreibt sonst den Stand vor dem Rework.
+der Nähe (256 / 512 / 768 Blöcke); ferne Wälder und Gebäude gehören zur Kachel und zeigen in jeder Stufe die
+Bilder der installierten Baummodelle und die echten Blockfarben. Je höher die Stufe, desto weiter reicht jeder einzelne Baum. Die Tabelle beschreibt sonst den Stand vor dem Rework.
 
 | Option | Verhalten |
 |---|---|

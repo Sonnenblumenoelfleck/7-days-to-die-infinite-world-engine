@@ -87,6 +87,33 @@ Needs a world made with this version. Note the `PP7_LOD_STATE` line for each cas
 | 22 | Average and 1% low FPS for 15 and 18, each preset | Please send the numbers; none were measured without a GPU |
 | 23 | Dashboard: shut down with a player online, start the same world again, rejoin | `Server gestoppt`, player position, inventory and buildings unchanged |
 
+### Same distance at every angle
+
+Clear weather, a hill with a free view, a landmark (mountain, tower) near the chosen distance.
+
+| No. | Action | Expected |
+|---|---|---|
+| 24 | Distance 4096. Landmark in the middle, then turn 10, 20, 30, 40 and 50 degrees until it is at the edge | Same visibility at each angle. Nothing appears that was hidden in the middle |
+| 25 | Same with 8192 and 16384 | Same; the end of the land is a circle |
+| 26 | Same with haze "As in the game", in rain and at night | The weather looks as before; no hard edge |
+| 27 | Look at a lake at that distance | Water ends with the land |
+
+### First level behind the loaded chunks
+
+Native distance 8, so that the edge is near. Setting "Behind loaded chunks": Near native. Compare one place from outside and after walking in, each with a picture
+and the `PP7_LOD_STATE` line (`ringChunks=`, `ringReady=`, `ringTriangles=`, `ringTreeTriangles=`, `slowestUploadMs=`, `lastError=none`).
+
+| No. | Place | Compare |
+|---|---|---|
+| 28 | Single house, house with mansard roof | Roof, windows, doors, porch, colour |
+| 29 | Tall building, factory, block of flats | Stairs, railings, glass, chimneys |
+| 30 | Forest with several species | Trunks and crowns are 3D; size, place and colour stay |
+| 31 | Edge between town and forest, river bank, mountain | Ground, road, shore and rock without a step or change of brightness |
+| 32 | Walk slowly over the edge of the loaded chunks, forth and back | No flicker, no double surface, no hole |
+| 33 | Same in the morning, at noon, at night, in rain | Same brightness on both sides of the edge |
+| 34 | 4x4 at full speed through a town, all four settings | `visibleGaps=0`; note FPS and `slowestUploadMs` |
+| 35 | FPS and graphics memory in a forest and in a big city, all four settings | Please send the numbers |
+
 ## 5. Performance
 
 The frame probe belongs only into a marked isolated client copy, never into a package.

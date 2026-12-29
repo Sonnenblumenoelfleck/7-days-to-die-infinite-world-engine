@@ -15,6 +15,114 @@ the triangles.
 
 ![Full detail and LOD](docs/images/lod/full-detail-vs-lod-2km.png)
 
+## Same distance at every angle, near-native first level
+
+Status: proven on the real dedicated server and headless (see each part). **No picture of the game was taken: there is no graphics card and no
+licensed client on the development machine.** Brightness, materials and frame rate need the user's client.
+
+### Why land appeared when turning away
+
+The game measures fog by the depth of the camera, not by distance: the ground shader by clip depth, the picture effect `DeferredFog` by linear
+depth, distant water by eye depth. At the edge of the picture depth is `distance × cos(angle)`, so the same hill had less fog there. Example
+at a chosen distance of 8,192, a place about 8,430 blocks away: 10% of its light came through in the middle and 22% at 50 degrees. The far
+plane was a second, smaller cause: it stood 256 blocks behind the radius, while the covered circle reaches 8,629 and 17,258 blocks.
+
+| Limit | Meaning now |
+|---|---|
+| Chosen distance R | Largest distance on the ground from the player, the same in every direction. At R nothing is left to see |
+| Fog | By real distance. Between 7/8 R and R the remaining light falls to zero. Weather and season still set colour and density |
+| Covered circle | Tiles up to R. Tiles are whole squares; what sticks out is behind the end of the fog |
+| Far plane | `max(game, R × 1.125 + 256)`. Only keeps the graphics card from cutting; never decides what is seen |
+| View frustum | Skips what is outside the picture. Turning never loads, releases or changes a level |
+
+The shaders are changed copies made on the machine that has the game (`tools/build-lod-forward-shader.py`); nothing of them is in Git.
+`tools/test-lod.sh 414141 natural-v1 masks` checks 0 to 50 degrees at 4,096, 8,192 and 16,384 and lists distance, depth, frustum, release and fog
+in separate columns: 2,352 rows, 864 of them visible beyond R with the old rule, 0 now.
+
+### First level behind the loaded chunks
+
+Before, only chunks with buildings got real blocks, with simplified ground, and the distance counted from the player. With a large native distance
+nearly nothing was left of it.
+
+`NativeChunkMesher` now gives the block data of a chunk that is not loaded to the light processor and the mesh generator **of the game**. Roofs, ramps,
+stairs, railings, windows, painted walls, rocks, slopes, roads, shores and water come from the same code and use the same materials as a loaded chunk.
+
+| Level | Where | Ground and buildings | Trees, doors, furniture, cars |
+|---|---|---|---|
+| Loaded | native distance | the game | the game |
+| 1, "Behind loaded chunks" | the next 32, 64, 112 or 176 blocks | the game's meshes, ground, water and biome colours | the game's solid models; never pictures |
+| 2 | buildings up to 192 to 768 blocks | the same without closed rooms; ground elsewhere from tiles | solid models, second or third level, within the tree budget |
+| 3 | tiles L0, L1 | outlines with slopes and recesses | several crossing pictures of the model |
+| 4 | tiles L2, L3 | coarser outlines, average colours | two crossing pictures |
+| 5 and more | tiles L4 to L7 | silhouettes | rows |
+
+Levels 3 and up choose their grid by the error in pixels, as before.
+
+| Setting | Width | Chunks | Trees at best | Trees, triangles | Objects, triangles |
+|---|---|---|---|---|---|
+| Performance | 2 chunks | 256 | third model | 1.5 million | 0.4 million |
+| Balanced | 4 | 512 | second | 4 million | 1.2 million |
+| Quality | 7 | 1,024 | second | 10 million | 3 million |
+| Near native | 11 | 1,600 | finest | 25 million | 8 million |
+
+The numbers hold for all directions together; about a third is in the picture. The width counts from the edge of the loaded chunks, and loaded chunks use no
+budget. The row directly behind them is always complete. If the tree budget is short, all trees stay solid and the far ones get a coarser model first.
+
+### Compared with loaded chunks on the real server
+
+`tools/test-native-server.sh --world NAME --cycles 1 --probe meshes` loads nine places: single house, mansard roof, tall building, industry, flats with
+stairs, river bank, forest, mountain, edge between town and forest. It builds 81 chunks with the game's generator from the loaded chunk and with the
+way of the distant view. This compares meshes, not pictures.
+
+| | Result |
+|---|---|
+| Triangles | 368,608 and 368,608 |
+| Material groups with different positions, normals, texture coordinates or indices | 0 |
+| Colours | light, texture and paint equal; the stability channel is 1.0 instead of 0.93 to 1.0 |
+| Never visited chunks, from the plan | 11 groups differ |
+
+The last row has one cause: the game draws containers, some furniture and trees inside of building plots by chance when it first loads a chunk. Until then one of
+the possible blocks stands there. After the first visit the saved chunk is used. Grass is left out: the game itself hides it beyond 112 blocks.
+
+### Hand-over
+
+- Chunks up to 5 inside of the loaded edge are prepared. When the game removes one, the same mesh is already there and is shown in the same picture.
+- Ground, water, trees and buildings change per chunk together, so nothing is drawn twice.
+- A chunk stays one chunk longer than it needs to, and old meshes stay until the new ones are complete.
+- There is no soft blend. Between loaded chunks and level 1 the mesh is the same; between levels 1, 2 and 3 a switch remains.
+
+### Cost
+
+Measured in the server process on 6 slow cores, one worker, 64 chunks each. Hand-over time is without a graphics card.
+
+| Per chunk | Forest | Flats | Industry |
+|---|---|---|---|
+| Block data of a new place | 40 ms | 38 ms | 56 ms |
+| Meshes | 23 ms | 41 ms | 31 ms |
+| Write to and read from memory | 2 ms | 14 ms | 23 ms |
+| Triangles | 827 | 3,049 | 2,379 |
+| Without closed rooms | 827 | 2,280 | 1,995 |
+| Mesh memory | 0.07 MB | 0.36 MB | 0.26 MB |
+| Hand-over on the main thread | 0.5 ms | 1.5 ms | 3.1 ms |
+
+Before and after in the ring, native distance 12. "Before" is the distant tile that stood there (`headless-lod.sh bench`); only plots of buildings had
+real blocks then, up to their budget. "After" is calculated from the table above.
+
+| Ground, water and buildings | Forest | Flats in a city |
+|---|---|---|
+| Before, triangles per chunk | 6 | 40 |
+| Now, triangles per chunk | 827 | 3,049 |
+| Balanced, 464 chunks, all directions | 0.4 million, 32 MB | 1.4 million, 167 MB |
+| Near native, 1,584 chunks | 1.3 million, 111 MB | 4.8 million, 570 MB |
+| Worker time for Balanced at a new place, one slow core | 29 s | 38 s |
+
+Several workers share this time; chunks read from the disk need no block data and no mesh generator. Wooded regions of `natural-v1` have 0.6 to 0.7 trees per chunk,
+1.7 at the densest place measured. **Not measured: draw calls, graphics memory and frame time on a graphics card.** The log line gives them in the game:
+`drawCalls=`, `residentGpuMeshBytes=`, `slowestUploadMs=`.
+
+Work is done for 4 x 4 chunks that share one border of neighbours, on workers, nearest first. The main thread starts no further mesh after 2 ms; the largest
+single mesh took 21 ms once, and a mesh cannot be divided. Finished meshes are kept on disk (512 MB, `StaticLodMeshes-v1`), with a checksum.
+
 ## LOD 2.0: distance, levels, shadows, hand-over
 
 Status: the generation part is tested headless, the server part in the real dedicated server. **The client part is type-checked only; picture
@@ -279,6 +387,7 @@ answers, teleports to ±3 × 10¹², rejoin) and town layouts.
 
 - The client mod cannot be compiled on the development machine without the game client. Its sources are type-checked against
   Unity 2022.3.62, Harmony and the recorded functions of the game. The server mod is compiled and run in the real dedicated server.
+- Containers, some furniture and plot trees of places nobody visited may change once when they are loaded: the game draws them by chance.
 - No blending between detail levels: a tile switches in one frame. That would need a new shader, which
   cannot be validated without a GPU.
 - Distant buildings have the average colour per block, not the texture itself: windows and bricks are visible as areas, not as patterns.

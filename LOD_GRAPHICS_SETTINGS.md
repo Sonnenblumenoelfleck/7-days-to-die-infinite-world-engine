@@ -24,12 +24,15 @@ Alle Optionen wirken im laufenden Spiel. Jede Einzeländerung stellt das Profil 
 | Geometrie / Material | niedrig | mittel | hoch | hoch |
 | Bäume (echte Modelle) | Leistung | Ausgewogen | Qualität | Ultra |
 | Gebäude mit echten Blöcken bis | 192 | 320 | 512 | 768 |
+| Hinter Chunks (erste Stufe) | Leistung, 32 Blöcke | Ausgewogen, 64 | Qualität, 112 | Nahezu nativ, 176 |
 | Schatten | Niedrig | Mittel | Hoch | Ultra |
 | Übergang (Vorbereitung) | kurz | normal | normal | weit |
 | CPU-Cache (Kacheln) | 64 | 128 | 256 | 512 |
 | Mesh-Uploads pro Frame | 1 | 2 | 3 | 4 |
 
-- **Sichtweite** gilt in jede Richtung gleich.
+- **Sichtweite** ist die größte Entfernung vom Spieler, unabhängig vom Blickwinkel. Davor läuft der Nebel aus.
+- **Hinter Chunks** ist der Streifen direkt hinter den geladenen Chunks. Er nutzt die Meshes und Materialien des Spiels und echte 3D-Bäume. „Nahezu nativ“
+  sieht am besten aus und braucht am meisten Grafikspeicher und Rechenzeit.
 - **Dunst**: „Klar“ verdünnt den Dunst bei gutem Wetter, damit die gewählte Weite erkennbar ist. „Wie im Spiel“ ändert nichts.
 - **Geladene Chunks (Radius)** ist die Chunkdistanz des Spiels, 4 bis 64. Sie wirkt sofort, der Server entscheidet. Er erzeugt etwa 45
   neue Chunks je Sekunde (gespeicherte lädt er schneller); 32 bedeutet 4.489 Chunks. Bei schneller Fahrt durch neues Land füllt sich der

@@ -10,7 +10,7 @@ public sealed partial class NativeServerProbe
  /// </summary>
  private IEnumerator Equipment()
  {
-  bool classic=ItemClass.GetItemClass("iweClassicIronChest",false)!=null;data["classicModule"]=classic;yield return Go(8,8,2);var body=(EntityAlive)Spawn("zombieBoe",8.5f,World.GetHeightAt(8,8)+1.2f,8.5f);
+  bool classic=ItemClass.GetItemClass("iweClassicIronChest",false)!=null;data["classicModule"]=classic;yield return Go(8,8,2);var body=(EntityAlive)Spawn("zombieBoe",8.5f,ChunkOf(8,8).GetTerrainHeight(8,8)+1.2f,8.5f);
   try
   {
    var worn=body.equipment;Require(worn!=null&&worn.GetSlotCount()==(int)EquipmentSlots.Count,"equipment places: "+(worn==null?-1:worn.GetSlotCount()));float bare=worn.GetTotalPhysicalArmorRating(null,null);

@@ -60,6 +60,7 @@ static class LodRenderingTests
    int wet=0;Area(m.Water,(ax,az,bx,bz,qx,qz)=>{if(masked((ax+bx+qx)/3,(az+bz+qz)/3))wet++;});Check(wet==0,"water inside of a hidden chunk "+wet);var free=LodMesher.Build(t,Options(k),none);int kept=0;for(int i=0;i<t.Forest.Count;i++)if(!hidden.Contains(new ChunkCoordinate(CoordinateConverter.FloorDivide(k.OriginX+t.Forest.X[i],16),CoordinateConverter.FloorDivide(k.OriginZ+t.Forest.Z[i],16))))kept++;Check(free.Solids.Triangles==0||Math.Abs(m.Solids.Triangles/(double)free.Solids.Triangles-kept/(double)t.Forest.Count)<.12,"trees of hidden chunks");
    o.TerrainHidden=c=>true;Check(LodMesher.Build(t,o,none).Terrain.Indices.Length==0,"fully hidden tile is empty");
   }
+  Switching(shape,seed);
   // Circular coverage: the whole plan, cut at the circle, without overlap, equally far in every direction.
   foreach(int radius in new[]{1024,4096,8192,16384})foreach(var at in new[]{new long[]{0,0},new long[]{-70013,1234567},new long[]{2000000000000,-3000000000001}})
   {
@@ -68,6 +69,32 @@ static class LodRenderingTests
    double sum=0;foreach(var k in plan){int cells=Math.Min(128,k.Size);var t=new LodTile(k,LodTileStage.Landscape,cells,new float[(cells+3)*(cells+3)],new byte[(cells+1)*(cells+1)],null,null,null,null);var o=Options(k);o.Disc=q;bool outside=false;sum+=Area(LodMesher.Build(t,o,none).Terrain,(ax,az,bx,bz,cx,cz)=>{if(!q.Contains(k.OriginX+(long)Math.Min(ax,Math.Min(bx,cx)),k.OriginZ+(long)Math.Min(az,Math.Min(bz,cz)))&&!q.Contains(k.OriginX+(long)Math.Max(ax,Math.Max(bx,cx)),k.OriginZ+(long)Math.Max(az,Math.Max(bz,cz)))&&Math.Max(Math.Abs(ax-cx),Math.Abs(az-cz))>radius*.3)outside=true;});Check(!outside,"large ground piece across the rim "+radius);}
    double full=Math.PI*q.Reach*(double)q.Reach;Check(sum>=full&&sum<full*1.12,"ground of the circle "+radius+" "+(sum/full).ToString("0.000"));
   }
+ }
+ // Showing and hiding chunks of a finished mesh gives exactly the ground, water, trees and buildings that a new mesh would have.
+ static void Switching(string shape,long seed)
+ {
+  var g=World(shape,seed,false);Func<int,LodMass> mass=i=>{var d=VanillaPrefabCatalog.Entries[i];return LodMass.Read(d.Width,d.Height,d.Depth,(x,y,z)=>x>1&&z>1&&x<d.Width-2&&z<d.Depth-2&&y<Math.Min(d.Height,9)?"brickWall":null);};int buildings=0;
+  foreach(var k in new[]{new ProceduralTile(1,2,1),new ProceduralTile(-1,0,3),new ProceduralTile(-3,5,0)}.Concat(Towns(g,shape)))
+  {
+   var t=LodTileBuilder.Build(g,k,LodTileStage.Complete,Math.Min(128,k.Size),1,none);int grid=k.Size/16;var o=Options(k);o.MassOf=mass;var one=LodMesher.Build(t,o,none);o.Switchable=true;var m=LodMesher.Build(t,o,none);Check(m.Grid==grid&&m.Terrain.Parts.Length==grid*grid*LodSwitch.GroundParts+1,"parts of a tile");
+   var hidden=new bool[grid*grid];Func<LodMesh,int[],LodMesh> pick=(from,index)=>new LodMesh(from.Positions,from.Normals,from.Uv,index);double all=(double)k.Size*k.Size;Check(Math.Abs(Area(pick(m.Terrain,LodSwitch.Ground(m.Terrain,grid,hidden)))-all)<1,"all chunks shown L"+k.Level);
+   Check(Math.Abs(Area(pick(m.Water,LodSwitch.Other(m.Water,hidden)))-Area(one.Water))<1+Area(one.Water)*.002,"water of all chunks L"+k.Level);Check(m.Trees.Triangles==one.Trees.Triangles,"trees of all chunks");if(t.Structures.Sites.Length>0){buildings++;// Cutting at chunk borders may add triangles, but the surface has to stay exactly the same.
+    double cutArea=Surface3(m.Solids),oneArea=Surface3(one.Solids);Check(Math.Abs(cutArea-oneArea)<=oneArea*1e-4+.01,"buildings of all chunks have the same surface L"+k.Level+" "+cutArea.ToString("0.0")+"/"+oneArea.ToString("0.0"));
+    int crossed=0;for(int i=0;i<m.Solids.Parts.Length-1;i++)if(m.Solids.Parts[i+1]>m.Solids.Parts[i])crossed++;Check(m.Solids.Triangles>=one.Solids.Triangles&&m.Solids.Triangles<=one.Solids.Triangles*Math.Max(1,crossed),"triangles of cut buildings "+m.Solids.Triangles+"/"+one.Solids.Triangles+" in "+crossed+" chunks");}
+   int count=0;for(int i=0;i<hidden.Length;i++)if((AdvancedWorldGenerator.Hash(i,3,seed,5)&3)==0||i%grid<3&&i/grid<3){hidden[i]=true;count++;}int wrong=0;Action<double,double,double,double,double,double> look=(ax,az,bx,bz,cx,cz)=>{int x=(int)Math.Floor(((ax+bx+cx)/3-.5)/16),z=(int)Math.Floor(((az+bz+cz)/3-.5)/16);if(x>=0&&z>=0&&x<grid&&z<grid&&hidden[z*grid+x])wrong++;};
+   var ground=pick(m.Terrain,LodSwitch.Ground(m.Terrain,grid,hidden));Check(Math.Abs(Area(ground,look)-(all-count*256.0))<1&&wrong==0,"hidden chunks leave no ground L"+k.Level+" "+wrong);Area(pick(m.Water,LodSwitch.Other(m.Water,hidden)),look);Check(wrong==0,"hidden chunks leave no water L"+k.Level);
+   // Every edge of the visible ground beside a hidden chunk has its skirt: the open border is closed downwards.
+   var cut=LodMesher.Build(t,new LodMeshOptions{Error=o.Error,AnyTerrainHidden=true,TerrainHidden=c=>{long x=c.X-k.OriginX/16,z=c.Z-k.OriginZ/16;return x>=0&&z>=0&&x<grid&&z<grid&&hidden[z*grid+x];}},none).Terrain;Func<LodMesh,double> skirts=v=>{double sum=0;for(int i=0;i<v.Indices.Length;i+=3){int a=v.Indices[i]*3,b=v.Indices[i+1]*3,c=v.Indices[i+2]*3;var p=v.Positions;double ux=p[b]-p[a],uy=p[b+1]-p[a+1],uz=p[b+2]-p[a+2],vx=p[c]-p[a],vy=p[c+1]-p[a+1],vz=p[c+2]-p[a+2];if(Math.Abs(uz*vx-ux*vz)<1e-3)sum+=Math.Sqrt(Math.Pow(uy*vz-uz*vy,2)+Math.Pow(ux*vy-uy*vx,2))/2;}return sum;};Check(Math.Abs(skirts(ground)-skirts(cut))<skirts(cut)*.01+1,"skirts beside hidden chunks L"+k.Level+" "+skirts(ground).ToString("0")+"/"+skirts(cut).ToString("0"));
+   for(int i=0;i<hidden.Length;i++)hidden[i]=true;Check(LodSwitch.Ground(m.Terrain,grid,hidden).Length==0&&LodSwitch.Other(m.Solids,hidden).Length==0&&LodSwitch.Other(m.Trees,hidden).Length==0,"nothing left when all chunks are loaded");
+   if(k.Level==1){var w=System.Diagnostics.Stopwatch.StartNew();for(int i=0;i<200;i++){LodSwitch.Ground(m.Terrain,grid,new bool[grid*grid]);LodSwitch.Other(m.Trees,new bool[grid*grid]);LodSwitch.Other(m.Water,new bool[grid*grid]);LodSwitch.Other(m.Solids,new bool[grid*grid]);}Console.WriteLine("switching one 256 m tile takes "+(w.Elapsed.TotalMilliseconds/200).ToString("0.000")+" ms, triangles sorted="+m.Terrain.Triangles+" plain="+one.Terrain.Triangles);}
+  }
+  Check(shape!="natural-v1"||buildings>0,"no tile with buildings");
+  var meter=new LodGapMeter();var at=new ChunkCoordinate(1,1);meter.Gone(at,true,0);meter.Gone(at,false,1);meter.Check(c=>false,c=>true,1.2);meter.Check(c=>true,c=>true,1.5);Check(meter.Removed==2&&meter.Gaps==1&&meter.Open==0&&Math.Abs(meter.Longest-.5)<1e-9,"gap meter "+meter.Status);
+ }
+ static double Surface3(LodMesh m){double sum=0;var p=m.Positions;for(int i=0;i<m.Indices.Length;i+=3){int a=m.Indices[i]*3,b=m.Indices[i+1]*3,c=m.Indices[i+2]*3;double ux=p[b]-p[a],uy=p[b+1]-p[a+1],uz=p[b+2]-p[a+2],vx=p[c]-p[a],vy=p[c+1]-p[a+1],vz=p[c+2]-p[a+2];sum+=Math.Sqrt(Math.Pow(uy*vz-uz*vy,2)+Math.Pow(uz*vx-ux*vz,2)+Math.Pow(ux*vy-uy*vx,2))/2;}return sum;}
+ static IEnumerable<ProceduralTile> Towns(AdvancedWorldGenerator g,string shape)
+ {
+  if(shape!="natural-v1")yield break;for(int r=0;r<8;r++)for(int z=-r;z<=r;z++)for(int x=-r;x<=r;x++){if(Math.Max(Math.Abs(x),Math.Abs(z))!=r)continue;var p=g.Settlements.Plan(x,z);if(!p.Accepted)continue;yield return new ProceduralTile(CoordinateConverter.FloorDivide(p.X,256),CoordinateConverter.FloorDivide(p.Z,256),1);yield break;}
  }
  // What the camera has to allow so that a chosen distance is really seen.
  static void Visibility()
@@ -184,6 +211,39 @@ static class LodRenderingTests
   }
   Console.WriteLine("impostors coverage "+string.Join(" ",cover.Select(c=>c.ToString("0.00")).ToArray()));
  }
+ // Roofs, ramps and porches keep their form, and a plane stays one plane however many blocks it has.
+ static void Slopes()
+ {
+  int white=LodTone.Pack(200,200,200),U=LodMass.Unit;Func<double,int> h=v=>(int)Math.Round(v*U);
+  // Gable roof over 24 x 16 walls of 4 blocks: rises one block per block for eight blocks, then falls.
+  Func<int,int,int,int,int> gable=(x,y,z,side)=>{bool wall=x==0||z==0||x==23||z==15;int rise=z<8?z:15-z;return y<4?(wall?white:-1):y==4+rise?white:-1;};Func<int,int,int,int> form=(x,y,z)=>y<4?LodMass.Cube:z<8?LodMass.Form(0,0,U,U):LodMass.Form(U,U,0,0);
+  var mass=LodMass.Read(24,16,16,gable,form);Check(mass.Sloped&&mass.Corner(5,0,0)==4*U&&mass.Corner(5,0,2)==5*U&&mass.Corner(5,7,2)==12*U&&mass.Corner(5,8,0)==12*U,"gable corners");
+  foreach(int cell in new[]{1,2,4,8}){var m=mass;while(m.Scale<cell)m=m.Half();for(int z=0;z<m.Depth;z++)for(int x=0;x<m.Width;x++)for(int k=0;k<4;k++){double at=z*cell+(k>>1)*cell,want=4+(at<=8?at:16-at);Check(Math.Abs(m.Corner(x,z,k)*cell/(double)U-want)<=.51*cell/4+.13,"roof height at scale "+cell+" z="+at+" "+m.Corner(x,z,k)*cell/(double)U+"/"+want);}
+   var probe=LodStructureProbe.Draw(mass,cell);Check(probe.Triangles<=(cell==1?80:48),"gable triangles at scale "+cell+" "+probe.Triangles);Check(probe.Inward==0,"gable faces inwards at scale "+cell+" "+probe.Inward);double roof=probe.UpArea,slope=24*16*Math.Sqrt(2);Check(Math.Abs(roof-slope)<slope*.04,"roof area at scale "+cell+" "+roof.ToString("0")+"/"+slope.ToString("0"));}
+  var back=LodMass.Load(mass.Save());Check(back.Sloped&&back.Corner(5,7,2)==12*U,"saved slope");
+  // A staircase of slabs is no longer a row of full cubes; a mast carries no roof.
+  var stairs=LodMass.Read(8,8,2,(x,y,z,side)=>y==x/2?white:-1,(x,y,z)=>x%2==0?LodMass.Form(h(.5),h(.5),h(.5),h(.5)):LodMass.Cube);Check(stairs.Corner(0,0,0)==h(.5)&&stairs.Corner(1,0,0)==U&&stairs.Corner(2,0,0)==U+h(.5),"steps of half a block");
+  var mast=LodMass.Read(3,9,3,(x,y,z,side)=>y<3||x==1&&z==1?white:-1,(x,y,z)=>y<3?LodMass.Cube:LodMass.Pole);Check(mast.Top[4]==3&&mast.Top[0]==3,"mast is no tower");
+  // Porch: roof over the whole footprint, the wall below stands three blocks back; posts at the corners.
+  var porch=LodMass.Read(12,5,12,(x,y,z,side)=>y==4?white:z>=3&&(x==0||x==11||z==3||z==11)?white:z==0&&(x==0||x==11)?white:-1);ushort tone;int deep;Check(porch.Wall(5,1,0,LodMass.South,out tone,out deep)&&deep==3,"porch wall stands back "+deep);Check(porch.Wall(5,4,0,LodMass.South,out tone,out deep)&&deep==0,"edge of the porch roof");var open=LodStructureProbe.Draw(porch,1);Check(open.Inward==0,"porch faces inwards "+open.Inward);Check(open.DownArea>10*3-1,"ceiling of the porch "+open.DownArea);
+ }
+ // Shadows of hills, trees and buildings point away from the sun, end where they should, and match across tiles.
+ static void Shade(string shape,long seed)
+ {
+  Func<long,long,Func<double,double,double>,LodForest,LodStructures,LodTile> make=(tx,tz,height,wood,built)=>{var key=new ProceduralTile(tx,tz,0);const int n=64;var heights=new float[(n+3)*(n+3)];for(int z=-1;z<=n+1;z++)for(int x=-1;x<=n+1;x++)heights[(z+1)*(n+3)+x+1]=(float)height(key.OriginX+x*2,key.OriginZ+z*2);return new LodTile(key,LodTileStage.Complete,n,heights,new byte[(n+1)*(n+1)],null,null,null,wood,built);};
+  Func<LodTile,byte[],double,double,int> at=(t,s,x,z)=>s==null?255:s[(int)Math.Round((z-t.Key.OriginZ)/2)*65+(int)Math.Round((x-t.Key.OriginX)/2)];
+  // Sun in the west, 30 degrees high: shadows go east, 1.73 blocks per block of height.
+  var sun=new LodSun(-Math.Cos(Math.PI/6),.5,0,1);var night=new LodSun(0,-.4,1,0);
+  Func<double,double,double> ridge=(x,z)=>60+40*Math.Max(0,1-Math.Abs(x-100)/20);var a=make(0,0,ridge,null,null);var b=make(1,0,ridge,null,null);var shade=new LodShade(sun,true,new[]{a,b});var sa=shade.Compute(a,none);var sb=shade.Compute(b,none);
+  Check(at(a,sa,60,60)>245,"land before the ridge is lit");Check(at(a,sa,120,60)<150,"land behind the ridge is dark "+at(a,sa,120,60));Check(sb!=null&&at(b,sb,130,60)<150,"shadow reaches into the next tile");Check(sb!=null&&at(b,sb,190,60)>250,"shadow ends");// The last row looks into tiles that do not exist in this scene.
+  for(int z=0;z<128;z+=8)Check(Math.Abs(at(a,sa,128,z)-at(b,sb,128,z))<=2,"no seam in the shadow");
+  Check(new LodShade(night,true,new[]{a}).Compute(make(0,0,(x,z)=>60,null,null),none)==null,"flat land at night is even");Check(new LodShade(sun,false,new[]{a,b}).Sun.Near(sun)&&!sun.Near(night),"sun comparison");
+  int species=Array.FindIndex(LodSpecies.All,k=>k.Height>8&&k.Width>5);var kind=LodSpecies.All[species];var forest=new LodForest(0,new[]{(ushort)40},new[]{(ushort)60},new[]{(byte)species});var flat=make(0,0,(x,z)=>60,forest,null);var ts=new LodShade(sun,true,new[]{flat}).Compute(flat,none);double middle=40+Math.Min(48,kind.Height*.55*Math.Sqrt(3));Check(at(flat,ts,Math.Round(middle/2)*2,60)<190,"tree shadow "+at(flat,ts,Math.Round(middle/2)*2,60));Check(at(flat,ts,20,60)>250,"no tree shadow towards the sun");Check(new LodShade(sun,false,new[]{flat}).Compute(flat,none)==null,"terrain only leaves trees out");Check(new LodShade(sun,true,new[]{flat},null,c=>true).Compute(flat,none)==null,"changed chunks keep no old shadow");
+  int prefab=0;while(VanillaPrefabCatalog.Entries[prefab].Width>30)prefab++;var house=LodMass.Read(20,10,20,(x,y,z)=>"brickWall");var site=make(0,0,(x,z)=>60,null,new LodStructures(new[]{new LodStructures.Site{X=30,Z=50,Y=61,Prefab=prefab}},new LodStructures.Deck[0]));var hs=new LodShade(sun,true,new[]{site},i=>house).Compute(site,none);Check(at(site,hs,60,60)<150,"building shadow "+at(site,hs,60,60));Check(at(site,hs,76,60)>250&&at(site,hs,24,60)>250&&at(site,hs,60,80)>250,"building shadow is as long as the building is high");
+  var pixels=new byte[]{200,55,0,0};var half=LodShade.Apply(pixels,new byte[]{128});Check(half[0]==100&&half[1]==28,"weights with shade");
+  // Real land: cost, and every tile answers the same twice.
+  var g=World(shape,seed,false);var k0=new ProceduralTile(1,2,2);var tile=LodTileBuilder.Build(g,k0,LodTileStage.Complete,128,1,none);var use=new LodShade(sun,true,new[]{tile},i=>house);var first=use.Compute(tile,none);var clock=System.Diagnostics.Stopwatch.StartNew();for(int i=0;i<5;i++)Check((first??new byte[0]).SequenceEqual(use.Compute(tile,none)??new byte[0]),"same shade twice");Console.WriteLine("shading a tile of 128 cells takes "+(clock.Elapsed.TotalMilliseconds/5).ToString("0.0")+" ms trees="+tile.Forest.Count);Check(clock.Elapsed.TotalMilliseconds<2000,"shade budget");
+ }
  static void Structures(string shape,long seed)
  {
   // Real catalog footprints with a stand-in for the blocks, which only the game has.
@@ -216,6 +276,8 @@ static class LodRenderingTests
    int holes=0,kept=0;for(int i=1;i<=60;i++){long x=i*12;frame(x,0);var now=covered();foreach(var c in seen)if((c.X*64+32-x)*(c.X*64+32-x)+(c.Z*64+32)*(c.Z*64+32)<960*960){kept++;if(!now.Contains(c))holes++;}seen=now;}Check(kept>20000,"walk covers ground "+kept);Check(holes==0,"holes while walking "+holes);Check(settle(720,0,30000)&&area()==full(),"walk settles");
    // Native chunks around the player, then an edit that is still on its way, then known.
    var native=new HashSet<ChunkCoordinate>();for(int z=-4;z<=4;z++)for(int x=-4;x<=4;x++)native.Add(new ChunkCoordinate(45+x,z));double whole=s.Shown.Sum(k=>Area(gpu[k].Terrain));s.SetMasks(new LodMasks(native,native,native,native));long meshed=s.Stats.Meshed;Check(settle(720,0,20000),"mask settles");Check(s.Stats.Meshed-meshed<30,"mask touches only near tiles "+(s.Stats.Meshed-meshed));double ground=s.Shown.Sum(k=>Area(gpu[k].Terrain));Check(Math.Abs(whole-ground-native.Count*256.0)<4,"native chunks are cut out exactly "+(whole-ground));
+   // The same with sorted tiles: a chunk comes and goes without any new mesh.
+   s.SwitchReach=400;Check(settle(720,0,20000),"sorted tiles arrive");Check(s.Shown.Where(k=>LodQualitySettings.Distance(k,720,0)<=300).All(k=>gpu[k].Grid==k.Size/16),"near tiles are sorted");meshed=s.Stats.Meshed;for(int i=0;i<30;i++){var other=new HashSet<ChunkCoordinate>(native);other.Remove(new ChunkCoordinate(45+i%5,i%3));Check(s.SetMasks(new LodMasks(other,other,other,other)).Count>0,"mask change is reported");frame(720,0);}s.SetMasks(new LodMasks(native,native,native,native));Check(settle(720,0,20000)&&s.Stats.Meshed==meshed,"changing chunks builds no mesh "+(s.Stats.Meshed-meshed));
    lock(gate){edited.Add(new ChunkCoordinate(60,5));pending=true;}s.Changed(new ChunkCoordinate(60,5));long before=s.Stats.Meshed;for(int i=0;i<400;i++)frame(720,0);Check(!s.Settled&&s.Stats.EditRetries>1,"pending edit is retried");Check(s.Stats.Meshed-before<=8,"waiting for an answer does not rebuild meshes "+(s.Stats.Meshed-before));lock(gate)pending=false;Check(settle(720,0,20000),"edit arrives");Check(s.Shown.Any(k=>k.OriginX<=964&&k.OriginX+k.Size>964&&k.OriginZ<=84&&k.OriginZ+k.Size>84&&Enumerable.Range(0,gpu[k].Terrain.Vertices).Any(i=>Math.Abs(gpu[k].Terrain.Positions[i*3+1]-151)<1.5)),"edit is visible");
    // Teleports: useless work is cancelled at once and everything old is freed.
    for(int i=0;i<12;i++){long far=(i%2==0?1:-1)*(1L<<(22+i*2));frame(far,-far);frame(far+40,-far);}Check(s.Stats.Cancelled>=2,"teleport cancels "+s.Stats.Cancelled);Check(settle(3000000000000,-2000000000000,40000)&&area()==full(),"far teleport settles "+s.Stats.LastFailure);Check(s.Tiles==s.Planned&&gpu.Count==s.Planned,"old tiles are freed "+gpu.Count+"/"+s.Planned);long failed=s.Stats.Failed;Check(failed==0,"failures "+s.Stats.LastFailure);
@@ -225,9 +287,41 @@ static class LodRenderingTests
    Console.WriteLine("streaming firstView="+first.ToString("0")+"ms built="+built+" rejoin="+rejoin.ToString("0")+"ms cancelled="+stats.Cancelled+" replans="+stats.Replans+" longestMainThreadStep="+longest.ToString("0.0")+"ms p99="+steps.OrderBy(v=>v).ElementAt(steps.Count*99/100).ToString("0.00")+"ms over2ms="+steps.Count(v=>v>2)+"/"+steps.Count+" peakJobs="+stats.PeakJobs);Check(rejoin<first,"rejoin is faster");
   }finally{Thread.Sleep(100);if(Directory.Exists(root))Directory.Delete(root,true);}
  }
+ /// <summary>
+ /// A player who drives, stops, turns round and jumps while the game loads and drops its chunks at the speed measured in the real server.
+ /// The chunks are a model, the tiles, meshes and their timing are real. Every dropped chunk must have its distant form at once.
+ /// </summary>
+ static void Driving(string shape,long seed)
+ {
+  var g=World(shape,seed);var set=LodGraphicsSettings.Preset("Balanced");set.Radius=1024;const int R=8;var s=new LodStreamer(g,null,set);var gpu=new Dictionary<ProceduralTile,LodTileMeshes>();var cut=new Dictionary<ProceduralTile,HashSet<ChunkCoordinate>>();
+  var loaded=new HashSet<ChunkCoordinate>();var masked=new HashSet<ChunkCoordinate>();var meter=new LodGapMeter();var look=new LodLookAhead();var clock=System.Diagnostics.Stopwatch.StartNew();double last=0,nextMask=0,budget=0;int workers=3,frame=0;Func<ChunkCoordinate,bool> refuse=c=>false;double px=0,pz=0;
+  Func<ChunkCoordinate,bool> covered=c=>{if(loaded.Contains(c))return true;for(int level=0;level<8;level++){var k=new ProceduralTile(CoordinateConverter.FloorDivide(c.X,8<<level),CoordinateConverter.FloorDivide(c.Z,8<<level),level);LodTileMeshes m;if(gpu.TryGetValue(k,out m)&&s.IsShown(k))return m.Grid>0||!cut[k].Contains(c);}return false;};
+  Func<ChunkCoordinate,bool> wanted=c=>s.Disc.Contains(c.X*16+8,c.Z*16+8);
+  Action step=()=>{double now=clock.Elapsed.TotalSeconds,dt=now-last;last=now;long x=(long)Math.Floor(px),z=(long)Math.Floor(pz),cx=CoordinateConverter.FloorDivide(x,16),cz=CoordinateConverter.FloorDivide(z,16);
+   var gone=loaded.Where(c=>Math.Max(Math.Abs(c.X-cx),Math.Abs(c.Z-cz))>R).ToArray();foreach(var c in gone)loaded.Remove(c);foreach(var c in gone)if(wanted(c))meter.Gone(c,covered(c),now);
+   budget=Math.Min(8,budget+dt*45);for(int r=0;r<=R&&budget>=1;r++)for(long dz=-r;dz<=r&&budget>=1;dz++)for(long dx=-r;dx<=r&&budget>=1;dx++){if(Math.Max(Math.Abs(dx),Math.Abs(dz))!=r)continue;var c=new ChunkCoordinate(cx+dx,cz+dz);if(loaded.Contains(c)||refuse(c))continue;loaded.Add(c);budget--;}
+   look.Update(px,pz,now,set.Transition);s.Ahead(look.X,look.Z);s.SwitchReach=look.SwitchReach(R);if(now>=nextMask){nextMask=now+.25;masked=new HashSet<ChunkCoordinate>(loaded);s.SetMasks(new LodMasks(masked,masked,masked,masked));}
+   s.Update(x,z,now,workers,1080,60);foreach(var k in s.DrainRemoved()){gpu.Remove(k);cut.Remove(k);}ProceduralTile key;LodTileMeshes mesh;for(int i=0;i<set.Uploads&&s.TryUpload(out key,out mesh);i++){gpu[key]=mesh;cut[key]=masked;s.Uploaded(key);}meter.Check(covered,wanted,now);
+   if(++frame%20==0){int open=0;for(long dz=-20;dz<=20;dz++)for(long dx=-20;dx<=20;dx++)if(!covered(new ChunkCoordinate(cx+dx,cz+dz)))open++;emptyNow=open;emptyMost=Math.Max(emptyMost,open);}Thread.Sleep(5);};
+  Action<double> stand=seconds=>{double end=clock.Elapsed.TotalSeconds+seconds;while(clock.Elapsed.TotalSeconds<end)step();};
+  Action<double,double,double> drive=(vx,vz,seconds)=>{double end=clock.Elapsed.TotalSeconds+seconds,at=clock.Elapsed.TotalSeconds;while(at<end){double now=clock.Elapsed.TotalSeconds,dt=Math.Min(.1,now-at);at=now;px+=vx*dt;pz+=vz*dt;step();}};
+  Func<int,bool> settle=ms=>{var w=System.Diagnostics.Stopwatch.StartNew();while(w.ElapsedMilliseconds<ms){step();if(s.Settled)return true;}return false;};
+  Action<string,int> report=(name,allowed)=>{Console.WriteLine("driving "+name+" "+meter.Status+" emptyChunksMost="+emptyMost+" speed="+look.Speed.ToString("0"));Check(meter.Gaps<=allowed,name+": ground vanished "+meter.Status);Check(emptyMost==0,name+": empty ground beside the player "+emptyMost);meter.Clear();meter=new LodGapMeter();emptyMost=0;};
+  Check(settle(40000),"start settles "+s.Stats.LastFailure);stand(1);meter=new LodGapMeter();emptyMost=0;
+  drive(16,0,5);report("16 m/s",0);drive(30,6,5);report("30 m/s",0);drive(60,0,5);report("60 m/s",0);stand(1);report("hard stop",0);drive(-60,0,4);report("turn round at 60 m/s",0);
+  for(int i=0;i<12;i++)drive(i%2==0?40:-40,0,.4);report("back and forth",0);
+  // The game stops delivering chunks: the distant form simply stays.
+  refuse=c=>c.X%3==0;drive(30,30,4);report("chunks that never arrive",0);refuse=c=>false;
+  // No worker at all: nothing new can be made, but nothing that is there may go.
+  workers=0;drive(30,0,3);report("no distant work possible",0);workers=3;Check(settle(40000),"recovers");
+  // After a jump nothing is there yet. That is the only case with a wait, and it has to end.
+  px+=200000;pz-=90000;loaded.Clear();masked=new HashSet<ChunkCoordinate>();look.Reset();meter=new LodGapMeter();double jump=clock.Elapsed.TotalSeconds,seen=0;step();while(seen==0&&clock.Elapsed.TotalSeconds-jump<40){for(int i=0;i<20;i++)step();if(emptyNow==0)seen=clock.Elapsed.TotalSeconds-jump;}Check(seen>0,"ground after a jump");Console.WriteLine("driving jump groundEverywhereAfter="+seen.ToString("0.0")+"s");Check(settle(40000),"jump settles");emptyMost=0;meter=new LodGapMeter();drive(30,0,3);report("after a jump",0);
+  Check(s.Stats.Failed==0,"failures "+s.Stats.LastFailure);s.Dispose();
+ }
+ static int emptyNow,emptyMost;
  static int Main(string[] a)
  {
-  long seed=long.Parse(a[1]);string shape=a.Length>2?a[2]:"natural-v1";switch(a[0]){case "geometry":Geometry(shape,seed);break;case "seams":Seams(shape,seed);break;case "masks":Masks(shape,seed);Visibility();break;case "rivers":Rivers(shape,seed);break;case "forests":Forests(shape,seed);break;case "edits":Edits(shape,seed);break;case "store":Store(shape,seed);break;case "structures":Tones();Structures(shape,seed);break;case "impostors":Impostors(shape,seed);break;case "streaming":Streaming(shape,seed);break;case "cities":Cities(shape,seed);break;default:return 2;}
+  long seed=long.Parse(a[1]);string shape=a.Length>2?a[2]:"natural-v1";switch(a[0]){case "geometry":Geometry(shape,seed);break;case "seams":Seams(shape,seed);break;case "masks":Masks(shape,seed);Visibility();break;case "shade":Shade(shape,seed);Slopes();break;case "rivers":Rivers(shape,seed);break;case "forests":Forests(shape,seed);break;case "edits":Edits(shape,seed);break;case "store":Store(shape,seed);break;case "structures":Tones();Structures(shape,seed);break;case "impostors":Impostors(shape,seed);break;case "streaming":Streaming(shape,seed);break;case "driving":Driving(shape,seed);break;case "cities":Cities(shape,seed);break;default:return 2;}
   foreach(var f in failures)Console.WriteLine("  FAIL "+f);Console.WriteLine((failures.Count==0?"PASS ":"FAIL ")+a[0]+" "+shape+" "+seed+" checks="+checks);return failures.Count==0?0:1;
  }
 }

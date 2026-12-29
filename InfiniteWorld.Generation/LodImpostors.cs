@@ -18,15 +18,16 @@ namespace InfiniteWorld.Generation
  }
  /// <summary>One upright picture: extent in metres along its plane, height range, and place in the sheet.</summary>
  public struct LodImpostorView{public float Left,Right,Bottom,Top,DirX,DirZ,U0,V0,U1,V1;}
- /// <summary>Pictures of one species: two crossing views of the single tree, and a row of four trees for far tiles.</summary>
- public sealed class LodImpostor{public LodImpostorView First,Second,Grove;}
+ /// <summary>Pictures of one species: crossing views of the single tree, four of them close by if the model offers as many, and a row of four trees for far tiles.</summary>
+ public sealed class LodImpostor{public LodImpostorView First,Second,Third,Fourth,Grove;public bool Full;}
  /// <summary>
  /// All tree pictures of the distant view in one texture. Far trees are crossing planes that
  /// show the installed model itself, therefore species, crown, trunk and gaps stay what they are.
  /// </summary>
  public sealed class LodImpostorSheet
  {
-  public const int Size=2048,MipCount=6;public const float Cutoff=.35f;private const int Align=32,Single=256,Row=128;
+  public const int Size=2048,MipCount=6;public const float Cutoff=.35f;private const int Align=32,Largest=256,Row=128;/// <summary>Height of the largest picture of a single tree in texels.</summary>
+  public int Single{get;private set;}
   /// <summary>RGBA texels per mip level, rows from the bottom up. Levels do not bleed between pictures.</summary>
   public readonly byte[][] Mips;
   /// <summary>One entry per LodSpecies; null where the installed game offers no such model.</summary>
@@ -38,26 +39,32 @@ namespace InfiniteWorld.Generation
 
   private struct Plane{public double DirX,DirZ,Min,Max,Low,High,Us,Uy,U,Vs,Vy,V;}
   private sealed class Picture{public int Width,Height,X,Y;public float[] Texels;public LodImpostorView View;}
-  private sealed class Model{public Picture First,Second,Grove;}
+  private sealed class Model{public Picture First,Second,Third,Fourth,Grove;}
   /// <summary>models: source per species or -1; scales: size of the species relative to its source.</summary>
   public static LodImpostorSheet Build(IList<LodImpostorSource> sources,int[] models,float[] scales,CancellationToken token)
   {
+   // Four views where they fit without making every picture coarse; otherwise two.
+   return Build(sources,models,scales,true,160,token)??Build(sources,models,scales,false,64,token);
+  }
+  private static LodImpostorSheet Build(IList<LodImpostorSource> sources,int[] models,float[] scales,bool full,int least,CancellationToken token)
+  {
    if(models.Length!=LodSpecies.All.Length||scales.Length!=models.Length)throw new ArgumentException("LOD impostor species");var used=new HashSet<int>(models);
-   for(int single=Single;single>=64;single-=32)
+   for(int single=Largest;single>=least;single-=32)
    {
     var built=new Model[sources.Count];var pictures=new List<Picture>();for(int i=0;i<sources.Count;i++)
     {
      token.ThrowIfCancellationRequested();if(sources[i]==null||!used.Contains(i))continue;var planes=Planes(sources[i]);if(planes.Count==0)continue;
      // The view that stands most upright on the first one completes the cross.
      int other=0;double best=2;for(int k=1;k<planes.Count;k++){double dot=Math.Abs(planes[0].DirX*planes[k].DirX+planes[0].DirZ*planes[k].DirZ);if(dot<best-.01){best=dot;other=k;}}
-     var m=new Model{First=Draw(sources[i],planes[0],single),Second=Draw(sources[i],planes[other],single)};if(Coverage(m.First.Texels)<.01||Coverage(m.Second.Texels)<.01)continue;m.Grove=Grove(sources[i],planes[0],planes[other],single*Row/Single);built[i]=m;pictures.Add(m.First);pictures.Add(m.Second);pictures.Add(m.Grove);
+     var m=new Model{First=Draw(sources[i],planes[0],single),Second=Draw(sources[i],planes[other],single)};if(Coverage(m.First.Texels)<.01||Coverage(m.Second.Texels)<.01)continue;m.Grove=Grove(sources[i],planes[0],planes[other],single*Row/Largest);built[i]=m;if(full){int third=-1,fourth=-1;double skew=.45;for(int k=1;k<planes.Count;k++){if(k==other)continue;double dot=planes[0].DirX*planes[k].DirX+planes[0].DirZ*planes[k].DirZ,side=dot*(planes[other].DirX*planes[k].DirX+planes[other].DirZ*planes[k].DirZ);if(Math.Abs(side)<skew*.5)continue;if(side>0&&third<0)third=k;else if(side<0&&fourth<0)fourth=k;}if(third>0&&fourth>0){m.Third=Draw(sources[i],planes[third],single);m.Fourth=Draw(sources[i],planes[fourth],single);if(Coverage(m.Third.Texels)<.01||Coverage(m.Fourth.Texels)<.01)m.Third=m.Fourth=null;else{pictures.Add(m.Third);pictures.Add(m.Fourth);}}}
+     pictures.Add(m.First);pictures.Add(m.Second);pictures.Add(m.Grove);
     }
-    if(pictures.Count==0)return null;if(!Pack(pictures))continue;
+    if(pictures.Count==0){if(full)break;return null;}if(!Pack(pictures))continue;
     var mips=new byte[MipCount][];for(int level=0;level<MipCount;level++)mips[level]=new byte[(Size>>level)*(Size>>level)*4];foreach(var p in pictures){token.ThrowIfCancellationRequested();Write(p,mips);p.View.U0=p.X/(float)Size;p.View.V0=p.Y/(float)Size;p.View.U1=(p.X+p.Width)/(float)Size;p.View.V1=(p.Y+p.Height)/(float)Size;}
-    var species=new LodImpostor[models.Length];int count=0;for(int i=0;i<models.Length;i++){if(models[i]<0||built[models[i]]==null||!(scales[i]>.05f&&scales[i]<20))continue;var m=built[models[i]];count++;species[i]=new LodImpostor{First=Scaled(m.First.View,scales[i]),Second=Scaled(m.Second.View,scales[i]),Grove=Scaled(m.Grove.View,scales[i])};}
-    return new LodImpostorSheet(mips,species,pictures.Count/3);
+    var species=new LodImpostor[models.Length];int count=0;for(int i=0;i<models.Length;i++){if(models[i]<0||built[models[i]]==null||!(scales[i]>.05f&&scales[i]<20))continue;var m=built[models[i]];count++;species[i]=new LodImpostor{First=Scaled(m.First.View,scales[i]),Second=Scaled(m.Second.View,scales[i]),Grove=Scaled(m.Grove.View,scales[i])};if(m.Third!=null){species[i].Full=true;species[i].Third=Scaled(m.Third.View,scales[i]);species[i].Fourth=Scaled(m.Fourth.View,scales[i]);}}
+    int used4=0;foreach(var m in built)if(m!=null)used4++;return new LodImpostorSheet(mips,species,used4){Single=single};
    }
-   throw new InvalidOperationException("LOD impostor sheet is full");
+   if(full)return null;throw new InvalidOperationException("LOD impostor sheet is full");
   }
   private static LodImpostorView Scaled(LodImpostorView v,float s){v.Left*=s;v.Right*=s;v.Bottom*=s;v.Top*=s;return v;}
   // Six vertices per view: two columns of three. Their mapping is affine, also where the outline is trimmed.

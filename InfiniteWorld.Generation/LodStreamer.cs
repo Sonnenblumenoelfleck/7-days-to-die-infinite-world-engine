@@ -31,13 +31,13 @@ namespace InfiniteWorld.Generation
   public sealed class Counters{public long Previews,Completed,Meshed,Cancelled,Discarded,Failed,EditRetries,Replans,MemoryHits,DiskHits;public int PeakJobs;public string LastFailure="none";}
   private sealed class Tile
   {
-   public ProceduralTile Key;public LodTile Data;public int Wanted=1,Meshed;public LodTileMeshes Ready;public bool Present,InView,Shown,Refresh;public double Retry;public double Poll=double.MaxValue,PollDelay;public long Stamp;public int Failures;public Job Work;public double Distance;
+   public ProceduralTile Key;public LodTile Data;public int Wanted=1,Meshed;public LodTileMeshes Ready;public bool Present,InView,Shown,Refresh,Switch,Sorted;public double Retry;public double Poll=double.MaxValue,PollDelay;public long Stamp;public int Failures;public Job Work;public double Distance;
    public bool Complete{get{return Data!=null&&Data.Stage==LodTileStage.Complete&&!Refresh;}}
   }
   private sealed class Job{public CancellationTokenSource Cancel=new CancellationTokenSource();public Task<Result> Task;public int Revision;public bool Heavy,Polling;public Tile Owner;}
   private sealed class Result{public LodTile Data;public LodTileMeshes Meshes;public bool EditsComplete;public long Stamp;public int Source;}
   private readonly AdvancedWorldGenerator world;private readonly LodTileStore store;private LodTileMemory memory;private readonly Func<ProceduralTile,LodEditSet> edits;private readonly Func<int,LodMass> mass;private readonly byte[] layers;private readonly Dictionary<ProceduralTile,Tile> tiles=new Dictionary<ProceduralTile,Tile>();private readonly List<Job> jobs=new List<Job>();private readonly List<ProceduralTile> removed=new List<ProceduralTile>();
-  private LodGraphicsSettings settings;private LodMasks masks=LodMasks.None;private LodDisc disc;private HashSet<ProceduralTile> plan=new HashSet<ProceduralTile>();private long planX,planZ;private bool planned,stopped;private int viewport=1080;private double fov=60;private double nextView;
+  private LodGraphicsSettings settings;private LodMasks masks=LodMasks.None;private LodDisc disc;private HashSet<ProceduralTile> plan=new HashSet<ProceduralTile>();private long planX,planZ;private bool planned,stopped;private int viewport=1080;private double fov=60;private double nextView;private int switchReach;private long aheadX,aheadZ;
   public readonly Counters Stats=new Counters();public readonly LodStageTimings Timings=new LodStageTimings();
   /// <summary>Pictures of the installed trees. Set before the first Update; null draws simple crowns.</summary>
   public LodImpostorSheet Impostors;
@@ -54,6 +54,10 @@ namespace InfiniteWorld.Generation
   public bool IsShown(ProceduralTile key){Tile t;return tiles.TryGetValue(key,out t)&&t.Shown;}
   /// <summary>How far land is on screen without a gap in one direction, in blocks from this place.</summary>
   public int ShownDistance(long x,long z,double dx,double dz){int at=0;for(;at<settings.Radius;at+=64){long px=x+(long)Math.Round(dx*at),pz=z+(long)Math.Round(dz*at);bool found=false;for(int level=0;level<8&&!found;level++){Tile t;found=tiles.TryGetValue(new ProceduralTile(CoordinateConverter.FloorDivide(px,128<<level),CoordinateConverter.FloorDivide(pz,128<<level),level),out t)&&t.Shown;}if(!found)break;}return Math.Min(at,settings.Radius);}
+  /// <summary>Shadows for new meshes, or null. The caller renews them on its own when the sun moves.</summary>
+  public LodShade Light;
+  /// <summary>What is on screen now. The tiles themselves never change.</summary>
+  public LodTile[] Scene(){return tiles.Values.Where(t=>t.Shown&&t.Data!=null).Select(t=>t.Data).ToArray();}
   public LodTile Data(ProceduralTile key){Tile t;return tiles.TryGetValue(key,out t)?t.Data:null;}
 
   public void Configure(LodGraphicsSettings next)
@@ -63,12 +67,22 @@ namespace InfiniteWorld.Generation
   /// <summary>Recomputes everything that is loaded, ignoring both caches.</summary>
   public void Regenerate(){memory.Clear();fresh=true;foreach(var t in tiles.Values){t.Refresh=true;t.Wanted++;t.Retry=0;t.Failures=0;Stop(t);}}
   private bool fresh;
+  /// <summary>
+  /// Tiles closer than this contain every chunk, sorted, so that the caller can show and hide each of them at once (LodSwitch).
+  /// It covers the loaded chunks and some room for what a fast vehicle reaches next. 0: every change of a mask makes a new mesh.
+  /// </summary>
+  public int SwitchReach{get{return switchReach;}set{if(value==switchReach)return;switchReach=value;foreach(var t in tiles.Values)Near(t);}}
+  // Stays until the tile goes: walking back and forth at the edge causes no work.
+  private void Near(Tile t){if(t.Switch||switchReach<=0||LodQualitySettings.Distance(t.Key,planX,planZ)>switchReach||t.Key.Size/LodTileSettings.Cells(settings,t.Key)>16)return;t.Switch=true;t.Wanted++;}
+  /// <summary>Where the player will be in a moment. Only the order of the work follows it, never what is drawn.</summary>
+  public void Ahead(long x,long z){aheadX=x;aheadZ=z;}
   /// <summary>A chunk was saved or changed: its tiles and those that share its border are meshed again.</summary>
   public void Changed(ChunkCoordinate chunk){for(int level=0;level<8;level++){int chunks=8<<level;for(int i=0;i<4;i++){long cx=chunk.X-(i&1),cz=chunk.Z-(i>>1);var key=new ProceduralTile(CoordinateConverter.FloorDivide(cx,chunks),CoordinateConverter.FloorDivide(cz,chunks),level);if(i>0&&!LodStreamingPolicy.Touches(key,chunk))continue;Tile t;if(tiles.TryGetValue(key,out t)){t.Wanted++;t.PollDelay=0;}}}}
-  public void SetMasks(LodMasks next)
+  /// <summary>Returns the chunks that differ from before. Sorted tiles are left to the caller.</summary>
+  public HashSet<ChunkCoordinate> SetMasks(LodMasks next)
   {
-   var touched=new HashSet<ChunkCoordinate>();Difference(masks.Terrain,next.Terrain,touched);Difference(masks.Water,next.Water,touched);Difference(masks.Trees,next.Trees,touched);Difference(masks.Buildings,next.Buildings,touched);masks=next;if(touched.Count==0)return;
-   var keys=new HashSet<ProceduralTile>();foreach(var c in touched)for(int level=0;level<8;level++)keys.Add(new ProceduralTile(CoordinateConverter.FloorDivide(c.X,8<<level),CoordinateConverter.FloorDivide(c.Z,8<<level),level));foreach(var key in keys){Tile t;if(tiles.TryGetValue(key,out t))t.Wanted++;}
+   var touched=new HashSet<ChunkCoordinate>();Difference(masks.Terrain,next.Terrain,touched);Difference(masks.Water,next.Water,touched);Difference(masks.Trees,next.Trees,touched);Difference(masks.Buildings,next.Buildings,touched);masks=next;if(touched.Count==0)return touched;
+   var keys=new HashSet<ProceduralTile>();foreach(var c in touched)for(int level=0;level<8;level++)keys.Add(new ProceduralTile(CoordinateConverter.FloorDivide(c.X,8<<level),CoordinateConverter.FloorDivide(c.Z,8<<level),level));foreach(var key in keys){Tile t;if(tiles.TryGetValue(key,out t)&&!t.Sorted)t.Wanted++;}return touched;
   }
   private static void Difference(HashSet<ChunkCoordinate> a,HashSet<ChunkCoordinate> b,HashSet<ChunkCoordinate> result){if(object.ReferenceEquals(a,b))return;foreach(var c in a)if(!b.Contains(c))result.Add(c);foreach(var c in b)if(!a.Contains(c))result.Add(c);}
 
@@ -76,12 +90,12 @@ namespace InfiniteWorld.Generation
   public void Update(long x,long z,double now,int workers,int viewportHeight,double verticalFov,Func<ProceduralTile,bool> inView=null)
   {
    if(stopped)return;if(viewportHeight>0&&(Math.Abs(viewportHeight-viewport)>viewport*.1||Math.Abs(verticalFov-fov)>12)){viewport=viewportHeight;fov=verticalFov;foreach(var t in tiles.Values)t.Wanted++;}
-   Collect(now);if(!planned||Math.Abs((decimal)x-planX)>64||Math.Abs((decimal)z-planZ)>64)Plan(x,z);if(now>=nextView){nextView=now+.2;foreach(var t in tiles.Values){t.InView=inView==null||inView(t.Key);t.Distance=LodQualitySettings.Distance(t.Key,x,z);}}Schedule(now,workers);
+   Collect(now);if(!planned||Math.Abs((decimal)x-planX)>64||Math.Abs((decimal)z-planZ)>64)Plan(x,z);if(now>=nextView){nextView=now+.2;foreach(var t in tiles.Values){t.InView=inView==null||inView(t.Key);t.Distance=LodQualitySettings.Distance(t.Key,x,z);if(aheadX!=x||aheadZ!=z)t.Distance=Math.Min(t.Distance,LodQualitySettings.Distance(t.Key,aheadX,aheadZ));}}Schedule(now,workers);
   }
   private void Plan(long x,long z)
   {
    planX=x;planZ=z;planned=true;Stats.Replans++;var next=LodDisc.Around(x,z,settings.Radius);bool moved=!next.Equals(disc);var old=disc;disc=next;plan=new HashSet<ProceduralTile>(LodPlanner.Plan(x,z,settings.Radius,settings.TileBudget));
-   foreach(var key in plan)if(!tiles.ContainsKey(key))tiles.Add(key,new Tile{Key=key,InView=true,Distance=LodQualitySettings.Distance(key,x,z)});
+   foreach(var key in plan)if(!tiles.ContainsKey(key))tiles.Add(key,new Tile{Key=key,InView=true,Distance=LodQualitySettings.Distance(key,x,z)});foreach(var t in tiles.Values)Near(t);
    foreach(var t in tiles.Values.ToArray()){if(moved&&t.Data!=null&&!(old.Contains(t.Key)&&next.Contains(t.Key)))t.Wanted++;if(plan.Contains(t.Key))continue;Stop(t);t.Ready=null;if(!t.Shown)Remove(t);}Arrange();
   }
   private void Stop(Tile t){if(t.Work==null)return;t.Work.Cancel.Cancel();t.Work.Owner=null;t.Work=null;Stats.Cancelled++;}
@@ -111,7 +125,7 @@ namespace InfiniteWorld.Generation
     var job=jobs[i];if(!job.Task.IsCompleted)continue;jobs.RemoveAt(i);job.Cancel.Dispose();var t=job.Owner;var failure=job.Task.IsFaulted?job.Task.Exception.GetBaseException():null;if(t==null){Stats.Discarded++;continue;}t.Work=null;
     if(job.Task.IsCanceled||failure is OperationCanceledException){t.Retry=now+.05;continue;}
     if(failure!=null){Stats.Failed++;Stats.LastFailure=t.Key.X+","+t.Key.Z+",L"+t.Key.Level+" "+failure.GetType().Name+": "+failure.Message;t.Failures=Math.Min(6,t.Failures+1);t.Retry=now+Math.Min(30,.5*(1<<t.Failures));continue;}
-    var r=job.Task.Result;t.Failures=0;t.PollDelay=r.EditsComplete?0:Math.Min(8,Math.Max(.5,job.Polling&&r.Meshes==null?t.PollDelay*2:.5));t.Poll=r.EditsComplete?double.MaxValue:now+t.PollDelay;if(!r.EditsComplete)Stats.EditRetries++;if(r.Meshes==null)continue;t.Stamp=r.Stamp;if(r.Data.Stage==LodTileStage.Complete){if(!t.Complete){Stats.Completed++;if(r.Source==1)Stats.MemoryHits++;else if(r.Source==2)Stats.DiskHits++;}t.Refresh=false;}else Stats.Previews++;Stats.Meshed++;t.Data=r.Data;t.Ready=r.Meshes;t.Meshed=job.Revision;
+    var r=job.Task.Result;t.Failures=0;t.PollDelay=r.EditsComplete?0:Math.Min(8,Math.Max(.5,job.Polling&&r.Meshes==null?t.PollDelay*2:.5));t.Poll=r.EditsComplete?double.MaxValue:now+t.PollDelay;if(!r.EditsComplete)Stats.EditRetries++;if(r.Meshes==null)continue;t.Stamp=r.Stamp;if(r.Data.Stage==LodTileStage.Complete){if(!t.Complete){Stats.Completed++;if(r.Source==1)Stats.MemoryHits++;else if(r.Source==2)Stats.DiskHits++;}t.Refresh=false;}else Stats.Previews++;Stats.Meshed++;t.Data=r.Data;t.Ready=r.Meshes;t.Meshed=job.Revision;t.Sorted=r.Meshes.Grid>0;
    }
   }
   // Lower runs first. Changes to what is on screen never wait for new land.
@@ -128,14 +142,14 @@ namespace InfiniteWorld.Generation
   }
   private void Start(Tile t,bool finish)
   {
-   var job=new Job{Owner=t,Revision=t.Wanted,Heavy=finish};var token=job.Cancel.Token;var key=t.Key;var data=t.Data;bool poll=t.Meshed==t.Wanted&&t.Complete&&t.Present;job.Polling=poll;long known=t.Stamp;int cells=LodTileSettings.Cells(settings,key),detail=settings.Geometry,share=LodForest.ShareFor(key.Level,detail);bool ignore=fresh&&t.Refresh;if(!t.Complete&&!finish&&data==null||finish)data=null;var q=disc;var m=masks;var cache=memory;double error=LodMesher.ErrorFor(key,LodTileSettings.Pixels(settings),viewport,fov);
+   var job=new Job{Owner=t,Revision=t.Wanted,Heavy=finish};var token=job.Cancel.Token;var key=t.Key;var data=t.Data;bool poll=t.Meshed==t.Wanted&&t.Complete&&t.Present;job.Polling=poll;long known=t.Stamp;int cells=LodTileSettings.Cells(settings,key),detail=settings.Geometry,share=LodForest.ShareFor(key.Level,detail);bool ignore=fresh&&t.Refresh,sorted=t.Switch;if(!t.Complete&&!finish&&data==null||finish)data=null;var q=disc;var m=masks;var cache=memory;var light=Light;double error=LodMesher.ErrorFor(key,LodTileSettings.Pixels(settings),viewport,fov);
    job.Task=Timings.Run(data!=null?"remesh":finish?"complete":"first",()=>
    {
     var r=new Result();if(data==null&&!ignore){data=cache.Get(key,cells,share);if(data!=null)r.Source=1;else if(store!=null){data=store.Read(key,cells,share);if(data!=null){r.Source=2;cache.Put(data);}}}
     if(data==null){data=finish?LodTileBuilder.Build(world,key,LodTileStage.Complete,cells,detail,token):LodTileBuilder.Build(world,key,LodTileStage.Landscape,Math.Min(cells,LodTileSettings.PreviewCells),detail,token);if(finish){cache.Put(data);if(store!=null)store.Write(data);}}
-    token.ThrowIfCancellationRequested();var e=edits==null?LodEditSet.None:edits(key);r.EditsComplete=e.Complete;r.Stamp=e.Stamp;r.Data=data;if(poll&&e.Stamp==known)return r;var o=new LodMeshOptions{Error=error,Disc=q,Edits=e.Chunks,LayerOf=layers,MassOf=mass,Impostors=Impostors};
+    token.ThrowIfCancellationRequested();var e=edits==null?LodEditSet.None:edits(key);r.EditsComplete=e.Complete;r.Stamp=e.Stamp;r.Data=data;if(poll&&e.Stamp==known)return r;var o=new LodMeshOptions{Error=error,Disc=q,Edits=e.Chunks,LayerOf=layers,MassOf=mass,Impostors=Impostors,Switchable=sorted&&LodMesher.CanSwitch(data)};
     o.AnyTerrainHidden=Any(m.Terrain,key);o.TerrainHidden=m.Terrain.Contains;o.AnyWaterHidden=Any(m.Water,key);o.WaterHidden=m.Water.Contains;o.AnyTreesHidden=Any(m.Trees,key);o.TreesHidden=m.Trees.Contains;o.AnyBuildingsHidden=Any(m.Buildings,key);o.BuildingsHidden=m.Buildings.Contains;
-    r.Meshes=LodMesher.Build(data,o,token);return r;
+    r.Meshes=LodMesher.Build(data,o,token);if(light!=null){r.Meshes.Shade=light.Compute(data,token);r.Meshes.Light=light;}return r;
    },token);t.Work=job;jobs.Add(job);Stats.PeakJobs=Math.Max(Stats.PeakJobs,jobs.Count);
   }
   private static bool Any(HashSet<ChunkCoordinate> set,ProceduralTile k){long x=k.OriginX/16,z=k.OriginZ/16;int n=k.Size/16;if(set.Count<(long)n*n){foreach(var c in set)if(c.X>=x-1&&c.Z>=z-1&&c.X<=x+n&&c.Z<=z+n)return true;return false;}for(int j=-1;j<=n;j++)for(int i=-1;i<=n;i++)if(set.Contains(new ChunkCoordinate(x+i,z+j)))return true;return false;}

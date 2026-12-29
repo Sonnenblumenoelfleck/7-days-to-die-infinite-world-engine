@@ -15,7 +15,7 @@ rm -f "$build"/*.log
 "${compiler[@]}" "${common[@]}" -optimize+ -r:"$build/InfiniteWorld.Core.dll" -r:"$build/InfiniteWorld.Generation.dll" -out:"$build/LodRenderingTests.exe" tools/LodRenderingTests.cs
 jobs="${IWE_TEST_JOBS:-$(( $(nproc) > 6 ? 5 : $(nproc) > 2 ? $(nproc) - 1 : 1 ))}"
 status=0
-for profile in ${2:-natural-v1 balanced-v2}; do for seed in ${1:-414141 7}; do for section in ${3:-streaming geometry seams masks rivers forests impostors edits store structures cities}; do
+for profile in ${2:-natural-v1 balanced-v2}; do for seed in ${1:-414141 7}; do for section in ${3:-streaming driving geometry seams masks shade rivers forests impostors edits store structures cities}; do
     # Town districts exist only in natural worlds.
     [[ "$section" == cities && "$profile" != natural-v1 ]] || echo "$section $seed $profile"
 done; done; done |

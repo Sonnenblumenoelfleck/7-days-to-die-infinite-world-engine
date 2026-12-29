@@ -169,7 +169,7 @@ namespace InfiniteWorld.Generation
    int n=TileCells+1+2*Halo,count=n*n;var h=new double[count];var next=new double[count];var flow=new double[count];var flowNext=new double[count];var talus=new double[count];var relief=new byte[count];var rugged=new byte[count];var target=new int[count];
    long cellX=checked(originX/Cell-Halo),cellZ=checked(originZ/Cell-Halo),firstX=CoordinateConverter.FloorDivide(cellX,BlockCells),firstZ=CoordinateConverter.FloorDivide(cellZ,BlockCells);int across=(int)(CoordinateConverter.FloorDivide(cellX+n-1,BlockCells)-firstX)+1,down=(int)(CoordinateConverter.FloorDivide(cellZ+n-1,BlockCells)-firstZ)+1;
    Action<int> fill=row=>{for(int column=0;column<across;column++){var block=Block(firstX+column,firstZ+row);int dx=(int)((firstX+column)*BlockCells-cellX),dz=(int)((firstZ+row)*BlockCells-cellZ);for(int z=Math.Max(0,-dz);z<Math.Min(BlockCells,n-dz);z++)for(int x=Math.Max(0,-dx);x<Math.Min(BlockCells,n-dx);x++){int from=z*BlockCells+x,to=(z+dz)*n+x+dx;h[to]=block.Height[from];talus[to]=block.Talus[from];relief[to]=block.Relief[from];rugged[to]=block.Ruggedness[from];}}};
-   int workers=PlanWork.Threads;if(workers==1)for(int row=0;row<down;row++)fill(row);else System.Threading.Tasks.Parallel.For(0,down,new System.Threading.Tasks.ParallelOptions{MaxDegreeOfParallelism=workers},fill);
+   int workers=PlanWork.Threads;PlanWork.For(down,workers,fill);
    for(int i=0;i<count;i++)flow[i]=1;
    var raw=(double[])h.Clone();var near=new[]{-n-1,-n,-n+1,-1,1,n-1,n,n+1};double carve=.105*incision*erosion,creep=.05*Math.Min(1.4,erosion);
    if(erosion>0)for(int round=0;round<Rounds;round++)

@@ -92,7 +92,7 @@ namespace InfiniteWorld.Generation
   {
    if(terrain.Profile.Options==null){foreach(var plan in Nearby(minX+(maxX-minX+1)/2,minZ+(maxZ-minZ+1)/2))yield return plan;yield break;}
    long x0=CoordinateConverter.FloorDivide(minX,4096),x1=CoordinateConverter.FloorDivide(maxX,4096),z0=CoordinateConverter.FloorDivide(minZ,4096),z1=CoordinateConverter.FloorDivide(maxZ,4096);
-   int workers=PlanWork.Threads;if(workers>1){List<EdgeKey> cold=null;for(long z=z0-1;z<=z1;z++)for(long x=x0-1;x<=x1;x++)for(int side=0;side<2;side++){if(side==0?z<z0:x<x0||!HasNorthEdge(x,z))continue;var key=new EdgeKey(x,z,side==1);if(cache.Ready(key))continue;if(cold==null)cold=new List<EdgeKey>();cold.Add(key);}if(cold!=null&&cold.Count>1)System.Threading.Tasks.Parallel.ForEach(cold,new System.Threading.Tasks.ParallelOptions{MaxDegreeOfParallelism=workers},key=>cache.Get(key));}
+   int workers=PlanWork.Threads;if(workers>1){List<EdgeKey> cold=null;for(long z=z0-1;z<=z1;z++)for(long x=x0-1;x<=x1;x++)for(int side=0;side<2;side++){if(side==0?z<z0:x<x0||!HasNorthEdge(x,z))continue;var key=new EdgeKey(x,z,side==1);if(cache.Ready(key))continue;if(cold==null)cold=new List<EdgeKey>();cold.Add(key);}if(cold!=null&&cold.Count>1)PlanWork.For(cold.Count,workers,i=>cache.Get(cold[i]));}
    for(long z=z0-1;z<=z1;z++)for(long x=x0-1;x<=x1;x++){if(z>=z0)yield return Edge(x,z,false);if(x>=x0&&HasNorthEdge(x,z))yield return Edge(x,z,true);}
   }
   /// <summary>Plans all roads owned by a range of cells on at most half of the cores, so gameplay keeps the rest.</summary>
@@ -101,7 +101,7 @@ namespace InfiniteWorld.Generation
    if((decimal)maxCellX-minCellX>64||(decimal)maxCellZ-minCellZ>64)throw new ArgumentOutOfRangeException("maxCellX","Road planning is limited to 65x65 cells of 4096 blocks");
    var missing=new List<EdgeKey>();for(long z=minCellZ;z<=maxCellZ;z++)for(long x=minCellX;x<=maxCellX;x++){var east=new EdgeKey(x,z,false);if(!cache.Ready(east))missing.Add(east);if(HasNorthEdge(x,z)){var north=new EdgeKey(x,z,true);if(!cache.Ready(north))missing.Add(north);}}
    int workers=PlanWork.Threads;if(missing.Count<2||workers<2)return;
-   System.Threading.Tasks.Parallel.ForEach(missing,new System.Threading.Tasks.ParallelOptions{MaxDegreeOfParallelism=workers},key=>cache.Get(key));
+   PlanWork.For(missing.Count,workers,i=>cache.Get(missing[i]));
   }
   /// <summary>True if every road that can influence this 4096 cell is planned, so sampling there does not start route planning.</summary>
   public bool Planned(long cx,long cz)

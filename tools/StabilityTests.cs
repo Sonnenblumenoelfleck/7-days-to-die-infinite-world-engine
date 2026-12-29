@@ -198,6 +198,23 @@ static class StabilityTests
   }
  }
  [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]private static void Fill(SharedTemplates<byte[]> t,int from,int to,System.Collections.Generic.List<byte[]> users){for(int i=from;i<to;i++){var b=t.Add("p"+i,new byte[65536]);if(users!=null)users.Add(b);}}
+ /// <summary>All pool threads wait for a result whose planning is split up. The planner must finish without them, as the running server showed.</summary>
+ private static void SharedPlanning()
+ {
+  int most,io,min,mio;System.Threading.ThreadPool.GetMaxThreads(out most,out io);System.Threading.ThreadPool.GetMinThreads(out min,out mio);int size=Math.Max(min,Environment.ProcessorCount);Check(System.Threading.ThreadPool.SetMaxThreads(size,io),"pool limited");
+  try
+  {
+   using(var full=new System.Threading.CountdownEvent(size))using(var done=new System.Threading.ManualResetEvent(false))
+   {
+    int waiting=size;for(int i=0;i<size;i++)System.Threading.ThreadPool.QueueUserWorkItem(_=>{full.Signal();done.WaitOne();System.Threading.Interlocked.Decrement(ref waiting);});Check(full.Wait(30000),"every pool thread is waiting");
+    var hits=new int[200];var planner=new System.Threading.Thread(()=>PlanWork.For(200,4,i=>System.Threading.Interlocked.Increment(ref hits[i]))){IsBackground=true};planner.Start();bool finished=planner.Join(10000);done.Set();
+    Check(finished,"planning finishes although no pool thread is free");Check(hits.All(h=>h==1),"every part runs exactly once");var end=DateTime.UtcNow.AddSeconds(30);while(System.Threading.Thread.VolatileRead(ref waiting)>0&&DateTime.UtcNow<end)System.Threading.Thread.Sleep(5);
+   }
+  }
+  finally{System.Threading.ThreadPool.SetMaxThreads(most,io);}
+  for(int round=0;round<300;round++){var hits=new int[37];PlanWork.For(37,6,i=>{if(i%9==0)System.Threading.Thread.Yield();System.Threading.Interlocked.Increment(ref hits[i]);});Check(hits.All(h=>h==1),"parts with free helpers");}
+  Exception seen=null;try{PlanWork.For(50,4,i=>{if(i==7)throw new InvalidOperationException("part 7");});}catch(InvalidOperationException e){seen=e;}Check(seen!=null&&seen.Message=="part 7","the failure of a part reaches the caller");PlanWork.For(0,4,i=>{throw new Exception();});
+ }
  private static void Templates()
  {
   var t=new SharedTemplates<byte[]>(4);var users=new System.Collections.Generic.List<byte[]>();Fill(t,0,40,users);GC.Collect();byte[] found;
@@ -230,7 +247,7 @@ static class StabilityTests
   var big=new IweInfiniteWorld("w",1,"p");for(int i=0;i<IweInfiniteWorld.MaximumActors;i++)Check(big.ConnectActor("a"+i,new WorldPosition(i*2000-60000,i*1500-40000),"w","p")!=Guid.Empty,"player "+i);Check(big.DesiredCount==IweInfiniteWorld.MaximumDesiredChunks,"every player has the full surroundings "+big.DesiredCount);Throws<InvalidOperationException>(()=>big.ConnectActor("more",new WorldPosition(0,0),"w","p"),"one above the limit");Check(big.DesiredCount==IweInfiniteWorld.MaximumDesiredChunks&&IweInfiniteWorld.Configuration.Contains("maxClients=16"),"refusal changes nothing; the identity of stored worlds is unchanged");
   // The game is asked without our lock: a callback from another thread must not wait for it.
   bool inTime=false;big.NativeAvailability(new WorldPosition(0,0),c=>{var other=Task.Run(()=>big.DesiredCount);inTime=other.Wait(5000);return true;});Check(inTime,"no lock is held while the game is asked");
-  Templates();
+  Templates();SharedPlanning();
   var recent=new RecencyOrder<int>();for(int i=0;i<4;i++)recent.Touch(i);recent.Touch(0);int oldest;Check(recent.TryOldest(out oldest)&&oldest==1&&recent.Count==4,"used places stay");recent.Remove(1);recent.TryOldest(out oldest);Check(oldest==2,"next one");
   // Regions: unchanged ones leave without a write, also when writing is impossible.
   var store=new Store();var log=new Log();var manager=new WorldManager(Config(),new Generator(),store,new WorldEvents(log),log);var clean=manager.AcquireAsync(new RegionCoordinate(1,1)).Result;int saves=store.Saves;clean.Dispose();store.BadSave=c=>true;Check(manager.TryUnloadAsync(clean.Coordinate).Result&&store.Saves==saves,"no write for unchanged data");

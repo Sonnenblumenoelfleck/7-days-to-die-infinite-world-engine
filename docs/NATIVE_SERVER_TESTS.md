@@ -36,6 +36,7 @@ Needed: the dedicated server (default `~/7dtd-development/server-b10`), Mono wit
 | `gameplay` | Limits of the world, ground for hordes, water simulation, spawning, creatures in the ground, refused positions, AI task, path and steps of a zombie, day of the blood moon |
 | `seasons` | Weather values of the server with and without seasons, the values for the clients, storage over a restart |
 | `equipment` | Classic equipment: items, slots, protection, recipes. Without the option: unchanged game |
+| `treasure` | The search of the game for the place of a treasure quest, directly after a restart: how long the server stands still |
 | `load` | Many far jumps with saving; chunks per second, waiting times, memory |
 
 ## What stands in for a player
@@ -56,3 +57,7 @@ Six cores, 12 GB, no player. Figures of this machine, not of a server with playe
 | Soak: one world, six starts, about 33 minutes | PASS; no error of IWE; 2.5 to 2.7 GB; server frame P50 50 ms (its target), P95 57 to 84 ms |
 | One start, 30 minutes of load, 953 far journeys, 14,628 buildings registered | PASS; 2.6 GB; managed memory 0.9 to 1.05 GB |
 | The same before templates were shared | 4.7 GB, managed memory still growing at 1.6 GB; buildings read from files 14,450 times instead of 1,574 |
+| Treasure search after a restart, 24 starts | PASS; 1.1 to 1.4 s once where nothing is planned, otherwise a few ms |
+| The same before planning stopped waiting for helpers that had not started | 4 of 17 starts stood still for 31 to 43 s |
+
+If the game thread stands still for more than three seconds, the stacks of all threads are written to `logs/*-probe.jsonl.stacks` of the test world.

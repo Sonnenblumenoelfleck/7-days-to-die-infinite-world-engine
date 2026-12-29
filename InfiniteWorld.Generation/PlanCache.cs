@@ -10,6 +10,31 @@ namespace InfiniteWorld.Generation
  {
   private static volatile int threads=Math.Max(1,Environment.ProcessorCount/2);
   public static int Threads{get{return threads;}set{threads=Math.Max(1,Math.Min(Environment.ProcessorCount,value));}}
+  /// <summary>
+  /// Runs body for 0..count-1 on the calling thread and up to workers-1 pool threads. Unlike Parallel.For it never waits for a helper that has not
+  /// started: planners call this while others wait for their result, and if those others are all threads of the pool, no helper can ever start.
+  /// </summary>
+  public static void For(int count,int workers,Action<int> body)
+  {
+   if(body==null)throw new ArgumentNullException("body");if(count<=0)return;workers=Math.Min(workers,count);if(workers<2){for(int i=0;i<count;i++)body(i);return;}
+   var run=new Shared(count,body);for(int i=1;i<workers;i++)ThreadPool.QueueUserWorkItem(_=>run.Work());run.Work();run.Finish();
+  }
+  private sealed class Shared
+  {
+   private readonly object gate=new object();private readonly int count;private readonly Action<int> body;private int next,busy;private Exception failure;
+   public Shared(int count,Action<int> body){this.count=count;this.body=body;}
+   public void Work()
+   {
+    while(true)
+    {
+     int item;lock(gate){if(failure!=null||next>=count)return;item=next++;busy++;}
+     Exception failed=null;try{body(item);}catch(Exception e){failed=e;}
+     lock(gate){busy--;if(failed!=null&&failure==null)failure=failed;if(busy==0)Monitor.PulseAll(gate);}
+    }
+   }
+   /// <summary>Only for the caller, after its own Work: nothing is left to take, so this waits for parts that really run.</summary>
+   public void Finish(){lock(gate){while(busy>0)Monitor.Wait(gate);if(failure!=null)System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();}}
+  }
  }
  /// <summary>
  /// Bounded cache of immutable, deterministic plans. Finished plans are read without

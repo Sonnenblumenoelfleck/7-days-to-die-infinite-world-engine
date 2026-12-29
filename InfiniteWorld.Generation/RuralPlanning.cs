@@ -100,7 +100,7 @@ namespace InfiniteWorld.Generation
   private static bool Precedes(RuralPoiPlan b,RuralPoiPlan a){return b.Priority<a.Priority||b.Priority==a.Priority&&string.CompareOrdinal(b.Id,a.Id)<0;}
   private RuralPoiPlan[] ResolveNearby(long cx,long cz)
   {
-   int workers=PlanWork.Threads;if(terrain.Profile.Options!=null&&workers>1){roads.Prepare(cx-3,cz-3,cx+2,cz+2);System.Threading.Tasks.Parallel.For(0,25,new System.Threading.Tasks.ParallelOptions{MaxDegreeOfParallelism=workers},i=>Plan(cx-2+i%5,cz-2+i/5));}
+   int workers=PlanWork.Threads;if(terrain.Profile.Options!=null&&workers>1){roads.Prepare(cx-3,cz-3,cx+2,cz+2);PlanWork.For(25,workers,i=>Plan(cx-2+i%5,cz-2+i/5));}
    var all=new List<RuralPoiPlan>();var selected=new HashSet<string>();for(int dz=-2;dz<=2;dz++)for(int dx=-2;dx<=2;dx++){var plans=Plan(cx+dx,cz+dz);all.AddRange(plans);if(Math.Abs(dx)<=1&&Math.Abs(dz)<=1)foreach(var p in plans)selected.Add(p.Id);}
    var result=all.Where(a=>selected.Contains(a.Id)&&!all.Any(b=>Precedes(b,a)&&Conflicts(a,b)));if(Traders!=null)result=result.Where(a=>!Traders.Displaces(a)).Concat(Traders.Within((cx-1)*4096,(cz-1)*4096,(cx+2)*4096-1,(cz+2)*4096-1).Select(s=>s.Place));return result.ToArray();
   }
@@ -118,7 +118,7 @@ namespace InfiniteWorld.Generation
   {
    long cx=CoordinateConverter.FloorDivide(centerX,4096),cz=CoordinateConverter.FloorDivide(centerZ,4096);if(terrain.Profile.Options==null||accepted.Ready(new ChunkCoordinate(cx,cz)))return Nearby(centerX,centerZ).Where(p=>Touches(p,minX,minZ,maxX,maxZ)).ToArray();
    // The cells do not depend on each other; a cold place plans them side by side.
-   int workers=PlanWork.Threads;if(workers>1){var cold=new List<ChunkCoordinate>();for(int dz=-1;dz<=1;dz++)for(int dx=-1;dx<=1;dx++){var key=new ChunkCoordinate(cx+dx,cz+dz);if(Reaches(key.X,key.Z,minX,minZ,maxX,maxZ)&&!cache.Ready(key))cold.Add(key);}if(cold.Count>1)System.Threading.Tasks.Parallel.ForEach(cold,new System.Threading.Tasks.ParallelOptions{MaxDegreeOfParallelism=workers},key=>Plan(key.X,key.Z));}
+   int workers=PlanWork.Threads;if(workers>1){var cold=new List<ChunkCoordinate>();for(int dz=-1;dz<=1;dz++)for(int dx=-1;dx<=1;dx++){var key=new ChunkCoordinate(cx+dx,cz+dz);if(Reaches(key.X,key.Z,minX,minZ,maxX,maxZ)&&!cache.Ready(key))cold.Add(key);}if(cold.Count>1)PlanWork.For(cold.Count,workers,i=>Plan(cold[i].X,cold[i].Z));}
    int spacing=Math.Max(80,terrain.Profile.Options["minimumPoiSpacing"]);var result=new List<RuralPoiPlan>();
    for(int dz=-1;dz<=1;dz++)for(int dx=-1;dx<=1;dx++){if(!Reaches(cx+dx,cz+dz,minX,minZ,maxX,maxZ))continue;foreach(var p in Plan(cx+dx,cz+dz)){if(!Touches(p,minX,minZ,maxX,maxZ))continue;
     long x0=Math.Min(p.Lot.X-64,p.JunctionX-16)-spacing,x1=Math.Max(p.Lot.X+64,p.JunctionX+16)+spacing,z0=Math.Min(p.Lot.Z-64,p.JunctionZ-16)-spacing,z1=Math.Max(p.Lot.Z+64,p.JunctionZ+16)+spacing;bool free=true;

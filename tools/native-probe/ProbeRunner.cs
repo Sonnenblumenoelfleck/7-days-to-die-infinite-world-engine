@@ -10,20 +10,20 @@ public sealed partial class NativeServerProbe:IModApi
  {
   root=Environment.GetEnvironmentVariable("IWE_TEST_ROOT");report=Environment.GetEnvironmentVariable("IWE_NATIVE_PROBE_REPORT");
   if(Environment.GetEnvironmentVariable("IWE_ISOLATED_TEST_COMPONENTS")!="1"||root==null||report==null||Environment.GetEnvironmentVariable("IWE_AUTOMATION_ROOT")!=root||!File.Exists(Path.Combine(root,".iwe-benchmark-environment"))||!File.Exists(Path.Combine(root,".iwe-test-environment")))throw new InvalidOperationException("Explicit isolated native test required");
-  var all=new Dictionary<string,Func<IEnumerator>>{{"streaming",Streaming},{"features",Features},{"storage",Storage},{"traders",Traders},{"gameplay",Gameplay},{"seasons",SeasonsProbe},{"equipment",Equipment},{"load",Load}};
+  var all=new Dictionary<string,Func<IEnumerator>>{{"streaming",Streaming},{"features",Features},{"storage",Storage},{"traders",Traders},{"gameplay",Gameplay},{"seasons",SeasonsProbe},{"equipment",Equipment},{"treasure",Treasure},{"load",Load}};
   string wanted=Environment.GetEnvironmentVariable("IWE_NATIVE_PROBES")??"";foreach(string n in wanted=="all"?all.Keys.ToArray():wanted.Split(',')){if(!all.ContainsKey(n))throw new InvalidOperationException("Unknown probe "+n);work.Enqueue(new KeyValuePair<string,Func<IEnumerator>>(n,all[n]));}
   if(Environment.GetEnvironmentVariable("IWE_NATIVE_TIMING")=="1")MainThreadProbe.Install();ModEvents.UnityUpdate.RegisterHandler(Update);
  }
  private static World World{get{return GameManager.Instance.World;}}private static AdvancedWorldGenerator Source{get{return AdvancedWorldAdapter.Source;}}private static IweInfiniteWorld Model{get{return InfiniteNativeWorldAdapter.Current.Model;}}
  private void Update(ref ModEvents.SUnityUpdateData unused)
  {
-  if(ended)return;if(frame.IsRunning)frames.Add(frame.Elapsed.TotalMilliseconds);frame.Restart();
+  if(ended)return;StallWatch.Beat();if(frame.IsRunning)frames.Add(frame.Elapsed.TotalMilliseconds);frame.Restart();
   if(GameManager.Instance==null||World==null||Source==null||InfiniteNativeWorldAdapter.Current==null||Model==null||DateTime.UtcNow<waitUntil)return;
   try
   {
    if(running.Count==0)
    {
-    if(work.Count==0){ended=true;Model.RemoveActor(Actor);Write("all",true,null);return;}
+    if(work.Count==0){ended=true;StallWatch.End();Model.RemoveActor(Actor);Write("all",true,null);return;}
     var next=work.Dequeue();name=next.Key;data.Clear();frames.Clear();gc0=GC.CollectionCount(0);gc1=GC.CollectionCount(1);gc2=GC.CollectionCount(2);clock=Stopwatch.StartNew();running.Push(next.Value());
    }
    var step=running.Peek();if(step.MoveNext()){if(step.Current is IEnumerator)running.Push((IEnumerator)step.Current);else if(step.Current is double)waitUntil=DateTime.UtcNow.AddSeconds((double)step.Current);return;}

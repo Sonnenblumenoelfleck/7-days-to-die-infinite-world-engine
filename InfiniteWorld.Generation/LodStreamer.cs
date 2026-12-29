@@ -39,6 +39,8 @@ namespace InfiniteWorld.Generation
   private readonly AdvancedWorldGenerator world;private readonly LodTileStore store;private LodTileMemory memory;private readonly Func<ProceduralTile,LodEditSet> edits;private readonly Func<int,LodMass> mass;private readonly byte[] layers;private readonly Dictionary<ProceduralTile,Tile> tiles=new Dictionary<ProceduralTile,Tile>();private readonly List<Job> jobs=new List<Job>();private readonly List<ProceduralTile> removed=new List<ProceduralTile>();
   private LodGraphicsSettings settings;private LodMasks masks=LodMasks.None;private LodSquare square;private HashSet<ProceduralTile> plan=new HashSet<ProceduralTile>();private long planX,planZ;private bool planned,stopped;private int viewport=1080;private double fov=60;private double nextView;
   public readonly Counters Stats=new Counters();public readonly LodStageTimings Timings=new LodStageTimings();
+  /// <summary>Pictures of the installed trees. Set before the first Update; null draws simple crowns.</summary>
+  public LodImpostorSheet Impostors;
   public LodStreamer(AdvancedWorldGenerator world,LodTileStore store,LodGraphicsSettings settings,Func<ProceduralTile,LodEditSet> edits=null,Func<int,LodMass> mass=null,byte[] layers=null)
   {
    if(world==null||settings==null)throw new ArgumentNullException();this.world=world;this.store=store;this.edits=edits;this.mass=mass;this.layers=layers;this.settings=settings.Copy();memory=new LodTileMemory(MemoryBytes(settings));
@@ -129,7 +131,7 @@ namespace InfiniteWorld.Generation
    {
     var r=new Result();if(data==null&&!ignore){data=cache.Get(key,cells,share);if(data!=null)r.Source=1;else if(store!=null){data=store.Read(key,cells,share);if(data!=null){r.Source=2;cache.Put(data);}}}
     if(data==null){data=finish?LodTileBuilder.Build(world,key,LodTileStage.Complete,cells,detail,token):LodTileBuilder.Build(world,key,LodTileStage.Landscape,Math.Min(cells,LodTileSettings.PreviewCells),detail,token);if(finish){cache.Put(data);if(store!=null)store.Write(data);}}
-    token.ThrowIfCancellationRequested();var e=edits==null?LodEditSet.None:edits(key);r.EditsComplete=e.Complete;r.Stamp=e.Stamp;r.Data=data;if(poll&&e.Stamp==known)return r;var o=new LodMeshOptions{Error=error,Square=q,Edits=e.Chunks,LayerOf=layers,MassOf=mass};
+    token.ThrowIfCancellationRequested();var e=edits==null?LodEditSet.None:edits(key);r.EditsComplete=e.Complete;r.Stamp=e.Stamp;r.Data=data;if(poll&&e.Stamp==known)return r;var o=new LodMeshOptions{Error=error,Square=q,Edits=e.Chunks,LayerOf=layers,MassOf=mass,Impostors=Impostors};
     o.AnyTerrainHidden=Any(m.Terrain,key);o.TerrainHidden=m.Terrain.Contains;o.AnyWaterHidden=Any(m.Water,key);o.WaterHidden=m.Water.Contains;o.AnyTreesHidden=Any(m.Trees,key);o.TreesHidden=m.Trees.Contains;o.AnyBuildingsHidden=Any(m.Buildings,key);o.BuildingsHidden=m.Buildings.Contains;
     r.Meshes=LodMesher.Build(data,o,token);return r;
    },token);t.Work=job;jobs.Add(job);Stats.PeakJobs=Math.Max(Stats.PeakJobs,jobs.Count);

@@ -64,7 +64,7 @@ namespace InfiniteWorld.Core
    add(GameCapability.WorldCoordinates,"InfiniteNativeWorldAdapter PlayableCorridorAdapter MultiplayerClientContext");
    add(GameCapability.ChunkAccess,"NativeWorldObserver");
    add(GameCapability.PrefabPlacement,"CityPoiRegistry NativeVanillaPoi NativePrefabs NativeTraders");
-   add(GameCapability.DistantView,"StaticBlockLodService StaticLodPendingException StaticBlockSource StaticObjectLod StaticBlockProxies StaticMeshCache StaticTerrainVolume VanillaLodMaterials DistantWater ProceduralDistantRenderer CoherentDistantAdapter BuildingLodOwnership LodClientSettings LodGraphicsController XUiC_IweLodSettings NativeViewOption XUiC_IweNativeViewOption");
+   add(GameCapability.DistantView,"StaticBlockLodService StaticLodPendingException StaticBlockSource BuildingTones StaticObjectLod StaticBlockProxies StaticMeshCache StaticTerrainVolume VanillaLodMaterials DistantWater ProceduralDistantRenderer CoherentDistantAdapter BuildingLodOwnership LodClientSettings LodGraphicsController XUiC_IweLodSettings NativeViewOption XUiC_IweNativeViewOption");
    add(GameCapability.ViewDistance,"NativeChunkStreaming");
    add(GameCapability.TerrainRendering,"NativeTerrainRendering NativeTerrainMaskBinding");
    add(GameCapability.WorldMap,"InfiniteMapAdapter VanillaTerrainMap");

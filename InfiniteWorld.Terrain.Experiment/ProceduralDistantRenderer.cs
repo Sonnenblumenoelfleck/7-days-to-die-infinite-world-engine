@@ -42,8 +42,9 @@ namespace InfiniteWorld.Terrain.Experiment
    settings=LodClientSettings.Current;settingsRevision=LodClientSettings.Revision;var standard=Shader.Find("Standard");if(standard==null||!standard.isSupported)throw new InvalidOperationException("Supported built-in Standard shader unavailable; procedural LOD disabled.");var shader=VanillaLodMaterials.ResolveTerrainShader();
    materials=new Material[AdvancedWorldGenerator.BlockNames.Length];for(int i=0;i<materials.Length;i++)materials[i]=new Material(shader){name="IWE native-derived surface "+i,color=Color.white};
    debugMaterials=new Material[8];for(int level=0;level<8;level++){debugMaterials[level]=new Material(standard){color=Color.HSVToRGB(level/8f,.65f,.8f)};debugMaterials[level].SetFloat("_Glossiness",0);}
-   int width,height;var rgb=LodForestMesh.Palette(out width,out height);var pixels=new Color32[width*height];for(int i=0;i<pixels.Length;i++)pixels[i]=new Color32(rgb[i*3],rgb[i*3+1],rgb[i*3+2],255);palette=new Texture2D(width,height,TextureFormat.RGBA32,false,false){name="IWE distant tree and building tones",wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Bilinear};palette.SetPixels32(pixels);palette.Apply(false,true);
-   propMaterial=new Material(shader){name="IWE distant trees and buildings",mainTexture=palette,color=Color.white,renderQueue=1998};VanillaLodMaterials.ConfigureTerrain(propMaterial);
+   // One texel per tone, never filtered: neighbouring tones have nothing to do with each other.
+   var rgb=LodTone.Texels();var pixels=new Color32[LodTone.Size*LodTone.Size];for(int i=0;i<pixels.Length;i++)pixels[i]=new Color32(rgb[i*3],rgb[i*3+1],rgb[i*3+2],255);palette=new Texture2D(LodTone.Size,LodTone.Size,TextureFormat.RGBA32,false,false){name="IWE distant building tones",wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Point,anisoLevel=0};palette.SetPixels32(pixels);palette.Apply(false,true);
+   propMaterial=new Material(shader){name="IWE distant buildings",mainTexture=palette,color=Color.white,renderQueue=1998};VanillaLodMaterials.ConfigureTerrain(propMaterial);
    proxies=new StaticBlockProxies();objects=new StaticObjectLod();recovering=recoveryBuilding;recoveryBuilding=false;current=this;StaticBlockLodService.ChangedChunk+=StaticChanged;
    GameLog.Info("M7_LOD_RENDERER_READY radius="+settings.Radius+" source=shared-generator nativeChunksRequired=false coverage=square maxPlanTiles="+settings.TileBudget+" tileFormat="+LodTileBuilder.Version+" quality="+settings.Profile);
   }
@@ -115,8 +116,8 @@ namespace InfiniteWorld.Terrain.Experiment
   }
   private Tile Create(ProceduralTile key,LodTileMeshes data)
   {
-   var tile=new Tile{Cut=data.Cut};try{tile.Ground=Upload(data.Terrain,"IWE distant ground "+key.Level+" "+key.X+","+key.Z);tile.Water=Upload(data.Water,"IWE distant water",true);tile.Props=Upload(data.Trees,"IWE distant trees and buildings");tile.Surface=VanillaTerrainMap.Create(key,data,vanillaMaterials);
-    bool any=false;foreach(var mesh in new[]{tile.Ground,tile.Water,tile.Props})if(mesh!=null){if(any)tile.Bounds.Encapsulate(mesh.bounds);else tile.Bounds=mesh.bounds;any=true;}tile.Triangles=data.Terrain.Triangles+data.Water.Triangles+data.Trees.Triangles;return tile;
+   var tile=new Tile{Cut=data.Cut};try{tile.Ground=Upload(data.Terrain,"IWE distant ground "+key.Level+" "+key.X+","+key.Z);tile.Water=Upload(data.Water,"IWE distant water",true);tile.Props=Upload(data.Solids,"IWE distant buildings");tile.Surface=VanillaTerrainMap.Create(key,data,vanillaMaterials);
+    bool any=false;foreach(var mesh in new[]{tile.Ground,tile.Water,tile.Props})if(mesh!=null){if(any)tile.Bounds.Encapsulate(mesh.bounds);else tile.Bounds=mesh.bounds;any=true;}tile.Triangles=data.Terrain.Triangles+data.Water.Triangles+data.Solids.Triangles;return tile;
    }catch{FreeTile(tile);throw;}
   }
   private static Mesh Upload(LodMesh data,string name,bool tangents=false)

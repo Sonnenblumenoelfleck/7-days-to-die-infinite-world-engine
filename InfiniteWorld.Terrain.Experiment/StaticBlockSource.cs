@@ -26,12 +26,12 @@ namespace InfiniteWorld.Terrain.Experiment
    System.Threading.Interlocked.Increment(ref Generated);var result=new StaticBlockSnapshot(chunk,blocks,biomes,0,"procedural-static-blocks-pp8");token.ThrowIfCancellationRequested();StaticBlockLodService.CacheGenerated(result,source);return result;
   }
 #if IWE_TERRAIN_CLIENT
-  private static readonly Dictionary<int,LodMass> masses=new Dictionary<int,LodMass>();private static string Structure(BlockValue block){return Renderable(block)?block.Block.GetBlockName():null;}
+  private static readonly Dictionary<int,LodMass> masses=new Dictionary<int,LodMass>();
   /// <summary>Outline of an installed prefab for the distant view, read once from its blocks. Null if it cannot be loaded.</summary>
   public static LodMass Mass(int entry)
   {
    LodMass mass;lock(masses)if(masses.TryGetValue(entry,out mass))return mass;var source=AdvancedWorldAdapter.Source;var descriptor=TraderSettings.Resolve(entry,source==null?null:source.Settings);if(descriptor==null)return null;
-   try{var p=Template(descriptor);lock(prefabGate)mass=LodMass.Read(descriptor.Width,descriptor.Height,descriptor.Depth,(x,y,z)=>Structure(p.GetBlock(x,y,z)));}catch(InvalidOperationException error){mass=null;InfiniteWorld.Bridge.GameLog.Info("IWE_LOD_MASS_UNAVAILABLE "+descriptor.Name+" "+error.Message);}
+   try{var p=Template(descriptor);lock(prefabGate)mass=BuildingTones.Read(p);}catch(InvalidOperationException error){mass=null;InfiniteWorld.Bridge.GameLog.Info("IWE_LOD_MASS_UNAVAILABLE "+descriptor.Name+" "+error.Message);}
    lock(masses)masses[entry]=mass;return mass;
   }
   /// <summary>Saved chunk as the distant view needs it: ground, textures, water, trees and structures.</summary>
@@ -44,7 +44,7 @@ namespace InfiniteWorld.Terrain.Experiment
     for(int y=254;y>=0;y--){var mass=snapshot.At(x,y,z).WaterMass;if(mass<=195)continue;water[i]=y+new WaterValue(mass).GetMassPercent();wet=true;break;}
    }
    if(wet)edit.Water=water;var trees=StaticObjectLod.Extract(snapshot).Where(r=>r.Kind==1).Select(r=>new{r.X,r.Z,Species=LodSpecies.Find(new BlockValue{rawData=r.Raw}.Block.GetBlockName())}).Where(r=>r.Species>=0).ToArray();
-   edit.TreeX=trees.Select(r=>(byte)r.X).ToArray();edit.TreeZ=trees.Select(r=>(byte)r.Z).ToArray();edit.TreeSpecies=trees.Select(r=>(byte)r.Species).ToArray();var structure=LodMass.Read(16,255,16,(x,y,z)=>Structure(new BlockValue{rawData=snapshot.At(x,y,z).Raw}));if(structure.Top.Any(v=>v>0))edit.Mass=structure;return edit;
+   edit.TreeX=trees.Select(r=>(byte)r.X).ToArray();edit.TreeZ=trees.Select(r=>(byte)r.Z).ToArray();edit.TreeSpecies=trees.Select(r=>(byte)r.Species).ToArray();var structure=LodMass.Read(16,255,16,(x,y,z,side)=>{var v=snapshot.At(x,y,z);return BuildingTones.Tone(new BlockValue{rawData=v.Raw},v.Textures,side);});if(structure.Top.Any(v=>v>0))edit.Mass=structure;return edit;
   }
 #endif
  }

@@ -32,6 +32,8 @@ namespace InfiniteWorld.Generation
   public Func<ChunkCoordinate,bool> TerrainHidden,WaterHidden,TreesHidden,BuildingsHidden;public bool AnyTerrainHidden,AnyWaterHidden,AnyTreesHidden,AnyBuildingsHidden;
   /// <summary>Shape of a catalog prefab, or null if it has nothing to show.</summary>
   public Func<int,LodMass> MassOf;
+  /// <summary>Pictures of the installed tree models, or null.</summary>
+  public LodImpostorSheet Impostors;
   public IDictionary<ChunkCoordinate,LodChunkEdit> Edits;
   /// <summary>Everything outside of the covered square is cut off. Null draws the whole tile.</summary>
   public LodSquare? Square;
@@ -44,8 +46,11 @@ namespace InfiniteWorld.Generation
  public sealed class LodTileMeshes
  {
   public LodMesh Terrain,Water;
-  /// <summary>Trees, buildings and bridges: one mesh, one palette.</summary>
-  public LodMesh Trees;public byte[] Layers,Paving,PavingLayers;public int MapSize;public float SkirtDepth;public LodControlMap[] Controls;
+  /// <summary>Trees as crossing pictures of the installed models; empty without an impostor sheet.</summary>
+  public LodMesh Trees;
+  /// <summary>Buildings and bridges, and simple crowns for species without a picture. Coloured by LodTone.</summary>
+  public LodMesh Solids;
+  public byte[] Layers,Paving,PavingLayers;public int MapSize;public float SkirtDepth;public LodControlMap[] Controls;
   /// <summary>Hidden chunks that are really cut out of this ground.</summary>
   public ChunkCoordinate[] Cut;
  }
@@ -65,7 +70,7 @@ namespace InfiniteWorld.Generation
    if(pavingLayers!=null){pavingLayers=(byte[])pavingLayers.Clone();if(options.LayerOf!=null)for(int i=0;i<pavingLayers.Length;i++)pavingLayers[i]=options.LayerOf[pavingLayers[i]];}
    if(options.Edits!=null&&options.Edits.Count>0)Overlay(tile,options,ref heights,layers,ref paving);token.ThrowIfCancellationRequested();
    var result=new LodTileMeshes{Layers=layers,Paving=paving,PavingLayers=pavingLayers,MapSize=tile.Cells+1};var ground=new Ground(tile,heights,options);result.Terrain=ground.Build(out result.SkirtDepth);result.Cut=ground.Cut(tile.Key);result.Controls=Blend(layers,paving,pavingLayers);token.ThrowIfCancellationRequested();
-   result.Water=LodWaterMesh.Build(tile,heights,options);result.Trees=LodForestMesh.Build(tile,heights,options);return result;
+   result.Water=LodWaterMesh.Build(tile,heights,options);LodForestMesh.Build(tile,heights,options,out result.Trees,out result.Solids);return result;
   }
   private static LodControlMap[] Blend(byte[] layers,byte[] paving,byte[] pavingLayers)
   {
@@ -222,34 +227,54 @@ namespace InfiniteWorld.Generation
   }
   private static void Join(LodWater.Reach r,ref double dx,ref double dz){double x=r.X1-r.X0,z=r.Z1-r.Z0,l=Math.Sqrt(x*x+z*z);if(l<1e-4)return;x=dx+x/l;z=dz+z/l;l=Math.Sqrt(x*x+z*z);if(l<.4)return;dx=x/l;dz=z/l;}
  }
- /// <summary>All distant crowns and structures of a tile as one mesh with one material.</summary>
+ /// <summary>All distant trees and structures of a tile: at most two meshes, one material each.</summary>
  public static class LodForestMesh
  {
-  public const int Tints=4;private static readonly double[][] structures={new[]{122d,98,70},new[]{136d,134,128},new[]{128d,78,62},new[]{118d,120,122},new[]{92d,108,120},new[]{74d,68,66},new[]{176d,170,156},new[]{96d,96,96}};
-  /// <summary>RGB texels: one column per species and structure shade, two rows (shade, light) per tint.</summary>
-  public static byte[] Palette(out int width,out int height)
+  private static double[] Leaves(LodSpecies kind){return kind.Crown==LodCrown.Bare?(kind.Biome==AdvancedBiome.Burnt?new[]{54d,48,43}:kind.Biome==AdvancedBiome.Snow?new[]{132d,130,126}:new[]{98d,86,68}):kind.Crown==LodCrown.Column?new[]{84d,110,58}:kind.Biome==AdvancedBiome.Snow?new[]{112d,130,126}:kind.Biome==AdvancedBiome.Burnt||kind.Biome==AdvancedBiome.Wasteland?new[]{72d,66,50}:kind.Crown==LodCrown.Broadleaf?new[]{84d,104,48}:new[]{56d,80,42};}
+  private sealed class Sink:LodStructureMesh.ISink
   {
-   int trees=LodSpecies.All.Length;width=trees+LodMass.Shades;height=Tints*2;var rgb=new byte[width*height*3];for(int s=trees;s<width;s++)for(int row=0;row<height;row++)for(int c=0;c<3;c++)rgb[(row*width+s)*3+c]=(byte)Math.Min(255,structures[s-trees][c]*(.78+.34*row/(height-1)));for(int s=0;s<trees;s++){var kind=LodSpecies.All[s];double[] c=kind.Crown==LodCrown.Bare?(kind.Biome==AdvancedBiome.Burnt?new[]{54d,48,43}:kind.Biome==AdvancedBiome.Snow?new[]{132d,130,126}:new[]{98d,86,68}):kind.Crown==LodCrown.Column?new[]{84d,110,58}:kind.Biome==AdvancedBiome.Snow?new[]{112d,130,126}:kind.Biome==AdvancedBiome.Burnt||kind.Biome==AdvancedBiome.Wasteland?new[]{72d,66,50}:kind.Crown==LodCrown.Broadleaf?new[]{84d,104,48}:new[]{56d,80,42};
-    for(int t=0;t<Tints;t++)for(int light=0;light<2;light++){double f=(.86+t*.10)*(light==0?.62:1.12);int i=((t*2+light)*width+s)*3;rgb[i]=(byte)Math.Min(255,c[0]*f*(1+(t-1.5)*.04));rgb[i+1]=(byte)Math.Min(255,c[1]*f);rgb[i+2]=(byte)Math.Min(255,c[2]*f);}}return rgb;
-  }
-  private static readonly float[] cos=new float[6],sin=new float[6];static LodForestMesh(){for(int i=0;i<6;i++){cos[i]=(float)Math.Cos(i*Math.PI/3);sin[i]=(float)Math.Sin(i*Math.PI/3);}}
-  private sealed class Crowns:LodStructureMesh.ISink
-  {
-   public readonly List<float> P=new List<float>(),N=new List<float>(),U=new List<float>();public readonly List<int> I=new List<int>();private readonly LodTile tile;private readonly float[] heights;private readonly int columns=LodSpecies.All.Length+LodMass.Shades;
-   public Crowns(LodTile tile,float[] heights){this.tile=tile;this.heights=heights;}
+   public readonly List<float> P=new List<float>(),N=new List<float>(),U=new List<float>();public readonly List<int> I=new List<int>();
    public void Triangle(int a,int b,int c){I.Add(a);I.Add(b);I.Add(c);}
    public int Put(float x,float y,float z,float nx,float ny,float nz,float u,float v){float l=1/(float)Math.Sqrt(nx*nx+ny*ny+nz*nz);P.Add(x+.5f);P.Add(y);P.Add(z+.5f);N.Add(nx*l);N.Add(ny*l);N.Add(nz*l);U.Add(u);U.Add(v);return P.Count/3-1;}
+   public LodMesh Mesh{get{return I.Count==0?LodMesh.Empty:new LodMesh(P.ToArray(),N.ToArray(),U.ToArray(),I.ToArray());}}
+  }
+  private sealed class Crowns
+  {
+   public readonly Sink Pictures=new Sink(),Solids=new Sink();private readonly LodTile tile;private readonly float[] heights;private readonly LodImpostorSheet sheet;
+   public Crowns(LodTile tile,float[] heights,LodImpostorSheet sheet){this.tile=tile;this.heights=heights;this.sheet=sheet;}
    private float Floor(float x,float z){return LodTile.Height(heights,tile.Cells,tile.Step,x,z)+1;}
    public void Add(float x,float z,int species,int share,ulong hash)
    {
+    var picture=sheet==null?null:sheet.Of(species);if(picture==null){Simple(x,z,species,share,hash);return;}
+    // Size and direction are those of the model that stands here, so nothing changes when it takes over.
+    if(share==0){Plane(x,z,picture.First,picture.First.DirX,picture.First.DirZ,picture.First.Left,picture.First.Right,picture.First.U0,picture.First.U1,0,hash);Plane(x,z,picture.Second,picture.Second.DirX,picture.Second.DirZ,picture.Second.Left,picture.Second.Right,picture.Second.U0,picture.Second.U1,0,hash);return;}
+    // Each remaining tree stands for 4^share trees: two crossing rows that cover their area.
+    var g=picture.Grove;float u0=g.U0,u1=g.U1,half=(g.Right-g.Left)/2;if(share==1){float middle=(u0+u1)/2;half/=2;if((hash&1)==0)u1=middle;else u0=middle;}else half*=Math.Min(4,1<<(share-2));if((hash&2)!=0){float t=u0;u0=u1;u1=t;}
+    double turn=((hash>>10)&63)*Math.PI/64;float c=(float)Math.Cos(turn),s=(float)Math.Sin(turn);Plane(x,z,g,c,s,-half,half,u0,u1,1,hash);Plane(x,z,g,-s,c,-half,half,u1,u0,1,hash);
+   }
+   private void Plane(float x,float z,LodImpostorView v,float dx,float dz,float left,float right,float u0,float u1,int follow,ulong hash)
+   {
+    float ax=x+dx*left,az=z+dz*left,bx=x+dx*right,bz=z+dz*right,middle=Floor(x,z),ga=follow==0?middle:Floor(ax,az),gb=follow==0?middle:Floor(bx,bz);
+    // Light comes mostly from above, as on the ground below; the plane itself must not show.
+    // Every tree leans its light a little differently, both planes of one tree the same way.
+    double lean=((hash>>16)&63)*Math.PI/32;float tilt=.15f+((hash>>22)&15)*.025f,nx=(float)Math.Cos(lean)*tilt,nz=(float)Math.Sin(lean)*tilt;int a=Pictures.Put(ax,ga+v.Bottom,az,nx,1,nz,u0,v.V0),b=Pictures.Put(ax,ga+v.Top,az,nx,1,nz,u0,v.V1),c=Pictures.Put(bx,gb+v.Top,bz,nx,1,nz,u1,v.V1),d=Pictures.Put(bx,gb+v.Bottom,bz,nx,1,nz,u1,v.V0);
+    Pictures.Triangle(a,b,c);Pictures.Triangle(a,c,d);if(!sheet.TwoSided){Pictures.Triangle(a,c,b);Pictures.Triangle(a,d,c);}
+   }
+   // Cone or dome in the colour of its biome: only for species the installed game has no picture of.
+   private void Simple(float x,float z,int species,int share,ulong hash)
+   {
     var kind=LodSpecies.All[species];float size=.88f+(hash&255)/255f*.24f,height=kind.Height*size,radius=kind.Width*size*.5f*(1<<share);int sides=share==0&&kind.Crown!=LodCrown.Conifer&&kind.Crown!=LodCrown.Broadleaf?3:share==0?5:6;int tint=(int)((hash>>8)&3),turn=(int)((hash>>10)&63);
-    float u=(species+.5f)/columns,shade=(tint*2+.5f)/(Tints*2),light=(tint*2+1.5f)/(Tints*2),ground=Floor(x,z);bool dome=kind.Crown==LodCrown.Broadleaf||share>0&&kind.Crown!=LodCrown.Conifer;int first=P.Count/3;float ring=dome&&share==0?.45f:.04f;
-    for(int i=0;i<sides;i++){float a=(i+turn/64f)*(float)(Math.PI*2/sides),c=(float)Math.Cos(a),s=(float)Math.Sin(a),px=x+c*radius,pz=z+s*radius;Put(px,(share==0?ground:Floor(px,pz))+height*ring,pz,c,dome?.55f:.45f,s,u,dome?(shade+light)*.5f:shade);}
-    int top=Put(x,ground+height,z,0,1,0,u,light);for(int i=0;i<sides;i++){I.Add(first+i);I.Add(top);I.Add(first+(i+1)%sides);}
-    if(ring>.1f){int foot=Put(x,ground,z,0,-.2f,.1f,u,shade);for(int i=0;i<sides;i++){I.Add(first+i);I.Add(first+(i+1)%sides);I.Add(foot);}}
+    var color=Leaves(kind);double f=.86+tint*.10,warm=1+(tint-1.5)*.04;ushort shade=LodTone.Pack((int)(color[0]*f*.62*warm),(int)(color[1]*f*.62),(int)(color[2]*f*.62)),light=LodTone.Pack((int)(color[0]*f*warm),(int)(color[1]*f),(int)(color[2]*f));float ground=Floor(x,z);bool dome=kind.Crown==LodCrown.Broadleaf||share>0&&kind.Crown!=LodCrown.Conifer;float ring=dome&&share==0?.45f:.04f;
+    var at=new float[sides*3];for(int i=0;i<sides;i++){float a=(i+turn/64f)*(float)(Math.PI*2/sides);at[i*3]=x+(float)Math.Cos(a)*radius;at[i*3+2]=z+(float)Math.Sin(a)*radius;at[i*3+1]=(share==0?ground:Floor(at[i*3],at[i*3+2]))+height*ring;}
+    // The tone texture is not filtered: a face has one tone.
+    for(int i=0;i<sides;i++){int k=(i+1)%sides;Face(i%2==0?light:LodTone.Pack((int)(color[0]*f*.86*warm),(int)(color[1]*f*.86),(int)(color[2]*f*.86)),dome?.55f:.45f,x,z,at,i,k,ground+height,true);if(ring>.1f)Face(shade,-.2f,x,z,at,i,k,ground,false);}
+   }
+   private void Face(ushort tone,float up,float x,float z,float[] at,int i,int k,float tip,bool top)
+   {
+    float u=LodTone.U(tone),v=LodTone.V(tone),mx=(at[i*3]+at[k*3])/2-x,mz=(at[i*3+2]+at[k*3+2])/2-z,l=(float)Math.Sqrt(mx*mx+mz*mz);if(l<1e-4f)return;mx/=l;mz/=l;int a=Solids.Put(at[i*3],at[i*3+1],at[i*3+2],mx,up,mz,u,v),b=Solids.Put(at[k*3],at[k*3+1],at[k*3+2],mx,up,mz,u,v),c=Solids.Put(x,tip,z,mx,top?1.2f:-.4f,mz,u,v);if(top)Solids.Triangle(a,c,b);else Solids.Triangle(a,b,c);
    }
   }
-  private static void Structures(LodTile tile,LodMeshOptions options,Crowns sink,bool cut,LodSquare square)
+  private static void Structures(LodTile tile,LodMeshOptions options,Sink sink,bool cut,LodSquare square)
   {
    long ox=tile.Key.OriginX,oz=tile.Key.OriginZ;var edits=options.Edits!=null&&options.Edits.Count>0?options.Edits:null;var hidden=options.AnyBuildingsHidden?options.BuildingsHidden:null;Func<double,double,bool> gone=null;if(hidden!=null||edits!=null)gone=(x,z)=>{var c=new ChunkCoordinate(CoordinateConverter.FloorDivide(ox+(long)Math.Floor(x),16),CoordinateConverter.FloorDivide(oz+(long)Math.Floor(z),16));return hidden!=null&&hidden(c)||edits!=null&&edits.ContainsKey(c);};
    int cell=1;while(cell<8&&cell<options.Error*1.5)cell*=2;
@@ -257,15 +282,14 @@ namespace InfiniteWorld.Generation
    foreach(var d in tile.Structures.Decks){double x=(d.X0+d.X1)/2,z=(d.Z0+d.Z1)/2;if(gone!=null&&gone(x,z)||cut&&(ox+x<square.MinX||oz+z<square.MinZ||ox+x>=square.MaxX||oz+z>=square.MaxZ))continue;LodStructureMesh.Deck(sink,d);}
    if(edits!=null)foreach(var pair in edits){var e=pair.Value;if(e==null||e.Pending||e.Mass==null||hidden!=null&&hidden(pair.Key))continue;long cx=pair.Key.X*16-ox,cz=pair.Key.Z*16-oz;if(cx<0||cz<0||cx>=tile.Key.Size||cz>=tile.Key.Size)continue;float floor=float.MaxValue;foreach(float h in e.Heights)floor=Math.Min(floor,h);LodStructureMesh.Mass(sink,e.Mass,cx-.5f,0,cz-.5f,floor-2,cell,null);}
   }
-  public static LodMesh Build(LodTile tile,float[] heights,LodMeshOptions options)
+  public static void Build(LodTile tile,float[] heights,LodMeshOptions options,out LodMesh trees,out LodMesh solids)
   {
-   var forest=tile.Forest;var crowns=new Crowns(tile,heights);long ox=tile.Key.OriginX,oz=tile.Key.OriginZ;var hidden=options.AnyTreesHidden?options.TreesHidden:null;bool edited=options.Edits!=null&&options.Edits.Count>0;
+   var forest=tile.Forest;var crowns=new Crowns(tile,heights,options.Impostors);long ox=tile.Key.OriginX,oz=tile.Key.OriginZ;var hidden=options.AnyTreesHidden?options.TreesHidden:null;bool edited=options.Edits!=null&&options.Edits.Count>0;
    bool cut=options.Square.HasValue&&!options.Square.Value.Contains(tile.Key);var square=options.Square.GetValueOrDefault();
    for(int i=0;i<forest.Count;i++){long x=ox+forest.X[i],z=oz+forest.Z[i];if(cut&&(x<square.MinX||z<square.MinZ||x>=square.MaxX||z>=square.MaxZ))continue;if(hidden!=null||edited){var c=new ChunkCoordinate(CoordinateConverter.FloorDivide(x,16),CoordinateConverter.FloorDivide(z,16));if(hidden!=null&&hidden(c)||edited&&options.Edits.ContainsKey(c))continue;}crowns.Add(forest.X[i],forest.Z[i],forest.Species[i],forest.Share,AdvancedWorldGenerator.Hash(x,z,0,9200));}
    // A changed chunk shows exactly the trees that were saved, or none until they are known.
    if(edited){ulong mask=forest.Share==0?0UL:(1UL<<(forest.Share*2))-1;foreach(var pair in options.Edits){var e=pair.Value;if(e==null||e.Pending||e.TreeX==null||hidden!=null&&hidden(pair.Key))continue;long cx=pair.Key.X*16-ox,cz=pair.Key.Z*16-oz;if(cx<0||cz<0||cx>=tile.Key.Size||cz>=tile.Key.Size)continue;for(int i=0;i<e.TreeX.Length;i++){ulong h=AdvancedWorldGenerator.Hash(cx+ox+e.TreeX[i],cz+oz+e.TreeZ[i],0,9200);if(((h>>20)&mask)==0)crowns.Add(cx+e.TreeX[i],cz+e.TreeZ[i],e.TreeSpecies[i],forest.Share,h);}}}
-   Structures(tile,options,crowns,cut,square);
-   return crowns.I.Count==0?LodMesh.Empty:new LodMesh(crowns.P.ToArray(),crowns.N.ToArray(),crowns.U.ToArray(),crowns.I.ToArray());
+   Structures(tile,options,crowns.Solids,cut,square);trees=crowns.Pictures.Mesh;solids=crowns.Solids.Mesh;
   }
  }
 }

@@ -31,8 +31,9 @@ Alle Optionen wirken im laufenden Spiel. Jede Einzeländerung stellt das Profil 
 
 - **Sichtweite** gilt in jede Richtung gleich.
 - **Dunst**: „Klar“ verdünnt den Dunst bei gutem Wetter, damit die gewählte Weite erkennbar ist. „Wie im Spiel“ ändert nichts.
-- **Geladene Chunks (Radius)** ist die Chunkdistanz des Spiels, 4 bis 64. Sie wirkt sofort, der Server entscheidet. Er lädt etwa 40 bis 45
-  Chunks je Sekunde; 32 bedeutet 4.489 Chunks. Beim Fahren füllt sich der äußere Ring deshalb nicht.
+- **Geladene Chunks (Radius)** ist die Chunkdistanz des Spiels, 4 bis 64. Sie wirkt sofort, der Server entscheidet. Er erzeugt etwa 45
+  neue Chunks je Sekunde (gespeicherte lädt er schneller); 32 bedeutet 4.489 Chunks. Bei schneller Fahrt durch neues Land füllt sich der
+  äußere Ring deshalb nicht.
 
 Technik und Messwerte: [M8_LOD_REWORK.md](M8_LOD_REWORK.md). Die folgenden Abschnitte beschreiben ältere Stände.
 

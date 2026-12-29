@@ -28,7 +28,7 @@ and frame rate in the game are open.**
 |---|---|---|
 | Further view at the sides than ahead | `SkyManager.Update` sets the far plane of the camera every frame, at most 2,800 blocks. A far plane limits depth, not distance: at the edge of a wide picture that is about 1.4 times as far. The covered area was also a square | The far plane follows the chosen distance (`Camera.onPreCull`, no patch) and the covered area is a circle |
 | 4096, 8192 and 16384 look the same | The same limit, and the haze of the game, which leaves under 2% of the light at 4 km | Same fix; "Haze: Clear" thins the haze in good weather. Rain, storms, water and fog commands stay as the game wants them |
-| Native distance 32 hardly larger | Three causes: the value was only negotiated while joining; the server lights about 40 chunks per second and player and plans about 45; 32 needs 4,489 chunks, thus about two minutes standing still | Changes apply while playing. The rest is the speed of the game: while driving the outer ring cannot fill. The distant view starts behind what is really loaded |
+| Native distance 32 hardly larger | Three causes: the value was only negotiated while joining; the server lit about 40 chunks per second and player and makes about 45 new ones; 32 needs 4,489 chunks, thus about two minutes standing still | Changes apply while playing, and lighting and sending get extra rounds while a large radius fills. New land is still made at about 45 chunks per second, saved land came at about 180. While driving through new land the outer ring cannot fill. The distant view starts behind what is really loaded |
 
 The size 1024 of a world is only its start area. The generator has no border there, and the real server confirms it (`fixedSize=false`).
 
@@ -81,7 +81,7 @@ loaded edge and in the direction of travel; what lies behind stays.
 | Every third chunk never arrives | 234 | 0 | 233, up to 0.28 s |
 | No work possible for 3 s | 93 | 0 | 93, up to 0.23 s |
 
-After a teleport ground stood everywhere nearby after 1.1 s. That wait remains, because nothing can be prepared for an unknown place.
+After a teleport ground stood everywhere nearby after 0.7 to 1.5 s. That wait remains, because nothing can be prepared for an unknown place.
 
 There is no soft blend between two levels: the materials of the game offer none, and a new shader cannot be built or checked here.
 
@@ -92,7 +92,7 @@ There is no soft blend between two levels: the materials of the game offer none,
 | Forest | 486,000 | 471,000 | 30 MB | 29 MB |
 | Centre of a large city | 1,129,000 | 1,358,000, of these 795,000 buildings | 67 MB | 84 MB |
 
-Shade costs about 12 ms of a worker per tile. The shapes of all buildings take 91 MB instead of 46 MB.
+The step on the main thread took under 2.3 ms in 99% of the frames; single steps took 11 to 19 ms with four tests running at once. Shade costs about 12 ms of a worker per tile. The shapes of all buildings take 91 MB instead of 46 MB.
 
 ### Diagnostics
 

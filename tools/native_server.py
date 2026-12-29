@@ -148,7 +148,7 @@ class Server:
  def install_probe(self):
   managed=self.work.server/'7DaysToDieServer_Data/Managed';mods=self.root/'runtime/Mods';self.mod.mkdir()
   refs=[managed/n for n in ('mscorlib.dll','System.dll','System.Core.dll','System.Xml.dll','netstandard.dll','UnityEngine.CoreModule.dll','Assembly-CSharp.dll','MemoryPack.dll')]+[self.work.server/'Mods/0_TFP_Harmony/0Harmony.dll']+[mods/'InfiniteWorldEngine'/n for n in ('InfiniteWorld.Core.dll','InfiniteWorld.Bridge.dll')]+[mods/'ZZ_InfiniteWorldTerrain'/n for n in ('InfiniteWorld.Generation.dll','InfiniteWorld.Terrain.Experiment.dll')]
-  built=subprocess.run(['mcs','-langversion:7.2','-target:library','-nostdlib','-out:'+str(self.mod/'NativeServerProbe.dll')]+['-r:'+str(r) for r in refs]+[str(p) for p in sorted((REPO/'tools/native-probe').glob('*.cs'))],capture_output=True,text=True)
+  built=subprocess.run(['mcs','-langversion:7.2','-target:library','-nostdlib','-d:IWE_TERRAIN_CLIENT','-out:'+str(self.mod/'NativeServerProbe.dll')]+['-r:'+str(r) for r in refs]+[str(p) for p in sorted((REPO/'tools/native-probe').glob('*.cs'))+[REPO/'InfiniteWorld.Terrain.Experiment'/n for n in ('NativeChunkMesher.cs','NearMesh.cs')]],capture_output=True,text=True)
   if built.returncode:raise Failure('probe does not compile:\n'+built.stdout+built.stderr)
   (self.mod/'ModInfo.xml').write_text('<xml><Name value="ZZZ_NativeServerProbe"/><DisplayName value="IWE native server probe (development)"/><Author value="IWE tests"/><Version value="1.0.0"/><SkipWithAntiCheat value="true"/></xml>\n');(self.root/'.iwe-benchmark-environment').touch()
  def text(self):return self.log.read_text(errors='replace') if self.log.exists() else ''

@@ -10,7 +10,7 @@ public sealed partial class NativeServerProbe:IModApi
  {
   root=Environment.GetEnvironmentVariable("IWE_TEST_ROOT");report=Environment.GetEnvironmentVariable("IWE_NATIVE_PROBE_REPORT");
   if(Environment.GetEnvironmentVariable("IWE_ISOLATED_TEST_COMPONENTS")!="1"||root==null||report==null||Environment.GetEnvironmentVariable("IWE_AUTOMATION_ROOT")!=root||!File.Exists(Path.Combine(root,".iwe-benchmark-environment"))||!File.Exists(Path.Combine(root,".iwe-test-environment")))throw new InvalidOperationException("Explicit isolated native test required");
-  var all=new Dictionary<string,Func<IEnumerator>>{{"streaming",Streaming},{"features",Features},{"storage",Storage},{"traders",Traders},{"gameplay",Gameplay},{"seasons",SeasonsProbe},{"equipment",Equipment},{"treasure",Treasure},{"visual",Visual},{"distance",Distance},{"load",Load}};
+  var all=new Dictionary<string,Func<IEnumerator>>{{"streaming",Streaming},{"features",Features},{"storage",Storage},{"traders",Traders},{"gameplay",Gameplay},{"seasons",SeasonsProbe},{"equipment",Equipment},{"treasure",Treasure},{"visual",Visual},{"distance",Distance},{"meshes",Meshes},{"load",Load}};
   string wanted=Environment.GetEnvironmentVariable("IWE_NATIVE_PROBES")??"";foreach(string n in wanted=="all"?all.Keys.ToArray():wanted.Split(',')){if(!all.ContainsKey(n))throw new InvalidOperationException("Unknown probe "+n);work.Enqueue(new KeyValuePair<string,Func<IEnumerator>>(n,all[n]));}
   if(Environment.GetEnvironmentVariable("IWE_NATIVE_TIMING")=="1")MainThreadProbe.Install();ModEvents.UnityUpdate.RegisterHandler(Update);
  }

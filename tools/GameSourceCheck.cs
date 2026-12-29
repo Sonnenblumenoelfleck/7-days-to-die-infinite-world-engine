@@ -19,12 +19,14 @@ static class GameSourceCheck
   var refs=new List<MetadataReference>();var defines=new List<string>();var files=new List<string>();string api=null;
   foreach(string x in a)if(x.StartsWith("-r:"))refs.Add(MetadataReference.CreateFromFile(x.Substring(3)));else if(x.StartsWith("-d:"))defines.Add(x.Substring(3));else if(x.StartsWith("-api:"))files.Add(api=x.Substring(5));else files.Add(x);
   var options=new CSharpParseOptions(LanguageVersion.CSharp7_2,preprocessorSymbols:defines);var trees=files.Select(f=>CSharpSyntaxTree.ParseText(File.ReadAllText(f),options,f)).ToArray();
+  var own=new Dictionary<string,string>();foreach(string folder in Directory.GetDirectories(".","InfiniteWorld.*").Where(f=>!f.EndsWith("Tests")))foreach(string f in Directory.GetFiles(folder,"*.cs"))foreach(var type in CSharpSyntaxTree.ParseText(File.ReadAllText(f),options,f).GetRoot().DescendantNodes().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.BaseTypeDeclarationSyntax>().Where(n=>!(n.Parent is Microsoft.CodeAnalysis.CSharp.Syntax.TypeDeclarationSyntax)))own[type.Identifier.Text]=f;
   var compilation=CSharpCompilation.Create("check",trees,refs,new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));int bad=0,missing=0,open=0;
   foreach(var d in compilation.GetDiagnostics())
   {
    // The game build treats warnings as errors, therefore they count here as well.
    if(d.Severity<DiagnosticSeverity.Warning||d.Location.SourceTree==null||d.Location.SourceTree.FilePath==api||d.Id=="CS1701"||d.Id=="CS1702"||d.Id=="CS8019")continue;
-   if(absent.Contains(d.Id)){missing++;continue;}
+   // A name of our own is never a missing part of the game: its file is not in the list of this build.
+   if(absent.Contains(d.Id)){string file,name=d.Location.SourceTree.GetText().ToString(d.Location.SourceSpan);if(own.TryGetValue(name.Split('.')[0],out file)){bad++;Console.WriteLine(d.Location.GetLineSpan()+": "+name+" is declared in "+file+", which this build does not compile");}else missing++;continue;}
    // Whether a recorded field is static and what a base class outside the record offers is not known.
    var node=d.Location.SourceTree.GetRoot().FindNode(d.Location.SourceSpan,false,true);var info=compilation.GetSemanticModel(d.Location.SourceTree).GetSymbolInfo(node);var symbol=info.Symbol??info.CandidateSymbols.FirstOrDefault();
    if(d.Id=="CS0120"||d.Id=="CS0176"||d.Id=="CS1914"){if(symbol is IFieldSymbol&&Recorded(symbol,api)||symbol is IPropertySymbol&&Recorded(symbol,api)){open++;continue;}}

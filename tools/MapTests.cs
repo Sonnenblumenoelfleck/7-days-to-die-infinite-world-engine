@@ -25,10 +25,58 @@ static class MapTests
   try
   {
    var s=MinimapSettings.Load(file,out error);Check(!s.Enabled&&error==null,"off by default");s.Enabled=true;s.Size=2;s.Zoom=0;s.Rotate=false;s.Offset=150;s.Symbols=MinimapSymbols.Quests|MinimapSymbols.Party;s.Save(file);var t=MinimapSettings.Load(file,out error);Check(error==null&&t.Canonical==s.Canonical&&t.Enabled&&!t.Rotate&&!t.Shows(MinimapSymbols.Traders)&&t.Shows(MinimapSymbols.Party),"kept over a restart");
-   foreach(string bad in new[]{"","x","IWE-MINIMAP-2\n","IWE-MINIMAP-1\nsize=9\n","IWE-MINIMAP-1\nenabled=yes\n","IWE-MINIMAP-1\nsymbols=99\n",new string('a',2000)}){File.WriteAllText(file,bad);t=MinimapSettings.Load(file,out error);Check(error!=null&&!t.Enabled&&File.ReadAllText(file)==bad,"damaged file: defaults, file unchanged");}
+   foreach(string bad in new[]{"","x","IWE-MINIMAP-3\n","IWE-MINIMAP-2\nsymbols=128\n","IWE-MINIMAP-1\nsize=9\n","IWE-MINIMAP-1\nenabled=yes\n","IWE-MINIMAP-1\nsymbols=99\n",new string('a',2000)}){File.WriteAllText(file,bad);t=MinimapSettings.Load(file,out error);Check(error!=null&&!t.Enabled&&File.ReadAllText(file)==bad,"damaged file: defaults, file unchanged");}
    File.WriteAllText(file,"IWE-MINIMAP-1\r\nenabled=1\r\nlater=3\r\n");Check(MinimapSettings.Load(file,out error).Enabled&&error==null,"setting of a later version");
    for(int i=0;i<6;i++)for(int k=i+1;k<3;k++)Check(new MinimapSettings{Size=i}.Diameter<new MinimapSettings{Size=k}.Diameter&&new MinimapSettings{Zoom=i}.Range<new MinimapSettings{Zoom=k}.Range,"steps grow");
   }finally{foreach(var f in Directory.GetFiles(folder))File.Delete(f);Directory.Delete(folder);}
+ }
+ // Switching one kind of symbol off must not touch any other kind, and an older file must not hide what it did not know.
+ static void Categories()
+ {
+  var all=new[]{MinimapSymbols.Quests,MinimapSymbols.Traders,MinimapSymbols.Places,MinimapSymbols.Party,MinimapSymbols.Waypoints,MinimapSymbols.Vehicles,MinimapSymbols.Others};Check(all.Aggregate((a,b)=>a|b)==MinimapSymbols.All&&all.All(a=>all.Count(b=>(a&b)!=0)==1),"kinds are separate");
+  var game=new Dictionary<string,MinimapSymbols>{{"waypoint",MinimapSymbols.Waypoints},{"quick_waypoint",MinimapSymbols.Waypoints},{"waypoint_invite",MinimapSymbols.Waypoints},{"quest",MinimapSymbols.Quests},{"rally",MinimapSymbols.Quests},{"treasure",MinimapSymbols.Quests},{"go_to_trader",MinimapSymbols.Quests},{"return_to_trader",MinimapSymbols.Quests},{"trader",MinimapSymbols.Traders},{"party",MinimapSymbols.Party},{"ally",MinimapSymbols.Party},{"minibike",MinimapSymbols.Vehicles},{"4x4",MinimapSymbols.Vehicles},{"gyrocopter",MinimapSymbols.Vehicles},{"supply_drop",MinimapSymbols.Others},{"backpack_distant",MinimapSymbols.Others},{"sleeping_bag",MinimapSymbols.Others},{"land_claim",MinimapSymbols.Others},{"something_new",MinimapSymbols.Others}};
+  foreach(var g in game)Check(MinimapCategory.Of(g.Key,false)==g.Value,"kind of "+g.Key);Check(MinimapCategory.Of(null,false)==MinimapSymbols.Others&&MinimapCategory.Of("waypoint",true)==MinimapSymbols.Party,"kind without a name, player");
+  var s=new MinimapSettings();Check(s.Shows(MinimapSymbols.Waypoints)&&game.All(g=>s.Shows(g.Value)),"everything is shown by default");s.Symbols&=~MinimapSymbols.Waypoints;var back=MinimapSettings.Parse(s.Canonical);foreach(var g in game)Check(back.Shows(g.Value)==(g.Value!=MinimapSymbols.Waypoints),"without waypoints: "+g.Key);
+  var old=MinimapSettings.Parse("IWE-MINIMAP-1\nenabled=1\nsymbols=15\n");Check(old.Enabled&&!old.Shows(MinimapSymbols.Waypoints)&&old.Shows(MinimapSymbols.Vehicles)&&old.Shows(MinimapSymbols.Others)&&old.Shows(MinimapSymbols.Traders),"file of the first version");
+ }
+ // Pixels as the game computes them, also for the soft edge of the explored area.
+ static uint Colour(ushort c,byte a){byte r,g,b;MapColor.Decode(c,out r,out g,out b);return (uint)(a<<24|b<<16|g<<8|r);}
+ static byte[][] Masks(){return Enumerable.Range(0,13).Select(m=>Enumerable.Range(0,256).Select(i=>m==4?(byte)255:(byte)((i*7+m*31)%256)).ToArray()).ToArray();}
+ static void Composer()
+ {
+  // The decision tree of XUiC_MapArea.updateMapSection of b10, written down once more for comparison.
+  for(int n=0;n<256;n++){int k=n;Func<int,int,bool> has=(x,z)=>{int bit=0;for(int dz=-1;dz<=1;dz++)for(int dx=-1;dx<=1;dx++){if(dx==0&&dz==0)continue;if(dx==x&&dz==z)return (k>>bit&1)!=0;bit++;}return false;};int want=0;if(has(0,1)&&has(0,-1)&&has(-1,0)&&has(1,0))want=!has(-1,1)?9:!has(1,1)?10:!has(1,-1)?11:has(-1,-1)?4:12;else{if(has(0,-1)&&!has(0,1))want+=6;else if(has(0,-1)&&has(0,1))want+=3;if(has(1,0)&&has(-1,0))want++;else if(has(-1,0))want+=2;}Check(MapTileComposer<uint>.Mask((byte)n)==want,"edge mask "+n);}
+  var masks=Masks();var c=new MapTileComposer<uint>(Colour,masks);var record=Record(new ChunkCoordinate(3,-9));var px=new uint[256];foreach(byte near in new byte[]{0,255,91,64})foreach(bool fog in new[]{true,false}){c.Draw(record,near,fog,px);int m=fog?MapTileComposer<uint>.Mask(near):4;for(int i=0;i<256;i++)Check(px[i]==Colour(record[i],masks[m][i]),"pixel "+i);}
+  ulong stamp=MapTileComposer<uint>.Stamp(record,255);Check(stamp>1&&MapTileComposer<uint>.Stamp((ushort[])record.Clone(),255)==stamp&&MapTileComposer<uint>.Stamp(record,254)!=stamp&&MapTileComposer<uint>.Stamp(null,0)==MapTileComposer<uint>.Unexplored,"stamp");record[200]^=1;Check(MapTileComposer<uint>.Stamp(record,255)!=stamp,"one changed block is noticed");
+ }
+ // The whole pipeline with real threads: what is drawn is exactly the exploration record, nothing else, whatever happens in between.
+ static void Pipeline()
+ {
+  var composer=new MapTileComposer<uint>(Colour,Masks());var explored=new System.Collections.Concurrent.ConcurrentDictionary<ChunkCoordinate,ushort[]>();long home=-777;for(int z=-70;z<70;z++)for(int x=-70;x<70;x++)if((x*x+z*3)%11!=0){var c=new ChunkCoordinate(home+x,z);explored[c]=Record(c);}
+  Func<ChunkCoordinate,ushort[]> record=c=>{ushort[] v;return explored.TryGetValue(c,out v)?v:null;};Func<ChunkCoordinate,byte> near=c=>MapVisualRevision.Neighbors(c.X,c.Z,(x,z)=>explored.ContainsKey(new ChunkCoordinate(x,z)));
+  var worker=new MapTileWorker<uint>(a=>System.Threading.ThreadPool.QueueUserWorkItem(o=>a()));var s=new MapSurface<uint>();s.Place(home,0);var upload=new uint[MapSurface<uint>.Size*MapSurface<uint>.Size];var page=new uint[256*256];int frames=0,most=0;double visible=-1,all;long before;
+  Func<bool,int> run=drawn=>{var open=new Queue<WorldPosition>(s.Order(home*16,0,drawn));int n=0;while(true){n++;MapTileResult<uint> r;while(worker.TryTake(out r)){int x,z;if(s.TryTile(r.Chunk,out x,out z))s.Paint(x,z,r.Pixels,r.Stamp);worker.Return(r.Pixels);}
+    if(!worker.Busy&&worker.Waiting==0&&open.Count>0){var batch=new List<MapTileRequest>();while(batch.Count<1024&&open.Count>0){var t=open.Dequeue();ChunkCoordinate c;if(s.TryChunk((int)t.X,(int)t.Z,out c))batch.Add(new MapTileRequest{Chunk=c,Stamp=s.Stamp((int)t.X,(int)t.Z)});}Check(worker.Begin(batch.ToArray(),record,near,composer,true),"batch starts");}
+    int p=0,px,py;while(p<8&&s.TakePage(home*16,0,out px,out py)){s.CopyPage(px,py,page);for(int y=0;y<256;y++)Array.Copy(page,y*256,upload,(py+y)*2048+px,256);p++;}most=Math.Max(most,p);if(visible<0&&s.Complete(home*16,0,336)&&s.Uploaded(home*16,0,336))visible=n;
+    if(open.Count==0&&!worker.Busy&&worker.Waiting==0&&s.Dirty==0)return n;/* One step is one picture of the game: what the worker finishes within 16 ms is there in the next. */for(int w=0;w<16&&worker.Busy;w++)System.Threading.Thread.Sleep(1);if(n>20000){Check(false,"pipeline stands still");return n;}}};
+  Action<string> compare=w=>{var tile=new uint[256];for(int z=-64;z<64;z++)for(int x=-64;x<64;x++){ChunkCoordinate c;s.TryChunk(x,z,out c);var live=record(c);if(live!=null)composer.Draw(live,near(c),true,tile);for(int i=0;i<256;i+=17){uint v=upload[((z+64)*16+i/16)*2048+(x+64)*16+i%16];if(v!=(live==null?0:tile[i])){Check(false,w+" tile "+x+","+z);return;}}}Check(true,w);};
+  var watch=Stopwatch.StartNew();frames=run(false);all=watch.Elapsed.TotalMilliseconds;compare("cold");Check(worker.Failure==null&&most<=8,"upload limit "+most);Check(visible>0&&visible<frames,"what is visible comes first");double average,p95;worker.Times(out average,out p95);before=worker.Drawn;
+  watch.Restart();int warmFrames=run(true);double warm=watch.Elapsed.TotalMilliseconds;Check(worker.Drawn==before,"unchanged tiles are not drawn again");compare("warm");
+  // Newly explored and changed tiles, neighbours included; nothing else.
+  var fresh=new ChunkCoordinate(home,0);ushort[] gone;if(!explored.TryRemove(fresh,out gone))gone=Record(fresh);run(true);compare("record without a chunk");before=worker.Drawn;explored[fresh]=gone;run(true);Check(worker.Drawn-before<=9,"only the new tile and its neighbours "+(worker.Drawn-before));compare("newly explored");
+  // Left for another world while a worker is busy.
+  var slow=new MapTileWorker<uint>(a=>System.Threading.ThreadPool.QueueUserWorkItem(o=>a()));var hold=new System.Threading.ManualResetEventSlim();slow.Begin(new[]{new MapTileRequest{Chunk=fresh}},c=>{hold.Wait();return record(c);},near,composer,true);Check(!slow.Begin(new[]{new MapTileRequest{Chunk=fresh}},record,near,composer,true),"one batch at a time");slow.Cancel();hold.Set();while(slow.Busy)System.Threading.Thread.Sleep(1);MapTileResult<uint> late;Check(!slow.TryTake(out late),"nothing of the previous world arrives");
+  slow.Begin(new[]{new MapTileRequest{Chunk=fresh}},c=>{throw new InvalidOperationException("test");},near,composer,true);while(slow.Busy)System.Threading.Thread.Sleep(1);Check(slow.Failure!=null&&!slow.Begin(new[]{new MapTileRequest{Chunk=fresh}},record,near,composer,true),"failure is reported");slow.Cancel();Check(slow.Failure==null,"next world starts again");
+  Console.WriteLine("  map window 16384 tiles: cold "+all.ToString("F0")+" ms in "+frames+" steps (visible after "+visible+"), warm "+warm.ToString("F0")+" ms in "+warmFrames+", tile average "+average.ToString("F1")+" us, P95 "+p95.ToString("F1")+" us, hit rate "+worker.HitRate.ToString("P0"));
+ }
+ static void Sweep()
+ {
+  // Reported centres cover the view without gaps, each once, beginning in the middle.
+  foreach(long at in new[]{0L,-5000,31000})foreach(int half in new[]{3,11,62})
+  {
+   var s=new MapRequestSweep();ChunkCoordinate c;var covered=new HashSet<ChunkCoordinate>();int n=0;bool middle=false;while(s.Next(at,-at,half,out c)){if(n++==0)middle=Math.Abs(c.X-at)<=8&&Math.Abs(c.Z+at)<=8;for(int z=-8;z<=8;z++)for(int x=-8;x<=8;x++)Check(covered.Add(new ChunkCoordinate(c.X+x,c.Z+z)),"asked twice");if(n>200)break;}
+   Check(middle&&n<=100,"starts in the middle "+n);bool gap=false;for(int z=-half;z<=half;z++)for(int x=-half;x<=half;x++)gap|=!covered.Contains(new ChunkCoordinate(at+x,-at+z));Check(!gap,"view is covered");Check(!s.Next(at+1,-at,Math.Max(1,half-2),out c),"nothing new to ask for");s.Clear();Check(s.Next(at,-at,half,out c),"asks again after opening");
+  }
  }
  static void Layout()
  {
@@ -97,6 +145,6 @@ static class MapTests
  }
  static int Main(string[] a)
  {
-  var sections=new Dictionary<string,Action>{{"window",Window},{"settings",Settings},{"layout",Layout},{"turning",Turning},{"tiles",Tiles},{"picture",()=>Picture(a[1])},{"spawns",Spawns}};var clock=Stopwatch.StartNew();sections[a[0]]();Console.WriteLine((failures==0?"PASS":"FAIL")+" map "+a[0]+" checks="+checks+" failures="+failures+" seconds="+clock.Elapsed.TotalSeconds.ToString("F1"));return failures==0?0:1;
+  var sections=new Dictionary<string,Action>{{"window",Window},{"settings",()=>{Settings();Categories();}},{"layout",Layout},{"turning",Turning},{"tiles",Tiles},{"picture",()=>Picture(a[1])},{"spawns",Spawns},{"pipeline",()=>{Composer();Sweep();Pipeline();}}};var clock=Stopwatch.StartNew();sections[a[0]]();Console.WriteLine((failures==0?"PASS":"FAIL")+" map "+a[0]+" checks="+checks+" failures="+failures+" seconds="+clock.Elapsed.TotalSeconds.ToString("F1"));return failures==0?0:1;
  }
 }

@@ -7,7 +7,8 @@ public sealed partial class NativeServerProbe
  {
   const int x=20008,z=-15992;yield return Go(x,z,3);
   // After a restart the chunks come from the disk and the place is not planned. An animal of the game must not make everybody wait for the plan.
-  {var here=ChunkOf(x-5,z);var t=Stopwatch.StartNew();var first=Spawn("animalStag",x-5,here.GetTerrainHeight(3,8)+1.2f,z,EnumSpawnerSource.Biome,here.Key,0);data["firstAnimalMs"]=Math.Round(t.Elapsed.TotalMilliseconds);Require(t.ElapsedMilliseconds<500,"the first animal stops the server for "+t.ElapsedMilliseconds+" ms");World.RemoveEntity(first.entityId,EnumRemoveEntityReason.Despawned);}
+  // Creating it reads the model of the game from the disk (0.2 to 0.3 s measured here). That is reported; the limit is for the rest, where a plan could be waited for.
+  {var here=ChunkOf(x-5,z);var t=Stopwatch.StartNew();var first=EntityFactory.CreateEntity(EntityClass.FromString("animalStag"),new Vector3(x-5,here.GetTerrainHeight(3,8)+1.2f,z));Require(first!=null,"not created: animalStag");double model=t.Elapsed.TotalMilliseconds;data["firstAnimalModelMs"]=Math.Round(model);first.SetSpawnerSource(EnumSpawnerSource.Biome,here.Key,0);World.SpawnEntityInWorld(first);data["firstAnimalMs"]=Math.Round(t.Elapsed.TotalMilliseconds);double own=t.Elapsed.TotalMilliseconds-model;Require(own<250,"the first animal waits "+Math.Round(own)+" ms for its place in the world");World.RemoveEntity(first.entityId,EnumRemoveEntityReason.Despawned);}
   yield return Known(x,z);Vector3i min,max;World.GetWorldExtent(out min,out max);Require(max.x<x,"the finite extent must stay for all other callers");data["finiteExtent"]=min+".."+max;
   // Limits for backpacks and vehicles.
   var p=new Vector3(x,80,z);Require(!World.AdjustBoundsForPlayers(ref p,.2f)&&p.x==x&&p.z==z,"position was pulled back to the start world");p=new Vector3(900000,80,0);Require(World.AdjustBoundsForPlayers(ref p,.2f)&&p.x<=TraderPlanner.Reach,"no limit at the edge");

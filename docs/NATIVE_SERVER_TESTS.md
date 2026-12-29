@@ -34,6 +34,7 @@ Needed: the dedicated server (default `~/7dtd-development/server-b10`), Mono wit
 | `features` | The table that says where a block keeps its container, lock or sign: same answers as the game, and no error on four threads at once |
 | `traders` | Trader building, area and protection, trader character, quest buildings by tier, reset of a quest building, leaving and coming back without duplicates |
 | `gameplay` | Limits of the world, ground for hordes, water simulation, spawning, creatures in the ground, refused positions, AI task, path and steps of a zombie, day of the blood moon |
+| `meshes` | Meshes of the first distant level against the ones of loaded chunks, at nine places; cost per chunk. No picture |
 | `seasons` | Weather values of the server with and without seasons, the values for the clients, storage over a restart |
 | `equipment` | Classic equipment: items, slots, protection, recipes. Without the option: unchanged game |
 | `treasure` | The search of the game for the place of a treasure quest, directly after a restart: how long the server stands still |
@@ -61,3 +62,7 @@ Six cores, 12 GB, no player. Figures of this machine, not of a server with playe
 | The same before planning stopped waiting for helpers that had not started | 4 of 17 starts stood still for 31 to 43 s |
 
 If the game thread stands still for more than three seconds, the stacks of all threads are written to `logs/*-probe.jsonl.stacks` of the test world.
+
+Known weakness: run alone, `gameplay` sometimes ends with `the zombie does not reach its goal: path=False`. The state before the first distant level did the same in 2 of 4
+runs on 2026-12-29, the present one in 1 of 6. In runs of all probes it has not happened. The first animal took 0.9 and 1.3 s in two of the starts of that day; both
+were measured before model loading and spawning were timed apart, so the share of each is unknown there. Since then the part after loading took 8 to 25 ms.

@@ -44,7 +44,7 @@ namespace InfiniteWorld.Terrain.Experiment
     for(int y=254;y>=0;y--){var mass=snapshot.At(x,y,z).WaterMass;if(mass<=195)continue;water[i]=y+new WaterValue(mass).GetMassPercent();wet=true;break;}
    }
    if(wet)edit.Water=water;var trees=StaticObjectLod.Extract(snapshot).Where(r=>r.Kind==1).Select(r=>new{r.X,r.Z,Species=LodSpecies.Find(new BlockValue{rawData=r.Raw}.Block.GetBlockName())}).Where(r=>r.Species>=0).ToArray();
-   edit.TreeX=trees.Select(r=>(byte)r.X).ToArray();edit.TreeZ=trees.Select(r=>(byte)r.Z).ToArray();edit.TreeSpecies=trees.Select(r=>(byte)r.Species).ToArray();var structure=LodMass.Read(16,255,16,(x,y,z,side)=>{var v=snapshot.At(x,y,z);return BuildingTones.Tone(new BlockValue{rawData=v.Raw},v.Textures,side);});if(structure.Top.Any(v=>v>0))edit.Mass=structure;return edit;
+   edit.TreeX=trees.Select(r=>(byte)r.X).ToArray();edit.TreeZ=trees.Select(r=>(byte)r.Z).ToArray();edit.TreeSpecies=trees.Select(r=>(byte)r.Species).ToArray();var structure=LodMass.Read(16,255,16,(x,y,z,side)=>{var v=snapshot.At(x,y,z);return BuildingTones.Tone(new BlockValue{rawData=v.Raw},v.Textures,side);},(x,y,z)=>BuildingTones.Form(new BlockValue{rawData=snapshot.At(x,y,z).Raw}));if(structure.Top.Any(v=>v>0))edit.Mass=structure;return edit;
   }
 #endif
  }

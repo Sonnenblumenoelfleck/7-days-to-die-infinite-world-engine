@@ -19,12 +19,16 @@ namespace InfiniteWorld.Terrain.Experiment
    var result=new VanillaTerrainMap();try{int n=data.MapSize;float cell=tile.Size/(float)(n-1);
     // Texel centres are lattice points, therefore scale and offset differ from size/16 by half a cell.
     var scale=new Vector4(n*cell/16,n*cell/16,(.5f-.5f*cell)/16,(.5f-.5f*cell)/16);
-    for(int pass=0;pass<data.Controls.Length;pass++){var map=data.Controls[pass];
-     var texture=new Texture2D(n,n,TextureFormat.RGBA32,true,true){name="IWE authoritative terrain control",wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Trilinear,anisoLevel=4,ignoreMipmapLimit=true};result.controls.Add(texture);texture.SetPixelData(map.Pixels,0);texture.Apply(true,true);
+    result.size=n;for(int pass=0;pass<data.Controls.Length;pass++){var map=data.Controls[pass];
+     var texture=Control(n,LodShade.Apply(map.Pixels,data.Shade));result.controls.Add(texture);
      var material=new Material(pass==0?first:add){name="IWE spatial native terrain layers",renderQueue=1990+pass};result.Materials.Add(material);result.layers.Add(map.Layers);result.Segments+=map.Layers.Length;material.SetTexture("_Control",texture);material.SetShaderPassEnabled("ShadowCaster",false);for(int channel=0;channel<4;channel++)material.SetVector("_Splat"+channel+"_ST",scale);
     }result.Bind(pool);return result;
    }catch{result.Dispose();throw;}
   }
+  private int size;
+  private static Texture2D Control(int n,byte[] pixels){var texture=new Texture2D(n,n,TextureFormat.RGBA32,true,true){name="IWE authoritative terrain control",wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Trilinear,anisoLevel=4,ignoreMipmapLimit=true};texture.SetPixelData(pixels,0);texture.Apply(true,true);return texture;}
+  /// <summary>New texture weights with the shade in them, prepared by a worker.</summary>
+  public void Shade(byte[][] pixels){if(pixels.Length!=controls.Count)return;for(int i=0;i<pixels.Length;i++){var next=Control(size,pixels[i]);var old=controls[i];controls[i]=next;Materials[i].SetTexture("_Control",next);UnityEngine.Object.Destroy(old);}}
   public void Bind(VanillaLodMaterials pool){if(binding==pool.BindingRevision)return;for(int i=0;i<Materials.Count;i++)for(int channel=0;channel<4;channel++)Materials[i].SetTexture("_Splat"+channel,pool.LayerTexture(layers[i][Math.Min(channel,layers[i].Length-1)]));binding=pool.BindingRevision;}
   public void Dispose(){foreach(var m in Materials)UnityEngine.Object.Destroy(m);Materials.Clear();foreach(var t in controls)UnityEngine.Object.Destroy(t);controls.Clear();}
  }

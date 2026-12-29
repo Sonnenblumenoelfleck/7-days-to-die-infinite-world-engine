@@ -11,13 +11,15 @@ namespace InfiniteWorld.Terrain.Experiment
  internal static class DistantViewCamera
  {
   private static bool attached;private static Camera player;private static int radius,haze;private static double density;
+  /// <summary>Called when the game has finished its frame, right before the camera decides what it draws.</summary>
+  public static Action Culling;
   public static float GameFarClip{get;private set;}public static float FarClip{get;private set;}public static double GameDensity{get;private set;}public static float Weather{get;private set;}public static bool GameFog{get;private set;}
   /// <summary>Distance behind which nothing can be seen now.</summary>
   public static double Visible{get{return radius<=0?0:LodVisibility.Effective(radius,density);}}
   /// <summary>Distance and haze wanted by the renderer. Without a camera the game keeps its own values.</summary>
   public static void Request(Camera camera,int distance,int adaptHaze){player=camera;radius=distance;haze=adaptHaze;if(!attached){attached=true;Camera.onPreCull+=BeforeCulling;}Apply();}
   public static void Release(){if(attached){attached=false;Camera.onPreCull-=BeforeCulling;}player=null;radius=0;}
-  private static void BeforeCulling(Camera camera){if(object.ReferenceEquals(camera,player))try{Apply();}catch(Exception error)when(FaultPolicy.Handleable(error)){Release();ServerHealth.Current.Report(FaultScope.Isolated,new FaultContext("distant-view-camera",recovery:"view-stays-limited-to-2800"),error);}}
+  private static void BeforeCulling(Camera camera){if(object.ReferenceEquals(camera,player))try{Apply();if(Culling!=null)Culling();}catch(Exception error)when(FaultPolicy.Handleable(error)){Release();ServerHealth.Current.Report(FaultScope.Isolated,new FaultContext("distant-view-camera",recovery:"view-stays-limited-to-2800"),error);}}
   private static void Apply()
   {
    if(player==null||radius<=0)return;var entity=GameManager.Instance==null||GameManager.Instance.World==null?null:GameManager.Instance.World.GetPrimaryPlayer();if(entity==null||entity.playerCamera!=player)return;

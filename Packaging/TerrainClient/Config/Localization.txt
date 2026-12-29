@@ -21,7 +21,7 @@ iwePresetUltra,UI,,true,false,Ultra,Ultra
 iwePresetCustom,UI,,true,false,Custom,Benutzerdefiniert
 iweLodEnabledTip,UI,,true,false,Controls distant render meshes only.,Betrifft nur die zusätzliche Fernlandschaft.
 iweLodProfileTip,UI,,true,false,Loads real geometry and streaming budgets.,Setzt Geometrie- und Streamingbudgets.
-iweLodRadiusTip,UI,,true,false,16 km is experimental; GPU cost increases.,16 km sind experimentell; höhere GPU-Kosten.
+iweLodRadiusTip,UI,,true,false,Land is shown this far in every direction. Fog of the game can still hide it: see Haze.,So weit wird Land in jede Richtung gezeigt. Nebel des Spiels kann es verdecken: siehe Dunst.
 iweLodGeometryTip,UI,,true,false,Changes vertex spacing and screen-space error.,Ändert Vertexabstand und projizierten Bildfehler.
 iweLodMaterialTip,UI,,true,false,Low: biome colors. Medium: real surfaces. High: surface detail texture.,Niedrig: Biomfarben. Mittel: echte Oberflächen. Hoch: Detailtextur.
 iweLodWorkersTip,UI,,true,false,Bounded CPU jobs; no native chunks are created for LOD.,Begrenzte CPU-Jobs; LOD erzeugt keine nativen Chunks.
@@ -32,7 +32,7 @@ iweLodSaved,UI,,true,false,IWE settings saved and applied.,IWE-Einstellungen ges
 iweLodSaveFailed,UI,,true,false,Could not save IWE settings. Previous settings remain active.,Speichern fehlgeschlagen. Bisherige Einstellungen bleiben aktiv.
 iweLodDebug,UI,,true,false,Developer overrides are active; saved settings may be overridden.,Entwickler-Overrides sind aktiv und können gespeicherte Werte übersteuern.
 iweLodRegenerate,UI,,true,false,Regenerate Loaded LOD,Geladenes LOD neu erstellen
-iweLodObjects,UI,,true,false,Static objects and trees,Statische Objekte und Bäume
+iweLodObjects,UI,,true,false,Trees,Bäume
 iweObjectOff,UI,,true,false,Off,Aus
 iweObjectPerformance,UI,,true,false,Performance,Leistung
 iweObjectBalanced,UI,,true,false,Balanced,Ausgewogen
@@ -126,3 +126,19 @@ iweMapValueRotate,UI,,true,false,Turns with the player,Mit Spieler rotieren
 iweMapValueNear,UI,,true,false,Near,Nah
 iweMapValueNormal,UI,,true,false,Normal,Normal
 iweMapValueFar,UI,,true,false,Far,Weit
+iweLodHaze,UI,,true,false,Haze,Dunst
+iweLodHazeTip,UI,,true,false,Clear: in good weather the haze is thinned so that the chosen distance can be seen. Rain and storms keep their fog.,Klar: bei gutem Wetter wird der Dunst so weit verdünnt dass die gewählte Sichtweite erkennbar ist. Regen und Sturm behalten ihren Nebel.
+iweHazeGame,UI,,true,false,As in the game,Wie im Spiel
+iweHazeClear,UI,,true,false,Clear,Klar
+iweLodNative,UI,,true,false,Loaded chunks (radius),Geladene Chunks (Radius)
+iweLodNativeTip,UI,,true,false,Real chunks around the player from 4 to 64. Applies at once; the server decides. Cost grows with the square.,Echte Chunks um den Spieler von 4 bis 64. Wirkt sofort; der Server entscheidet. Die Kosten wachsen im Quadrat.
+iweLodObjectsTip,UI,,true,false,How many trees close by are real models. Further away pictures of the same models follow.,Wie viele nahe Bäume echte Modelle sind. Weiter weg folgen Bilder derselben Modelle.
+iweLodBuildings,UI,,true,false,Buildings,Gebäude
+iweLodBuildingsTip,UI,,true,false,How far buildings show their real blocks: 192 or 320 or 512 or 768 blocks. Then outlines with sloped roofs follow.,Wie weit Gebäude ihre echten Blöcke zeigen: 192 oder 320 oder 512 oder 768 Blöcke. Danach folgen Umrisse mit Dachschrägen.
+iweLodShadows,UI,,true,false,Shadows,Schatten
+iweLodShadowsTip,UI,,true,false,Low: hills. Medium: trees and buildings too. High: real shadows of near buildings. Ultra: and of near trees.,Niedrig: Berge. Mittel: auch Bäume und Gebäude. Hoch: echte Schatten naher Gebäude. Ultra: auch naher Bäume.
+iweLodTransition,UI,,true,false,Transition,Übergang
+iweLodTransitionTip,UI,,true,false,How far ahead detailed models are prepared behind the edge of the loaded chunks and in the direction of travel.,Wie weit im Voraus detaillierte Modelle am Rand der geladenen Chunks und in Fahrtrichtung vorbereitet werden.
+iweLevelOff,UI,,true,false,Off,Aus
+iweLevelUltra,UI,,true,false,Ultra,Ultra
+iweObjectUltra,UI,,true,false,Ultra,Ultra

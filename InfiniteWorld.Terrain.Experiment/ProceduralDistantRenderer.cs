@@ -24,12 +24,18 @@ namespace InfiniteWorld.Terrain.Experiment
   private readonly LodWorkBudget workBudget=new LodWorkBudget(Environment.ProcessorCount);private double mainLodMs;private int uploadBacklog;
   [Serializable]private sealed class PerformanceReport{public string world,profile,build,renderer,quality,gpuBackend="CPU data / native GPU instancing";public int logicalCpus,workers,ceiling,planned,coarse,refined,pendingBuilds,pendingUploads,objectBuilds;public double frameMs,mainLodMs,uploadBudgetMs;public long managedBytes;}
   public static string PerformanceJson(){var c=current;if(c==null)return "null";var source=AdvancedWorldAdapter.Source;int coarse=c.streamer==null?0:c.streamer.Coarse,planned=c.streamer==null?0:c.streamer.Planned;string report=JsonUtility.ToJson(new PerformanceReport{world=InfiniteNativeWorldAdapter.BoundWorldId,profile=source==null?"unavailable":AdvancedWorldProfile.Fingerprint(source.Terrain.Profile,source.Features,source.CityDensity,source.Settings),build=BuildIdentity.Id,renderer=SystemInfo.graphicsDeviceType.ToString(),quality=c.settings.Profile,logicalCpus=c.workBudget.LogicalCpus,workers=c.workBudget.Workers,ceiling=c.workBudget.Ceiling,planned=planned,coarse=coarse,refined=planned-coarse,pendingBuilds=c.streamer==null?0:c.streamer.Jobs,pendingUploads=c.uploadBacklog,objectBuilds=c.objects.PendingJobs,frameMs=c.workBudget.FrameMilliseconds,mainLodMs=c.mainLodMs,uploadBudgetMs=c.workBudget.UploadMilliseconds,managedBytes=GC.GetTotalMemory(false)});return report.Substring(0,report.Length-1)+",\"stages\":"+(c.streamer==null?"[]":c.streamer.Timings.Json())+"}";}
-  private sealed class Tile{public Mesh Ground,Water,Trees,Props;public VanillaTerrainMap Surface;public ChunkCoordinate[] Cut;public Bounds Bounds;public long Triangles;}
+  private sealed class Tile{public Mesh Ground,Water,Trees,Props;public VanillaTerrainMap Surface;public ChunkCoordinate[] Cut;public Bounds Bounds;public long Triangles;
+   // Only for tiles that contain every chunk: which triangles belong to which chunk, and which chunks are left out now.
+   public int Grid;public LodMesh[] Sorted;public ushort Shown;public LodControlMap[] Controls;public LodShade Light;}
   private readonly Dictionary<ProceduralTile,Tile> gpu=new Dictionary<ProceduralTile,Tile>();private LodStreamer streamer;private LodTileStore store;private LodEditLedger ledger;private Task ledgerWrite;private readonly LodStageTimings timings=new LodStageTimings();
   private static ProceduralDistantRenderer current;public static bool DebugColors;public static int SurfaceDiagnostic=0;public static bool FreezeSelection=false;private static bool recoveryRequested,recoveryBuilding;private bool recovering;public sealed class DebugTile{public Vector3[] Corners;public string Label;public Color Color;}public static DebugTile[] DebugTiles=new DebugTile[0];public static string RuntimeStatus="Renderer not attached";public static string RegenerationStatus="Idle";private readonly List<Renderer> hiddenRenderers=new List<Renderer>();private readonly List<UnityEngine.Terrain> hiddenTerrains=new List<UnityEngine.Terrain>();
   private readonly VanillaLodMaterials vanillaMaterials=new VanillaLodMaterials();private readonly StaticBlockProxies proxies;private readonly StaticObjectLod objects;private readonly TreeImpostors impostors=new TreeImpostors();private DistantWater water;private readonly Material propMaterial;private readonly Texture2D palette;private readonly Material[] materials,debugMaterials;
   private LodGraphicsSettings settings;private int settingsRevision;private bool wasEnabled=true,manualRunning;private int manualTotal;private long frozenX,frozenZ,previousX,previousZ,teleports,uploads,failedUploads,rebaseEvents;private bool positioned,frozen;private Vector3 previousOrigin;private double lastUploadMs;private string lastFailure="none";
   private HashSet<ChunkCoordinate> native=new HashSet<ChunkCoordinate>();private LodMasks masks=LodMasks.None;private float nextMask,nextReport,nextObjectWork,nextLedger;private readonly Plane[] planes=new Plane[6];private long transitions;
+  // Loaded chunks whose last mesh was verified, with the object that shows them.
+  private readonly Dictionary<ChunkCoordinate,Chunk> loaded=new Dictionary<ChunkCoordinate,Chunk>();private readonly HashSet<ChunkCoordinate> revealed=new HashSet<ChunkCoordinate>();private readonly Dictionary<ChunkCoordinate,Chunk> arriving=new Dictionary<ChunkCoordinate,Chunk>();private readonly List<ChunkCoordinate> gone=new List<ChunkCoordinate>();private readonly HashSet<ProceduralTile> stale=new HashSet<ProceduralTile>();private readonly LodGapMeter gaps=new LodGapMeter();private ChunkManager watched;private World worldNow;private long proxyVersion=-1,switches;private HashSet<ChunkCoordinate> ownedSeen,fallbackSeen;private float nextCombine;private double switchMs,slowestSwitchMs;
+  private readonly LodLookAhead lookAhead=new LodLookAhead();
+  private LodShade light;private float nextLight;private Task<KeyValuePair<ProceduralTile,byte[][]>[]> shading;private LodShade shadingFor;private long shaded;
   private Camera camera;private float originalClip;private GameObject legacy;private bool legacyActive;
   public static void RegenerateLoaded(){if(current==null){if(GameManager.Instance!=null&&GameManager.Instance.World!=null){SurfaceDiagnostic=0;FreezeSelection=false;recoveryRequested=true;RegenerationStatus="Preparing: renderer recovery";}else RegenerationStatus="Idle: no active IWE world";return;}current.RequestRegeneration();}
   public static void Recover(bool ___worldReady,ref bool ___lodFailed){if(!recoveryRequested||!___worldReady)return;recoveryRequested=false;recoveryBuilding=true;___lodFailed=false;SurfaceDiagnostic=0;FreezeSelection=false;GameLog.Info("IWE_LOD_MANUAL_RECOVERY nativeWorldBlocksUnchanged=true");}
@@ -52,7 +58,7 @@ namespace InfiniteWorld.Terrain.Experiment
   private void Attach()
   {
    // A new streamer knows nothing yet; the next capture hands over everything.
-   masks=LodMasks.None;nextMask=0;
+   masks=LodMasks.None;nextMask=0;proxyVersion=-1;revealed.Clear();gaps.Clear();
    string root=Path.Combine(Environment.GetEnvironmentVariable("IWE_TEST_ROOT"),"userdata/IWE"),world=InfiniteNativeWorldAdapter.BoundWorldId,profile=Fingerprint();bool natural=CoherentTerrainMod.Source.Natural!=null;string generator=(natural?BuildIdentity.NaturalGenerationId:BuildIdentity.AdvancedGenerationId)+"/"+BuildIdentity.TerrainAlgorithmId;
    store=new LodTileStore(Path.Combine(root,"LodTiles-v10",world),LodTileStore.Identity(world,profile,generator),256L<<20);ledger=new LodEditLedger(Path.Combine(root,"LodEdits-v1",world+".edits"),world+"/"+profile);
    bool shared=AdvancedWorldAdapter.Enabled&&AdvancedWorldAdapter.Source!=null;var advanced=shared?AdvancedWorldAdapter.Source:new AdvancedWorldGenerator(CoherentTerrainMod.Source,false);var layers=AdvancedWorldAdapter.ResolveBlocks().Select(b=>checked((byte)b.Block.TerrainTAIndex)).ToArray();streamer=new LodStreamer(advanced,store,settings,shared?(Func<ProceduralTile,LodEditSet>)Edits:null,StaticBlockSource.Mass,layers){Impostors=impostors.Sheet};if(water==null)water=new DistantWater();
@@ -78,7 +84,7 @@ namespace InfiniteWorld.Terrain.Experiment
   }
   private void StaticChanged(ChunkCoordinate c){if(streamer!=null)streamer.Changed(c);}
   private void Configure(){if(settingsRevision==LodClientSettings.Revision)return;settings=LodClientSettings.Current;settingsRevision=LodClientSettings.Revision;FreezeSelection=false;if(streamer!=null)streamer.Configure(settings);manualRunning=false;RegenerationStatus="Idle: settings changed";RestoreCamera();}
-  private void Release(){if(streamer!=null)streamer.Dispose();streamer=null;if(ledger!=null)ledger.Save();foreach(var tile in gpu.Values)FreeTile(tile);gpu.Clear();DebugTiles=new DebugTile[0];}
+  private void Release(){Unwatch();light=null;if(streamer!=null)streamer.Dispose();streamer=null;if(ledger!=null)ledger.Save();foreach(var tile in gpu.Values)FreeTile(tile);gpu.Clear();DebugTiles=new DebugTile[0];}
 
   public void Update(World world)
   {
@@ -86,17 +92,17 @@ namespace InfiniteWorld.Terrain.Experiment
    if(!vanillaMaterials.Bind(materials)){RuntimeStatus=vanillaMaterials.Status;return;}var player=world.GetPrimaryPlayer();if(player==null||player.playerCamera==null)return;
    // Sizes of the real tree models first, so that distant crowns do not change size later.
    if(!objects.MeasureTrees()||!impostors.Prepare())return;if(streamer==null)Attach();var clock=System.Diagnostics.Stopwatch.StartNew();float now=Time.realtimeSinceStartup;
-   if(camera!=player.playerCamera){RestoreCamera();camera=player.playerCamera;originalClip=camera.farClipPlane;}DistantViewCamera.Request(camera,settings.Radius,settings.Haze);
-   var position=player.GetBlockPosition();bool rebased=positioned&&Origin.position!=previousOrigin;if(rebased)rebaseEvents++;if(positioned&&LodCoverage.Movement(position.x,position.z,previousX,previousZ,256,rebased)==LodMovement.Teleport){StaticBlockLodService.SelectionChanged();teleports++;nextMask=0;}previousX=position.x;previousZ=position.z;previousOrigin=Origin.position;positioned=true;
+   if(camera!=player.playerCamera){RestoreCamera();camera=player.playerCamera;originalClip=camera.farClipPlane;}DistantViewCamera.Request(camera,settings.Radius,settings.Haze);DistantViewCamera.Culling=Settle;worldNow=world;
+   var position=player.GetBlockPosition();bool rebased=positioned&&Origin.position!=previousOrigin;if(rebased)rebaseEvents++;if(positioned&&LodCoverage.Movement(position.x,position.z,previousX,previousZ,256,rebased)==LodMovement.Teleport){StaticBlockLodService.SelectionChanged();teleports++;nextMask=0;lookAhead.Reset();gaps.Clear();}previousX=position.x;previousZ=position.z;previousOrigin=Origin.position;positioned=true;
    var driver=UnityDistantTerrainTest.Instance;if(driver!=null&&driver.unityTerrain!=null&&driver.unityTerrain.visibleParentObj!=null){var obj=driver.unityTerrain.visibleParentObj;if(legacy!=obj){RestoreLegacy();legacy=obj;legacyActive=obj.activeSelf;}if(gpu.Count>0)obj.SetActive(false);}
    uploadBacklog=streamer.WaitingUploads;bool loading=streamer.Jobs>0||uploadBacklog>0||objects.WantsSlot||proxies.NeedsWork;workBudget.Update(now,Time.unscaledDeltaTime*1000,settings,streamer.Coarse,uploadBacklog,loading,GC.GetTotalMemory(false));var runtime=settings.Copy();runtime.Workers=workBudget.Workers;runtime.BackgroundGenerationAllowed=workBudget.BackgroundAllowed;PlanWork.Threads=workBudget.Workers;
-   if(now>=nextMask){nextMask=now+.25f;CaptureNative(world);if(legacy!=null&&gpu.Count>0)HideLegacySurfaces();}
+   Predict(position,now);CaptureNative(world,now);
    GeometryUtility.CalculateFrustumPlanes(camera,planes);
    // Other object jobs keep a share; without background time only visible changes are finished.
    int other=proxies.PendingJobs+objects.PendingJobs;bool objectSlot=workBudget.BackgroundAllowed&&LodWorkBudget.ReserveObjectSlot(workBudget.Workers,Time.frameCount,objects.WantsSlot,objects.PendingJobs)&&now>=nextObjectWork;int objectReserve=objectSlot?1:0;
-   int workers=workBudget.BackgroundAllowed?Math.Max(other==0||workBudget.Workers>1?1:0,workBudget.Workers-other-objectReserve):0;if(!FreezeSelection||!frozen){frozenX=position.x;frozenZ=position.z;frozen=true;}streamer.Update(frozenX,frozenZ,now,workers,camera.pixelHeight,camera.fieldOfView,InView);
+   int workers=workBudget.BackgroundAllowed?Math.Max(other==0||workBudget.Workers>1?1:0,workBudget.Workers-other-objectReserve):0;if(!FreezeSelection||!frozen){frozenX=position.x;frozenZ=position.z;frozen=true;}streamer.Update(frozenX,frozenZ,now,Math.Max(0,workers-(shading!=null?1:0)),camera.pixelHeight,camera.fieldOfView,InView);
    foreach(var key in streamer.DrainRemoved()){Tile gone;if(gpu.TryGetValue(key,out gone)){FreeTile(gone);gpu.Remove(key);}}
-   Upload(now);var cut=Draw();vanillaMaterials.SetDetail(settings.Material);
+   Upload(now);Relight(now,workers);Refresh();gaps.Check(Covered,Wanted,now);var cut=Draw();vanillaMaterials.SetDetail(settings.Material);
    proxies.Update(world,native,cut,camera,runtime,streamer.Jobs+objects.PendingJobs+objectReserve,streamer.Coarse>0,Math.Max(1,settings.Uploads),vanillaMaterials);objects.Update(world,native,camera,runtime,streamer.Jobs+proxies.PendingJobs);if(objectSlot&&objects.PendingJobs>0)nextObjectWork=now+.1f;
    if(ledgerWrite!=null&&ledgerWrite.IsCompleted)ledgerWrite=null;if(ledgerWrite==null&&now>=nextLedger){nextLedger=now+15;var l=ledger;ledgerWrite=Task.Run(()=>{l.Save();});}
    if(manualRunning||recovering){int left=streamer.Coarse,total=Math.Max(manualTotal,streamer.Planned);bool done=streamer.Settled&&proxies.ManualPending==0&&objects.ManualPending==0;RegenerationStatus=(done?"Completed ":proxies.ManualErrors>0?"Failed / retrying ":"Rebuilding ")+(total-left)+"/"+total;if(done)manualRunning=recovering=false;}
@@ -116,16 +122,61 @@ namespace InfiniteWorld.Terrain.Experiment
   }
   private Tile Create(ProceduralTile key,LodTileMeshes data)
   {
-   var tile=new Tile{Cut=data.Cut};try{tile.Ground=Upload(data.Terrain,"IWE distant ground "+key.Level+" "+key.X+","+key.Z);tile.Water=Upload(data.Water,"IWE distant water",true);tile.Trees=Upload(data.Trees,"IWE distant trees");tile.Props=Upload(data.Solids,"IWE distant buildings");tile.Surface=VanillaTerrainMap.Create(key,data,vanillaMaterials);
+   var tile=new Tile{Cut=data.Cut,Grid=data.Grid};try{bool keep=data.Grid>0;tile.Ground=Upload(data.Terrain,"IWE distant ground "+key.Level+" "+key.X+","+key.Z,false,keep);tile.Water=Upload(data.Water,"IWE distant water",true,keep);tile.Trees=Upload(data.Trees,"IWE distant trees",false,keep);tile.Props=Upload(data.Solids,"IWE distant buildings",false,keep);
+    // The vertices are on the graphics card; only the lists of triangles are still needed.
+    if(keep){tile.Sorted=new[]{data.Terrain,data.Water,data.Trees,data.Solids}.Select(m=>new LodMesh(new float[0],new float[0],new float[0],m.Indices,m.Parts)).ToArray();Choose(key,tile);}tile.Controls=data.Controls;tile.Light=data.Light;tile.Surface=VanillaTerrainMap.Create(key,data,vanillaMaterials);
     bool any=false;foreach(var mesh in new[]{tile.Ground,tile.Water,tile.Trees,tile.Props})if(mesh!=null){if(any)tile.Bounds.Encapsulate(mesh.bounds);else tile.Bounds=mesh.bounds;any=true;}tile.Triangles=data.Terrain.Triangles+data.Water.Triangles+data.Trees.Triangles+data.Solids.Triangles;return tile;
    }catch{FreeTile(tile);throw;}
   }
-  private static Mesh Upload(LodMesh data,string name,bool tangents=false)
+  // Shows exactly the chunks of a tile that nothing else draws.
+  private void Choose(ProceduralTile key,Tile tile)
+  {
+   int n=tile.Grid;long ox=key.OriginX/16,oz=key.OriginZ/16;var cut=new List<ChunkCoordinate>();var hidden=new[]{new bool[n*n],new bool[n*n],new bool[n*n],new bool[n*n]};var sets=new[]{masks.Terrain,masks.Water,masks.Trees,masks.Buildings};
+   for(int z=0;z<n;z++)for(int x=0;x<n;x++){var c=new ChunkCoordinate(ox+x,oz+z);bool back=revealed.Count>0&&revealed.Contains(c);if(back)continue;for(int k=0;k<4;k++)if(sets[k].Contains(c)){hidden[k][z*n+x]=true;if(k==0)cut.Add(c);}}
+   tile.Cut=cut.ToArray();long triangles=0;tile.Shown=0;var meshes=new[]{tile.Ground,tile.Water,tile.Trees,tile.Props};for(int k=0;k<4;k++){if(meshes[k]==null)continue;var pick=k==0?LodSwitch.Ground(tile.Sorted[0],n,hidden[0]):LodSwitch.Other(tile.Sorted[k],hidden[k]);var bounds=meshes[k].bounds;meshes[k].SetTriangles(pick,0,false);meshes[k].bounds=bounds;triangles+=pick.Length/3;if(pick.Length>0)tile.Shown|=(ushort)(1<<k);}tile.Triangles=triangles;
+  }
+  private void Mark(ChunkCoordinate c){for(int level=0;level<8;level++){var key=new ProceduralTile(CoordinateConverter.FloorDivide(c.X,8<<level),CoordinateConverter.FloorDivide(c.Z,8<<level),level);Tile tile;if(gpu.TryGetValue(key,out tile)&&tile.Grid>0)stale.Add(key);}}
+  private void Refresh()
+  {
+   if(stale.Count==0)return;var clock=System.Diagnostics.Stopwatch.StartNew();foreach(var key in stale){Tile tile;if(gpu.TryGetValue(key,out tile)&&tile.Grid>0){Choose(key,tile);switches++;}}stale.Clear();switchMs=clock.Elapsed.TotalMilliseconds;slowestSwitchMs=Math.Max(slowestSwitchMs,switchMs);timings.Observe("chunk-switch-main-thread",switchMs);
+  }
+  // Is land drawn here by a distant tile?
+  private bool Covered(ChunkCoordinate c){for(int level=0;level<8;level++){var key=new ProceduralTile(CoordinateConverter.FloorDivide(c.X,8<<level),CoordinateConverter.FloorDivide(c.Z,8<<level),level);Tile tile;if(gpu.TryGetValue(key,out tile)&&streamer.IsShown(key))return Array.IndexOf(tile.Cut,c)<0||native.Contains(c)&&!revealed.Contains(c);}return native.Contains(c)&&!revealed.Contains(c);}
+  private bool Wanted(ChunkCoordinate c){return streamer.Disc.Contains(c.X*16+8,c.Z*16+8);}
+  private static bool Displays(ChunkCoordinate at,Chunk c){return c!=null&&c.IsDisplayed&&c.X==at.X&&c.Z==at.Z;}
+  // After the game has finished its frame and before the camera looks: whatever it has removed is replaced now, in the same picture.
+  private void Settle()
+  {
+   if(streamer==null||!settings.Enabled||worldNow==null||GameManager.Instance.World!=worldNow)return;gone.Clear();foreach(var row in loaded)if(!Displays(row.Key,row.Value))gone.Add(row.Key);if(gone.Count==0)return;
+   foreach(var c in gone){loaded.Remove(c);revealed.Add(c);Mark(c);}Refresh();double now=Time.realtimeSinceStartup;foreach(var c in gone)if(Wanted(c))gaps.Gone(c,Covered(c),now);
+  }
+  // Where the player will be soon. Only the order of the work follows it.
+  private void Predict(Vector3i position,float now)
+  {
+   lookAhead.Update(position.x,position.z,now,settings.Transition);streamer.Ahead(lookAhead.X,lookAhead.Z);
+   streamer.SwitchReach=lookAhead.SwitchReach(Math.Max(GameUtils.GetViewDistance(),GamePrefs.GetInt(EnumGamePrefs.OptionsGfxViewDistance)));
+  }
+  // Renews the shadows of the ground when the sun has moved, one small job at a time, nearest tiles first.
+  private void Relight(float now,int workers)
+  {
+   if(settings.Shadows==0){light=null;streamer.Light=null;}
+   else if(now>=nextLight&&gpu.Count>0)
+   {
+    nextLight=now+3;var toSun=-SkyManager.GetSunDirection();float strength=SkyManager.sunLight==null?SkyManager.GetSunIntensity():SkyManager.sunLight.intensity;var sun=new LodSun(toSun.x,toSun.y,toSun.z,strength);bool objects=settings.Shadows>=2;
+    if(light==null||!sun.Near(light.Sun)||light.Objects!=objects||streamer.Settled&&!lightSettled){HashSet<ChunkCoordinate> edited;lock(editGate)edited=new HashSet<ChunkCoordinate>(editMemory.Keys);lightSettled=streamer.Settled;light=new LodShade(sun,objects,streamer.Scene(),StaticBlockSource.Mass,edited.Contains);streamer.Light=light;}
+   }
+   if(shading!=null){if(!shading.IsCompleted)return;var done=shading;shading=null;if(done.IsFaulted){lastFailure="shade: "+done.Exception.GetBaseException().Message;nextShade=now+2;}else foreach(var row in done.Result){Tile tile;if(!gpu.TryGetValue(row.Key,out tile)||tile.Surface==null||tile.Controls==null)continue;tile.Light=shadingFor;tile.Surface.Shade(row.Value);shaded++;}return;}
+   if(now<nextShade||workers<=0)return;List<KeyValuePair<ProceduralTile,Tile>> due=null;foreach(var row in gpu)if(row.Value.Controls!=null&&!object.ReferenceEquals(row.Value.Light,light)&&streamer.IsShown(row.Key)){if(due==null)due=new List<KeyValuePair<ProceduralTile,Tile>>();due.Add(row);}if(due==null)return;
+   var use=light;shadingFor=use;var work=due.OrderBy(v=>LodQualitySettings.Distance(v.Key,previousX,previousZ)).Take(2).Select(v=>new{v.Key,Data=streamer.Data(v.Key),v.Value.Controls}).Where(v=>v.Data!=null).ToArray();
+   shading=Task.Run(()=>work.Select(v=>{var shade=use==null?null:use.Compute(v.Data,CancellationToken.None);if(shade!=null&&v.Controls.Length>0&&v.Controls[0].Pixels.Length!=shade.Length*4)shade=null;return new KeyValuePair<ProceduralTile,byte[][]>(v.Key,v.Controls.Select(c=>LodShade.Apply(c.Pixels,shade)).ToArray());}).ToArray());
+  }
+  private bool lightSettled;private float nextShade;
+  private static Mesh Upload(LodMesh data,string name,bool tangents=false,bool keep=false)
   {
    if(data.Indices.Length==0)return null;int n=data.Vertices;var positions=new Vector3[n];var normals=new Vector3[n];var uv=new Vector2[n];for(int i=0;i<n;i++){positions[i]=new Vector3(data.Positions[i*3],data.Positions[i*3+1],data.Positions[i*3+2]);normals[i]=new Vector3(data.Normals[i*3],data.Normals[i*3+1],data.Normals[i*3+2]);uv[i]=new Vector2(data.Uv[i*2],data.Uv[i*2+1]);}
    var mesh=new Mesh{name=name,indexFormat=n>65535?UnityEngine.Rendering.IndexFormat.UInt32:UnityEngine.Rendering.IndexFormat.UInt16};mesh.vertices=positions;mesh.normals=normals;mesh.uv=uv;if(tangents){var t=new Vector4[n];for(int i=0;i<n;i++)t[i]=new Vector4(1,0,0,-1);mesh.tangents=t;}mesh.triangles=data.Indices;mesh.RecalculateBounds();
    // The game never reads these meshes back; the system copy only costs memory.
-   mesh.UploadMeshData(true);return mesh;
+   if(keep)mesh.MarkDynamic();else mesh.UploadMeshData(true);return mesh;
   }
   private int drawnTiles,drawCalls,foggedTiles;private long drawnTriangles;
   // Returns the chunks whose ground is cut out of what is on screen.
@@ -135,21 +186,36 @@ namespace InfiniteWorld.Terrain.Experiment
    foreach(var row in gpu)
    {
     if(!streamer.IsShown(row.Key))continue;any=true;var tile=row.Value;foreach(var c in tile.Cut)cut.Add(c);var offset=new Vector3((float)((decimal)row.Key.OriginX-(decimal)Origin.position.x),-Origin.position.y,(float)((decimal)row.Key.OriginZ-(decimal)Origin.position.z));var bounds=tile.Bounds;bounds.center+=offset;if(!GeometryUtility.TestPlanesAABB(planes,bounds))continue;var nearest=bounds.ClosestPoint(eye)-eye;if(nearest.x*nearest.x+nearest.z*nearest.z>seen*seen){foggedTiles++;continue;}drawnTiles++;drawnTriangles+=tile.Triangles;var matrix=Matrix4x4.TRS(offset,Quaternion.identity,Vector3.one);
-    if(tile.Ground!=null){if(DebugColors||SurfaceDiagnostic!=0)Submit(tile.Ground,matrix,debugMaterials[row.Key.Level]);else{tile.Surface.Bind(vanillaMaterials);foreach(var material in tile.Surface.Materials)Submit(tile.Ground,matrix,material);}}
-    if(tile.Props!=null)Submit(tile.Props,matrix,propMaterial);if(tile.Trees!=null)Submit(tile.Trees,matrix,impostors.Material);if(tile.Water!=null)Submit(tile.Water,matrix,water.Material,water.Overrides);
+    if(tile.Ground!=null&&(tile.Grid==0||(tile.Shown&1)!=0)){if(DebugColors||SurfaceDiagnostic!=0)Submit(tile.Ground,matrix,debugMaterials[row.Key.Level]);else{tile.Surface.Bind(vanillaMaterials);foreach(var material in tile.Surface.Materials)Submit(tile.Ground,matrix,material);}}
+    if(tile.Props!=null&&(tile.Grid==0||(tile.Shown&8)!=0))Submit(tile.Props,matrix,propMaterial);if(tile.Trees!=null&&(tile.Grid==0||(tile.Shown&4)!=0))Submit(tile.Trees,matrix,impostors.Material);if(tile.Water!=null&&(tile.Grid==0||(tile.Shown&2)!=0))Submit(tile.Water,matrix,water.Material,water.Overrides);
    }
    if(any&&legacy!=null)legacy.SetActive(false);return cut;
   }
   private void Submit(Mesh mesh,Matrix4x4 matrix,Material material,MaterialPropertyBlock overrides=null){drawCalls++;Graphics.DrawMesh(mesh,matrix,material,0,camera,0,overrides,UnityEngine.Rendering.ShadowCastingMode.Off,false);}
-  private void CaptureNative(World w)
+  // All meshes of the chunk are copied, on screen and not empty. A chunk that is only requested, loaded or half copied does not count.
+  private static bool Ready(World w,Chunk c)
   {
-   var found=new HashSet<ChunkCoordinate>();var sync=w.ChunkCache.GetSyncRoot();sync.EnterReadLock();try{foreach(var c in w.ChunkCache.GetChunkArray())if(c.IsDisplayed&&!c.InProgressUnloading&&!c.InProgressRegeneration){ChunkGameObject go;if(w.ChunkCache.DisplayedChunkGameObjects.TryGetValue(WorldChunkCache.MakeChunkKey(c.X,c.Z),out go)&&go!=null&&object.ReferenceEquals(go.chunk,c)&&go.gameObject.activeInHierarchy&&go.layers.Any(layer=>layer!=null&&layer.m_MeshRenderer!=null&&layer.m_MeshRenderer.Any(r=>r!=null&&r.enabled&&r.gameObject.activeInHierarchy&&r.GetComponent<MeshFilter>()!=null&&r.GetComponent<MeshFilter>().sharedMesh!=null&&r.GetComponent<MeshFilter>().sharedMesh.vertexCount>0)))found.Add(new ChunkCoordinate(c.X,c.Z));}}finally{sync.ExitReadLock();}
-   foreach(var added in found)if(!native.Contains(added))StaticBlockLodService.Observe(added);var ready=proxies.TerrainReady();var trees=objects.OwnedTrees();
-   var ground=new HashSet<ChunkCoordinate>(found);ground.UnionWith(ready);var crowns=new HashSet<ChunkCoordinate>(found);crowns.UnionWith(trees);if(!native.SetEquals(found))transitions++;native=found;
-   // Unchanged sets keep their identity; the streamer compares nothing then.
-   var next=new LodMasks(masks.Terrain.SetEquals(ground)?masks.Terrain:ground,masks.Water.SetEquals(found)?masks.Water:found,masks.Trees.SetEquals(crowns)?masks.Trees:crowns,masks.Buildings.SetEquals(ground)?masks.Buildings:ground);
-   if(object.ReferenceEquals(next.Terrain,masks.Terrain)&&object.ReferenceEquals(next.Water,masks.Water)&&object.ReferenceEquals(next.Trees,masks.Trees)&&object.ReferenceEquals(next.Buildings,masks.Buildings))return;masks=next;streamer.SetMasks(next);
+   if(!c.IsDisplayed||c.NeedsCopying||c.InProgressCopying||c.displayState!=Chunk.DisplayState.Done)return false;ChunkGameObject go;if(!w.ChunkCache.DisplayedChunkGameObjects.TryGetValue(WorldChunkCache.MakeChunkKey(c.X,c.Z),out go)||go==null||!object.ReferenceEquals(go.chunk,c)||!go.gameObject.activeInHierarchy)return false;
+   foreach(var layer in go.layers){if(layer==null||layer.m_MeshRenderer==null)continue;foreach(var r in layer.m_MeshRenderer){if(r==null||!r.enabled||!r.gameObject.activeInHierarchy)continue;var filter=r.GetComponent<MeshFilter>();if(filter!=null&&filter.sharedMesh!=null&&filter.sharedMesh.vertexCount>0)return true;}}return false;
   }
+  private void Copied(Chunk c){if(c!=null)arriving[new ChunkCoordinate(c.X,c.Z)]=c;}
+  private void CaptureNative(World w,float now)
+  {
+   if(!object.ReferenceEquals(watched,w.m_ChunkManager)){Unwatch();watched=w.m_ChunkManager;watched.OnChunkCopiedToUnity+=Copied;}
+   // The game reports a finished chunk; the slow look at all of them only finds what was finished before we listened.
+   if(now>=nextMask){nextMask=now+.5f;var sync=w.ChunkCache.GetSyncRoot();sync.EnterReadLock();try{foreach(var c in w.ChunkCache.GetChunkArray()){var at=new ChunkCoordinate(c.X,c.Z);if(c.IsDisplayed&&!loaded.ContainsKey(at))arriving[at]=c;}}finally{sync.ExitReadLock();}if(legacy!=null&&gpu.Count>0)HideLegacySurfaces();}
+   bool changed=false;if(arriving.Count>0)foreach(var row in arriving.ToArray()){var at=row.Key;var c=row.Value;if(!Displays(at,c)||loaded.ContainsKey(at)&&Displays(at,loaded[at])){arriving.Remove(at);continue;}if(!Ready(w,c))continue;arriving.Remove(at);loaded[at]=c;revealed.Remove(at);changed=true;StaticBlockLodService.Observe(at);}
+   changed|=revealed.Count>0||proxies.Version!=proxyVersion||!object.ReferenceEquals(ownedSeen,objects.OwnedTrees())||!object.ReferenceEquals(fallbackSeen,BuildingLodOwnership.Fallback);if(!changed&&!combineLater)return;
+   // Hiding may wait a moment, showing never does (Settle).
+   if(loaded.Count>1500&&now<nextCombine){combineLater=true;return;}nextCombine=now+.1f;combineLater=false;proxyVersion=proxies.Version;ownedSeen=objects.OwnedTrees();fallbackSeen=BuildingLodOwnership.Fallback;
+   var found=new HashSet<ChunkCoordinate>(loaded.Keys);if(!native.SetEquals(found)){transitions++;native=found;}else found=native;
+   var ground=new HashSet<ChunkCoordinate>(found);ground.UnionWith(proxies.TerrainReady());var crowns=new HashSet<ChunkCoordinate>(found);crowns.UnionWith(ownedSeen);var built=new HashSet<ChunkCoordinate>(ground);built.UnionWith(fallbackSeen);
+   // Unchanged sets keep their identity; the streamer compares nothing then.
+   var next=new LodMasks(masks.Terrain.SetEquals(ground)?masks.Terrain:ground,masks.Water.SetEquals(found)?masks.Water:found,masks.Trees.SetEquals(crowns)?masks.Trees:crowns,masks.Buildings.SetEquals(built)?masks.Buildings:built);
+   foreach(var c in revealed)Mark(c);revealed.Clear();if(object.ReferenceEquals(next.Terrain,masks.Terrain)&&object.ReferenceEquals(next.Water,masks.Water)&&object.ReferenceEquals(next.Trees,masks.Trees)&&object.ReferenceEquals(next.Buildings,masks.Buildings))return;masks=next;foreach(var c in streamer.SetMasks(next))Mark(c);
+  }
+  private bool combineLater;
+  private void Unwatch(){if(watched!=null)watched.OnChunkCopiedToUnity-=Copied;watched=null;arriving.Clear();loaded.Clear();revealed.Clear();}
   private static void AuditBiome(World world,Vector3i position)
   {
    if(!AdvancedWorldAdapter.Enabled)return;int cx=checked((int)CoordinateConverter.FloorDivide(position.x,16)),cz=checked((int)CoordinateConverter.FloorDivide(position.z,16));var chunk=world.ChunkCache.GetChunkSync(WorldChunkCache.MakeChunkKey(cx,cz));if(chunk==null||!chunk.IsCollisionMeshGenerated)return;int x=(int)CoordinateConverter.PositiveRemainder(position.x,16),z=(int)CoordinateConverter.PositiveRemainder(position.z,16);var expected=AdvancedWorldAdapter.Source.Column(position.x,position.z);int y=chunk.GetTerrainHeight(x,z);BiomeIntensity intensity;bool ready=world.GetBiomeIntensity(position,out intensity);byte expectedId=NativeTerrainRendering.BiomeIdFor(expected.Biome);
@@ -166,13 +232,13 @@ namespace InfiniteWorld.Terrain.Experiment
    }
    int around=0,waiting=0;var sync=world.ChunkCache.GetSyncRoot();sync.EnterReadLock();try{foreach(var c in world.ChunkCache.GetChunkArray()){around++;if(!c.IsDisplayed)waiting++;}}finally{sync.ExitReadLock();}
    int distance=GameUtils.GetViewDistance(),wanted=GamePrefs.GetInt(EnumGamePrefs.OptionsGfxViewDistance);bool walled=world.ChunkCache.IsFixedSize;
-   ViewStatus=DistantViewCamera.Status+" fov="+camera.fieldOfView.ToString("F0")+" aspect="+camera.aspect.ToString("F2")+" landShown="+least+".."+most+" ["+land+"] nativeSetting="+wanted+" nativeGranted="+distance+" nativeDisplayed="+native.Count+"/"+around+" nativeWaiting="+waiting+" nativeShown=["+loaded+"] lodPending="+streamer.Coarse+" lodJobs="+streamer.Jobs+" foggedTiles="+foggedTiles+" worldBounds="+(walled?"FIXED-SIZE limits native chunks":"none");
+   ViewStatus=DistantViewCamera.Status+" fov="+camera.fieldOfView.ToString("F0")+" aspect="+camera.aspect.ToString("F2")+" landShown="+least+".."+most+" ["+land+"] nativeSetting="+wanted+" nativeGranted="+distance+" nativeDisplayed="+native.Count+"/"+around+" nativeWaiting="+waiting+" nativeShown=["+loaded+"] nativeArriving="+arriving.Count+" lodPending="+streamer.Coarse+" lodJobs="+streamer.Jobs+" foggedTiles="+foggedTiles+" speed="+lookAhead.Speed.ToString("F0")+" "+gaps.Status+" chunkSwitches="+switches+" slowestSwitchMs="+slowestSwitchMs.ToString("F2")+" worldBounds="+(walled?"FIXED-SIZE limits native chunks":"none");
   }
   private void Report(World world,Vector3i position)
   {
    MeasureView(world,position);
    var shown=streamer.Shown.ToArray();var levels=string.Join(",",shown.GroupBy(k=>k.Level).OrderBy(g=>g.Key).Select(g=>g.Key+":"+g.Count()).ToArray());long triangles=gpu.Values.Sum(t=>t.Triangles);var s=streamer.Stats;
-   RuntimeStatus="LOD tiles planned="+streamer.Planned+" shown="+shown.Length+" coarse="+streamer.Coarse+" levels="+levels+" drawnTiles="+drawnTiles+" drawCalls="+drawCalls+" drawnTriangles="+drawnTriangles+" residentTriangles="+triangles+" coverage=circle "+streamer.Disc.X+","+streamer.Disc.Z+" reach="+streamer.Disc.Reach+" "+ViewStatus+" jobs="+streamer.Jobs+" pendingUploads="+uploadBacklog+" previews="+s.Previews+" completed="+s.Completed+" meshed="+s.Meshed+" cancelled="+s.Cancelled+" memoryHits="+s.MemoryHits+" diskHits="+s.DiskHits+" diskMisses="+store.Misses+" diskRejected="+store.Rejected+" diskWriteFailures="+store.WriteFailures+" diskBytes="+store.Bytes+" tileMemoryBytes="+streamer.MemoryBytesUsed+" knownEdits="+ledger.Count+" editRetries="+s.EditRetries+" failed="+s.Failed+" failedUploads="+failedUploads+" lastFailure="+(s.LastFailure=="none"?lastFailure:s.LastFailure)+" teleports="+teleports+" originRebases="+rebaseEvents+" nativeChunks="+native.Count+" cutChunks="+masks.Terrain.Count+" nearTreeChunks="+masks.Trees.Count+" workers="+workBudget.Workers+"/"+workBudget.Ceiling+" logicalCpus="+workBudget.LogicalCpus+" frameMs="+workBudget.FrameMilliseconds.ToString("F2")+" mainLodMs="+mainLodMs.ToString("F2")+" lastUploadMs="+lastUploadMs.ToString("F2")+" uploadBudgetMs="+workBudget.UploadMilliseconds.ToString("F2")+" generationDeferred="+(!workBudget.BackgroundAllowed)+" materialMapTextureBytes="+gpu.Values.Sum(t=>t.Surface==null?0:t.Surface.Bytes)+" quality="+settings.Profile+" geometry="+settings.Geometry+" radius="+settings.Radius+" terrainShader="+VanillaLodMaterials.TerrainShaderStatus+" water="+(water==null?"pending":water.Status)+" treePictures="+impostors.Status+" manual="+RegenerationStatus+" "+vanillaMaterials.Status+" "+proxies.Status+" "+objects.Status+" stages="+streamer.Timings.Summary+" main="+timings.Summary;
+   RuntimeStatus="LOD tiles planned="+streamer.Planned+" shown="+shown.Length+" coarse="+streamer.Coarse+" levels="+levels+" drawnTiles="+drawnTiles+" drawCalls="+drawCalls+" drawnTriangles="+drawnTriangles+" residentTriangles="+triangles+" coverage=circle "+streamer.Disc.X+","+streamer.Disc.Z+" reach="+streamer.Disc.Reach+" "+ViewStatus+" jobs="+streamer.Jobs+" pendingUploads="+uploadBacklog+" previews="+s.Previews+" completed="+s.Completed+" meshed="+s.Meshed+" cancelled="+s.Cancelled+" memoryHits="+s.MemoryHits+" diskHits="+s.DiskHits+" diskMisses="+store.Misses+" diskRejected="+store.Rejected+" diskWriteFailures="+store.WriteFailures+" diskBytes="+store.Bytes+" tileMemoryBytes="+streamer.MemoryBytesUsed+" knownEdits="+ledger.Count+" editRetries="+s.EditRetries+" failed="+s.Failed+" failedUploads="+failedUploads+" lastFailure="+(s.LastFailure=="none"?lastFailure:s.LastFailure)+" teleports="+teleports+" originRebases="+rebaseEvents+" nativeChunks="+native.Count+" cutChunks="+masks.Terrain.Count+" nearTreeChunks="+masks.Trees.Count+" workers="+workBudget.Workers+"/"+workBudget.Ceiling+" logicalCpus="+workBudget.LogicalCpus+" frameMs="+workBudget.FrameMilliseconds.ToString("F2")+" mainLodMs="+mainLodMs.ToString("F2")+" lastUploadMs="+lastUploadMs.ToString("F2")+" uploadBudgetMs="+workBudget.UploadMilliseconds.ToString("F2")+" generationDeferred="+(!workBudget.BackgroundAllowed)+" materialMapTextureBytes="+gpu.Values.Sum(t=>t.Surface==null?0:t.Surface.Bytes)+" shadows="+settings.Shadows+" shadedTiles="+shaded+" sun="+(light==null?"off":light.Sun.Y.ToString("F2")+"/"+light.Sun.Strength.ToString("F2"))+" quality="+settings.Profile+" geometry="+settings.Geometry+" radius="+settings.Radius+" terrainShader="+VanillaLodMaterials.TerrainShaderStatus+" water="+(water==null?"pending":water.Status)+" treePictures="+impostors.Status+" manual="+RegenerationStatus+" "+vanillaMaterials.Status+" "+proxies.Status+" "+objects.Status+" stages="+streamer.Timings.Summary+" main="+timings.Summary;
    DebugTiles=!DebugColors?new DebugTile[0]:shown.Take(64).Select(k=>{var d=streamer.Data(k);int n=d.Cells;return new DebugTile{Corners=new[]{new Vector3(k.OriginX,d.At(0,0),k.OriginZ),new Vector3(k.OriginX+k.Size,d.At(n,0),k.OriginZ),new Vector3(k.OriginX+k.Size,d.At(n,n),k.OriginZ+k.Size),new Vector3(k.OriginX,d.At(0,n),k.OriginZ+k.Size)},Label="L"+k.Level+" / "+n+" cells",Color=Color.HSVToRGB(k.Level/8f,.7f,1)};}).ToArray();
    AuditBiome(world,position);GameLog.Info("PP7_LOD_STATE "+RuntimeStatus);GameLog.Info("M7_LOD_METRIC nativeChunks="+native.Count+" lodGpuMeshes="+gpu.Count+" lodRadius="+settings.Radius+" lodLevels="+string.Join(",",shown.Select(t=>t.Level).Distinct().OrderBy(v=>v).Select(v=>v.ToString()).ToArray())+" lodActiveTiles="+shown.Length+" lodPendingTiles="+streamer.Coarse+" lodQuality="+settings.Profile+" lodTriangles="+triangles+" lodCacheHits="+(s.MemoryHits+s.DiskHits)+" lodJobs="+streamer.Jobs+" lodCompleted="+s.Completed+" lodUploads="+uploads+" lodNativeTransitions="+transitions+" lodLastUploadMs="+lastUploadMs.ToString("F3",System.Globalization.CultureInfo.InvariantCulture)+" lodSummarySync=server-authoritative-static-revisions nativeChunksGeneratedForLod=0");
   }
@@ -183,7 +249,7 @@ namespace InfiniteWorld.Terrain.Experiment
    GameLog.Info("M7_LOD_MESH_PROBE vertices="+mesh.vertexCount+" triangles="+data.Terrain.Triangles+" outsideBootstrap=true standardShaderFound="+(Shader.Find("Standard")!=null)+" nativeChunksCreated=0 graphicsTested=false");UnityEngine.Object.Destroy(mesh);
   }
   private static void FreeTile(Tile tile){foreach(var mesh in new[]{tile.Ground,tile.Water,tile.Trees,tile.Props})if(mesh!=null)UnityEngine.Object.Destroy(mesh);tile.Ground=tile.Water=tile.Trees=tile.Props=null;if(tile.Surface!=null)tile.Surface.Dispose();tile.Surface=null;}
-  private void RestoreCamera(){DistantViewCamera.Release();if(camera!=null&&camera.farClipPlane>originalClip)camera.farClipPlane=originalClip;camera=null;}
+  private void RestoreCamera(){DistantViewCamera.Culling=null;DistantViewCamera.Release();if(camera!=null&&camera.farClipPlane>originalClip)camera.farClipPlane=originalClip;camera=null;}
   private void RestoreLegacy(){foreach(var r in hiddenRenderers)if(r!=null)r.enabled=true;foreach(var t in hiddenTerrains)if(t!=null)t.drawHeightmap=true;hiddenRenderers.Clear();hiddenTerrains.Clear();if(legacy!=null)legacy.SetActive(legacyActive);legacy=null;}
   public void Stop(){Release();StaticBlockLodService.ChangedChunk-=StaticChanged;current=null;vanillaMaterials.Stop();proxies.Stop();objects.Stop();RuntimeStatus="Renderer stopped";foreach(var m in materials.Concat(debugMaterials).Concat(new[]{propMaterial}))if(m!=null)UnityEngine.Object.Destroy(m);UnityEngine.Object.Destroy(palette);impostors.Stop();if(water!=null)water.Destroy();RestoreCamera();RestoreLegacy();}
  }

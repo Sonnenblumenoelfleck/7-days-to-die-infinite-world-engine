@@ -8,8 +8,10 @@
       <rect name="iweLodSettings" controller="IweLodSettings, InfiniteWorld.Terrain.Experiment" width="1200" height="650">
         <grid pos="8,-20" cols="1" cell_width="1000" cell_height="43" repeat_content="false" arrangement="horizontal">
           <rect width="1000" height="42">
-            <label pos="0,0" width="485" height="40" text_key="iweLodEnabled" tooltip_key="iweLodEnabledTip" font_size="28" pivot="topleft" />
-            <combobox name="iweEnabled" pos="495,0" width="320" height="40" type="ComboBoxBool" value_wrap="false" tooltip_key="iweLodEnabledTip" localization_prefix="xuiComboOnOff" />
+            <label pos="0,0" width="215" height="40" text_key="iweLodEnabled" tooltip_key="iweLodEnabledTip" font_size="24" pivot="topleft" />
+            <combobox name="iweEnabled" pos="220,0" width="250" height="40" type="ComboBoxBool" value_wrap="false" tooltip_key="iweLodEnabledTip" localization_prefix="xuiComboOnOff" />
+            <label pos="495,0" width="215" height="40" text_key="iweLodHaze" tooltip_key="iweLodHazeTip" font_size="24" pivot="topleft" />
+            <combobox name="iweHaze" pos="715,0" width="250" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" tooltip_key="iweLodHazeTip" values="Game,Clear" localization_prefix="iweHaze" />
           </rect>
           <rect width="1000" height="42">
             <label pos="0,0" width="485" height="40" text_key="iweLodProfile" tooltip_key="iweLodProfileTip" font_size="28" pivot="topleft" />
@@ -20,38 +22,42 @@
             <combobox name="iweRadius" pos="495,0" width="320" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" tooltip_key="iweLodRadiusTip" values="1024,2048,4096,8192,16384" />
           </rect>
           <rect width="1000" height="42">
-            <label pos="0,0" width="485" height="40" text_key="iweLodGeometry" tooltip_key="iweLodGeometryTip" font_size="28" pivot="topleft" />
-            <combobox name="iweGeometry" pos="495,0" width="320" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" tooltip_key="iweLodGeometryTip" values="Low,Medium,High" localization_prefix="iweLevel" />
+            <label pos="0,0" width="485" height="40" text_key="iweLodNative" tooltip_key="iweLodNativeTip" font_size="28" pivot="topleft" />
+            <combobox name="iweNativeDistance" pos="495,0" width="320" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" tooltip_key="iweLodNativeTip" values="4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64" />
           </rect>
           <rect width="1000" height="42">
-            <label pos="0,0" width="485" height="40" text_key="iweLodMaterial" tooltip_key="iweLodMaterialTip" font_size="28" pivot="topleft" />
-            <combobox name="iweMaterial" pos="495,0" width="320" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" tooltip_key="iweLodMaterialTip" values="Low,Medium,High" localization_prefix="iweLevel" />
+            <label pos="0,0" width="215" height="40" text_key="iweLodGeometry" tooltip_key="iweLodGeometryTip" font_size="24" pivot="topleft" />
+            <combobox name="iweGeometry" pos="220,0" width="250" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" tooltip_key="iweLodGeometryTip" values="Low,Medium,High" localization_prefix="iweLevel" />
+            <label pos="495,0" width="215" height="40" text_key="iweLodMaterial" tooltip_key="iweLodMaterialTip" font_size="24" pivot="topleft" />
+            <combobox name="iweMaterial" pos="715,0" width="250" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" tooltip_key="iweLodMaterialTip" values="Low,Medium,High" localization_prefix="iweLevel" />
+          </rect>
+          <rect width="1000" height="42">
+            <label pos="0,0" width="215" height="40" text_key="iweLodObjects" tooltip_key="iweLodObjectsTip" font_size="24" pivot="topleft" />
+            <combobox name="iweObjects" pos="220,0" width="250" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" tooltip_key="iweLodObjectsTip" values="Off,Performance,Balanced,Quality,Ultra" localization_prefix="iweObject" />
+            <label pos="495,0" width="215" height="40" text_key="iweLodBuildings" tooltip_key="iweLodBuildingsTip" font_size="24" pivot="topleft" />
+            <combobox name="iweBuildings" pos="715,0" width="250" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" tooltip_key="iweLodBuildingsTip" values="Performance,Balanced,Quality,Ultra" localization_prefix="iweObject" />
+          </rect>
+          <rect width="1000" height="42">
+            <label pos="0,0" width="215" height="40" text_key="iweLodShadows" tooltip_key="iweLodShadowsTip" font_size="24" pivot="topleft" />
+            <combobox name="iweShadows" pos="220,0" width="250" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" tooltip_key="iweLodShadowsTip" values="Off,Low,Medium,High,Ultra" localization_prefix="iweLevel" />
+            <label pos="495,0" width="215" height="40" text_key="iweLodTransition" tooltip_key="iweLodTransitionTip" font_size="24" pivot="topleft" />
+            <combobox name="iweTransition" pos="715,0" width="250" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" tooltip_key="iweLodTransitionTip" values="Low,Medium,High" localization_prefix="iweLevel" />
           </rect>
           <rect width="1000" height="42">
             <label pos="0,0" width="485" height="40" text_key="iweLodWorkers" tooltip_key="iweLodWorkersTip" font_size="28" pivot="topleft" />
             <combobox name="iweWorkers" pos="495,0" width="320" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" tooltip_key="iweLodWorkersTip" values="Auto Maximum FPS,Auto Balanced,Auto Fast Generation,Auto Maximum Generation Speed,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,13,14,15,16,17,18,19,20,21,22,23,24" />
           </rect>
           <rect width="1000" height="42">
-            <label pos="0,0" width="280" height="40" text_key="iweLodUploads" tooltip_key="iweLodUploadsTip" font_size="26" pivot="topleft" />
-            <combobox name="iweUploads" pos="290,0" width="160" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" tooltip_key="iweLodUploadsTip" values="1,2,3,4" />
-            <label pos="495,0" width="180" height="40" text_key="iweTargetFps" font_size="26" pivot="topleft" />
-            <combobox name="iweTargetFps" pos="685,0" width="260" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" values="30,60,90,120,144,Custom (config)" tooltip_key="iweTargetFpsTip" />
+            <label pos="0,0" width="215" height="40" text_key="iweLodUploads" tooltip_key="iweLodUploadsTip" font_size="24" pivot="topleft" />
+            <combobox name="iweUploads" pos="220,0" width="250" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" tooltip_key="iweLodUploadsTip" values="1,2,3,4" />
+            <label pos="495,0" width="215" height="40" text_key="iweTargetFps" tooltip_key="iweTargetFpsTip" font_size="24" pivot="topleft" />
+            <combobox name="iweTargetFps" pos="715,0" width="250" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" tooltip_key="iweTargetFpsTip" values="30,60,90,120,144,Custom (config)" />
           </rect>
           <rect width="1000" height="42">
-            <label pos="0,0" width="485" height="40" text_key="iweLodCache" tooltip_key="iweLodCacheTip" font_size="28" pivot="topleft" />
-            <combobox name="iweCache" pos="495,0" width="320" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" tooltip_key="iweLodCacheTip" values="32,64,128,192,256,512" />
-          </rect>
-          <rect width="1000" height="42">
-            <label pos="0,0" width="485" height="40" text_key="iweLodTiles" tooltip_key="iweLodTilesTip" font_size="28" pivot="topleft" />
-            <combobox name="iweTiles" pos="495,0" width="320" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" tooltip_key="iweLodTilesTip" values="128,256" />
-          </rect>
-          <rect width="1000" height="42">
-            <label pos="0,0" width="485" height="40" text_key="iweLodObjects" font_size="28" pivot="topleft" />
-            <combobox name="iweObjects" pos="495,0" width="320" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" values="Off,Performance,Balanced,Quality" localization_prefix="iweObject" />
-          </rect>
-          <rect width="1000" height="42">
-            <label pos="0,0" width="485" height="40" text="Native Chunk Render Distance" tooltip="b10 observer units 4..64, step 1. Apply and reconnect. Native server limit remains authoritative; large values increase CPU and RAM cost quadratically." font_size="28" pivot="topleft" />
-            <combobox name="iweNativeDistance" pos="495,0" width="320" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" values="4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64" />
+            <label pos="0,0" width="215" height="40" text_key="iweLodCache" tooltip_key="iweLodCacheTip" font_size="24" pivot="topleft" />
+            <combobox name="iweCache" pos="220,0" width="250" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" tooltip_key="iweLodCacheTip" values="32,64,128,192,256,512" />
+            <label pos="495,0" width="215" height="40" text_key="iweLodTiles" tooltip_key="iweLodTilesTip" font_size="24" pivot="topleft" />
+            <combobox name="iweTiles" pos="715,0" width="250" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" tooltip_key="iweLodTilesTip" values="128,256" />
           </rect>
         </grid>
         <button name="iweApply" controller="SimpleButton" pos="495,-515" width="320" height="45" style="hover,press" sprite="menu_empty" defaultcolor="40,40,40,255" hovercolor="80,80,80,255" type="sliced" gamepad_selectable="true">
@@ -122,8 +128,10 @@
       <rect name="iweLodSettings" controller="IweLodSettings, InfiniteWorld.Terrain.Experiment" width="1200" height="650">
         <grid pos="8,-20" cols="1" cell_width="1000" cell_height="43" repeat_content="false" arrangement="horizontal">
           <rect width="1000" height="42">
-            <label pos="0,0" width="485" height="40" text_key="iweLodEnabled" tooltip_key="iweLodEnabledTip" font_size="28" pivot="topleft" />
-            <combobox name="iweEnabled" pos="495,0" width="320" height="40" type="ComboBoxBool" value_wrap="false" tooltip_key="iweLodEnabledTip" localization_prefix="xuiComboOnOff" />
+            <label pos="0,0" width="215" height="40" text_key="iweLodEnabled" tooltip_key="iweLodEnabledTip" font_size="24" pivot="topleft" />
+            <combobox name="iweEnabled" pos="220,0" width="250" height="40" type="ComboBoxBool" value_wrap="false" tooltip_key="iweLodEnabledTip" localization_prefix="xuiComboOnOff" />
+            <label pos="495,0" width="215" height="40" text_key="iweLodHaze" tooltip_key="iweLodHazeTip" font_size="24" pivot="topleft" />
+            <combobox name="iweHaze" pos="715,0" width="250" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" tooltip_key="iweLodHazeTip" values="Game,Clear" localization_prefix="iweHaze" />
           </rect>
           <rect width="1000" height="42">
             <label pos="0,0" width="485" height="40" text_key="iweLodProfile" tooltip_key="iweLodProfileTip" font_size="28" pivot="topleft" />
@@ -134,38 +142,42 @@
             <combobox name="iweRadius" pos="495,0" width="320" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" tooltip_key="iweLodRadiusTip" values="1024,2048,4096,8192,16384" />
           </rect>
           <rect width="1000" height="42">
-            <label pos="0,0" width="485" height="40" text_key="iweLodGeometry" tooltip_key="iweLodGeometryTip" font_size="28" pivot="topleft" />
-            <combobox name="iweGeometry" pos="495,0" width="320" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" tooltip_key="iweLodGeometryTip" values="Low,Medium,High" localization_prefix="iweLevel" />
+            <label pos="0,0" width="485" height="40" text_key="iweLodNative" tooltip_key="iweLodNativeTip" font_size="28" pivot="topleft" />
+            <combobox name="iweNativeDistance" pos="495,0" width="320" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" tooltip_key="iweLodNativeTip" values="4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64" />
           </rect>
           <rect width="1000" height="42">
-            <label pos="0,0" width="485" height="40" text_key="iweLodMaterial" tooltip_key="iweLodMaterialTip" font_size="28" pivot="topleft" />
-            <combobox name="iweMaterial" pos="495,0" width="320" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" tooltip_key="iweLodMaterialTip" values="Low,Medium,High" localization_prefix="iweLevel" />
+            <label pos="0,0" width="215" height="40" text_key="iweLodGeometry" tooltip_key="iweLodGeometryTip" font_size="24" pivot="topleft" />
+            <combobox name="iweGeometry" pos="220,0" width="250" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" tooltip_key="iweLodGeometryTip" values="Low,Medium,High" localization_prefix="iweLevel" />
+            <label pos="495,0" width="215" height="40" text_key="iweLodMaterial" tooltip_key="iweLodMaterialTip" font_size="24" pivot="topleft" />
+            <combobox name="iweMaterial" pos="715,0" width="250" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" tooltip_key="iweLodMaterialTip" values="Low,Medium,High" localization_prefix="iweLevel" />
+          </rect>
+          <rect width="1000" height="42">
+            <label pos="0,0" width="215" height="40" text_key="iweLodObjects" tooltip_key="iweLodObjectsTip" font_size="24" pivot="topleft" />
+            <combobox name="iweObjects" pos="220,0" width="250" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" tooltip_key="iweLodObjectsTip" values="Off,Performance,Balanced,Quality,Ultra" localization_prefix="iweObject" />
+            <label pos="495,0" width="215" height="40" text_key="iweLodBuildings" tooltip_key="iweLodBuildingsTip" font_size="24" pivot="topleft" />
+            <combobox name="iweBuildings" pos="715,0" width="250" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" tooltip_key="iweLodBuildingsTip" values="Performance,Balanced,Quality,Ultra" localization_prefix="iweObject" />
+          </rect>
+          <rect width="1000" height="42">
+            <label pos="0,0" width="215" height="40" text_key="iweLodShadows" tooltip_key="iweLodShadowsTip" font_size="24" pivot="topleft" />
+            <combobox name="iweShadows" pos="220,0" width="250" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" tooltip_key="iweLodShadowsTip" values="Off,Low,Medium,High,Ultra" localization_prefix="iweLevel" />
+            <label pos="495,0" width="215" height="40" text_key="iweLodTransition" tooltip_key="iweLodTransitionTip" font_size="24" pivot="topleft" />
+            <combobox name="iweTransition" pos="715,0" width="250" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" tooltip_key="iweLodTransitionTip" values="Low,Medium,High" localization_prefix="iweLevel" />
           </rect>
           <rect width="1000" height="42">
             <label pos="0,0" width="485" height="40" text_key="iweLodWorkers" tooltip_key="iweLodWorkersTip" font_size="28" pivot="topleft" />
             <combobox name="iweWorkers" pos="495,0" width="320" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" tooltip_key="iweLodWorkersTip" values="Auto Maximum FPS,Auto Balanced,Auto Fast Generation,Auto Maximum Generation Speed,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,13,14,15,16,17,18,19,20,21,22,23,24" />
           </rect>
           <rect width="1000" height="42">
-            <label pos="0,0" width="280" height="40" text_key="iweLodUploads" tooltip_key="iweLodUploadsTip" font_size="26" pivot="topleft" />
-            <combobox name="iweUploads" pos="290,0" width="160" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" tooltip_key="iweLodUploadsTip" values="1,2,3,4" />
-            <label pos="495,0" width="180" height="40" text_key="iweTargetFps" font_size="26" pivot="topleft" />
-            <combobox name="iweTargetFps" pos="685,0" width="260" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" values="30,60,90,120,144,Custom (config)" tooltip_key="iweTargetFpsTip" />
+            <label pos="0,0" width="215" height="40" text_key="iweLodUploads" tooltip_key="iweLodUploadsTip" font_size="24" pivot="topleft" />
+            <combobox name="iweUploads" pos="220,0" width="250" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" tooltip_key="iweLodUploadsTip" values="1,2,3,4" />
+            <label pos="495,0" width="215" height="40" text_key="iweTargetFps" tooltip_key="iweTargetFpsTip" font_size="24" pivot="topleft" />
+            <combobox name="iweTargetFps" pos="715,0" width="250" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" tooltip_key="iweTargetFpsTip" values="30,60,90,120,144,Custom (config)" />
           </rect>
           <rect width="1000" height="42">
-            <label pos="0,0" width="485" height="40" text_key="iweLodCache" tooltip_key="iweLodCacheTip" font_size="28" pivot="topleft" />
-            <combobox name="iweCache" pos="495,0" width="320" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" tooltip_key="iweLodCacheTip" values="32,64,128,192,256,512" />
-          </rect>
-          <rect width="1000" height="42">
-            <label pos="0,0" width="485" height="40" text_key="iweLodTiles" tooltip_key="iweLodTilesTip" font_size="28" pivot="topleft" />
-            <combobox name="iweTiles" pos="495,0" width="320" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" tooltip_key="iweLodTilesTip" values="128,256" />
-          </rect>
-          <rect width="1000" height="42">
-            <label pos="0,0" width="485" height="40" text_key="iweLodObjects" font_size="28" pivot="topleft" />
-            <combobox name="iweObjects" pos="495,0" width="320" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" values="Off,Performance,Balanced,Quality" localization_prefix="iweObject" />
-          </rect>
-          <rect width="1000" height="42">
-            <label pos="0,0" width="485" height="40" text="Native Chunk Render Distance" tooltip="b10 observer units 4..64, step 1. Apply and reconnect. Native server limit remains authoritative; large values increase CPU and RAM cost quadratically." font_size="28" pivot="topleft" />
-            <combobox name="iweNativeDistance" pos="495,0" width="320" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" values="4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64" />
+            <label pos="0,0" width="215" height="40" text_key="iweLodCache" tooltip_key="iweLodCacheTip" font_size="24" pivot="topleft" />
+            <combobox name="iweCache" pos="220,0" width="250" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" tooltip_key="iweLodCacheTip" values="32,64,128,192,256,512" />
+            <label pos="495,0" width="215" height="40" text_key="iweLodTiles" tooltip_key="iweLodTilesTip" font_size="24" pivot="topleft" />
+            <combobox name="iweTiles" pos="715,0" width="250" height="40" type="ComboBoxList`1[System.String]" value_wrap="false" tooltip_key="iweLodTilesTip" values="128,256" />
           </rect>
         </grid>
         <button name="iweApply" controller="SimpleButton" pos="495,-515" width="320" height="45" style="hover,press" sprite="menu_empty" defaultcolor="40,40,40,255" hovercolor="80,80,80,255" type="sliced" gamepad_selectable="true">

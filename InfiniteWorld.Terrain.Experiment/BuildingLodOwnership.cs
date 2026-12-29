@@ -16,6 +16,8 @@ namespace InfiniteWorld.Terrain.Experiment
    var manager=GameManager.Instance.prefabLODManager;if(manager!=null)Apply(manager);
   }
   public static bool NativeOwns(ChunkCoordinate chunk){return faulted||plan.NativeFallbackChunks.Contains(chunk);}
+  /// <summary>Chunks where the game shows its own distant model of a building.</summary>
+  public static HashSet<ChunkCoordinate> Fallback{get{return faulted?none:plan.NativeFallbackChunks;}}private static readonly HashSet<ChunkCoordinate> none=new HashSet<ChunkCoordinate>();
   public static void Apply(PrefabLODManager __instance)
   {
    if(faulted&&Time.realtimeSinceStartup<retry)return;try{ApplyCore(__instance);faulted=false;error="none";}catch(Exception failure){Restore();faulted=true;retry=Time.realtimeSinceStartup+1;error=failure.GetType().Name+":"+failure.Message;new GameLog().Error("BUILDING_LOD_OWNERSHIP_FAILED",failure);}

@@ -1,15 +1,18 @@
 """Fixed local dedicated-server lifecycle. No caller-supplied paths, PIDs or commands."""
-import json,os,pathlib,re,socket,threading,time,uuid,xml.etree.ElementTree as ET
+import json,os,pathlib,re,signal,socket,threading,time,uuid,xml.etree.ElementTree as ET
 from core import Problem,atomic_write,compatibility_valid,redact_text
 
 class Lifecycle:
+ STOP_TIMEOUT=180;TERMINATE_TIMEOUT=20;PORT_TIMEOUT=30
+ # States in which nothing runs any more and a new request is accepted.
+ FINAL=('Idle','Ready','Failed','Stopped')
  def __init__(self,worlds):
-  self.worlds=worlds;self.lock=threading.Lock();self.job={'state':'Idle'};self.closed=threading.Event();self.journal=worlds.root/'server-lifecycle.json'
+  self.worlds=worlds;self.lock=threading.Lock();self.job={'state':'Idle'};self.closed=threading.Event();self.stuck=None;self.journal=worlds.root/'server-lifecycle.json'
   if self.journal.is_file() and self.journal.stat().st_size<8192:
    try:
     old=json.loads(self.journal.read_text())
     if type(old) is not dict:raise ValueError()
-    if old.get('state') not in ('Idle','Ready','Failed'):old.update(state='Failed',error='Dashboard während des Neustarts beendet; tatsächlichen Serverstatus prüfen. Kein automatischer zweiter Start.')
+    if old.get('state') not in self.FINAL:old.update(state='Failed',error='Dashboard während '+('des Herunterfahrens' if old.get('kind')=='stop' else 'des Neustarts')+' beendet; tatsächlichen Serverstatus prüfen. Kein automatischer zweiter Start.')
     self.job=old
    except (OSError,ValueError):self.job={'state':'Failed','error':'Neustartjournal ist nicht lesbar.'}
  def current(self):
@@ -35,6 +38,32 @@ class Lifecycle:
    return (int(pid),fields[19])
   except FileNotFoundError:return None
   except (OSError,ValueError,IndexError):raise Problem(409,'Serverprozess konnte nicht eindeutig dieser Welt zugeordnet werden.')
+ def abandoned(self):
+  """A server of a registered world that runs without a live bridge: left over from an earlier dashboard, still starting, or stuck."""
+  found=[];worlds=None
+  for entry in pathlib.Path('/proc').iterdir():
+   if not entry.name.isdigit():continue
+   try:
+    if entry.stat().st_uid!=os.getuid():continue
+    args=(entry/'cmdline').read_bytes().decode().split('\0')
+   except (OSError,UnicodeError):continue
+   if not args[0] or '7DaysToDieServer' not in pathlib.Path(args[0]).name:continue
+   data=next((a.split('=',1)[1] for a in args if a.lower().startswith('-userdatafolder=')),None)
+   if data is None:continue
+   if worlds is None:worlds=self.worlds.list()['worlds']
+   for world in worlds:
+    root=pathlib.Path(world['root']).resolve()
+    if pathlib.Path(data).resolve()==root/'userdata' and world.get('compatible'):found.append((world,{'pid':int(entry.name)}))
+  if len(found)>1:raise Problem(409,'Mehrere verwaltete Server laufen; keiner wurde angefasst.')
+  return found[0] if found else None
+ def running(self):
+  """World and process of the one server this dashboard manages. Servers it does not know are never returned."""
+  try:return self.current()
+  except Problem as e:
+   if self.worlds.bridge.online():raise
+   found=self.abandoned()
+   if found is None:raise Problem(409,'Es läuft kein von diesem Dashboard verwalteter Server.') from e
+   return found
  @staticmethod
  def owns_port(pid,port):
   try:
@@ -64,11 +93,12 @@ class Lifecycle:
    return world,{}
  def settings(self):
   try:
+   left=None if self.worlds.bridge.online() else self.abandoned()
    world,snap=self.configuration_target();active_world=world;selected=self.worlds.selected()
    if isinstance(selected,dict) and selected.get('id')!=world['id']:world=self.worlds.restart_target(world)
    root=pathlib.Path(world['root']);_,_,cfg=self.config(root);pending=int(cfg['ServerMaxPlayerCount']);active=snap.get('maxPlayers')
-   return {'selectedWorld':selected.get('name') if isinstance(selected,dict) else None,'selectedId':selected.get('id') if isinstance(selected,dict) else None,'pendingWorld':world['name'],'activeWorld':active_world['name'] if snap else None,'activeWorldId':snap.get('worldId'),'available':True,'running':bool(snap),'world':active_world['name'] if snap else world['name'],'worldId':snap.get('worldId') if snap else world['worldId'],'pendingWorldId':world['worldId'],'active':active,'pending':pending,'restartRequired':bool(snap) and (active!=pending or pathlib.Path(active_world['root']).resolve()!=root.resolve()),'min':1,'max':64,'restart':dict(self.job),'lastExit':self.last_exit(pathlib.Path(active_world['root'])),'compatibility':self.last_compatibility(root)}
-  except Problem as e:return {'available':False,'reason':e.message,'restart':dict(self.job)}
+   return {'selectedWorld':selected.get('name') if isinstance(selected,dict) else None,'selectedId':selected.get('id') if isinstance(selected,dict) else None,'pendingWorld':world['name'],'activeWorld':active_world['name'] if snap else None,'activeWorldId':snap.get('worldId'),'available':True,'running':bool(snap),'stoppable':bool(snap) or left is not None,'unmanaged':left is not None,'force':self.forceable(),'world':active_world['name'] if snap else world['name'],'worldId':snap.get('worldId') if snap else world['worldId'],'pendingWorldId':world['worldId'],'active':active,'pending':pending,'restartRequired':bool(snap) and (active!=pending or pathlib.Path(active_world['root']).resolve()!=root.resolve()),'min':1,'max':64,'restart':dict(self.job),'lastExit':self.last_exit(pathlib.Path(active_world['root'])),'compatibility':self.last_compatibility(root)}
+  except Problem as e:return {'available':False,'reason':e.message,'restart':dict(self.job),'stoppable':self.can_stop(),'force':self.forceable()}
  @staticmethod
  def last_compatibility(root):
   """Result of the last check before a start, made by the same code as in the mod."""
@@ -126,8 +156,106 @@ class Lifecycle:
     atomic_write(root/'server-runtime-settings.json',json.dumps({'schema':1,'maxPlayers':value}).encode())
    self.worlds.audit.add('server_slots','pending_restart');return self.settings()
   finally:self.lock.release()
+ def can_stop(self):
+  try:self.running();return True
+  except (Problem,OSError):return False
+ def forceable(self):
+  """Name of the world whose server did not end in time, while exactly that process still exists."""
+  stuck=self.stuck
+  if stuck is None or self.lock.locked():return None
+  world,identity=stuck
+  try:alive=self.identity(pathlib.Path(world['root']),identity[0])==identity
+  except Problem:alive=False
+  return world['name'] if alive else None
+ def stop(self):
+  """Save, shut down and wait. Never ends a process by force and never touches another server."""
+  if not self.lock.acquire(False):raise Problem(409,'Eine Serveraktion läuft bereits; keine zweite gestartet.')
+  try:
+   world,snap=self.running();root=pathlib.Path(world['root']);identity=self.identity(root,snap['pid'])
+   if identity is None:raise Problem(409,'Der Server ist bereits gestoppt.')
+   _,_,cfg=self.config(root)
+   if cfg.get('TelnetEnabled','').lower()!='true':raise Problem(409,'Lokale native Telnet-Konsole ist deaktiviert; kein Signal-Fallback.')
+   if not self.owns_port(identity[0],int(cfg['TelnetPort'])):raise Problem(409,'Der Server nimmt noch keine Konsolenbefehle an (Start läuft?) oder der Telnet-Port gehört ihm nicht.')
+   self.stuck=None;self.job={'kind':'stop','id':uuid.uuid4().hex,'state':'Saving','world':world['name'],'worldId':world.get('worldId'),'error':None};self.persist();self.worlds.audit.add('server_stop','requested')
+   threading.Thread(target=self.stop_worker,args=(world,identity,cfg),daemon=True,name='iwe-server-stop').start();return dict(self.job)
+  except Exception:self.lock.release();raise
+ def stop_worker(self,world,identity,cfg):
+  root=pathlib.Path(world['root']);log=None
+  try:
+   try:log=self.native_log(root,identity[0])
+   except (OSError,ValueError,IndexError,Problem):pass
+   self.shut_down(root,identity,cfg,self.STOP_TIMEOUT);self.finish(world,log,False)
+  except Exception as e:self.stop_failed(world,identity,log,e)
+  finally:self.lock.release()
+ def finish(self,world,log,forced):
+  from server_log import closed_cleanly
+  _,_,cfg=self.config(pathlib.Path(world['root']));self.phase('WaitingForPorts');self.wait_ports(cfg);clean=log is not None and closed_cleanly(log);name=log.name if log is not None else None
+  if not clean and not forced:raise Problem(409,'Der Server ist beendet, hat den sauberen Abschluss aber nicht bestätigt. Vor dem nächsten Start das Protokoll prüfen.')
+  self.stuck=None;self.worlds.list_at=0;self.worlds.bridge.refresh();self.job={**self.job,'state':'Stopped','clean':clean,'forced':forced,'log':name,'error':'Zwangsweise beendet: Änderungen seit dem letzten Speichern können fehlen. Vor dem nächsten Start das Protokoll prüfen.' if forced else None};self.persist();self.worlds.audit.add('server_stop','forced' if forced else 'stopped')
+ def stop_failed(self,world,identity,log,e):
+  try:alive=self.identity(pathlib.Path(world['root']),identity[0])==identity
+  except Problem:alive=False
+  text=e.message if isinstance(e,Problem) else 'Lifecycle-Fehler: '+type(e).__name__+': '+redact_text(str(e))[:2000]
+  if alive and self.job['state']=='WaitingForExit':self.stuck=(world,identity)
+  self.job={**self.job,'state':'Failed','alive':alive,'log':log.name if log is not None else None,'error':text};self.persist();self.worlds.audit.add('server_stop','failed')
+ def force(self,name):
+  """Second, separate decision after a shutdown that did not end. Only for exactly that process."""
+  if not self.lock.acquire(False):raise Problem(409,'Eine Serveraktion läuft bereits; keine zweite gestartet.')
+  try:
+   if self.stuck is None:raise Problem(409,'Zwangsweises Beenden ist erst nach einem fehlgeschlagenen Herunterfahren möglich.')
+   world,identity=self.stuck
+   if name!=world['name']:raise Problem(400,'Der Weltname stimmt nicht überein.')
+   if self.identity(pathlib.Path(world['root']),identity[0])!=identity:self.stuck=None;raise Problem(409,'Der Server ist bereits gestoppt.')
+   self.job={'kind':'stop','id':uuid.uuid4().hex,'state':'Forcing','world':world['name'],'worldId':world.get('worldId'),'error':None};self.persist();self.worlds.audit.add('server_force_stop','requested')
+   threading.Thread(target=self.force_worker,args=(world,identity),daemon=True,name='iwe-server-force').start();return dict(self.job)
+  except Exception:self.lock.release();raise
+ def force_worker(self,world,identity):
+  root=pathlib.Path(world['root']);log=None
+  try:
+   try:log=self.native_log(root,identity[0])
+   except (OSError,ValueError,IndexError,Problem):pass
+   # The handle keeps naming the same process, even if its number were used again.
+   handle=os.pidfd_open(identity[0])
+   try:
+    if self.identity(root,identity[0])!=identity:raise Problem(409,'Serverprozess hat sich geändert; nichts beendet.')
+    for number,wait in ((signal.SIGTERM,self.TERMINATE_TIMEOUT),(signal.SIGKILL,30)):
+     try:signal.pidfd_send_signal(handle,number)
+     except ProcessLookupError:break
+     if self.wait_exit(root,identity,wait):break
+    else:raise Problem(409,'Der Prozess ließ sich nicht beenden.')
+   finally:os.close(handle)
+   self.finish(world,log,True)
+  except Exception as e:self.job={**self.job,'state':'WaitingForExit'};self.stop_failed(world,identity,log,e)
+  finally:self.lock.release()
+ def wait_exit(self,root,identity,seconds):
+  deadline=time.monotonic()+seconds
+  while self.identity(root,identity[0])==identity:
+   if time.monotonic()>deadline:return False
+   time.sleep(.25)
+  if self.worlds.process is not None:
+   # The supervisor writes its report after the server has ended.
+   end=time.monotonic()+15
+   while self.worlds.process.poll() is None and time.monotonic()<end:time.sleep(.1)
+  return True
+ def shut_down(self,root,identity,cfg,seconds):
+  self.phase('Saving')
+  if self.identity(root,identity[0])!=identity:raise Problem(409,'Serverprozess hat sich vor dem Save geändert.')
+  if not self.owns_port(identity[0],int(cfg['TelnetPort'])):raise Problem(409,'Telnet-Prozesszuordnung hat sich geändert.')
+  self.console(cfg,'saveworld');self.phase('Stopping');self.console(cfg,'shutdown');self.phase('WaitingForExit')
+  if not self.wait_exit(root,identity,seconds):raise Problem(409,'Server beendet sich nicht regulär. Kein Prozess wurde erzwungen beendet.')
+ def wait_ports(self,cfg):
+  deadline=time.monotonic()+self.PORT_TIMEOUT
+  while True:
+   occupied=False
+   for key in ('ServerPort','TelnetPort'):
+    if key not in cfg:continue
+    with socket.socket() as check:
+     check.settimeout(.2);occupied|=check.connect_ex(('127.0.0.1',int(cfg[key])))==0
+   if not occupied:return
+   if time.monotonic()>deadline:raise Problem(409,'Serverports bleiben belegt; kein zweiter Server gestartet.')
+   time.sleep(.5)
  def restart(self):
-  if not self.lock.acquire(False):raise Problem(409,'Ein Server-Neustart läuft bereits.')
+  if not self.lock.acquire(False):raise Problem(409,'Eine Serveraktion läuft bereits; keine zweite gestartet.')
   try:
    world,snap=self.current();root=pathlib.Path(world['root']);identity=self.identity(root,snap['pid'])
    if identity is None:raise Problem(409,'Serverprozess ist bereits beendet.')
@@ -135,7 +263,7 @@ class Lifecycle:
    if cfg.get('TelnetEnabled','').lower()!='true':raise Problem(409,'Lokale native Telnet-Konsole ist deaktiviert; kein Signal-Fallback.')
    if not self.owns_port(identity[0],int(cfg['TelnetPort'])):raise Problem(409,'Telnet-Port gehört nicht nachweislich zum verwalteten Serverprozess.')
    target=self.worlds.restart_target(world)
-   self.job={'id':uuid.uuid4().hex,'state':'Validating','world':target['name'],'worldId':target['worldId'],'sourceWorld':world['name'],'sourceWorldId':world['worldId'],'targetBuild':target.get('serverBuild'),'error':None};self.persist();self.worlds.audit.add('server_restart','requested')
+   self.stuck=None;self.job={'kind':'restart','id':uuid.uuid4().hex,'state':'Validating','world':target['name'],'worldId':target['worldId'],'sourceWorld':world['name'],'sourceWorldId':world['worldId'],'targetBuild':target.get('serverBuild'),'error':None};self.persist();self.worlds.audit.add('server_restart','requested')
    threading.Thread(target=self.worker,args=(world,snap,identity,cfg,target),daemon=True,name='iwe-server-restart').start();return dict(self.job)
   except Exception:self.lock.release();raise
  def persist(self):atomic_write(self.journal,json.dumps(self.job).encode())
@@ -181,25 +309,7 @@ class Lifecycle:
      with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as probe:
       try:probe.bind(('0.0.0.0',port))
       except OSError:raise Problem(409,'UDP-Zielport '+str(port)+' ist belegt; Quellwelt bleibt aktiv.')
-   self.phase('Saving')
-   root=pathlib.Path(world['root'])
-   if self.identity(root,identity[0])!=identity:raise Problem(409,'Serverprozess hat sich vor dem Save geändert.')
-   if not self.owns_port(identity[0],int(cfg['TelnetPort'])):raise Problem(409,'Telnet-Prozesszuordnung hat sich geändert.')
-   self.console(cfg,'saveworld');self.phase('Stopping');self.console(cfg,'shutdown');self.phase('WaitingForExit')
-   deadline=time.monotonic()+120
-   while self.identity(root,identity[0])==identity:
-    if time.monotonic()>deadline:raise Problem(409,'Server beendet sich nicht regulär. Kein Prozess wurde erzwungen beendet.')
-    time.sleep(.5)
-   if self.worlds.process is not None:self.worlds.process.poll()
-   self.phase('WaitingForPorts');deadline=time.monotonic()+30
-   while True:
-    occupied=False
-    for key in ('ServerPort','TelnetPort'):
-     with socket.socket() as check:
-      check.settimeout(.2);occupied|=check.connect_ex(('127.0.0.1',int(cfg[key])))==0
-    if not occupied:break
-    if time.monotonic()>deadline:raise Problem(409,'Serverports bleiben belegt; kein zweiter Server gestartet.')
-    time.sleep(.5)
+   self.shut_down(pathlib.Path(world['root']),identity,cfg,120);self.phase('WaitingForPorts');self.wait_ports(cfg)
    self.phase('Starting');result=self.worlds._start_world(target);root=pathlib.Path(target['root']);self.phase('Initializing')
    log=pathlib.Path(result['log']);deadline=time.monotonic()+600
    while time.monotonic()<deadline:

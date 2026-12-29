@@ -57,7 +57,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
     if not write and path=='/api/server/terminal':return self.reply(200,lifecycle.terminal())
     if not write and path=='/api/server/settings':return self.reply(200,lifecycle.settings())
     if write and path=='/api/server/slots' and set(body)=={'maxPlayers'}:return self.reply(200,lifecycle.slots(body['maxPlayers']))
-    if write and path=='/api/server/restart' and body=={'confirmed':True}:return self.reply(202,lifecycle.restart())
+    if write and path=='/api/server/restart' and set(body)=={'confirmed'} and body['confirmed'] is True:return self.reply(202,lifecycle.restart())
+    if write and path=='/api/server/stop' and set(body)=={'confirmed'} and body['confirmed'] is True:return self.reply(202,lifecycle.stop())
+    if write and path=='/api/server/force-stop' and set(body)=={'confirmed','world'} and body['confirmed'] is True and type(body['world']) is str:return self.reply(202,lifecycle.force(body['world']))
     raise Problem(400,'Ungültige Serveraktion.')
    if path=='/api/equipment' or path.startswith('/api/equipment/'):
     equipment=app['worlds'].equipment;step=path[len('/api/equipment'):].strip('/')
@@ -85,7 +87,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
    if write:
     if path=='/api/logout':app['auth'].logout(token);return self.reply(200,{},cookie='iwe_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0')
     if path=='/api/actions':
-     if app['worlds'].lifecycle.lock.locked():raise Problem(409,'Server-Neustart läuft; Spieleraktionen sind vorübergehend gesperrt.')
+     if app['worlds'].lifecycle.lock.locked():raise Problem(409,'Serveraktion läuft; Spieleraktionen sind vorübergehend gesperrt.')
      try:result=bridge.submit(body)
      except Problem:
       app['audit'].add('action','rejected');raise

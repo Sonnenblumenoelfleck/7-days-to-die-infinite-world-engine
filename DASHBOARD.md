@@ -86,6 +86,26 @@ CPU (auf Prozessorkerne normiert), Working Set, Managed Memory und GC-Zähler we
 
 Der Logviewer zeigt **IWE-Diagnosen**, keine vollständigen Steam-/EOS-Authentifizierungslogs oder beliebige Serverdateien. Diagnoseexport filtert bekannte Geheimnisfelder, Bearer/JWT und Plattform-IDs; keine rohen Auth-Logs, Cookies oder Bridge-Schlüssel. Die Filter ersetzen keine Prüfung vor Veröffentlichung eigener zusätzlicher Logtexte.
 
+## Server herunterfahren
+
+„Server herunterfahren“ auf der Seite der Serververwaltung ist nur aktiv, wenn ein Server einer verwalteten Welt läuft.
+
+1. Nach der Bestätigung prüft das Dashboard Prozess, Welt und Telnet-Port. Fremde Server werden nie angefasst.
+2. Es gibt `saveworld` und danach `shutdown` an die Konsole des Spiels. Ohne bestätigtes Speichern läuft der Server weiter.
+3. Es wartet bis zu 180 Sekunden auf das Prozessende, dann auf `SHUTDOWN_COMPLETE` im Protokoll und auf freie Ports.
+4. Der Zustand lautet `Server wird heruntergefahren ...`, danach `Server gestoppt` oder `Herunterfahren fehlgeschlagen` mit dem Namen des Protokolls.
+
+Welt und Spielstand bleiben erhalten, ein neuer Start ist sofort möglich. Während der Aktion sind Start, Neustart, Weltwechsel und eine zweite
+Anforderung gesperrt.
+
+**Zwangsweise beenden** erscheint nur, wenn genau dieser Prozess sich nicht regulär beendet hat. Dafür sind der Weltname und eine zweite
+Bestätigung nötig. Änderungen seit dem letzten Speichern können dabei fehlen. Das Dashboard tut das nie von selbst.
+
+Ein Server, der von einem früheren Dashboard übrig ist, wird über sein Datenverzeichnis erkannt und lässt sich ebenso herunterfahren. Laufen
+mehrere solche Server, wird keiner angefasst.
+
+Mit dem echten Server geprüft: `python3 tools/test-dashboard-stop-native.py --world NAME`.
+
 ## Native Administratorrechte
 
 Verifiziert gegen die tatsächliche `Assembly-CSharp.dll` des Servers V3.4.0 b9, SHA256 `36d6f6e85b9a53bb0f84951106beed9201bee26e10fff6cb37da4707e32cfb43` (Cecil-Metadaten und IL):
@@ -137,6 +157,8 @@ Alle Datenrouten erfordern Anmeldung. Keine Query-Tokens.
 | GET `/api/world` | Logische Regionen, native Chunkkarte, Kürzungsflag |
 | GET `/api/logs` | Begrenzter bereinigter IWE-Logring |
 | GET `/api/diagnostics` | Bereinigter Diagnoseexport |
+| POST `/api/server/stop` | `{ "confirmed": true }`; Speichern und Herunterfahren, HTTP 202, Fortschritt in `/api/server/settings` |
+| POST `/api/server/force-stop` | `{ "confirmed": true, "world": "NAME" }`; nur nach fehlgeschlagenem Herunterfahren |
 | POST `/api/actions` | Validierte, bestätigte Aktion; HTTP 202 und Command-ID |
 | GET `/api/actions/{id}` | Native Bestätigung, Ablehnung oder unbestätigter Ablauf |
 

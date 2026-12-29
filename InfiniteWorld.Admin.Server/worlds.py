@@ -302,13 +302,13 @@ class Worlds:
    atomic_write(self.root/('world-'+ident+'.json'),json.dumps(metadata).encode());self.list_at=0;self.audit.add('world_import','registered_metadata_only')
   return {'id':ident,'state':'Registered','filesMoved':False}
  def select(self,ident):
-  if self.lifecycle.lock.locked():raise Problem(409,'Server-Neustart läuft; Weltauswahl ist vorübergehend gesperrt.')
+  if self.lifecycle.lock.locked():raise Problem(409,'Serveraktion läuft; Weltauswahl ist vorübergehend gesperrt.')
   self.list_at=0;world=next((w for w in self.list()['worlds'] if w['id']==ident),None)
   if world is None:raise Problem(404,'Unknown world.')
   if not world['compatible']:raise Problem(409,'Runtime pair is incompatible or incomplete: '+'; '.join(world['compatibilityReasons']))
   selection={'id':ident,'name':world['name'],'root':world['root'],'clientRoot':world['clientRoot'],'restartRequired':True};atomic_write(self.root/'selected.json',json.dumps(selection).encode());self.list_at=0;self.audit.add('world_select','pending_restart');return selection
  def start(self):
-  if not self.lifecycle.lock.acquire(False):raise Problem(409,'Server-Neustart läuft bereits.')
+  if not self.lifecycle.lock.acquire(False):raise Problem(409,'Eine Serveraktion läuft bereits; keine zweite gestartet.')
   try:
    if self.bridge.online() or self.process is not None and self.process.poll() is None:raise Problem(409,'A server is running; no second process started.')
    selection=self.selected()

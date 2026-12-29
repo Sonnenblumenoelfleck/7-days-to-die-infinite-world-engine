@@ -116,6 +116,9 @@ class TestDashboard(unittest.TestCase):
    self.assertEqual(self.request('/api/server/slots',{'maxPlayers':16},token=token)[0],403)
    self.assertEqual(self.request('/api/server/restart',{'confirmed':True,'pid':1},token=token,csrf=csrf)[0],400)
    self.assertEqual(self.request('/api/server/slots',{'maxPlayers':True},token=token,csrf=csrf)[0],400)
+   # Ending the server asks for the same session, token and exact fields; without a running server nothing happens.
+   for path,body in (('/api/server/stop',{'confirmed':True}),('/api/server/force-stop',{'confirmed':True,'world':'A'})):
+    self.assertEqual(self.request(path,body)[0],401);self.assertEqual(self.request(path,body,token=token)[0],403);self.assertEqual(self.request(path,body,token=token,csrf=csrf,origin=False)[0],403);self.assertEqual(self.request(path,{**body,'confirmed':1},token=token,csrf=csrf)[0],400);self.assertEqual(self.request(path,{**body,'pid':1},token=token,csrf=csrf)[0],400);self.assertEqual(self.request(path,body,token=token,csrf=csrf)[0],409)
   finally:service.close()
  def test_maintenance_requires_session_csrf_and_exact_fields(self):
   calls=[]

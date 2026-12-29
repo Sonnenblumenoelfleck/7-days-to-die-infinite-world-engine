@@ -73,17 +73,36 @@ namespace InfiniteWorld.Core
   /// <summary>Row of the MemberRef table (ECMA-335, II.22.25).</summary>
   public static bool Read(byte[] file,int row,out int parent,out string name,out int parameters,out bool instance,out int generic)
   {
-   parent=0;name=null;parameters=0;instance=false;generic=0;Func<int,int> u2=p=>BitConverter.ToUInt16(file,p),i4=p=>BitConverter.ToInt32(file,p);
-   int pe=i4(0x3c),sections=u2(pe+6),optional=pe+24,table=optional+u2(pe+20);Func<int,int> at=rva=>{for(int i=0;i<sections;i++){int s=table+i*40,start=i4(s+12);if(rva>=start&&rva<start+Math.Max(i4(s+8),i4(s+16)))return rva-start+i4(s+20);}throw new FormatException("Address outside the file");};
-   int root=at(i4(at(i4(optional+(u2(optional)==0x20b?112:96)+14*8))+8));if(i4(root)!=0x424a5342)throw new FormatException("No metadata");int stream=root+16+i4(root+12),streams=u2(stream+2),tables=0,strings=0,blobs=0;stream+=4;
-   for(int i=0;i<streams;i++){int end=stream+8;while(file[end]!=0)end++;string title=Encoding.ASCII.GetString(file,stream+8,end-stream-8);int start=root+i4(stream);if(title=="#~")tables=start;else if(title=="#Strings")strings=start;else if(title=="#Blob")blobs=start;stream=stream+8+((end-stream-8+4)&~3);}
-   if(tables==0||strings==0||blobs==0)return false;int heaps=file[tables+6];long valid=BitConverter.ToInt64(file,tables+8);var rows=new int[64];int data=tables+24;for(int i=0;i<64;i++)if((valid>>i&1)!=0){rows[i]=i4(data);data+=4;}if(row<1||row>rows[10])return false;
-   int text=(heaps&1)!=0?4:2,guid=(heaps&2)!=0?4:2,blob=(heaps&4)!=0?4:2;Func<int,int> index=t=>rows[t]>65535?4:2;Func<int,int[],int> coded=(bits,of)=>of.Max(t=>rows[t])>=1<<16-bits?4:2;int typed=coded(2,new[]{2,1,27}),owner=coded(3,new[]{2,1,26,6,27});
-   var size=new[]{2+text+3*guid,coded(2,new[]{0,26,35,1})+2*text,4+2*text+typed+index(4)+index(6),index(4),2+text+blob,index(6),8+text+blob+index(8),index(8),4+text,index(2)+typed};for(int i=0;i<size.Length;i++)data+=rows[i]*size[i];
-   data+=(row-1)*(owner+text+blob);Func<int,int,int> read=(p,n)=>n==4?i4(p):u2(p);int from=read(data,owner);var kinds=new[]{2,1,26,6,27};if((from&7)>4||kinds[from&7]==26||kinds[from&7]==6)return false;parent=kinds[from&7]<<24|from>>3;
-   int letters=strings+read(data+owner,text),last=letters;while(file[last]!=0)last++;name=Encoding.UTF8.GetString(file,letters,last-letters);int next=blobs+read(data+owner+text,blob);Func<int> number=()=>{int b=file[next++];if(b<128)return b;if(b<192)return (b&63)<<8|file[next++];int v=(b&31)<<24|file[next]<<16|file[next+1]<<8|file[next+2];next+=3;return v;};
+   parent=0;name=null;parameters=0;instance=false;generic=0;var m=new MetadataTables(file);if(row<1||row>m.Rows(10))return false;
+   int data=m.Row(10,row),owner=m.Coded(3,2,1,26,6,27),from=m.Read(data,owner);var kinds=new[]{2,1,26,6,27};if((from&7)>4||kinds[from&7]==26||kinds[from&7]==6)return false;parent=kinds[from&7]<<24|from>>3;
+   name=m.Text(m.Read(data+owner,m.TextSize));int next=m.Blobs+m.Read(data+owner+m.TextSize,m.BlobSize);Func<int> number=()=>{int b=file[next++];if(b<128)return b;if(b<192)return (b&63)<<8|file[next++];int v=(b&31)<<24|file[next]<<16|file[next+1]<<8|file[next+2];next+=3;return v;};
    number();int kind=file[next++];if((kind&15)==6)return false;instance=(kind&32)!=0;if((kind&16)!=0)generic=number();parameters=number();return true;
   }
+ }
+ /// <summary>Rows of the metadata tables of one assembly file (ECMA-335, II.22 and II.24), up to the explicit implementations.</summary>
+ public sealed class MetadataTables
+ {
+  private readonly byte[] file;private readonly int[] rows=new int[64],start=new int[27],size;private readonly int strings,guids;public readonly int Blobs,TextSize,BlobSize;public readonly Guid Module;
+  public MetadataTables(byte[] file)
+  {
+   this.file=file;int pe=I4(0x3c),sections=U2(pe+6),optional=pe+24,table=optional+U2(pe+20);Func<int,int> at=rva=>{for(int i=0;i<sections;i++){int s=table+i*40,from=I4(s+12);if(rva>=from&&rva<from+Math.Max(I4(s+8),I4(s+16)))return rva-from+I4(s+20);}throw new FormatException("Address outside the file");};
+   int root=at(I4(at(I4(optional+(U2(optional)==0x20b?112:96)+14*8))+8));if(I4(root)!=0x424a5342)throw new FormatException("No metadata");int stream=root+16+I4(root+12),streams=U2(stream+2),tables=0;stream+=4;
+   for(int i=0;i<streams;i++){int end=stream+8;while(file[end]!=0)end++;string title=Encoding.ASCII.GetString(file,stream+8,end-stream-8);int from=root+I4(stream);if(title=="#~")tables=from;else if(title=="#Strings")strings=from;else if(title=="#Blob")Blobs=from;else if(title=="#GUID")guids=from;stream=stream+8+((end-stream-8+4)&~3);}
+   if(tables==0||strings==0||Blobs==0||guids==0)throw new FormatException("Unknown metadata layout");int heaps=file[tables+6];long valid=BitConverter.ToInt64(file,tables+8);int data=tables+24;for(int i=0;i<64;i++)if((valid>>i&1)!=0){rows[i]=I4(data);data+=4;}if((heaps&0x40)!=0)data+=4;
+   int text=TextSize=(heaps&1)!=0?4:2,guid=(heaps&2)!=0?4:2,blob=BlobSize=(heaps&4)!=0?4:2,typed=Coded(2,2,1,27);
+   size=new[]{2+text+3*guid,Coded(2,0,26,35,1)+2*text,4+2*text+typed+Index(4)+Index(6),Index(4),2+text+blob,Index(6),8+text+blob+Index(8),Index(8),4+text,Index(2)+typed,Coded(3,2,1,26,6,27)+text+blob,
+    2+Coded(2,4,8,23)+blob,Coded(5,6,4,1,2,8,9,10,0,14,23,20,17,26,27,32,35,38,39,40,42,44,43)+Coded(3,6,10)+blob,Coded(1,4,8)+blob,2+Coded(2,2,6,32)+blob,6+Index(2),4+Index(4),blob,Index(2)+Index(20),Index(20),2+text+typed,Index(2)+Index(23),Index(23),2+text+blob,2+Index(6)+Coded(1,20,23),Index(2)+2*Coded(1,6,10)};
+   for(int i=0;i<size.Length;i++){start[i]=data;data+=rows[i]*size[i];}if(data>file.Length)throw new FormatException("Metadata outside the file");
+   int id=Read(start[0]+2+text,guid);var bytes=new byte[16];Array.Copy(file,guids+(id-1)*16,bytes,0,16);Module=new Guid(bytes);
+  }
+  private int U2(int p){return BitConverter.ToUInt16(file,p);}private int I4(int p){return BitConverter.ToInt32(file,p);}
+  public int Rows(int table){return rows[table];}
+  /// <summary>Position of a row in the file; rows are counted from 1.</summary>
+  public int Row(int table,int row){if(row<1||row>rows[table])throw new FormatException("Row outside the table");return start[table]+(row-1)*size[table];}
+  public int Read(int at,int bytes){return bytes==4?I4(at):U2(at);}
+  /// <summary>Bytes of a reference to one table, and of one to any of several tables.</summary>
+  public int Index(int table){return rows[table]>65535?4:2;}public int Coded(int bits,params int[] of){return of.Max(t=>rows[t])>=1<<16-bits?4:2;}
+  public string Text(int at){int from=strings+at,end=from;while(file[end]!=0)end++;return Encoding.UTF8.GetString(file,from,end-from);}
  }
  /// <summary>What a method does, independent of tokens, offsets and compiler generated numbering: instructions with named operands,
  /// control flow, locals and exception regions. Lambdas and iterators belong to the method that contains them.

@@ -56,6 +56,12 @@ Client-Launcher. Das Dashboard zeigt die Entscheidung des laufenden Servers, ohn
   geprüfter Patch-Ziele zusätzlich den Code aller Implementierungen im Spiel. Eine geänderte oder neue Implementierung braucht wie anderer geänderter
   Code eine Freigabe. Aufzeichnung und Prüfung benutzen dieselben Funktionen, denn eine nur einseitig ausgelassene Methode ließ den Vertrag früher
   seiner eigenen Referenz widersprechen. Ältere Pakete ohne diese Einträge werden für ungeprüfte Spielversionen abgelehnt; neu bauen genügt.
+- **Welcher Code hinter einem Interface steht**, ermittelt `InterfaceCode` selbst: aus den Klassen und Signaturen und aus den Metadatentabellen `InterfaceImpl`
+  und `MethodImpl` der Datei. `Type.GetInterfaceMap` wird nicht mehr benutzt. Mono 6.12 stürzt dort nativ ab (SIGSEGV), sobald ein Interface statische Methoden
+  hat; im Spiel sind das unter anderem `IChunkAccess` und `IBlockAccess`. Mono 6.14 stürzt mit anderen Bibliotheken ebenfalls ab. Aufzeichnen und Vergleichen
+  benutzen denselben Code. Fehlt eine Implementierung, passen mehrere, oder lässt sich eine Klasse nicht laden, wird nichts aufgezeichnet, und beim Vergleich
+  gilt die Funktion als ungeklärt. Test: `tools/test-interface-code.sh [SPIELORDNER]`; für die Server-Assembly b10 stimmen alle 28.283 Zuordnungen mit denen
+  von Mono 6.14 überein.
 - **Schnittstellen.** Jeder Verweis der Mod-DLLs auf Spiel und Unity wird so aufgelöst, wie es die Laufzeit täte, samt Sichtbarkeit, Basisklassen
   und überschriebenen Methoden.
 - **Codeabdruck.** Er enthält Befehle und Namen statt Tokens und Adressen. Neu übersetzter, sonst gleicher Code bleibt daher gleich.

@@ -8,6 +8,7 @@ tools/test-native-server.sh                                                     
 tools/test-native-server.sh --probe gameplay,traders --world NAME                  # some probes in a world of an earlier run
 tools/test-native-server.sh --classic --probe equipment                            # world with classic equipment
 tools/test-native-server.sh --probe streaming,storage,load --cycles 6 --load-seconds 180   # soak
+tools/test-native-server.sh --strict --probe seasons                               # compares the reviewed game like an unknown version
 tools/test-native-server.sh --timing                                               # names the functions behind long frames
 python3 tools/test-dashboard-server.py                                             # dashboard with a real server
 ```

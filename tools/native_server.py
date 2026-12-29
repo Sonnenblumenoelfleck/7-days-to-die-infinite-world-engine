@@ -211,7 +211,7 @@ def judge(summary,results):
 def main():
  p=argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter);p.add_argument('--work',default=os.environ.get('IWE_NATIVE_WORK','~/7dtd-development/iwe-native'));p.add_argument('--server',default=os.environ.get('SERVER_DIR','~/7dtd-development/server-b10'))
  p.add_argument('--seed',type=int,default=414141);p.add_argument('--size',type=int,default=1024,choices=(1024,2048,4096));p.add_argument('--shape',default='natural-v1');p.add_argument('--traders',choices=('none','few','normal','many'),default='normal')
- p.add_argument('--classic',action='store_true',help='world with classic equipment');p.add_argument('--world');p.add_argument('--cycles',type=int,default=2);p.add_argument('--probe',default='all');p.add_argument('--probe-limit',type=int,default=600);p.add_argument('--load-seconds',type=int,default=30,help='length of the load probe in each start; soak: --probe streaming,storage,load --cycles 6 --load-seconds 180');p.add_argument('--timing',action='store_true',help='name the functions behind long frames of the main thread; costs time itself');p.add_argument('--keep',action='store_true',help='keep the world after a success');p.add_argument('--rebuild',action='store_true');a=p.parse_args()
+ p.add_argument('--classic',action='store_true',help='world with classic equipment');p.add_argument('--strict',action='store_true',help='compare the reviewed game like an unknown version');p.add_argument('--world');p.add_argument('--cycles',type=int,default=2);p.add_argument('--probe',default='all');p.add_argument('--probe-limit',type=int,default=600);p.add_argument('--load-seconds',type=int,default=30,help='length of the load probe in each start; soak: --probe streaming,storage,load --cycles 6 --load-seconds 180');p.add_argument('--timing',action='store_true',help='name the functions behind long frames of the main thread; costs time itself');p.add_argument('--keep',action='store_true',help='keep the world after a success');p.add_argument('--rebuild',action='store_true');a=p.parse_args()
  signal.signal(signal.SIGTERM,lambda *_:sys.exit(143));began=time.strftime('%Y%m%d-%H%M%S');report={'kind':'native dedicated server','client':False,'players':0,'started':began,'seed':a.seed,'size':a.size,'shape':a.shape,'classic':a.classic,'starts':[]};problems=[];root=None;work=None
  try:
   work=Work(a.work,a.server);subprocess.run([sys.executable,'tools/inspect_integration.py','server',str(work.server)],cwd=REPO,check=True)
@@ -223,7 +223,7 @@ def main():
   report['world']=str(root);probes=[] if a.probe=='none' else a.probe.split(',')
   for cycle in range(1,a.cycles+1):
    label='native-%s-%d'%(began,cycle);print('Start %d of %d ...'%(cycle,a.cycles),flush=True);error=None
-   with Server(work,root,label,probes,{'IWE_NATIVE_LOAD_SECONDS':str(a.load_seconds),'IWE_NATIVE_TIMING':'1' if a.timing else '0'}) as server:
+   with Server(work,root,label,probes,{'IWE_NATIVE_LOAD_SECONDS':str(a.load_seconds),'IWE_NATIVE_TIMING':'1' if a.timing else '0','IWE_COMPATIBILITY_STRICT':'1' if a.strict else '0'}) as server:
     try:server.ready();server.probe(a.probe_limit+a.load_seconds);server.shutdown()
     except Failure as e:error=str(e)
    summary=server.summary();results=server.results();found=judge(summary,results)+([error] if error else []);problems+=found;report['starts'].append(dict(summary,probes=results,problems=found))

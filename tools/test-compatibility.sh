@@ -58,6 +58,7 @@ start genericcode "BUILD11 GENERIC_CODE" CompatibleCandidate+approval TerrainGen
 failed=0
 for i in "${!pids[@]}";do wait "${pids[$i]}" || failed=1;cat "${logs[$i]}";done
 [[ "$(sha256sum "$work/FixtureMod.dll")" == "$modhash" ]] || { echo 'FAIL mod file changed';failed=1; }
+bash tools/test-interface-code.sh || failed=1
 python3 tools/test-compatibility-sources.py "$work" || failed=1
 (( failed == 0 )) && echo "PASS compatibility: ${#pids[@]} simulated game updates with one unchanged mod file"
 exit "$failed"

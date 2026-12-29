@@ -127,7 +127,9 @@ namespace InfiniteWorld.Core
     {
      Compare(callee,patch.Capability,ApiState.Changed,null);
      // A further implementation is a change of the game, not a gap in the contract.
-     foreach(var code in Implementations(callee))Compare(code,patch.Capability,ApiState.Changed,null,ApiState.Changed);
+     // One that cannot be determined was not compared, and that must not look like agreement.
+     MethodBase[] behind;try{behind=Implementations(callee).ToArray();}catch(Exception e)when(FaultPolicy.Handleable(e)){Report(patch.Capability,ApiState.Unclear,GameSignature.Of(Definition(callee)),"implementation not clear: "+Short(e));continue;}
+     foreach(var code in behind)Compare(code,patch.Capability,ApiState.Changed,null,ApiState.Changed);
     }
    }
   }
@@ -151,8 +153,9 @@ namespace InfiniteWorld.Core
   private IEnumerable<MethodBase> Called(IEnumerable<MethodBase> callees){return Called(callees,game);}
   private static IEnumerable<MethodBase> Called(IEnumerable<MethodBase> callees,Assembly game){return callees.Where(m=>m.Module.Assembly==game);}
   private Type[] gameTypes;private IEnumerable<MethodBase> Implementations(MethodBase m){return Definition(m).IsAbstract?Implementations(m,gameTypes??(gameTypes=Types(game))):Enumerable.Empty<MethodBase>();}
-  private static Type[] Types(Assembly a){try{return a.GetTypes();}catch(ReflectionTypeLoadException e){return e.Types.Where(t=>t!=null).ToArray();}}
-  /// <summary>The code of the game behind an interface or abstract method: every implementation or override in the same assembly.</summary>
+  // A class that cannot be loaded may be one of the implementations. Leaving it out would look like agreement.
+  private static Type[] Types(Assembly a){try{return a.GetTypes();}catch(ReflectionTypeLoadException e){throw new UnclearImplementationException(e.Types.Count(t=>t==null)+" classes of the game cannot be loaded: "+string.Join("; ",e.LoaderExceptions.Where(x=>x!=null).Select(Short).Distinct().Take(3)));}}
+  /// <summary>The code of the game behind an interface or abstract method: every implementation or override in the same assembly. Throws when a class that can be created has none, or more than one fits.</summary>
   private static IEnumerable<MethodBase> Implementations(MethodBase method,Type[] types)
   {
    var wanted=Definition(method);var found=new HashSet<MethodBase>();if(!wanted.IsAbstract)return found;var owner=wanted.DeclaringType;
@@ -160,12 +163,13 @@ namespace InfiniteWorld.Core
    {
     if(!owner.IsInterface)
     {
-     if(type!=owner&&Derives(type,owner,false))foreach(var m in type.GetMethods(GameSignature.Declared))if(m.IsVirtual&&!m.IsAbstract&&m.Name==wanted.Name){var root=m.GetBaseDefinition();if(root.Module==wanted.Module&&root.MetadataToken==wanted.MetadataToken)found.Add(m);}
+     if(type!=owner&&Derives(type,owner,false))foreach(var m in type.GetMethods(GameSignature.Declared))if(m.IsVirtual&&!m.IsAbstract&&m.Name==wanted.Name&&InterfaceCode.SamePlace(m,(MethodInfo)wanted))found.Add(m);
      continue;
     }
     foreach(var i in type.GetInterfaces().Where(x=>(x.IsGenericType?x.GetGenericTypeDefinition():x)==owner))
     {
-     var map=type.GetInterfaceMap(i);for(int k=0;k<map.InterfaceMethods.Length;k++)if(map.InterfaceMethods[k].MetadataToken==wanted.MetadataToken&&map.TargetMethods[k]!=null&&!map.TargetMethods[k].IsAbstract&&map.TargetMethods[k].Module==wanted.Module)found.Add(Definition(map.TargetMethods[k]));
+     var code=InterfaceCode.Find(type,i,InterfaceCode.Required(i).Single(m=>m.MetadataToken==wanted.MetadataToken));
+     if(code==null||code.IsAbstract){if(!type.IsAbstract)throw new UnclearImplementationException(GameSignature.Of(wanted)+" has no code in "+GameSignature.Name(type));}else if(code.Module==wanted.Module)found.Add(Definition(code));
     }
    }
    return found;
@@ -222,9 +226,9 @@ namespace InfiniteWorld.Core
      if(!type.IsAbstract&&!type.IsInterface)
      {
       foreach(var m in type.GetMethods(BindingFlags.Public|BindingFlags.NonPublic|BindingFlags.Instance).Where(m=>m.IsAbstract))broken(capability,label,"required method not implemented: "+GameSignature.Of(m));
-      if(!type.IsGenericTypeDefinition)foreach(var i in type.GetInterfaces()){var map=type.GetInterfaceMap(i);for(int k=0;k<map.InterfaceMethods.Length;k++)if(map.TargetMethods[k]==null)broken(capability,label,"required method not implemented: "+GameSignature.Of(map.InterfaceMethods[k]));}
+      foreach(var i in type.GetInterfaces())foreach(var m in InterfaceCode.Required(i)){var code=InterfaceCode.Find(type,i,m);if(code==null||code.IsAbstract)broken(capability,label,"required method not implemented: "+GameSignature.Of(m));}
      }
-     foreach(var m in type.GetMethods(GameSignature.Declared))if(m.IsVirtual&&(m.Attributes&MethodAttributes.VtableLayoutMask)==MethodAttributes.ReuseSlot&&!m.IsFinal&&m.GetBaseDefinition()==m)broken(capability,label,"overridden game method no longer exists: "+GameSignature.Of(m));
+     foreach(var m in type.GetMethods(GameSignature.Declared))if(m.IsVirtual&&(m.Attributes&MethodAttributes.VtableLayoutMask)==MethodAttributes.ReuseSlot&&!m.IsFinal&&InterfaceCode.Overridden(m)==null)broken(capability,label,"overridden game method no longer exists: "+GameSignature.Of(m));
     }
     catch(Exception e)when(FaultPolicy.Handleable(e)){broken(capability,label,"class cannot be used: "+Short(e));continue;}
     MethodBase[] methods;try{methods=GameSignature.Methods(type).ToArray();}catch(Exception e)when(FaultPolicy.Handleable(e)){broken(capability,label,"members cannot be read: "+Short(e));continue;}

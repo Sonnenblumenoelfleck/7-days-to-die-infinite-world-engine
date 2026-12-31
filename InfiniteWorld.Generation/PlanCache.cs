@@ -49,14 +49,15 @@ namespace InfiniteWorld.Generation
   public int Count{get{return map.Count;}}public long Hits{get{return Interlocked.Read(ref hits);}}public long Misses{get{return Interlocked.Read(ref misses);}}
   public TValue Get(TKey key)
   {
-   Lazy<TValue> entry;if(map.TryGetValue(key,out entry)){if(entry.IsValueCreated)return entry.Value;}
-   else
-   {
-    var fresh=new Lazy<TValue>(()=>build(key),LazyThreadSafetyMode.ExecutionAndPublication);entry=map.GetOrAdd(key,fresh);
-    if(ReferenceEquals(entry,fresh)){Interlocked.Increment(ref misses);lock(order){order.Enqueue(key);while(order.Count>capacity){Lazy<TValue> old;map.TryRemove(order.Dequeue(),out old);}}}
-   }
+   Lazy<TValue> entry;if(map.TryGetValue(key,out entry)){if(entry.IsValueCreated)return entry.Value;}else entry=Order(key);
    // A failed build must not poison the key for the rest of the session.
    try{return entry.Value;}catch{Lazy<TValue> current;if(map.TryGetValue(key,out current)&&ReferenceEquals(current,entry))map.TryRemove(key,out current);throw;}
+  }
+  // Apart from Get: the compiler creates the object that carries the key into the lambda at the start of a method, and Get runs several times per ground column.
+  private Lazy<TValue> Order(TKey key)
+  {
+   var fresh=new Lazy<TValue>(()=>build(key),LazyThreadSafetyMode.ExecutionAndPublication);var entry=map.GetOrAdd(key,fresh);
+   if(ReferenceEquals(entry,fresh)){Interlocked.Increment(ref misses);lock(order){order.Enqueue(key);while(order.Count>capacity){Lazy<TValue> old;map.TryRemove(order.Dequeue(),out old);}}}return entry;
   }
   /// <summary>Counted lookup for diagnostics; Get stays free of shared writes on a hit.</summary>
   public TValue Counted(TKey key){if(Ready(key))Interlocked.Increment(ref hits);return Get(key);}

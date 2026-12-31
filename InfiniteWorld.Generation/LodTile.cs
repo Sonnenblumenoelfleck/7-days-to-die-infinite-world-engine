@@ -47,13 +47,13 @@ namespace InfiniteWorld.Generation
    if(world==null)throw new ArgumentNullException("world");if(!LodTile.ValidCells(key,cells))throw new ArgumentOutOfRangeException("cells");
    int width=cells+3,step=key.Size/cells;long ox=key.OriginX,oz=key.OriginZ;var heights=new float[width*width];var materials=new byte[(cells+1)*(cells+1)];var survey=stage==LodTileStage.Complete?AdvancedWorldGenerator.SurfaceStage.Complete:AdvancedWorldGenerator.SurfaceStage.Landscape;
    // Roads narrower than a sample are drawn by covered area instead of by chance.
-   bool drawRoads=stage==LodTileStage.Complete&&step>=4&&world.Features;var points=new AdvancedWorldGenerator.SurfacePoint[materials.Length];
-   for(int z=-1;z<=cells+1;z++){token.ThrowIfCancellationRequested();for(int x=-1;x<=cells+1;x++){AdvancedWorldGenerator.SurfacePoint p;world.Survey(checked(ox+x*(long)step),checked(oz+z*(long)step),survey,out p);heights[(z+1)*width+x+1]=(int)(Math.Max(0,Math.Min(255.5f,p.Sample.Height))*256+.5f)/256f;if(x>=0&&z>=0&&x<=cells&&z<=cells)points[z*(cells+1)+x]=p;}}
-   for(int z=0;z<=cells;z++){token.ThrowIfCancellationRequested();for(int x=0;x<=cells;x++)
+   // The material follows at once from the same survey; keeping all of them until the end took 19 MB for every tile.
+   bool drawRoads=stage==LodTileStage.Complete&&step>=4&&world.Features,natural=world.Terrain.Natural!=null;
+   for(int z=-1;z<=cells+1;z++){token.ThrowIfCancellationRequested();for(int x=-1;x<=cells+1;x++)
    {
-    int i=z*(cells+1)+x;long gx=ox+x*(long)step,gz=oz+z*(long)step;var p=points[i];if(world.Terrain.Natural==null)p.Biome=world.Biome(gx,gz);
+    long gx=checked(ox+x*(long)step),gz=checked(oz+z*(long)step);AdvancedWorldGenerator.SurfacePoint p;world.Survey(gx,gz,survey,out p);heights[(z+1)*width+x+1]=(int)(Math.Max(0,Math.Min(255.5f,p.Sample.Height))*256+.5f)/256f;if(x<0||z<0||x>cells||z>cells)continue;
     // The ground slope that decides rock and scree is that of the native column.
-    double slope=world.Terrain.Natural!=null?p.Natural.Slope:world.GroundSlope(gx,gz);materials[i]=(byte)world.SurfaceMaterial(ref p,gx,gz,slope,!drawRoads);
+    if(!natural)p.Biome=world.Biome(gx,gz);double slope=natural?p.Natural.Slope:world.GroundSlope(gx,gz);materials[z*(cells+1)+x]=(byte)world.SurfaceMaterial(ref p,gx,gz,slope,!drawRoads);
    }}
    byte[] paving=null,pavingMaterial=null;LodStructures structures=null;if(stage==LodTileStage.Complete&&world.Features)LodRoads.Draw(world,key,cells,drawRoads,token,out paving,out pavingMaterial,out structures);
    token.ThrowIfCancellationRequested();var water=LodWater.Collect(world,key,token);var forest=treeDetail<0?LodForest.Empty:LodForest.Collect(world,key,stage==LodTileStage.Complete,treeDetail,token);

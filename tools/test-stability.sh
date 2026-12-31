@@ -19,6 +19,6 @@ run() {
     timeout 180 mono "$build/StabilityTests.exe" "$1" || { echo "FAIL section $1"; return 1; }
 }
 export -f run
-printf '%s\n' ${1:-faults ledger teleport regions files database network lod disklimit runtime kill store native equipment} | xargs -P "${IWE_TEST_JOBS:-3}" -I{} bash -c 'run {}' || status=1
+printf '%s\n' ${1:-faults ledger teleport regions files database network lod disklimit runtime kill store native equipment caches} | xargs -P "${IWE_TEST_JOBS:-3}" -I{} bash -c 'run {}' || status=1
 python3 tools/test-server-supervisor.py || status=1
 exit "$status"

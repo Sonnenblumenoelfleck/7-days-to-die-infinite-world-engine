@@ -9,12 +9,15 @@ namespace InfiniteWorld.Core
  public static class AtomicFile
  {
   private static readonly Regex temporary=new Regex(@"\.tmp-[0-9a-f]{32}$",RegexOptions.CultureInvariant);
-  public static void Write(string path,Action<Stream> content)
+  public static void Write(string path,Action<Stream> content){Write(path,content,true);}
+  /// <summary>For caches with a checksum of their own: whole files as well, but without waiting for the disk. After a power failure the file may be damaged.</summary>
+  public static void WriteCache(string path,byte[] bytes,int count){Write(path,s=>s.Write(bytes,0,count),false);}
+  private static void Write(string path,Action<Stream> content,bool durable)
   {
    if(content==null)throw new ArgumentNullException("content");string temp=path+".tmp-"+Guid.NewGuid().ToString("N");bool moved=false;
    try
    {
-    using(var stream=new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None)){content(stream);stream.Flush(true);}
+    using(var stream=new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None)){content(stream);if(durable)stream.Flush(true);}
     if(File.Exists(path))File.Replace(temp,path,null);else File.Move(temp,path);moved=true;
    }
    finally{if(!moved)Discard(temp);}

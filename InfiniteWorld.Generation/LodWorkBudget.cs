@@ -43,10 +43,10 @@ namespace InfiniteWorld.Generation
  public sealed class LodStageTimings
  {
   [Serializable]public sealed class Measurement{public string name;public long completed,failed,running,peakRunning;public double queueMilliseconds,workerWallMilliseconds,p95Milliseconds;}
-  public Measurement[] Snapshot(){lock(gate)return stages.OrderBy(p=>p.Key).Select(p=>{var s=p.Value;var sorted=s.Samples.OrderBy(v=>v).ToArray();return new Measurement{name=p.Key,completed=s.Count,failed=s.Failures,running=s.Running,peakRunning=s.Maximum,queueMilliseconds=s.QueueMs,workerWallMilliseconds=s.CpuMs,p95Milliseconds=sorted.Length==0?0:sorted[(sorted.Length-1)*95/100]};}).ToArray();}
+  public Measurement[] Snapshot(){lock(gate)return stages.OrderBy(p=>p.Key).Select(p=>{var s=p.Value;return new Measurement{name=p.Key,completed=s.Count,failed=s.Failures,running=s.Running,peakRunning=s.Maximum,queueMilliseconds=s.QueueMs,workerWallMilliseconds=s.CpuMs,p95Milliseconds=s.P95()};}).ToArray();}
 
   public string Json(){return "["+string.Join(",",Snapshot().Select(m=>"{\"name\":\""+m.name.Replace("\\","\\\\").Replace("\"","\\\"")+"\",\"completed\":"+m.completed+",\"failedAttempts\":"+m.failed+",\"running\":"+m.running+",\"peakRunning\":"+m.peakRunning+",\"queueMilliseconds\":"+m.queueMilliseconds.ToString("R",System.Globalization.CultureInfo.InvariantCulture)+",\"workerWallMilliseconds\":"+m.workerWallMilliseconds.ToString("R",System.Globalization.CultureInfo.InvariantCulture)+",\"rollingP95Milliseconds\":"+m.p95Milliseconds.ToString("R",System.Globalization.CultureInfo.InvariantCulture)+"}").ToArray())+"]";}
-  private sealed class Stage{public long Count,Failures,Running,Maximum;public double QueueMs,CpuMs;public readonly Queue<double> Samples=new Queue<double>();}
+  private sealed class Stage{public long Count,Failures,Running,Maximum;public double QueueMs,CpuMs;public readonly Queue<double> Samples=new Queue<double>();public double P95(){if(Samples.Count==0)return 0;var sorted=Samples.ToArray();Array.Sort(sorted);return sorted[(sorted.Length-1)*95/100];}}
   private readonly object gate=new object();private readonly Dictionary<string,Stage> stages=new Dictionary<string,Stage>();
   public T Measure<T>(string name,Func<T> body){long start=Stopwatch.GetTimestamp();try{return body();}finally{Observe(name,(Stopwatch.GetTimestamp()-start)*1000.0/Stopwatch.Frequency);}}
   public void Observe(string name,double milliseconds){lock(gate){Stage stage;if(!stages.TryGetValue(name,out stage)){stage=new Stage();stages.Add(name,stage);}stage.Count++;stage.CpuMs+=milliseconds;if(stage.Samples.Count==256)stage.Samples.Dequeue();stage.Samples.Enqueue(milliseconds);}}
@@ -59,6 +59,6 @@ namespace InfiniteWorld.Generation
     }
    },token);
   }
-  public string Summary{get{lock(gate)return string.Join(" | ",stages.OrderBy(p=>p.Key).Select(p=>{var s=p.Value;var sorted=s.Samples.OrderBy(v=>v).ToArray();return p.Key+":count="+s.Count+",running="+s.Running+",peak="+s.Maximum+",queueMs="+s.QueueMs.ToString("F1",System.Globalization.CultureInfo.InvariantCulture)+",workerWallMs="+s.CpuMs.ToString("F1",System.Globalization.CultureInfo.InvariantCulture)+",p95Ms="+(sorted.Length==0?0:sorted[(sorted.Length-1)*95/100]).ToString("F1",System.Globalization.CultureInfo.InvariantCulture)+",failed="+s.Failures;}).ToArray());}}
+  public string Summary{get{lock(gate)return string.Join(" | ",stages.OrderBy(p=>p.Key).Select(p=>{var s=p.Value;return p.Key+":count="+s.Count+",running="+s.Running+",peak="+s.Maximum+",queueMs="+s.QueueMs.ToString("F1",System.Globalization.CultureInfo.InvariantCulture)+",workerWallMs="+s.CpuMs.ToString("F1",System.Globalization.CultureInfo.InvariantCulture)+",p95Ms="+s.P95().ToString("F1",System.Globalization.CultureInfo.InvariantCulture)+",failed="+s.Failures;}).ToArray());}}
  }
 }

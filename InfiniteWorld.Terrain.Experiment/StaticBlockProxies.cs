@@ -36,6 +36,7 @@ namespace InfiniteWorld.Terrain.Experiment
   private Entry[] order=new Entry[0];private readonly List<Entry> leaving=new List<Entry>(),waiting=new List<Entry>();private bool retainManual;private int open;private long residentBytes;
   /// <summary>Chunks that still need a mesh.</summary>
   public int Backlog{get{return open;}}/// <summary>Milliseconds of the main thread for the last hand-over and the last drawing.</summary>
+  public int PendingUploads{get{return waiting.Count;}}
   public double UploadMs{get;private set;}public double DrawMs{get;private set;}
   public int ManualPending{get{return manual.Count;}}public int ManualTotal{get{return manualTotal;}}public int ManualRetired{get{return rebuild.Retired;}}public int ManualErrors{get{return manual.Count(c=>entries.ContainsKey(c)&&entries[c].Error!=null);}}
   public bool NeedsWork{get{return open>0;}}

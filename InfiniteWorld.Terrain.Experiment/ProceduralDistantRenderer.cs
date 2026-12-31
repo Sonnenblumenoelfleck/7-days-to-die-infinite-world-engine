@@ -84,7 +84,7 @@ namespace InfiniteWorld.Terrain.Experiment
   }
   private void StaticChanged(ChunkCoordinate c){if(streamer!=null)streamer.Changed(c);}
   private void Configure(){if(settingsRevision==LodClientSettings.Revision)return;settings=LodClientSettings.Current;settingsRevision=LodClientSettings.Revision;FreezeSelection=false;if(streamer!=null)streamer.Configure(settings);manualRunning=false;RegenerationStatus="Idle: settings changed";RestoreCamera();}
-  private void Release(){Unwatch();light=null;if(streamer!=null)streamer.Dispose();streamer=null;if(ledger!=null)ledger.Save();foreach(var tile in gpu.Values)FreeTile(tile);gpu.Clear();DebugTiles=new DebugTile[0];}
+  private void Release(){Array.Clear(Costs,0,Costs.Length);Unwatch();light=null;if(streamer!=null)streamer.Dispose();streamer=null;if(ledger!=null)ledger.Save();foreach(var tile in gpu.Values)FreeTile(tile);gpu.Clear();DebugTiles=new DebugTile[0];}
 
   public void Update(World world)
   {
@@ -96,19 +96,21 @@ namespace InfiniteWorld.Terrain.Experiment
    var position=player.GetBlockPosition();bool rebased=positioned&&Origin.position!=previousOrigin;if(rebased)rebaseEvents++;if(positioned&&LodCoverage.Movement(position.x,position.z,previousX,previousZ,256,rebased)==LodMovement.Teleport){StaticBlockLodService.SelectionChanged();teleports++;nextMask=0;lookAhead.Reset();gaps.Clear();}previousX=position.x;previousZ=position.z;previousOrigin=Origin.position;positioned=true;
    var driver=UnityDistantTerrainTest.Instance;if(driver!=null&&driver.unityTerrain!=null&&driver.unityTerrain.visibleParentObj!=null){var obj=driver.unityTerrain.visibleParentObj;if(legacy!=obj){RestoreLegacy();legacy=obj;legacyActive=obj.activeSelf;}if(gpu.Count>0)obj.SetActive(false);}
    uploadBacklog=streamer.WaitingUploads;bool loading=streamer.Jobs>0||uploadBacklog>0||objects.WantsSlot||proxies.NeedsWork;workBudget.Update(now,Time.unscaledDeltaTime*1000,settings,streamer.Coarse+proxies.Backlog,uploadBacklog,loading,GC.GetTotalMemory(false),FrameLimit(now),managedLimit);var runtime=settings.Copy();runtime.Workers=workBudget.Workers;runtime.BackgroundGenerationAllowed=workBudget.BackgroundAllowed;PlanWork.Threads=workBudget.Workers;
-   Predict(position,now);CaptureNative(world,now);
+   Predict(position,now);double before=clock.Elapsed.TotalMilliseconds;CaptureNative(world,now);Costs[1]=clock.Elapsed.TotalMilliseconds-before;
    GeometryUtility.CalculateFrustumPlanes(camera,planes);
    // Other object jobs keep a share; without background time only visible changes are finished.
    int other=proxies.PendingJobs+objects.PendingJobs;bool objectSlot=workBudget.BackgroundAllowed&&LodWorkBudget.ReserveObjectSlot(workBudget.Workers,Time.frameCount,objects.WantsSlot,objects.PendingJobs)&&now>=nextObjectWork;int objectReserve=objectSlot?1:0;
    int workers=workBudget.BackgroundAllowed?Math.Max(other==0||workBudget.Workers>1?1:0,workBudget.Workers-other-objectReserve):0;if(!FreezeSelection||!frozen){frozenX=position.x;frozenZ=position.z;frozen=true;}streamer.Update(frozenX,frozenZ,now,Math.Max(0,workers-(shading!=null?1:0)),camera.pixelHeight,camera.fieldOfView,InView);
    foreach(var key in streamer.DrainRemoved()){Tile gone;if(gpu.TryGetValue(key,out gone)){FreeTile(gone);gpu.Remove(key);}}
-   Upload(now);Relight(now,workers);Refresh();gaps.Check(Covered,Wanted,now);var cut=Draw();vanillaMaterials.SetDetail(settings.Material);
+   Upload(now);Costs[2]=spentUploading;Relight(now,workers);Refresh();gaps.Check(Covered,Wanted,now);before=clock.Elapsed.TotalMilliseconds;var cut=Draw();Costs[3]=clock.Elapsed.TotalMilliseconds-before;vanillaMaterials.SetDetail(settings.Material);
    // The ground has used a part of the time for new meshes already. The setting "Uploads" makes that time shorter or longer; 2 is the usual one.
-   double forMeshes=Math.Max(.25,workBudget.UploadMilliseconds*settings.Uploads*.5-spentUploading);proxies.Update(position,native,cut,camera,planes,runtime,streamer.Jobs+objects.PendingJobs+objectReserve,streamer.Coarse>0,forMeshes);if(proxies.UploadMs>0)timings.Observe("near-mesh-upload-main-thread",proxies.UploadMs);timings.Observe("near-mesh-draw-main-thread",proxies.DrawMs);objects.Update(position,native,camera,planes,runtime,streamer.Jobs+proxies.PendingJobs);if(objectSlot&&objects.PendingJobs>0)nextObjectWork=now+.1f;
+   double forMeshes=Math.Max(.25,workBudget.UploadMilliseconds*settings.Uploads*.5-spentUploading);proxies.Update(position,native,cut,camera,planes,runtime,streamer.Jobs+objects.PendingJobs+objectReserve,streamer.Coarse>0,forMeshes);if(proxies.UploadMs>0)timings.Observe("near-mesh-upload-main-thread",proxies.UploadMs);timings.Observe("near-mesh-draw-main-thread",proxies.DrawMs);Costs[4]=proxies.UploadMs;Costs[5]=proxies.DrawMs;before=clock.Elapsed.TotalMilliseconds;objects.Update(position,native,camera,planes,runtime,streamer.Jobs+proxies.PendingJobs);Costs[6]=clock.Elapsed.TotalMilliseconds-before;Costs[7]=workBudget.Workers;Costs[8]=uploadBacklog+proxies.PendingUploads;if(objectSlot&&objects.PendingJobs>0)nextObjectWork=now+.1f;
    if(ledgerWrite!=null&&ledgerWrite.IsCompleted)ledgerWrite=null;if(ledgerWrite==null&&now>=nextLedger){nextLedger=now+15;var l=ledger;ledgerWrite=Task.Run(()=>{l.Save();});}
    if(manualRunning||recovering){int left=streamer.Coarse,total=Math.Max(manualTotal,streamer.Planned);bool done=streamer.Settled&&proxies.ManualPending==0&&objects.ManualPending==0;RegenerationStatus=(done?"Completed ":proxies.ManualErrors>0?"Failed / retrying ":"Rebuilding ")+(total-left)+"/"+total;if(done)manualRunning=recovering=false;}
-   mainLodMs=clock.Elapsed.TotalMilliseconds;timings.Observe("main-thread-lod",mainLodMs);timings.Observe("frame",Time.unscaledDeltaTime*1000);if(now>=nextReport){nextReport=now+2;Report(world,player.GetBlockPosition());}
+   mainLodMs=clock.Elapsed.TotalMilliseconds;Costs[0]=mainLodMs;Costs[9]=0;timings.Observe("main-thread-lod",mainLodMs);timings.Observe("frame",Time.unscaledDeltaTime*1000);if(now>=nextReport){nextReport=now+2;before=clock.Elapsed.TotalMilliseconds;Report(world,player.GetBlockPosition());Costs[9]=clock.Elapsed.TotalMilliseconds-before;}
   }
+  /// <summary>Main thread times of the last picture in milliseconds, then workers and waiting meshes. Names in CostNames; read by the benchmark.</summary>
+  internal static readonly double[] Costs=new double[10];internal static readonly string[] CostNames={"all","native","tileUpload","tileDraw","meshUpload","meshDraw","objects","workers","waiting","report"};
   private double frameLimit;private float nextLimit;
   // A quarter of the memory of the computer, but never less than before.
   private readonly long managedLimit=Math.Max(4294967296L,(long)SystemInfo.systemMemorySize*1048576/4);

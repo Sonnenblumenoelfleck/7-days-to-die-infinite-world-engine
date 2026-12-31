@@ -11,12 +11,14 @@ namespace InfiniteWorld.Terrain.Experiment
   // Repeat addressing gives each chunk a window of 18 columns without moving the world positions its textures and light depend on.
   public static void Paint(ChunkCoordinate c,byte[] biomes,Texture2D first,Texture2D second)
   {
-   var a=new Color[324];var b=new Color[324];for(int z=-1;z<=16;z++)for(int x=-1;x<=16;x++)
+   // Main thread only, so the two pictures are used again and again.
+   for(int z=-1;z<=16;z++)for(int x=-1;x<=16;x++)
    {
-    byte id=biomes[(z+1)*18+x+1];int at=(int)CoordinateConverter.PositiveRemainder(c.Z*16+z+9,18)*18+(int)CoordinateConverter.PositiveRemainder(c.X*16+x+9,18);a[at]=new Color(id==1?1:0,id==3?1:0,id==9?1:0,id==8?1:0);b[at]=new Color(id==5?1:0,0,0,0);
+    byte id=biomes[(z+1)*18+x+1];int at=(int)CoordinateConverter.PositiveRemainder(c.Z*16+z+9,18)*18+(int)CoordinateConverter.PositiveRemainder(c.X*16+x+9,18);one[at]=new Color32(Full(id==1),Full(id==3),Full(id==9),Full(id==8));two[at]=new Color32(Full(id==5),0,0,0);
    }
-   first.SetPixels(a);second.SetPixels(b);first.Apply(false,false);second.Apply(false,false);
+   first.SetPixels32(one);second.SetPixels32(two);first.Apply(false,false);second.Apply(false,false);
   }
+  private static readonly Color32[] one=new Color32[324],two=new Color32[324];private static byte Full(bool set){return set?(byte)255:(byte)0;}
   public static Texture2D Mask(string name){return new Texture2D(18,18,TextureFormat.RGBA32,false,true){name=name,wrapMode=TextureWrapMode.Repeat,filterMode=FilterMode.Bilinear};}
   public MaterialPropertyBlock Properties(Texture2D first,Texture2D second)
   {
@@ -27,7 +29,13 @@ namespace InfiniteWorld.Terrain.Experiment
   public Material Of(NearPiece piece,int part)
   {
    var all=MeshDescription.meshes;if(piece.Group!=5){var own=all[piece.Group].materials;return own==null||own.Length==0?null:own[Math.Min(part,own.Length-1)];}
-   if(piece.Textures[part]>=5000)return all[1].material;var source=all[5].material;if(source==null)return null;if(source.shader==null||source.shader.name!="MicroSplat/Game"||!NativeTerrainRendering.Active)return source;
+   if(piece.Textures[part]>=5000)return all[1].material;var source=all[5].material;if(object.ReferenceEquals(source,seen)&&!object.ReferenceEquals(seen,null))return use;seen=source;return use=Ground(source);
+  }
+  // Asking for the name of a shader makes a new text every time, therefore once per picture and not once per draw call.
+  private Material seen,use;public void Begin(){seen=use=null;}
+  private Material Ground(Material source)
+  {
+   if(source==null)return null;if(source.shader==null||source.shader.name!="MicroSplat/Game"||!NativeTerrainRendering.Active)return source;
    Material copy;if(copies.TryGetValue(source,out copy))return copy;copy=new Material(source){shader=NativeTerrainRendering.PatchedShader};copies.Add(source,copy);return copy;
   }
   /// <summary>The game changes its material with the graphics settings and the world; the copies follow.</summary>

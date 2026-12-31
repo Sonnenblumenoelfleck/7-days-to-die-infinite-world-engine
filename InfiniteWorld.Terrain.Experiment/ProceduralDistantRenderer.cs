@@ -23,7 +23,7 @@ namespace InfiniteWorld.Terrain.Experiment
  {
   private readonly LodWorkBudget workBudget=new LodWorkBudget(Environment.ProcessorCount);private double mainLodMs;private int uploadBacklog;
   [Serializable]private sealed class PerformanceReport{public string world,profile,build,renderer,quality,gpuBackend="CPU data / native GPU instancing";public int logicalCpus,workers,ceiling,planned,coarse,refined,pendingBuilds,pendingUploads,objectBuilds;public double frameMs,mainLodMs,uploadBudgetMs;public long managedBytes;}
-  public static string PerformanceJson(){var c=current;if(c==null)return "null";var source=AdvancedWorldAdapter.Source;int coarse=c.streamer==null?0:c.streamer.Coarse,planned=c.streamer==null?0:c.streamer.Planned;string report=JsonUtility.ToJson(new PerformanceReport{world=InfiniteNativeWorldAdapter.BoundWorldId,profile=source==null?"unavailable":AdvancedWorldProfile.Fingerprint(source.Terrain.Profile,source.Features,source.CityDensity,source.Settings),build=BuildIdentity.Id,renderer=SystemInfo.graphicsDeviceType.ToString(),quality=c.settings.Profile,logicalCpus=c.workBudget.LogicalCpus,workers=c.workBudget.Workers,ceiling=c.workBudget.Ceiling,planned=planned,coarse=coarse,refined=planned-coarse,pendingBuilds=c.streamer==null?0:c.streamer.Jobs,pendingUploads=c.uploadBacklog,objectBuilds=c.objects.PendingJobs,frameMs=c.workBudget.FrameMilliseconds,mainLodMs=c.mainLodMs,uploadBudgetMs=c.workBudget.UploadMilliseconds,managedBytes=GC.GetTotalMemory(false)});return report.Substring(0,report.Length-1)+",\"stages\":"+(c.streamer==null?"[]":c.streamer.Timings.Json())+"}";}
+  public static string PerformanceJson(){var c=current;if(c==null)return "null";var source=AdvancedWorldAdapter.Source;int coarse=c.streamer==null?0:c.streamer.Coarse,planned=c.streamer==null?0:c.streamer.Planned;string report=JsonUtility.ToJson(new PerformanceReport{world=InfiniteNativeWorldAdapter.BoundWorldId,profile=source==null?"unavailable":AdvancedWorldProfile.Fingerprint(source.Terrain.Profile,source.Features,source.CityDensity,source.Settings),build=BuildIdentity.Id,renderer=SystemInfo.graphicsDeviceType.ToString(),quality=c.settings.Profile,logicalCpus=c.workBudget.LogicalCpus,workers=c.workBudget.Workers,ceiling=c.workBudget.Ceiling,planned=planned,coarse=coarse,refined=planned-coarse,pendingBuilds=c.streamer==null?0:c.streamer.Jobs,pendingUploads=c.uploadBacklog,objectBuilds=c.objects.PendingJobs,frameMs=c.workBudget.FrameMilliseconds,mainLodMs=c.mainLodMs,uploadBudgetMs=c.workBudget.UploadMilliseconds,managedBytes=GC.GetTotalMemory(false)});return report.Substring(0,report.Length-1)+",\"stages\":"+(c.streamer==null?"[]":c.streamer.Timings.Json())+",\"mainThread\":"+c.timings.Json()+"}";}
   private sealed class Tile{public Mesh Ground,Water,Trees,Props;public VanillaTerrainMap Surface;public ChunkCoordinate[] Cut;public Bounds Bounds;public long Triangles;
    // Only for tiles that contain every chunk: which triangles belong to which chunk, and which chunks are left out now.
    public int Grid;public LodMesh[] Sorted;public ushort Shown;public LodControlMap[] Controls;public LodShade Light;}
@@ -95,7 +95,7 @@ namespace InfiniteWorld.Terrain.Experiment
    if(camera!=player.playerCamera){RestoreCamera();camera=player.playerCamera;originalClip=camera.farClipPlane;}DistantViewCamera.Request(camera,settings.Radius,settings.Haze);DistantViewCamera.Culling=Settle;worldNow=world;
    var position=player.GetBlockPosition();bool rebased=positioned&&Origin.position!=previousOrigin;if(rebased)rebaseEvents++;if(positioned&&LodCoverage.Movement(position.x,position.z,previousX,previousZ,256,rebased)==LodMovement.Teleport){StaticBlockLodService.SelectionChanged();teleports++;nextMask=0;lookAhead.Reset();gaps.Clear();}previousX=position.x;previousZ=position.z;previousOrigin=Origin.position;positioned=true;
    var driver=UnityDistantTerrainTest.Instance;if(driver!=null&&driver.unityTerrain!=null&&driver.unityTerrain.visibleParentObj!=null){var obj=driver.unityTerrain.visibleParentObj;if(legacy!=obj){RestoreLegacy();legacy=obj;legacyActive=obj.activeSelf;}if(gpu.Count>0)obj.SetActive(false);}
-   uploadBacklog=streamer.WaitingUploads;bool loading=streamer.Jobs>0||uploadBacklog>0||objects.WantsSlot||proxies.NeedsWork;workBudget.Update(now,Time.unscaledDeltaTime*1000,settings,streamer.Coarse,uploadBacklog,loading,GC.GetTotalMemory(false));var runtime=settings.Copy();runtime.Workers=workBudget.Workers;runtime.BackgroundGenerationAllowed=workBudget.BackgroundAllowed;PlanWork.Threads=workBudget.Workers;
+   uploadBacklog=streamer.WaitingUploads;bool loading=streamer.Jobs>0||uploadBacklog>0||objects.WantsSlot||proxies.NeedsWork;workBudget.Update(now,Time.unscaledDeltaTime*1000,settings,streamer.Coarse+proxies.Backlog,uploadBacklog,loading,GC.GetTotalMemory(false));var runtime=settings.Copy();runtime.Workers=workBudget.Workers;runtime.BackgroundGenerationAllowed=workBudget.BackgroundAllowed;PlanWork.Threads=workBudget.Workers;
    Predict(position,now);CaptureNative(world,now);
    GeometryUtility.CalculateFrustumPlanes(camera,planes);
    // Other object jobs keep a share; without background time only visible changes are finished.
@@ -103,7 +103,8 @@ namespace InfiniteWorld.Terrain.Experiment
    int workers=workBudget.BackgroundAllowed?Math.Max(other==0||workBudget.Workers>1?1:0,workBudget.Workers-other-objectReserve):0;if(!FreezeSelection||!frozen){frozenX=position.x;frozenZ=position.z;frozen=true;}streamer.Update(frozenX,frozenZ,now,Math.Max(0,workers-(shading!=null?1:0)),camera.pixelHeight,camera.fieldOfView,InView);
    foreach(var key in streamer.DrainRemoved()){Tile gone;if(gpu.TryGetValue(key,out gone)){FreeTile(gone);gpu.Remove(key);}}
    Upload(now);Relight(now,workers);Refresh();gaps.Check(Covered,Wanted,now);var cut=Draw();vanillaMaterials.SetDetail(settings.Material);
-   proxies.Update(world,native,cut,camera,runtime,streamer.Jobs+objects.PendingJobs+objectReserve,streamer.Coarse>0,Math.Max(1,settings.Uploads));objects.Update(world,native,camera,runtime,streamer.Jobs+proxies.PendingJobs);if(objectSlot&&objects.PendingJobs>0)nextObjectWork=now+.1f;
+   // The ground has used a part of the time for new meshes already. The setting "Uploads" makes that time shorter or longer; 2 is the usual one.
+   double forMeshes=Math.Max(.25,workBudget.UploadMilliseconds*settings.Uploads*.5-spentUploading);proxies.Update(world,native,cut,camera,planes,runtime,streamer.Jobs+objects.PendingJobs+objectReserve,streamer.Coarse>0,forMeshes);if(proxies.UploadMs>0)timings.Observe("near-mesh-upload-main-thread",proxies.UploadMs);timings.Observe("near-mesh-draw-main-thread",proxies.DrawMs);objects.Update(world,native,camera,planes,runtime,streamer.Jobs+proxies.PendingJobs);if(objectSlot&&objects.PendingJobs>0)nextObjectWork=now+.1f;
    if(ledgerWrite!=null&&ledgerWrite.IsCompleted)ledgerWrite=null;if(ledgerWrite==null&&now>=nextLedger){nextLedger=now+15;var l=ledger;ledgerWrite=Task.Run(()=>{l.Save();});}
    if(manualRunning||recovering){int left=streamer.Coarse,total=Math.Max(manualTotal,streamer.Planned);bool done=streamer.Settled&&proxies.ManualPending==0&&objects.ManualPending==0;RegenerationStatus=(done?"Completed ":proxies.ManualErrors>0?"Failed / retrying ":"Rebuilding ")+(total-left)+"/"+total;if(done)manualRunning=recovering=false;}
    mainLodMs=clock.Elapsed.TotalMilliseconds;timings.Observe("main-thread-lod",mainLodMs);timings.Observe("frame",Time.unscaledDeltaTime*1000);if(now>=nextReport){nextReport=now+2;Report(world,player.GetBlockPosition());}
@@ -118,8 +119,9 @@ namespace InfiniteWorld.Terrain.Experiment
     count++;double start=clock.Elapsed.TotalMilliseconds;Tile next=null;try{next=Create(key,data);}catch(Exception failure){failedUploads++;lastFailure="upload: "+failure.Message;streamer.Rejected(key,now);continue;}
     Tile old;if(gpu.TryGetValue(key,out old))FreeTile(old);gpu[key]=next;streamer.Uploaded(key);uploads++;lastUploadMs=clock.Elapsed.TotalMilliseconds-start;
    }
-   if(count>0)timings.Observe("terrain-upload-main-thread",clock.Elapsed.TotalMilliseconds);
+   spentUploading=count>0?clock.Elapsed.TotalMilliseconds:0;if(count>0)timings.Observe("terrain-upload-main-thread",spentUploading);
   }
+  private double spentUploading;
   private Tile Create(ProceduralTile key,LodTileMeshes data)
   {
    var tile=new Tile{Cut=data.Cut,Grid=data.Grid};try{bool keep=data.Grid>0;tile.Ground=Upload(data.Terrain,"IWE distant ground "+key.Level+" "+key.X+","+key.Z,false,keep);tile.Water=Upload(data.Water,"IWE distant water",true,keep);tile.Trees=Upload(data.Trees,"IWE distant trees",false,keep);tile.Props=Upload(data.Solids,"IWE distant buildings",false,keep);
@@ -179,10 +181,11 @@ namespace InfiniteWorld.Terrain.Experiment
    if(keep)mesh.MarkDynamic();else mesh.UploadMeshData(true);return mesh;
   }
   private int drawnTiles,drawCalls,foggedTiles;private long drawnTriangles;
-  // Returns the chunks whose ground is cut out of what is on screen.
+  private readonly HashSet<ChunkCoordinate> cutOut=new HashSet<ChunkCoordinate>();
+  // Returns the chunks whose ground is cut out of what is on screen. The set is used again for the next picture.
   private HashSet<ChunkCoordinate> Draw()
   {
-   drawnTiles=drawCalls=foggedTiles=0;var eye=camera.transform.position;double seen=DistantViewCamera.Visible+(RadialFog.Active?0:LodVisibility.Margin);drawnTriangles=0;var cut=new HashSet<ChunkCoordinate>();bool any=false;
+   drawnTiles=drawCalls=foggedTiles=0;var eye=camera.transform.position;double seen=DistantViewCamera.Visible+(RadialFog.Active?0:LodVisibility.Margin);drawnTriangles=0;var cut=cutOut;cut.Clear();bool any=false;
    foreach(var row in gpu)
    {
     if(!streamer.IsShown(row.Key))continue;any=true;var tile=row.Value;foreach(var c in tile.Cut)cut.Add(c);var offset=new Vector3((float)((decimal)row.Key.OriginX-(decimal)Origin.position.x),-Origin.position.y,(float)((decimal)row.Key.OriginZ-(decimal)Origin.position.z));var bounds=tile.Bounds;bounds.center+=offset;if(!GeometryUtility.TestPlanesAABB(planes,bounds))continue;var nearest=bounds.ClosestPoint(eye)-eye;if(nearest.x*nearest.x+nearest.z*nearest.z>seen*seen){foggedTiles++;continue;}drawnTiles++;drawnTriangles+=tile.Triangles;var matrix=Matrix4x4.TRS(offset,Quaternion.identity,Vector3.one);

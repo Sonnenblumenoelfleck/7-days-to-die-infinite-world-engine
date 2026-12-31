@@ -12,10 +12,17 @@ namespace InfiniteWorld.Terrain.Experiment
   private const int Whole=1,Hull=2,Region=4;
   private sealed class Selection{public ChunkCoordinate[] Chunks;public HashSet<ChunkCoordinate> Ring;public Dictionary<ChunkCoordinate,HashSet<string>> Owners;}
   private Dictionary<ChunkCoordinate,HashSet<string>> owners=new Dictionary<ChunkCoordinate,HashSet<string>>();private HashSet<ChunkCoordinate> ring=new HashSet<ChunkCoordinate>();
-  private sealed class Result{public NearMesh[] Meshes;public byte[] Biomes;public string CacheKey;}
-  private sealed class Work{public Task<Dictionary<ChunkCoordinate,Result>> Task;public readonly Dictionary<ChunkCoordinate,KeyValuePair<int,int>> Chunks=new Dictionary<ChunkCoordinate,KeyValuePair<int,int>>();}
-  private sealed class Entry{public NearPiece[] Pieces;public Texture2D First,Second;public MaterialPropertyBlock Ground;public bool Busy,Dirty=true,Force;public Result Ready;public readonly List<NearPiece> Staged=new List<NearPiece>();public int ReadyDetail,ReadyEpoch,Detail,Epoch;public string Error;public float RetryAfter;}
-  private readonly StaticMeshCache geometryCache=new StaticMeshCache(System.IO.Path.Combine(GameIO.GetUserGameDataDir(),"IWE/StaticLodMeshes-v1",InfiniteNativeWorldAdapter.BoundWorldId,AdvancedWorldProfile.Fingerprint(AdvancedWorldAdapter.Source.Terrain.Profile,AdvancedWorldAdapter.Source.Features,AdvancedWorldAdapter.Source.CityDensity,AdvancedWorldAdapter.Source.Settings)));private readonly Dictionary<ChunkCoordinate,Entry> entries=new Dictionary<ChunkCoordinate,Entry>();private readonly List<Work> works=new List<Work>();private readonly NearGround ground=new NearGround();private static readonly System.Collections.Concurrent.ConcurrentBag<NativeChunkMesher> meshers=new System.Collections.Concurrent.ConcurrentBag<NativeChunkMesher>();private CancellationTokenSource cancellation=new CancellationTokenSource();private Task<Selection> selecting;private ChunkCoordinate[] selected=new ChunkCoordinate[0];private long selectionX,selectionZ;private bool positioned;private int selectingGeneration;private float nextSelection;private int generation;public string Status="Static proxies preparing";private readonly HashSet<ChunkCoordinate> manual=new HashSet<ChunkCoordinate>();private readonly LodRebuildTracker<ChunkCoordinate> rebuild=new LodRebuildTracker<ChunkCoordinate>();private long builds,uploads,stale;private double slowestUpload;private long buildMilliseconds;private int manualTotal;private readonly HashSet<string> reportedErrors=new HashSet<string>();private string lastError="none";
+  private sealed class Result{public PackedMesh[] Meshes;public byte[] Biomes;public string CacheKey;}
+  private sealed class Work{public Task Task;public readonly System.Collections.Concurrent.ConcurrentQueue<KeyValuePair<ChunkCoordinate,Result>> Done=new System.Collections.Concurrent.ConcurrentQueue<KeyValuePair<ChunkCoordinate,Result>>();public readonly Dictionary<ChunkCoordinate,KeyValuePair<int,int>> Chunks=new Dictionary<ChunkCoordinate,KeyValuePair<int,int>>();}
+  private sealed class Entry
+  {
+   public ChunkCoordinate Key;public int Order;/// <summary>Part of the selection, and of the ring.</summary>
+   public bool Chosen,Ring;public Bounds Bounds;public Vector3 Offset;public Matrix4x4 Matrix;private Vector3 origin;private bool placed;public float Rank;
+   /// <summary>Place in the picture. The game moves its origin rarely, so this is worked out once.</summary>
+   public void Place(Vector3 now){if(placed&&origin==now)return;placed=true;origin=now;Offset=new Vector3((float)((decimal)Key.X*16-(decimal)now.x),-now.y,(float)((decimal)Key.Z*16-(decimal)now.z));Matrix=Matrix4x4.TRS(Offset,Quaternion.identity,Vector3.one);}
+   public NearPiece[] Pieces;public Texture2D First,Second;public MaterialPropertyBlock Ground;public bool Busy,Dirty=true,Force;public Result Ready;public readonly List<NearPiece> Staged=new List<NearPiece>();public int ReadyDetail,ReadyEpoch,Detail,Epoch;public string Error;public float RetryAfter;
+  }
+  private readonly StaticMeshCache geometryCache=new StaticMeshCache(System.IO.Path.Combine(GameIO.GetUserGameDataDir(),"IWE/StaticLodMeshes-v1",InfiniteNativeWorldAdapter.BoundWorldId,AdvancedWorldProfile.Fingerprint(AdvancedWorldAdapter.Source.Terrain.Profile,AdvancedWorldAdapter.Source.Features,AdvancedWorldAdapter.Source.CityDensity,AdvancedWorldAdapter.Source.Settings)));private readonly Dictionary<ChunkCoordinate,Entry> entries=new Dictionary<ChunkCoordinate,Entry>();private readonly List<Work> works=new List<Work>();private readonly NearGround ground=new NearGround();private static readonly System.Collections.Concurrent.ConcurrentBag<NativeChunkMesher> meshers=new System.Collections.Concurrent.ConcurrentBag<NativeChunkMesher>();private CancellationTokenSource cancellation=new CancellationTokenSource();private Task<Selection> selecting;private ChunkCoordinate[] selected=new ChunkCoordinate[0];private long selectionX,selectionZ;private bool positioned;private int selectingGeneration;private float nextSelection;private int generation;private readonly HashSet<ChunkCoordinate> manual=new HashSet<ChunkCoordinate>();private readonly LodRebuildTracker<ChunkCoordinate> rebuild=new LodRebuildTracker<ChunkCoordinate>();private long builds,uploads,stale;private double slowestUpload;private readonly UploadPacer pacer=new UploadPacer();private long buildMilliseconds;private int manualTotal;private readonly HashSet<string> reportedErrors=new HashSet<string>();private string lastError="none";
   private long readyVersion;/// <summary>Changes whenever TerrainReady does.</summary>
   public long Version{get{return readyVersion;}}
   /// <summary>Blocks from the player within which buildings keep their real shapes.</summary>
@@ -25,10 +32,15 @@ namespace InfiniteWorld.Terrain.Experiment
   private bool hasSelection;private int selectedGeneration,selectedNative,selectedRadius,selectedCache;private long selectedX,selectedZ;private KeyValuePair<ChunkCoordinate,long>[] selectedRevisions;
   public StaticBlockProxies(){StaticBlockLodService.ChangedChunk+=Changed;}
   private void Changed(ChunkCoordinate chunk){foreach(var row in entries)if(Math.Abs((decimal)row.Key.X-chunk.X)<=1&&Math.Abs((decimal)row.Key.Z-chunk.Z)<=1){row.Value.Dirty=true;row.Value.Epoch++;}}
+  // The selection as entries, nearest first; those that left it but are still on screen; those whose meshes wait for the graphics card.
+  private Entry[] order=new Entry[0];private readonly List<Entry> leaving=new List<Entry>(),waiting=new List<Entry>();private bool retainManual;private int open;private long residentBytes;
+  /// <summary>Chunks that still need a mesh.</summary>
+  public int Backlog{get{return open;}}/// <summary>Milliseconds of the main thread for the last hand-over and the last drawing.</summary>
+  public double UploadMs{get;private set;}public double DrawMs{get;private set;}
   public int ManualPending{get{return manual.Count;}}public int ManualTotal{get{return manualTotal;}}public int ManualRetired{get{return rebuild.Retired;}}public int ManualErrors{get{return manual.Count(c=>entries.ContainsKey(c)&&entries[c].Error!=null);}}
-  public bool NeedsWork{get{return selected.Any(c=>!entries.ContainsKey(c)||entries[c].Dirty);}}
+  public bool NeedsWork{get{return open>0;}}
   public int PendingJobs{get{return works.Count;}}
-  public void Regenerate(HashSet<ChunkCoordinate> native){manual.Clear();foreach(var row in entries)if(!native.Contains(row.Key)){row.Value.Dirty=true;row.Value.Epoch++;row.Value.Force=true;manual.Add(row.Key);}manualTotal=manual.Count;rebuild.Begin(manual);}
+  public void Regenerate(HashSet<ChunkCoordinate> native){manual.Clear();foreach(var row in entries)if(!native.Contains(row.Key)){row.Value.Dirty=true;row.Value.Epoch++;row.Value.Force=true;manual.Add(row.Key);}manualTotal=manual.Count;rebuild.Begin(manual);retainManual=true;}
   private static Selection Select(AdvancedWorldGenerator source,long x,long z,int radius,int edge,int budget,HashSet<ChunkCoordinate> native,List<ChunkCoordinate> near,CancellationToken token)
   {
    var changed=new HashSet<ChunkCoordinate>(StaticBlockLodService.KnownRevisions().Where(r=>r.Value>1).Select(r=>r.Key));var owners=new Dictionary<ChunkCoordinate,HashSet<string>>();var ring=new HashSet<ChunkCoordinate>(near);var selected=new HashSet<ChunkCoordinate>();var groups=new List<HashSet<ChunkCoordinate>>();
@@ -46,92 +58,137 @@ namespace InfiniteWorld.Terrain.Experiment
    foreach(var group in groups.OrderByDescending(g=>g.Any(c=>owners[c].Any(id=>id.StartsWith("bridge:",StringComparison.Ordinal)))).ThenByDescending(g=>g.Any(c=>changed.Contains(c))).ThenBy(g=>g.Min(distance)).ThenBy(g=>g.Min(c=>c.X)).ThenBy(g=>g.Min(c=>c.Z))){int additional=group.Count(c=>!selected.Contains(c)&&!ring.Contains(c)&&!native.Contains(c));if(selected.Count+additional<=budget)selected.UnionWith(group);}
    selected.ExceptWith(ring);return new Selection{Ring=ring,Chunks=near.Concat(selected.OrderBy(distance).ThenBy(c=>c.X).ThenBy(c=>c.Z)).ToArray(),Owners=owners.Where(pair=>selected.Contains(pair.Key)||ring.Contains(pair.Key)).ToDictionary(pair=>pair.Key,pair=>pair.Value)};
   }
-  private static readonly int[] groups={0,1,2,5};
-  /// <summary>Meshes of some chunks that lie together. What is on the disk is read, the rest is built with one shared border of neighbours.</summary>
-  private Dictionary<ChunkCoordinate,Result> Build(Dictionary<ChunkCoordinate,int> wanted,AdvancedWorldGenerator source,CancellationToken token,bool force)
+  private const string generated="g:"+StaticBlockSource.Generation;private static readonly int[] groups={0,1,2,5};
+  /// <summary>
+  /// Meshes of some chunks that lie together. What is on the disk is read, the rest is built with one shared border of neighbours. Every chunk is
+  /// handed on as soon as it is complete; the file is written after that.
+  /// </summary>
+  private void Build(Dictionary<ChunkCoordinate,int> wanted,AdvancedWorldGenerator source,CancellationToken token,bool force,Action<ChunkCoordinate,Result> done)
   {
-   var clock=System.Diagnostics.Stopwatch.StartNew();var result=new Dictionary<ChunkCoordinate,Result>();var known=new Dictionary<ChunkCoordinate,StaticBlockSnapshot>();var names=new Dictionary<ChunkCoordinate,string>();bool pending=false;
+   var clock=System.Diagnostics.Stopwatch.StartNew();var finished=new HashSet<ChunkCoordinate>();var known=new Dictionary<ChunkCoordinate,StaticBlockSnapshot>();var names=new Dictionary<ChunkCoordinate,string>();bool pending=false;
    // All missing chunks are asked for at once, then the job is tried again.
    Func<ChunkCoordinate,StaticBlockSnapshot> read=c=>{StaticBlockSnapshot s;if(!known.TryGetValue(c,out s)){try{s=StaticBlockSource.Read(c,source,token);}catch(StaticLodPendingException){pending=true;s=null;}known.Add(c,s);}return s;};
-   // A generated chunk is known by its place, because the folder belongs to one generator. A saved one is known by its content.
-   Func<ChunkCoordinate,string> name=c=>{string n;if(names.TryGetValue(c,out n))return n;bool saved=false;try{saved=StaticBlockSource.Saved(c);}catch(StaticLodPendingException){pending=true;}if(!saved)n="g";else{var s=read(c);n=s==null?"":s.ContentHash();}names.Add(c,n);return n;};
+   // A generated chunk is known by its place and the rules it was made by, because the folder belongs to one generator. A saved one is known by its content.
+   Func<ChunkCoordinate,string> name=c=>{string n;if(names.TryGetValue(c,out n))return n;bool saved=false;try{saved=StaticBlockSource.Saved(c);}catch(StaticLodPendingException){pending=true;}if(!saved)n=generated;else{var s=read(c);n=s==null?"":s.ContentHash();}names.Add(c,n);return n;};
    var keys=new Dictionary<ChunkCoordinate,string>();foreach(var c in wanted.Keys){var text=new System.Text.StringBuilder();for(int z=-1;z<=1;z++)for(int x=-1;x<=1;x++)text.Append(name(new ChunkCoordinate(c.X+x,c.Z+z))).Append('/');keys.Add(c,geometryCache.Key(c.X+":"+c.Z+":"+text,wanted[c]));}
-   if(pending)throw new StaticLodPendingException();if(!force)foreach(var row in keys){token.ThrowIfCancellationRequested();byte[] biomes;var cached=geometryCache.Read(row.Value,out biomes);if(cached!=null)result.Add(row.Key,new Result{Meshes=cached,Biomes=biomes,CacheKey=row.Value});}
-   var open=wanted.Keys.Where(c=>!result.ContainsKey(c)).ToArray();if(open.Length==0)return result;
+   if(pending)throw new StaticLodPendingException();if(!force)foreach(var row in keys){token.ThrowIfCancellationRequested();byte[] biomes;var cached=geometryCache.Read(row.Value,out biomes);if(cached==null)continue;finished.Add(row.Key);done(row.Key,new Result{Meshes=cached,Biomes=biomes,CacheKey=row.Value});}
+   var open=wanted.Keys.Where(c=>!finished.Contains(c)).ToArray();if(open.Length==0)return;
    long left=open.Min(c=>c.X),front=open.Min(c=>c.Z);int width=(int)(open.Max(c=>c.X)-left)+1,depth=(int)(open.Max(c=>c.Z)-front)+1;for(int z=-1;z<=depth;z++)for(int x=-1;x<=width;x++)read(new ChunkCoordinate(left+x,front+z));if(pending)throw new StaticLodPendingException();
-   NativeChunkMesher mesher;if(!meshers.TryTake(out mesher))mesher=new NativeChunkMesher();Dictionary<ChunkCoordinate,VoxelMesh[]> built;try{built=mesher.Build(new ChunkCoordinate(left,front),width,depth,read,token,c=>open.Contains(c));}finally{meshers.Add(mesher);}
-   BuildingHull hull=null;if(open.Any(c=>wanted[c]==Hull))hull=NearMesh.Outline(left-1,front-1,width+2,depth+2,read);
-   foreach(var c in open)
+   BuildingHull hull=null;if(open.Any(c=>wanted[c]==Hull))hull=NearMesh.Outline(left-1,front-1,width+2,depth+2,read);NativeChunkMesher mesher;if(!meshers.TryTake(out mesher))mesher=new NativeChunkMesher();
+   try{mesher.Build(new ChunkCoordinate(left,front),width,depth,read,token,c=>open.Contains(c),(c,built)=>
    {
-    var meshes=new List<NearMesh>();foreach(int g in groups){var m=NearMesh.From(built[c][g],g);if(m!=null&&wanted[c]==Hull&&(g==0||g==2)){int ox=(int)(c.X-left+1)*16,oz=(int)(c.Z-front+1)*16;m=m.Outside((x,y,z)=>hull.Visible(ox+x,y,oz+z));}if(m!=null)meshes.Add(m);}
-    var one=new Result{Meshes=meshes.ToArray(),CacheKey=keys[c],Biomes=NearGround.Biomes(c,(x,z)=>read(new ChunkCoordinate(CoordinateConverter.FloorDivide(x,16),CoordinateConverter.FloorDivide(z,16))).Biomes[(int)CoordinateConverter.PositiveRemainder(z,16)*16+(int)CoordinateConverter.PositiveRemainder(x,16)])};geometryCache.Write(one.CacheKey,one.Meshes,one.Biomes);result.Add(c,one);
-   }
-   Interlocked.Add(ref buildMilliseconds,clock.ElapsedMilliseconds);return result;
+    var meshes=new List<PackedMesh>();foreach(int g in groups){var m=NearMesh.From(built[g],g);if(m!=null&&wanted[c]==Hull&&(g==0||g==2)){int ox=(int)(c.X-left+1)*16,oz=(int)(c.Z-front+1)*16;m=m.Outside((x,y,z)=>hull.Visible(ox+x,y,oz+z));}if(m!=null)meshes.Add(PackedMesh.From(m));}
+    var one=new Result{Meshes=meshes.ToArray(),CacheKey=keys[c],Biomes=NearGround.Biomes(c,(x,z)=>read(new ChunkCoordinate(CoordinateConverter.FloorDivide(x,16),CoordinateConverter.FloorDivide(z,16))).Biomes[(int)CoordinateConverter.PositiveRemainder(z,16)*16+(int)CoordinateConverter.PositiveRemainder(x,16)])};done(c,one);geometryCache.Write(one.CacheKey,one.Meshes,one.Biomes);
+   });}finally{meshers.Add(mesher);}
+   Interlocked.Add(ref buildMilliseconds,clock.ElapsedMilliseconds);
   }
-  private HashSet<ChunkCoordinate> chosen=new HashSet<ChunkCoordinate>();
-  /// <summary>Chunks whose ground, water and buildings are drawn from here.</summary>
-  public HashSet<ChunkCoordinate> TerrainReady(){return new HashSet<ChunkCoordinate>(entries.Where(r=>r.Value.Pieces!=null&&chosen.Contains(r.Key)).Select(r=>r.Key));}
-  public void Update(World world,HashSet<ChunkCoordinate> native,HashSet<ChunkCoordinate> masked,Camera camera,LodGraphicsSettings settings,int terrainJobs,bool terrainNeedsWork,int uploadBudget)
+  private HashSet<ChunkCoordinate> chosen=new HashSet<ChunkCoordinate>(),ready=new HashSet<ChunkCoordinate>();private long readySeen=-1;
+  /// <summary>Chunks whose ground, water and buildings are drawn from here. A new set after every change, never changed itself.</summary>
+  public HashSet<ChunkCoordinate> TerrainReady(){if(readySeen!=readyVersion){readySeen=readyVersion;var next=new HashSet<ChunkCoordinate>();foreach(var e in order)if(e.Pieces!=null)next.Add(e.Key);ready=next;}return ready;}
+  // Takes over a selection: entries keep their meshes, those left over go when nothing shows them any more.
+  private void Choose(ChunkCoordinate[] chunks,HashSet<ChunkCoordinate> inRing,Dictionary<ChunkCoordinate,HashSet<string>> ids)
   {
-   if(!AdvancedWorldAdapter.Enabled||MeshDescription.meshes==null)return;var player=world.GetPrimaryPlayer();if(player==null)return;var p=player.GetBlockPosition();if(positioned&&LodCoverage.Discontinuity(p.x,p.z,selectionX,selectionZ,256)){generation++;cancellation.Cancel();selected=new ChunkCoordinate[0];chosen=new HashSet<ChunkCoordinate>();readyVersion++;nextSelection=0;manual.Clear();foreach(var e in entries.Values){e.Epoch++;e.Dirty=true;}}selectionX=p.x;selectionZ=p.z;positioned=true;
-   if(selecting!=null&&selecting.IsCompleted){if(selecting.IsFaulted){var error=selecting.Exception;hasSelection=false;Status="Static selection failed";}else if(!selecting.IsCanceled&&selectingGeneration==generation){selected=selecting.Result.Chunks;chosen=new HashSet<ChunkCoordinate>(selected);ring=selecting.Result.Ring;readyVersion++;owners=selecting.Result.Owners;}selecting=null;}
-   int loaded=GameUtils.GetViewDistance()*16,reach=Math.Min(settings.Radius,Reach(settings,loaded)),edge=Math.Max(0,loaded-NearRing.Prepared(settings)*16),budget=Budget(settings);var known=StaticBlockLodService.KnownRevisions();bool moved=!hasSelection||generation!=selectedGeneration||Math.Abs((decimal)p.x-selectedX)>=16||Math.Abs((decimal)p.z-selectedZ)>=16||!object.ReferenceEquals(known,selectedRevisions)||native.Count!=selectedNative||reach!=selectedRadius||budget+NearRing.Chunks(settings)!=selectedCache;
-   if(selecting==null&&Time.realtimeSinceStartup>=nextSelection&&moved){hasSelection=true;selectedGeneration=generation;selectedX=p.x;selectedZ=p.z;selectedRevisions=known;selectedNative=native.Count;selectedRadius=reach;selectedCache=budget+NearRing.Chunks(settings);if(cancellation.IsCancellationRequested){cancellation.Dispose();cancellation=new CancellationTokenSource();}nextSelection=Time.realtimeSinceStartup+1;var token=cancellation.Token;selectingGeneration=generation;var nativeCoverage=new HashSet<ChunkCoordinate>(native);var before=ring;var here=new ChunkCoordinate(CoordinateConverter.FloorDivide(p.x,16),CoordinateConverter.FloorDivide(p.z,16));var limits=settings.Copy();selecting=Task.Run(()=>Select(AdvancedWorldAdapter.Source,p.x,p.z,reach,edge,budget,nativeCoverage,NearRing.Select(here,loaded/16,limits,nativeCoverage,before),token),token);}
-   var retain=chosen;var relevantManual=retain;rebuild.Retain(relevantManual);manual.RemoveWhere(key=>!relevantManual.Contains(key));foreach(var key in entries.Keys.ToArray())if(!retain.Contains(key)&&!masked.Contains(key)&&!entries[key].Busy){if(entries[key].Pieces!=null)readyVersion++;Free(entries[key]);entries.Remove(key);}
-   foreach(var work in works.Where(w=>w.Task.IsCompleted).ToArray())
-   {
-    works.Remove(work);bool failed=work.Task.IsFaulted;Exception reason=failed?work.Task.Exception.GetBaseException():null;if(failed&&!(reason is StaticLodPendingException)){lastError=reason.GetType().Name+":"+reason.Message;if(reportedErrors.Count<8&&reportedErrors.Add(lastError))new InfiniteWorld.Bridge.GameLog().Error("PP7_STATIC_MESH_FAILED",reason);}
-    foreach(var row in work.Chunks)
-    {
-     Entry e;if(!entries.TryGetValue(row.Key,out e))continue;e.Busy=false;if(failed){e.Error=reason is StaticLodPendingException?null:lastError;e.RetryAfter=Time.realtimeSinceStartup+(e.Error==null?1:5);e.Dirty=true;continue;}
-     if(work.Task.IsCanceled||e.Epoch!=row.Value.Value){stale++;e.Dirty=true;continue;}e.Ready=work.Task.Result[row.Key];e.ReadyDetail=row.Value.Key;e.ReadyEpoch=e.Epoch;
-    }
-   }
-   // Nearest first, mesh by mesh, a few milliseconds per picture. The old meshes stay until the new ones are complete.
-   var uploadClock=System.Diagnostics.Stopwatch.StartNew();int uploading=0;bool spent=false;foreach(var key in selected)
-   {
-    Entry e;if(!entries.TryGetValue(key,out e)||e.Ready==null)continue;if(spent||uploading>=uploadBudget)break;var data=e.Ready;
-    try{while(e.Staged.Count<data.Meshes.Length){if(uploadClock.Elapsed.TotalMilliseconds>=2){spent=true;break;}var m=data.Meshes[e.Staged.Count];var mesh=m.Upload();e.Staged.Add(new NearPiece{Triangles=m.TriangleCount,Bytes=m.Bytes,Group=m.Group,Textures=m.Textures,Mesh=mesh,Bounds=mesh.bounds});}}
-    catch(Exception error)when(FaultPolicy.Handleable(error)){Unstage(e);geometryCache.Remove(data.CacheKey);e.Error=lastError="Static proxy upload failed "+error.Message;e.Dirty=true;e.RetryAfter=Time.realtimeSinceStartup+5;continue;}
-    if(e.Staged.Count<data.Meshes.Length)break;uploading++;Release(e);e.Pieces=e.Staged.ToArray();e.Staged.Clear();e.Ready=null;if(e.First==null){e.First=NearGround.Mask("IWE near chunk biome mask 1");e.Second=NearGround.Mask("IWE near chunk biome mask 2");e.Ground=ground.Properties(e.First,e.Second);}NearGround.Paint(key,data.Biomes,e.First,e.Second);
-    e.Error=null;e.Force=false;e.Detail=e.ReadyDetail;e.Dirty=e.ReadyEpoch!=e.Epoch;readyVersion++;manual.Remove(key);rebuild.Complete(key);uploads++;
-   }
-   slowestUpload=Math.Max(slowestUpload,uploadClock.Elapsed.TotalMilliseconds);
-   float time=Time.realtimeSinceStartup;foreach(var key in selected){Entry e;if(!entries.TryGetValue(key,out e))entries.Add(key,e=new Entry());if(e.Pieces!=null&&e.Detail>Detail(key))e.Dirty=true;}
-   if(settings.BackgroundGenerationAllowed)foreach(var key in selected)
-   {
-    int reserveTerrain=terrainNeedsWork&&terrainJobs==0&&(settings.Workers>1||Time.frameCount%2!=0)?1:0;if(works.Count+terrainJobs>=settings.Workers-reserveTerrain)break;if(!Open(key,time))continue;
-    long rx=CoordinateConverter.FloorDivide(key.X,Region),rz=CoordinateConverter.FloorDivide(key.Z,Region);var work=new Work();var wanted=new Dictionary<ChunkCoordinate,int>();bool force=false;
-    for(int z=0;z<Region;z++)for(int x=0;x<Region;x++){var c=new ChunkCoordinate(rx*Region+x,rz*Region+z);if(!chosen.Contains(c)||!Open(c,time))continue;var e=entries[c];e.Busy=true;force|=e.Force;wanted.Add(c,Detail(c));work.Chunks.Add(c,new KeyValuePair<int,int>(Detail(c),e.Epoch));}
-    var token=cancellation.Token;var source=AdvancedWorldAdapter.Source;work.Task=Task.Run(()=>Build(wanted,source,token,force),token);works.Add(work);builds++;
-   }
-   ground.Refresh(time);
-   // A loaded chunk counts only after its last mesh was verified, therefore the sets are what is really on screen.
-   var ready=new HashSet<ChunkCoordinate>(entries.Where(r=>retain.Contains(r.Key)&&r.Value.Pieces!=null).Select(r=>r.Key));BuildingLodOwnership.Publish(native,ready);
-   int fragments=0,casting=0,calls=0,near=0;var visibleIds=new HashSet<string>();var planes=GeometryUtility.CalculateFrustumPlanes(camera);long triangles=0,bytes=0,resident=0,farTriangles=0;var eye=camera.transform.position;float shadowReach=settings.Shadows>=3?QualitySettings.shadowDistance:0;
-   foreach(var row in entries)
-   {
-    var e=row.Value;if(e.Pieces==null)continue;foreach(var piece in e.Pieces)resident+=piece.Bytes;if(native.Contains(row.Key)||!retain.Contains(row.Key)&&!masked.Contains(row.Key))continue;
-    var offset=new Vector3((float)((decimal)row.Key.X*16-(decimal)Origin.position.x),-Origin.position.y,(float)((decimal)row.Key.Z*16-(decimal)Origin.position.z));var matrix=Matrix4x4.TRS(offset,Quaternion.identity,Vector3.one);
-    // Real shadows where the game draws shadows at all; further away the shade is part of the distant ground.
-    var middle=offset+new Vector3(8,eye.y-offset.y,8);bool cast=shadowReach>0&&(middle-eye).magnitude<shadowReach+16;if(cast)casting++;bool cut=masked.Contains(row.Key),blocks=retain.Contains(row.Key)&&!BuildingLodOwnership.NativeOwns(row.Key),seen=false;
-    foreach(var piece in e.Pieces)
-    {
-     // Ground and water replace the distant tile, which is cut out here; buildings replace the model of the game.
-     if(piece.Mesh==null||!(piece.Group==5||piece.Group==1?cut:blocks))continue;var bounds=piece.Bounds;bounds.center+=offset;if(!cast&&!GeometryUtility.TestPlanesAABB(planes,bounds))continue;var description=MeshDescription.meshes[piece.Group];var mode=cast&&description.bCastShadows?UnityEngine.Rendering.ShadowCastingMode.On:UnityEngine.Rendering.ShadowCastingMode.Off;
-     fragments++;seen=true;bytes+=piece.Bytes;if(e.Detail==Whole)triangles+=piece.Triangles;else farTriangles+=piece.Triangles;
-     for(int sub=0;sub<piece.Mesh.subMeshCount;sub++){var material=ground.Of(piece,sub);if(material==null)continue;Graphics.DrawMesh(piece.Mesh,matrix,material,0,camera,sub,piece.Group==5?e.Ground:null,mode,description.bReceiveShadows);calls++;}
-    }
-    if(!seen)continue;near++;HashSet<string> ids;if(blocks&&owners.TryGetValue(row.Key,out ids))visibleIds.UnionWith(ids);
-   }
-   Status="Static visibleGlobalBuildingIds="+visibleIds.Count+" buildingMaterialFragments="+fragments+" ownership=global-chunk-single-entry reach="+reach+" firstLevel="+NearRing.Names[settings.NearDetail]+" ringChunks="+ring.Count(c=>!native.Contains(c))+" ringReady="+ring.Count(c=>ready.Contains(c)&&!native.Contains(c))+" drawnChunks="+near+" drawCalls="+calls+" ringTriangles="+triangles+" hullTriangles="+farTriangles+" preparedInsideLoaded="+ready.Count(c=>native.Contains(c))+" shadowChunks="+casting+" "+BuildingLodOwnership.Diagnostics+" lastError="+lastError+" proxies="+entries.Count+" selected="+selected.Length+" budget="+budget+" jobs="+works.Count+" pendingUploads="+entries.Values.Count(v=>v.Ready!=null)+" builds="+builds+" buildMs="+Interlocked.Read(ref buildMilliseconds)+" uploads="+uploads+" slowestUploadMs="+slowestUpload.ToString("F2")+" meshCacheHits="+geometryCache.Hits+" meshCacheMisses="+geometryCache.Misses+" stale="+stale+" selection="+generation+" visibleGpuMeshBytes="+bytes+" residentGpuMeshBytes="+resident+" manual="+(manualTotal-manual.Count)+"/"+manualTotal+" "+StaticBlockLodService.Diagnostics;
+   selected=chunks;ring=inRing;owners=ids;chosen=new HashSet<ChunkCoordinate>(chunks);readyVersion++;retainManual=true;foreach(var e in entries.Values)e.Chosen=e.Ring=false;
+   var next=new Entry[chunks.Length];for(int i=0;i<chunks.Length;i++){Entry e;if(!entries.TryGetValue(chunks[i],out e))entries.Add(chunks[i],e=new Entry{Key=chunks[i]});e.Chosen=true;e.Ring=ring.Contains(e.Key);e.Order=i;if(e.Pieces!=null&&e.Detail>Detail(e))e.Dirty=true;next[i]=e;}order=next;
+   leaving.Clear();foreach(var e in entries.Values)if(!e.Chosen){e.Order=int.MaxValue;leaving.Add(e);}
   }
-  private int Detail(ChunkCoordinate c){return ring.Contains(c)?Whole:Hull;}
-  private bool Open(ChunkCoordinate c,float now){Entry e;return entries.TryGetValue(c,out e)&&e.Dirty&&!e.Busy&&e.Ready==null&&now>=e.RetryAfter;}
-  private static void Release(Entry e){if(e.Pieces!=null)foreach(var piece in e.Pieces)if(piece.Mesh!=null)UnityEngine.Object.Destroy(piece.Mesh);e.Pieces=null;}
+  private static readonly Comparison<Entry> byRank=(a,b)=>{int o=a.Rank.CompareTo(b.Rank);return o!=0?o:a.Order.CompareTo(b.Order);};
+  private static bool InView(Entry e,Plane[] planes){e.Place(Origin.position);return GeometryUtility.TestPlanesAABB(planes,new Bounds(e.Offset+new Vector3(8,128,8),new Vector3(18,258,18)));}
+  /// <param name="planes">Sides of the picture of the camera.</param>
+  /// <param name="uploadMilliseconds">Main thread time for new meshes in this picture. One mesh is always handed over.</param>
+  public void Update(World world,HashSet<ChunkCoordinate> native,HashSet<ChunkCoordinate> masked,Camera camera,Plane[] planes,LodGraphicsSettings settings,int terrainJobs,bool terrainNeedsWork,double uploadMilliseconds)
+  {
+   if(!AdvancedWorldAdapter.Enabled||MeshDescription.meshes==null)return;var player=world.GetPrimaryPlayer();if(player==null)return;var p=player.GetBlockPosition();float time=Time.realtimeSinceStartup;if(positioned&&LodCoverage.Discontinuity(p.x,p.z,selectionX,selectionZ,256)){generation++;cancellation.Cancel();Choose(new ChunkCoordinate[0],ring,owners);nextSelection=0;manual.Clear();foreach(var e in entries.Values){e.Epoch++;e.Dirty=true;}}selectionX=p.x;selectionZ=p.z;positioned=true;
+   if(selecting!=null&&selecting.IsCompleted){if(selecting.IsFaulted){lastError="selection: "+selecting.Exception.GetBaseException().Message;hasSelection=false;}else if(!selecting.IsCanceled&&selectingGeneration==generation)Choose(selecting.Result.Chunks,selecting.Result.Ring,selecting.Result.Owners);selecting=null;}
+   int loaded=GameUtils.GetViewDistance()*16,reach=Math.Min(settings.Radius,Reach(settings,loaded)),edge=Math.Max(0,loaded-NearRing.Prepared(settings)*16),budget=Budget(settings);var known=StaticBlockLodService.KnownRevisions();bool moved=!hasSelection||generation!=selectedGeneration||Math.Abs((long)p.x-selectedX)>=16||Math.Abs((long)p.z-selectedZ)>=16||!object.ReferenceEquals(known,selectedRevisions)||native.Count!=selectedNative||reach!=selectedRadius||budget+NearRing.Chunks(settings)!=selectedCache;
+   if(selecting==null&&time>=nextSelection&&moved)StartSelection(p,native,settings,loaded,reach,edge,budget,known,time);
+   if(retainManual){retainManual=false;rebuild.Retain(chosen);manual.RemoveWhere(key=>!chosen.Contains(key));}
+   for(int i=leaving.Count-1;i>=0;i--){var e=leaving[i];if(e.Busy||masked.Contains(e.Key))continue;Free(e);entries.Remove(e.Key);waiting.Remove(e);leaving.RemoveAt(i);}
+   Collect(time);Upload(planes,uploadMilliseconds,time);
+   int still=0;foreach(var e in order)if(e.Dirty)still++;open=still;if(settings.BackgroundGenerationAllowed&&open>0)Start(planes,settings,terrainJobs,terrainNeedsWork,time);ground.Refresh(time);
+   // A loaded chunk counts only after its last mesh was verified, therefore the sets are what is really on screen.
+   BuildingLodOwnership.Publish(native,TerrainReady());long begin=System.Diagnostics.Stopwatch.GetTimestamp();Draw(native,masked,camera,planes,settings);DrawMs=Since(begin);lastReach=reach;lastBudget=budget;lastDetail=settings.NearDetail;lastNative=native;
+  }
+  private static double Since(long begin){return (System.Diagnostics.Stopwatch.GetTimestamp()-begin)*1000.0/System.Diagnostics.Stopwatch.Frequency;}
+  private void StartSelection(Vector3i p,HashSet<ChunkCoordinate> native,LodGraphicsSettings settings,int loaded,int reach,int edge,int budget,KeyValuePair<ChunkCoordinate,long>[] known,float time)
+  {
+   hasSelection=true;selectedGeneration=generation;selectedX=p.x;selectedZ=p.z;selectedRevisions=known;selectedNative=native.Count;selectedRadius=reach;selectedCache=budget+NearRing.Chunks(settings);if(cancellation.IsCancellationRequested){cancellation.Dispose();cancellation=new CancellationTokenSource();}nextSelection=time+1;var token=cancellation.Token;selectingGeneration=generation;var nativeCoverage=new HashSet<ChunkCoordinate>(native);var before=ring;var here=new ChunkCoordinate(CoordinateConverter.FloorDivide(p.x,16),CoordinateConverter.FloorDivide(p.z,16));var limits=settings.Copy();
+   selecting=Task.Run(()=>Select(AdvancedWorldAdapter.Source,p.x,p.z,reach,edge,budget,nativeCoverage,NearRing.Select(here,loaded/16,limits,nativeCoverage,before),token),token);
+  }
+  // Finished chunks of running jobs, then the ends of jobs. What a job did not deliver is asked for again.
+  private void Collect(float time)
+  {
+   for(int i=works.Count-1;i>=0;i--)
+   {
+    // The order matters: a job that is complete here has already delivered everything.
+    var work=works[i];bool ended=work.Task.IsCompleted;KeyValuePair<ChunkCoordinate,Result> row;while(work.Done.TryDequeue(out row))
+    {
+     KeyValuePair<int,int> asked;Entry e;if(!work.Chunks.TryGetValue(row.Key,out asked)||!work.Chunks.Remove(row.Key)||!entries.TryGetValue(row.Key,out e))continue;e.Busy=false;if(e.Epoch!=asked.Value){stale++;e.Dirty=true;continue;}
+     e.Ready=row.Value;e.ReadyDetail=asked.Key;e.ReadyEpoch=e.Epoch;waiting.Add(e);
+    }
+    if(!ended)continue;works.RemoveAt(i);bool failed=work.Task.IsFaulted;Exception reason=failed?work.Task.Exception.GetBaseException():null;if(failed&&!(reason is StaticLodPendingException)){lastError=reason.GetType().Name+":"+reason.Message;if(reportedErrors.Count<8&&reportedErrors.Add(lastError))new InfiniteWorld.Bridge.GameLog().Error("PP7_STATIC_MESH_FAILED",reason);}
+    foreach(var left in work.Chunks){Entry e;if(!entries.TryGetValue(left.Key,out e))continue;e.Busy=false;e.Dirty=true;if(!failed){stale++;continue;}e.Error=reason is StaticLodPendingException?null:lastError;e.RetryAfter=time+(e.Error==null?1:5);}
+   }
+  }
+  // Begun chunks first, then what is in the picture, nearest first. The old meshes of a chunk stay until the new ones are complete.
+  private void Upload(Plane[] planes,double milliseconds,float time)
+  {
+   UploadMs=0;if(waiting.Count==0)return;long begin=System.Diagnostics.Stopwatch.GetTimestamp();pacer.Begin(milliseconds);foreach(var e in waiting)e.Rank=e.Staged.Count>0?0:!e.Chosen?3:InView(e,planes)?1:2;waiting.Sort(byRank);int finished=0;
+   foreach(var e in waiting)
+   {
+    var data=e.Ready;bool full=false;
+    try{while(e.Staged.Count<data.Meshes.Length){var m=data.Meshes[e.Staged.Count];if(!pacer.Next(m.Bytes)){full=true;break;}long start=System.Diagnostics.Stopwatch.GetTimestamp();var mesh=m.Upload();e.Staged.Add(new NearPiece{Triangles=m.TriangleCount,Bytes=m.Bytes,Group=m.Group,Textures=m.Textures,Mesh=mesh,Bounds=m.Bounds,Parts=m.Lengths.Length});pacer.Done(m.Bytes,Since(start));}}
+    catch(Exception error)when(FaultPolicy.Handleable(error)){finished++;Unstage(e);geometryCache.Remove(data.CacheKey);e.Error=lastError="Static proxy upload failed "+error.Message;e.Dirty=true;e.RetryAfter=time+5;continue;}
+    if(full)break;finished++;long rest=System.Diagnostics.Stopwatch.GetTimestamp();Release(e);e.Pieces=e.Staged.ToArray();e.Staged.Clear();e.Ready=null;for(int i=0;i<e.Pieces.Length;i++){residentBytes+=e.Pieces[i].Bytes;if(i==0)e.Bounds=e.Pieces[i].Bounds;else e.Bounds.Encapsulate(e.Pieces[i].Bounds);}
+    if(e.First==null){e.First=NearGround.Mask("IWE near chunk biome mask 1");e.Second=NearGround.Mask("IWE near chunk biome mask 2");e.Ground=ground.Properties(e.First,e.Second);}NearGround.Paint(e.Key,data.Biomes,e.First,e.Second);
+    e.Error=null;e.Force=false;e.Detail=e.ReadyDetail;e.Dirty=e.ReadyEpoch!=e.Epoch||e.Chosen&&e.Detail>Detail(e);readyVersion++;manual.Remove(e.Key);rebuild.Complete(e.Key);uploads++;pacer.Also(Since(rest));
+   }
+   waiting.RemoveRange(0,finished);UploadMs=Since(begin);slowestUpload=Math.Max(slowestUpload,UploadMs);
+  }
+  private void Start(Plane[] planes,LodGraphicsSettings settings,int terrainJobs,bool terrainNeedsWork,float time)
+  {
+   // Finished meshes that wait for the graphics card fill the memory; then building pauses.
+   int reserveTerrain=terrainNeedsWork&&terrainJobs==0&&(settings.Workers>1||Time.frameCount%2!=0)?1:0;
+   while(works.Count+terrainJobs<settings.Workers-reserveTerrain&&waiting.Count<128)
+   {
+    Entry first=null;foreach(var e in order){if(!Open(e,time))continue;if(first==null)first=e;if(InView(e,planes)){first=e;break;}}if(first==null)return;
+    long rx=CoordinateConverter.FloorDivide(first.Key.X,Region),rz=CoordinateConverter.FloorDivide(first.Key.Z,Region);var work=new Work();var wanted=new Dictionary<ChunkCoordinate,int>();bool force=false;
+    for(int z=0;z<Region;z++)for(int x=0;x<Region;x++){Entry e;if(!entries.TryGetValue(new ChunkCoordinate(rx*Region+x,rz*Region+z),out e)||!e.Chosen||!Open(e,time))continue;e.Busy=true;force|=e.Force;wanted.Add(e.Key,Detail(e));work.Chunks.Add(e.Key,new KeyValuePair<int,int>(Detail(e),e.Epoch));}
+    var token=cancellation.Token;var source=AdvancedWorldAdapter.Source;var queue=work.Done;work.Task=Task.Run(()=>Build(wanted,source,token,force,(c,result)=>queue.Enqueue(new KeyValuePair<ChunkCoordinate,Result>(c,result))),token);works.Add(work);builds++;
+   }
+  }
+  private int fragments,casting,calls,near;private long triangles,bytes,farTriangles;private readonly List<ChunkCoordinate> drawnBlocks=new List<ChunkCoordinate>();
+  private void Draw(HashSet<ChunkCoordinate> native,HashSet<ChunkCoordinate> masked,Camera camera,Plane[] planes,LodGraphicsSettings settings)
+  {
+   fragments=casting=calls=near=0;triangles=bytes=farTriangles=0;drawnBlocks.Clear();float shadowReach=settings.Shadows>=3?QualitySettings.shadowDistance:0;var eye=camera.transform.position;var origin=Origin.position;ground.Begin();
+   foreach(var e in order)Draw(e,native,masked,camera,planes,eye,origin,shadowReach);foreach(var e in leaving)Draw(e,native,masked,camera,planes,eye,origin,shadowReach);
+  }
+  private void Draw(Entry e,HashSet<ChunkCoordinate> native,HashSet<ChunkCoordinate> masked,Camera camera,Plane[] planes,Vector3 eye,Vector3 origin,float shadowReach)
+  {
+   if(e.Pieces==null||e.Pieces.Length==0)return;e.Place(origin);
+   // Real shadows where the game draws shadows at all; further away the shade is part of the distant ground.
+   float dx=e.Offset.x+8-eye.x,dz=e.Offset.z+8-eye.z,far=shadowReach+16;bool cast=shadowReach>0&&dx*dx+dz*dz<far*far;var whole=e.Bounds;whole.center+=e.Offset;if(!cast&&!GeometryUtility.TestPlanesAABB(planes,whole))return;
+   if(native.Contains(e.Key))return;bool cut=masked.Contains(e.Key);if(!e.Chosen&&!cut)return;if(cast)casting++;bool blocks=e.Chosen&&!BuildingLodOwnership.NativeOwns(e.Key),seen=false;
+   foreach(var piece in e.Pieces)
+   {
+    // Ground and water replace the distant tile, which is cut out here; buildings replace the model of the game.
+    if(piece.Mesh==null||!(piece.Group==5||piece.Group==1?cut:blocks))continue;var bounds=piece.Bounds;bounds.center+=e.Offset;if(!cast&&!GeometryUtility.TestPlanesAABB(planes,bounds))continue;var description=MeshDescription.meshes[piece.Group];var mode=cast&&description.bCastShadows?UnityEngine.Rendering.ShadowCastingMode.On:UnityEngine.Rendering.ShadowCastingMode.Off;
+    fragments++;seen=true;bytes+=piece.Bytes;if(e.Detail==Whole)triangles+=piece.Triangles;else farTriangles+=piece.Triangles;
+    for(int sub=0;sub<piece.Parts;sub++){var material=ground.Of(piece,sub);if(material==null)continue;Graphics.DrawMesh(piece.Mesh,e.Matrix,material,0,camera,sub,piece.Group==5?e.Ground:null,mode,description.bReceiveShadows);calls++;}
+   }
+   if(!seen)return;near++;if(blocks)drawnBlocks.Add(e.Key);
+  }
+  private int lastReach,lastBudget,lastDetail;private HashSet<ChunkCoordinate> lastNative=new HashSet<ChunkCoordinate>();
+  /// <summary>Numbers of the last picture. Put together only when somebody reads them.</summary>
+  public string Status{get{
+   var visibleIds=new HashSet<string>();foreach(var c in drawnBlocks){HashSet<string> ids;if(owners.TryGetValue(c,out ids))visibleIds.UnionWith(ids);}var shown=TerrainReady();var native=lastNative;
+   return "Static visibleGlobalBuildingIds="+visibleIds.Count+" buildingMaterialFragments="+fragments+" ownership=global-chunk-single-entry reach="+lastReach+" firstLevel="+NearRing.Names[lastDetail]+" ringChunks="+ring.Count(c=>!native.Contains(c))+" ringReady="+ring.Count(c=>shown.Contains(c)&&!native.Contains(c))+" drawnChunks="+near+" drawCalls="+calls+" ringTriangles="+triangles+" hullTriangles="+farTriangles+" preparedInsideLoaded="+shown.Count(c=>native.Contains(c))+" shadowChunks="+casting+" "+BuildingLodOwnership.Diagnostics+" lastError="+lastError+" proxies="+entries.Count+" selected="+selected.Length+" budget="+lastBudget+" jobs="+works.Count+" openChunks="+open+" pendingUploads="+waiting.Count+" builds="+builds+" buildMs="+Interlocked.Read(ref buildMilliseconds)+" uploads="+uploads+" lastUploadMs="+UploadMs.ToString("F2")+" slowestUploadMs="+slowestUpload.ToString("F2")+" uploadBudgetMs="+pacer.Budget.ToString("F2")+" drawMs="+DrawMs.ToString("F2")+" meshCacheHits="+geometryCache.Hits+" meshCacheMisses="+geometryCache.Misses+" meshCacheWaiting="+geometryCache.Waiting+" meshCacheDropped="+geometryCache.Dropped+" stale="+stale+" selection="+generation+" visibleGpuMeshBytes="+bytes+" residentGpuMeshBytes="+residentBytes+" manual="+(manualTotal-manual.Count)+"/"+manualTotal+" "+StaticBlockLodService.Diagnostics;}}
+  private static int Detail(Entry e){return e.Ring?Whole:Hull;}
+  private static bool Open(Entry e,float now){return e.Dirty&&!e.Busy&&e.Ready==null&&now>=e.RetryAfter;}
+  private void Release(Entry e){if(e.Pieces!=null)foreach(var piece in e.Pieces){residentBytes-=piece.Bytes;if(piece.Mesh!=null)UnityEngine.Object.Destroy(piece.Mesh);}e.Pieces=null;}
   private static void Unstage(Entry e){foreach(var piece in e.Staged)if(piece.Mesh!=null)UnityEngine.Object.Destroy(piece.Mesh);e.Staged.Clear();e.Ready=null;}
-  private static void Free(Entry e){Release(e);Unstage(e);if(e.First!=null)UnityEngine.Object.Destroy(e.First);if(e.Second!=null)UnityEngine.Object.Destroy(e.Second);e.First=e.Second=null;}
-  public void Stop(){BuildingLodOwnership.Reset();StaticBlockLodService.ChangedChunk-=Changed;cancellation.Cancel();foreach(var work in works)work.Task.ContinueWith(t=>{var ignored=t.Exception;},TaskContinuationOptions.OnlyOnFaulted);works.Clear();foreach(var e in entries.Values)Free(e);entries.Clear();ground.Stop();}
+  private void Free(Entry e){Release(e);Unstage(e);if(e.First!=null)UnityEngine.Object.Destroy(e.First);if(e.Second!=null)UnityEngine.Object.Destroy(e.Second);e.First=e.Second=null;}
+  public void Stop(){BuildingLodOwnership.Reset();StaticBlockLodService.ChangedChunk-=Changed;cancellation.Cancel();foreach(var work in works)work.Task.ContinueWith(t=>{var ignored=t.Exception;},TaskContinuationOptions.OnlyOnFaulted);works.Clear();foreach(var e in entries.Values)Free(e);entries.Clear();order=new Entry[0];leaving.Clear();waiting.Clear();open=0;ground.Stop();geometryCache.Drain(2000);}
  }
 }
 #endif

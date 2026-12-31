@@ -56,6 +56,8 @@ namespace InfiniteWorld.Generation
   public int ShownDistance(long x,long z,double dx,double dz){int at=0;for(;at<settings.Radius;at+=64){long px=x+(long)Math.Round(dx*at),pz=z+(long)Math.Round(dz*at);bool found=false;for(int level=0;level<8&&!found;level++){Tile t;found=tiles.TryGetValue(new ProceduralTile(CoordinateConverter.FloorDivide(px,128<<level),CoordinateConverter.FloorDivide(pz,128<<level),level),out t)&&t.Shown;}if(!found)break;}return Math.Min(at,settings.Radius);}
   /// <summary>Shadows for new meshes, or null. The caller renews them on its own when the sun moves.</summary>
   public LodShade Light;
+  /// <summary>Workers also prepare finished meshes for the graphics card (LodUpload).</summary>
+  public bool PrepareUploads;
   /// <summary>What is on screen now. The tiles themselves never change.</summary>
   public LodTile[] Scene(){return tiles.Values.Where(t=>t.Shown&&t.Data!=null).Select(t=>t.Data).ToArray();}
   public LodTile Data(ProceduralTile key){Tile t;return tiles.TryGetValue(key,out t)?t.Data:null;}
@@ -142,14 +144,14 @@ namespace InfiniteWorld.Generation
   }
   private void Start(Tile t,bool finish)
   {
-   var job=new Job{Owner=t,Revision=t.Wanted,Heavy=finish};var token=job.Cancel.Token;var key=t.Key;var data=t.Data;bool poll=t.Meshed==t.Wanted&&t.Complete&&t.Present;job.Polling=poll;long known=t.Stamp;int cells=LodTileSettings.Cells(settings,key),detail=settings.Geometry,share=LodForest.ShareFor(key.Level,detail);bool ignore=fresh&&t.Refresh,sorted=t.Switch;if(!t.Complete&&!finish&&data==null||finish)data=null;var q=disc;var m=masks;var cache=memory;var light=Light;double error=LodMesher.ErrorFor(key,LodTileSettings.Pixels(settings),viewport,fov);
+   var job=new Job{Owner=t,Revision=t.Wanted,Heavy=finish};var token=job.Cancel.Token;var key=t.Key;var data=t.Data;bool poll=t.Meshed==t.Wanted&&t.Complete&&t.Present;job.Polling=poll;long known=t.Stamp;int cells=LodTileSettings.Cells(settings,key),detail=settings.Geometry,share=LodForest.ShareFor(key.Level,detail);bool ignore=fresh&&t.Refresh,sorted=t.Switch;if(!t.Complete&&!finish&&data==null||finish)data=null;var q=disc;var m=masks;var cache=memory;var light=Light;bool prepare=PrepareUploads;double error=LodMesher.ErrorFor(key,LodTileSettings.Pixels(settings),viewport,fov);
    job.Task=Timings.Run(data!=null?"remesh":finish?"complete":"first",()=>
    {
     var r=new Result();if(data==null&&!ignore){data=cache.Get(key,cells,share);if(data!=null)r.Source=1;else if(store!=null){data=store.Read(key,cells,share);if(data!=null){r.Source=2;cache.Put(data);}}}
     if(data==null){data=finish?LodTileBuilder.Build(world,key,LodTileStage.Complete,cells,detail,token):LodTileBuilder.Build(world,key,LodTileStage.Landscape,Math.Min(cells,LodTileSettings.PreviewCells),detail,token);if(finish){cache.Put(data);if(store!=null)store.Write(data);}}
     token.ThrowIfCancellationRequested();var e=edits==null?LodEditSet.None:edits(key);r.EditsComplete=e.Complete;r.Stamp=e.Stamp;r.Data=data;if(poll&&e.Stamp==known)return r;var o=new LodMeshOptions{Error=error,Disc=q,Edits=e.Chunks,LayerOf=layers,MassOf=mass,Impostors=Impostors,Switchable=sorted&&LodMesher.CanSwitch(data)};
     o.AnyTerrainHidden=Any(m.Terrain,key);o.TerrainHidden=m.Terrain.Contains;o.AnyWaterHidden=Any(m.Water,key);o.WaterHidden=m.Water.Contains;o.AnyTreesHidden=Any(m.Trees,key);o.TreesHidden=m.Trees.Contains;o.AnyBuildingsHidden=Any(m.Buildings,key);o.BuildingsHidden=m.Buildings.Contains;
-    r.Meshes=LodMesher.Build(data,o,token);if(light!=null){r.Meshes.Shade=light.Compute(data,token);r.Meshes.Light=light;}return r;
+    r.Meshes=LodMesher.Build(data,o,token);if(light!=null){r.Meshes.Shade=light.Compute(data,token);r.Meshes.Light=light;}if(prepare)LodUpload.Prepare(r.Meshes);return r;
    },token);t.Work=job;jobs.Add(job);Stats.PeakJobs=Math.Max(Stats.PeakJobs,jobs.Count);
   }
   private static bool Any(HashSet<ChunkCoordinate> set,ProceduralTile k){long x=k.OriginX/16,z=k.OriginZ/16;int n=k.Size/16;if(set.Count<(long)n*n){foreach(var c in set)if(c.X>=x-1&&c.Z>=z-1&&c.X<=x+n&&c.Z<=z+n)return true;return false;}for(int j=-1;j<=n;j++)for(int i=-1;i<=n;i++)if(set.Contains(new ChunkCoordinate(x+i,z+j)))return true;return false;}

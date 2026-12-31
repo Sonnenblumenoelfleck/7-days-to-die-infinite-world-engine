@@ -26,7 +26,7 @@ namespace InfiniteWorld.Terrain.Experiment
   public static string PerformanceJson(){var c=current;if(c==null)return "null";var source=AdvancedWorldAdapter.Source;int coarse=c.streamer==null?0:c.streamer.Coarse,planned=c.streamer==null?0:c.streamer.Planned;string report=JsonUtility.ToJson(new PerformanceReport{world=InfiniteNativeWorldAdapter.BoundWorldId,profile=source==null?"unavailable":AdvancedWorldProfile.Fingerprint(source.Terrain.Profile,source.Features,source.CityDensity,source.Settings),build=BuildIdentity.Id,renderer=SystemInfo.graphicsDeviceType.ToString(),quality=c.settings.Profile,logicalCpus=c.workBudget.LogicalCpus,workers=c.workBudget.Workers,ceiling=c.workBudget.Ceiling,planned=planned,coarse=coarse,refined=planned-coarse,pendingBuilds=c.streamer==null?0:c.streamer.Jobs,pendingUploads=c.uploadBacklog,objectBuilds=c.objects.PendingJobs,frameMs=c.workBudget.FrameMilliseconds,mainLodMs=c.mainLodMs,uploadBudgetMs=c.workBudget.UploadMilliseconds,managedBytes=GC.GetTotalMemory(false)});return report.Substring(0,report.Length-1)+",\"stages\":"+(c.streamer==null?"[]":c.streamer.Timings.Json())+",\"mainThread\":"+c.timings.Json()+"}";}
   private sealed class Tile{public Mesh Ground,Water,Trees,Props;public VanillaTerrainMap Surface;public ChunkCoordinate[] Cut;public Bounds Bounds;public long Triangles;
    // Only for tiles that contain every chunk: which triangles belong to which chunk, and which chunks are left out now.
-   public int Grid;public LodMesh[] Sorted;public ushort Shown;public LodControlMap[] Controls;public LodShade Light;}
+   public int Grid;public int[][] Parts;public LodUpload[] Packed;public readonly bool[][] Hidden=new bool[4][];public readonly int[] Counts=new int[4];public ushort Shown;public LodControlMap[] Controls;public LodShade Light;}
   private readonly Dictionary<ProceduralTile,Tile> gpu=new Dictionary<ProceduralTile,Tile>();private LodStreamer streamer;private LodTileStore store;private LodEditLedger ledger;private Task ledgerWrite;private readonly LodStageTimings timings=new LodStageTimings();
   private static ProceduralDistantRenderer current;public static bool DebugColors;public static int SurfaceDiagnostic=0;public static bool FreezeSelection=false;private static bool recoveryRequested,recoveryBuilding;private bool recovering;public sealed class DebugTile{public Vector3[] Corners;public string Label;public Color Color;}public static DebugTile[] DebugTiles=new DebugTile[0];public static string RuntimeStatus="Renderer not attached";public static string RegenerationStatus="Idle";private readonly List<Renderer> hiddenRenderers=new List<Renderer>();private readonly List<UnityEngine.Terrain> hiddenTerrains=new List<UnityEngine.Terrain>();
   private readonly VanillaLodMaterials vanillaMaterials=new VanillaLodMaterials();private readonly StaticBlockProxies proxies;private readonly StaticObjectLod objects;private readonly TreeImpostors impostors=new TreeImpostors();private DistantWater water;private readonly Material propMaterial;private readonly Texture2D palette;private readonly Material[] materials,debugMaterials;
@@ -61,7 +61,7 @@ namespace InfiniteWorld.Terrain.Experiment
    masks=LodMasks.None;nextMask=0;proxyVersion=-1;revealed.Clear();gaps.Clear();
    string root=Path.Combine(Environment.GetEnvironmentVariable("IWE_TEST_ROOT"),"userdata/IWE"),world=InfiniteNativeWorldAdapter.BoundWorldId,profile=Fingerprint();bool natural=CoherentTerrainMod.Source.Natural!=null;string generator=(natural?BuildIdentity.NaturalGenerationId:BuildIdentity.AdvancedGenerationId)+"/"+BuildIdentity.TerrainAlgorithmId;
    store=new LodTileStore(Path.Combine(root,"LodTiles-v10",world),LodTileStore.Identity(world,profile,generator),256L<<20);ledger=new LodEditLedger(Path.Combine(root,"LodEdits-v1",world+".edits"),world+"/"+profile);
-   bool shared=AdvancedWorldAdapter.Enabled&&AdvancedWorldAdapter.Source!=null;var advanced=shared?AdvancedWorldAdapter.Source:new AdvancedWorldGenerator(CoherentTerrainMod.Source,false);var layers=AdvancedWorldAdapter.ResolveBlocks().Select(b=>checked((byte)b.Block.TerrainTAIndex)).ToArray();streamer=new LodStreamer(advanced,store,settings,shared?(Func<ProceduralTile,LodEditSet>)Edits:null,StaticBlockSource.Mass,layers){Impostors=impostors.Sheet};if(water==null)water=new DistantWater();
+   bool shared=AdvancedWorldAdapter.Enabled&&AdvancedWorldAdapter.Source!=null;var advanced=shared?AdvancedWorldAdapter.Source:new AdvancedWorldGenerator(CoherentTerrainMod.Source,false);var layers=AdvancedWorldAdapter.ResolveBlocks().Select(b=>checked((byte)b.Block.TerrainTAIndex)).ToArray();streamer=new LodStreamer(advanced,store,settings,shared?(Func<ProceduralTile,LodEditSet>)Edits:null,StaticBlockSource.Mass,layers){Impostors=impostors.Sheet};if(water==null)water=new DistantWater();streamer.PrepareUploads=true;
   }
   private readonly object editGate=new object();private readonly Dictionary<ChunkCoordinate,KeyValuePair<long,LodChunkEdit>> editMemory=new Dictionary<ChunkCoordinate,KeyValuePair<long,LodChunkEdit>>();private readonly Queue<ChunkCoordinate> editOrder=new Queue<ChunkCoordinate>();
   // Runs on workers. A chunk with a saved change is never drawn from the
@@ -104,7 +104,7 @@ namespace InfiniteWorld.Terrain.Experiment
    foreach(var key in streamer.DrainRemoved()){Tile gone;if(gpu.TryGetValue(key,out gone)){FreeTile(gone);gpu.Remove(key);}}
    Upload(now);Relight(now,workers);Refresh();gaps.Check(Covered,Wanted,now);var cut=Draw();vanillaMaterials.SetDetail(settings.Material);
    // The ground has used a part of the time for new meshes already. The setting "Uploads" makes that time shorter or longer; 2 is the usual one.
-   double forMeshes=Math.Max(.25,workBudget.UploadMilliseconds*settings.Uploads*.5-spentUploading);proxies.Update(world,native,cut,camera,planes,runtime,streamer.Jobs+objects.PendingJobs+objectReserve,streamer.Coarse>0,forMeshes);if(proxies.UploadMs>0)timings.Observe("near-mesh-upload-main-thread",proxies.UploadMs);timings.Observe("near-mesh-draw-main-thread",proxies.DrawMs);objects.Update(world,native,camera,planes,runtime,streamer.Jobs+proxies.PendingJobs);if(objectSlot&&objects.PendingJobs>0)nextObjectWork=now+.1f;
+   double forMeshes=Math.Max(.25,workBudget.UploadMilliseconds*settings.Uploads*.5-spentUploading);proxies.Update(position,native,cut,camera,planes,runtime,streamer.Jobs+objects.PendingJobs+objectReserve,streamer.Coarse>0,forMeshes);if(proxies.UploadMs>0)timings.Observe("near-mesh-upload-main-thread",proxies.UploadMs);timings.Observe("near-mesh-draw-main-thread",proxies.DrawMs);objects.Update(position,native,camera,planes,runtime,streamer.Jobs+proxies.PendingJobs);if(objectSlot&&objects.PendingJobs>0)nextObjectWork=now+.1f;
    if(ledgerWrite!=null&&ledgerWrite.IsCompleted)ledgerWrite=null;if(ledgerWrite==null&&now>=nextLedger){nextLedger=now+15;var l=ledger;ledgerWrite=Task.Run(()=>{l.Save();});}
    if(manualRunning||recovering){int left=streamer.Coarse,total=Math.Max(manualTotal,streamer.Planned);bool done=streamer.Settled&&proxies.ManualPending==0&&objects.ManualPending==0;RegenerationStatus=(done?"Completed ":proxies.ManualErrors>0?"Failed / retrying ":"Rebuilding ")+(total-left)+"/"+total;if(done)manualRunning=recovering=false;}
    mainLodMs=clock.Elapsed.TotalMilliseconds;timings.Observe("main-thread-lod",mainLodMs);timings.Observe("frame",Time.unscaledDeltaTime*1000);if(now>=nextReport){nextReport=now+2;Report(world,player.GetBlockPosition());}
@@ -124,18 +124,27 @@ namespace InfiniteWorld.Terrain.Experiment
   private double spentUploading;
   private Tile Create(ProceduralTile key,LodTileMeshes data)
   {
-   var tile=new Tile{Cut=data.Cut,Grid=data.Grid};try{bool keep=data.Grid>0;tile.Ground=Upload(data.Terrain,"IWE distant ground "+key.Level+" "+key.X+","+key.Z,false,keep);tile.Water=Upload(data.Water,"IWE distant water",true,keep);tile.Trees=Upload(data.Trees,"IWE distant trees",false,keep);tile.Props=Upload(data.Solids,"IWE distant buildings",false,keep);
+   var tile=new Tile{Cut=data.Cut,Grid=data.Grid};try{bool keep=data.Grid>0;if(data.Uploads==null)LodUpload.Prepare(data);var packed=data.Uploads;tile.Ground=Upload(packed[0],"IWE distant ground "+key.Level+" "+key.X+","+key.Z,keep);tile.Water=Upload(packed[1],"IWE distant water",keep);tile.Trees=Upload(packed[2],"IWE distant trees",keep);tile.Props=Upload(packed[3],"IWE distant buildings",keep);
     // The vertices are on the graphics card; only the lists of triangles are still needed.
-    if(keep){tile.Sorted=new[]{data.Terrain,data.Water,data.Trees,data.Solids}.Select(m=>new LodMesh(new float[0],new float[0],new float[0],m.Indices,m.Parts)).ToArray();Choose(key,tile);}tile.Controls=data.Controls;tile.Light=data.Light;tile.Surface=VanillaTerrainMap.Create(key,data,vanillaMaterials);
+    foreach(var part in packed)if(part!=null)part.Sent();if(keep){tile.Parts=new[]{data.Terrain,data.Water,data.Trees,data.Solids}.Select(m=>m.Parts).ToArray();tile.Packed=packed;Choose(key,tile);}tile.Controls=data.Controls;tile.Light=data.Light;tile.Surface=VanillaTerrainMap.Create(key,data,vanillaMaterials);
     bool any=false;foreach(var mesh in new[]{tile.Ground,tile.Water,tile.Trees,tile.Props})if(mesh!=null){if(any)tile.Bounds.Encapsulate(mesh.bounds);else tile.Bounds=mesh.bounds;any=true;}tile.Triangles=data.Terrain.Triangles+data.Water.Triangles+data.Trees.Triangles+data.Solids.Triangles;return tile;
    }catch{FreeTile(tile);throw;}
   }
+  private static bool Same(bool[] a,bool[] b){for(int i=0;i<a.Length;i++)if(a[i]!=b[i])return false;return true;}private static byte[] picked;
   // Shows exactly the chunks of a tile that nothing else draws.
   private void Choose(ProceduralTile key,Tile tile)
   {
    int n=tile.Grid;long ox=key.OriginX/16,oz=key.OriginZ/16;var cut=new List<ChunkCoordinate>();var hidden=new[]{new bool[n*n],new bool[n*n],new bool[n*n],new bool[n*n]};var sets=new[]{masks.Terrain,masks.Water,masks.Trees,masks.Buildings};
    for(int z=0;z<n;z++)for(int x=0;x<n;x++){var c=new ChunkCoordinate(ox+x,oz+z);bool back=revealed.Count>0&&revealed.Contains(c);if(back)continue;for(int k=0;k<4;k++)if(sets[k].Contains(c)){hidden[k][z*n+x]=true;if(k==0)cut.Add(c);}}
-   tile.Cut=cut.ToArray();long triangles=0;tile.Shown=0;var meshes=new[]{tile.Ground,tile.Water,tile.Trees,tile.Props};for(int k=0;k<4;k++){if(meshes[k]==null)continue;var pick=k==0?LodSwitch.Ground(tile.Sorted[0],n,hidden[0]):LodSwitch.Other(tile.Sorted[k],hidden[k]);var bounds=meshes[k].bounds;meshes[k].SetTriangles(pick,0,false);meshes[k].bounds=bounds;triangles+=pick.Length/3;if(pick.Length>0)tile.Shown|=(ushort)(1<<k);}tile.Triangles=triangles;
+   tile.Cut=cut.ToArray();long triangles=0;tile.Shown=0;var meshes=new[]{tile.Ground,tile.Water,tile.Trees,tile.Props};
+   for(int k=0;k<4;k++)
+   {
+    if(meshes[k]==null)continue;
+    // A chunk seldom changes hands for all four at once. What shows the same chunks as before stays as it is.
+    var before=tile.Hidden[k];if(before==null||!Same(before,hidden[k])){tile.Counts[k]=LodSwitch.Copy(tile.Parts[k],n,hidden[k],k==0,tile.Packed[k],ref picked);Indices(meshes[k],tile.Packed[k],picked,tile.Counts[k]);tile.Hidden[k]=hidden[k];}
+    triangles+=tile.Counts[k]/3;if(tile.Counts[k]>0)tile.Shown|=(ushort)(1<<k);
+   }
+   tile.Triangles=triangles;
   }
   private void Mark(ChunkCoordinate c){for(int level=0;level<8;level++){var key=new ProceduralTile(CoordinateConverter.FloorDivide(c.X,8<<level),CoordinateConverter.FloorDivide(c.Z,8<<level),level);Tile tile;if(gpu.TryGetValue(key,out tile)&&tile.Grid>0)stale.Add(key);}}
   private void Refresh()
@@ -173,12 +182,21 @@ namespace InfiniteWorld.Terrain.Experiment
    shading=Task.Run(()=>work.Select(v=>{var shade=use==null?null:use.Compute(v.Data,CancellationToken.None);if(shade!=null&&v.Controls.Length>0&&v.Controls[0].Pixels.Length!=shade.Length*4)shade=null;return new KeyValuePair<ProceduralTile,byte[][]>(v.Key,v.Controls.Select(c=>LodShade.Apply(c.Pixels,shade)).ToArray());}).ToArray());
   }
   private bool lightSettled;private float nextShade;
-  private static Mesh Upload(LodMesh data,string name,bool tangents=false,bool keep=false)
+  private const UnityEngine.Rendering.MeshUpdateFlags quiet=UnityEngine.Rendering.MeshUpdateFlags.DontValidateIndices|UnityEngine.Rendering.MeshUpdateFlags.DontRecalculateBounds|UnityEngine.Rendering.MeshUpdateFlags.DontNotifyMeshUsers|UnityEngine.Rendering.MeshUpdateFlags.DontResetBoneBounds;
+  private static UnityEngine.Rendering.VertexAttributeDescriptor Part(UnityEngine.Rendering.VertexAttribute what,int numbers){return new UnityEngine.Rendering.VertexAttributeDescriptor(what,UnityEngine.Rendering.VertexAttributeFormat.Float32,numbers);}
+  private static readonly UnityEngine.Rendering.VertexAttributeDescriptor[] plainLayout={Part(UnityEngine.Rendering.VertexAttribute.Position,3),Part(UnityEngine.Rendering.VertexAttribute.Normal,3),Part(UnityEngine.Rendering.VertexAttribute.TexCoord0,2)},
+   waterLayout={Part(UnityEngine.Rendering.VertexAttribute.Position,3),Part(UnityEngine.Rendering.VertexAttribute.Normal,3),Part(UnityEngine.Rendering.VertexAttribute.Tangent,4),Part(UnityEngine.Rendering.VertexAttribute.TexCoord0,2)};
+  /// <summary>Hands a prepared mesh over. choose: the indices follow from Choose, before the mesh is drawn.</summary>
+  internal static Mesh Upload(LodUpload data,string name,bool choose=false)
   {
-   if(data.Indices.Length==0)return null;int n=data.Vertices;var positions=new Vector3[n];var normals=new Vector3[n];var uv=new Vector2[n];for(int i=0;i<n;i++){positions[i]=new Vector3(data.Positions[i*3],data.Positions[i*3+1],data.Positions[i*3+2]);normals[i]=new Vector3(data.Normals[i*3],data.Normals[i*3+1],data.Normals[i*3+2]);uv[i]=new Vector2(data.Uv[i*2],data.Uv[i*2+1]);}
-   var mesh=new Mesh{name=name,indexFormat=n>65535?UnityEngine.Rendering.IndexFormat.UInt32:UnityEngine.Rendering.IndexFormat.UInt16};mesh.vertices=positions;mesh.normals=normals;mesh.uv=uv;if(tangents){var t=new Vector4[n];for(int i=0;i<n;i++)t[i]=new Vector4(1,0,0,-1);mesh.tangents=t;}mesh.triangles=data.Indices;mesh.RecalculateBounds();
+   if(data==null)return null;var mesh=new Mesh{name=name};if(choose)mesh.MarkDynamic();mesh.SetVertexBufferParams(data.Vertices,data.Tangents?waterLayout:plainLayout);mesh.SetVertexBufferData(data.Data,0,0,data.Data.Length,0,quiet);
+   mesh.SetIndexBufferParams(data.IndexCount,data.IndexSize==4?UnityEngine.Rendering.IndexFormat.UInt32:UnityEngine.Rendering.IndexFormat.UInt16);var low=new Vector3(data.Low[0],data.Low[1],data.Low[2]);var high=new Vector3(data.High[0],data.High[1],data.High[2]);mesh.bounds=new Bounds((low+high)*.5f,high-low);
    // The game never reads these meshes back; the system copy only costs memory.
-   if(keep)mesh.MarkDynamic();else mesh.UploadMeshData(true);return mesh;
+   if(choose)mesh.subMeshCount=1;else{Indices(mesh,data,data.Indices,data.IndexCount);mesh.UploadMeshData(true);}return mesh;
+  }
+  internal static void Indices(Mesh mesh,LodUpload data,byte[] indices,int count)
+  {
+   var bounds=mesh.bounds;mesh.SetIndexBufferData(indices,0,0,count*data.IndexSize,quiet);mesh.subMeshCount=1;mesh.SetSubMesh(0,new UnityEngine.Rendering.SubMeshDescriptor(0,count){bounds=bounds,vertexCount=data.Vertices},quiet);mesh.bounds=bounds;
   }
   private int drawnTiles,drawCalls,foggedTiles;private long drawnTriangles;
   private readonly HashSet<ChunkCoordinate> cutOut=new HashSet<ChunkCoordinate>();
@@ -248,7 +266,7 @@ namespace InfiniteWorld.Terrain.Experiment
   private void HideLegacySurfaces(){foreach(var r in legacy.GetComponentsInChildren<Renderer>(true))if(r.enabled){r.enabled=false;if(!hiddenRenderers.Contains(r))hiddenRenderers.Add(r);}foreach(var t in legacy.GetComponentsInChildren<UnityEngine.Terrain>(true))if(t.drawHeightmap){t.drawHeightmap=false;hiddenTerrains.Add(t);}}
   public static void Probe()
   {
-   var tile=LodTileBuilder.Build(AdvancedWorldAdapter.Source,new ProceduralTile(24,-12,1),LodTileStage.Landscape,32,1,CancellationToken.None);var data=LodMesher.Build(tile,new LodMeshOptions(),CancellationToken.None);var mesh=Upload(data.Terrain,"probe");if(mesh==null||mesh.vertexCount!=data.Terrain.Vertices)throw new InvalidOperationException("M7 native Unity mesh contract failed.");
+   var tile=LodTileBuilder.Build(AdvancedWorldAdapter.Source,new ProceduralTile(24,-12,1),LodTileStage.Landscape,32,1,CancellationToken.None);var data=LodMesher.Build(tile,new LodMeshOptions(),CancellationToken.None);var mesh=Upload(LodUpload.Pack(data.Terrain),"probe");if(mesh==null||mesh.vertexCount!=data.Terrain.Vertices)throw new InvalidOperationException("M7 native Unity mesh contract failed.");
    GameLog.Info("M7_LOD_MESH_PROBE vertices="+mesh.vertexCount+" triangles="+data.Terrain.Triangles+" outsideBootstrap=true standardShaderFound="+(Shader.Find("Standard")!=null)+" nativeChunksCreated=0 graphicsTested=false");UnityEngine.Object.Destroy(mesh);
   }
   private static void FreeTile(Tile tile){foreach(var mesh in new[]{tile.Ground,tile.Water,tile.Trees,tile.Props})if(mesh!=null)UnityEngine.Object.Destroy(mesh);tile.Ground=tile.Water=tile.Trees=tile.Props=null;if(tile.Surface!=null)tile.Surface.Dispose();tile.Surface=null;}

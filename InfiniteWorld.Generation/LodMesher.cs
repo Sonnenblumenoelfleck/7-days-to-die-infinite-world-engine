@@ -59,6 +59,8 @@ namespace InfiniteWorld.Generation
   public byte[] Layers,Paving,PavingLayers;public int MapSize;public float SkirtDepth;public LodControlMap[] Controls;
   /// <summary>Shade of the ground per point of the texture maps and the sun it was made for, or null.</summary>
   public byte[] Shade;public LodShade Light;
+  /// <summary>Ground, water, trees and solids ready for the graphics card and the texture maps with the shade in them; null until LodUpload.Prepare.</summary>
+  public LodUpload[] Uploads;public byte[][] Maps;
   /// <summary>Hidden chunks that are really cut out of this ground.</summary>
   public ChunkCoordinate[] Cut;
  }

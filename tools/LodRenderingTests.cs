@@ -71,6 +71,18 @@ static class LodRenderingTests
   }
  }
  // Showing and hiding chunks of a finished mesh gives exactly the ground, water, trees and buildings that a new mesh would have.
+ // What a worker packs for the graphics card says the same as the lists of numbers, and choosing chunks from it gives the same triangles.
+ static void Packed(LodTileMeshes m,int grid,bool[] hidden,int level)
+ {
+  byte[] picked=null;int kind=0;foreach(var mesh in new[]{m.Terrain,m.Water,m.Trees,m.Solids})
+  {
+   bool ground=kind==0,water=kind++==1;var u=LodUpload.Pack(mesh,water);if(mesh.Indices.Length==0){Check(u==null,"nothing to hand over for an empty mesh");continue;}
+   Check(u.Vertices==mesh.Vertices&&u.IndexCount==mesh.Indices.Length&&u.IndexSize==(mesh.Vertices>65535?4:2)&&u.Data.Length==u.Vertices*u.Stride,"size of a packed mesh L"+level);
+   bool same=true;for(int i=0;i<u.Vertices&&same;i++){int at=i*u.Stride,uv=water?40:24;for(int c=0;c<3;c++){float v=mesh.Positions[i*3+c];same&=BitConverter.ToSingle(u.Data,at+c*4)==v&&BitConverter.ToSingle(u.Data,at+12+c*4)==mesh.Normals[i*3+c]&&v>=u.Low[c]&&v<=u.High[c];}for(int c=0;c<2;c++)same&=BitConverter.ToSingle(u.Data,at+uv+c*4)==mesh.Uv[i*2+c];if(water)same&=BitConverter.ToSingle(u.Data,at+24)==1&&BitConverter.ToSingle(u.Data,at+36)==-1;}
+   Check(same,"packed vertices L"+level);Func<byte[],int,int> index=(b,i)=>u.IndexSize==4?BitConverter.ToInt32(b,i*4):BitConverter.ToUInt16(b,i*2);for(int i=0;i<u.IndexCount&&same;i++)same&=index(u.Indices,i)==mesh.Indices[i];Check(same,"packed triangles L"+level);
+   foreach(var mask in new[]{new bool[grid*grid],hidden,Enumerable.Repeat(true,grid*grid).ToArray()}){var want=ground?LodSwitch.Ground(mesh,grid,mask):LodSwitch.Other(mesh,mask);int n=LodSwitch.Copy(mesh.Parts,grid,mask,ground,u,ref picked);same=n==want.Length;for(int i=0;i<n&&same;i++)same&=index(picked,i)==want[i];Check(same,"chosen chunks of a packed mesh L"+level+" "+kind);}
+  }
+ }
  static void Switching(string shape,long seed)
  {
   var g=World(shape,seed,false);Func<int,LodMass> mass=i=>{var d=VanillaPrefabCatalog.Entries[i];return LodMass.Read(d.Width,d.Height,d.Depth,(x,y,z)=>x>1&&z>1&&x<d.Width-2&&z<d.Depth-2&&y<Math.Min(d.Height,9)?"brickWall":null);};int buildings=0;
@@ -85,6 +97,7 @@ static class LodRenderingTests
    var ground=pick(m.Terrain,LodSwitch.Ground(m.Terrain,grid,hidden));Check(Math.Abs(Area(ground,look)-(all-count*256.0))<1&&wrong==0,"hidden chunks leave no ground L"+k.Level+" "+wrong);Area(pick(m.Water,LodSwitch.Other(m.Water,hidden)),look);Check(wrong==0,"hidden chunks leave no water L"+k.Level);
    // Every edge of the visible ground beside a hidden chunk has its skirt: the open border is closed downwards.
    var cut=LodMesher.Build(t,new LodMeshOptions{Error=o.Error,AnyTerrainHidden=true,TerrainHidden=c=>{long x=c.X-k.OriginX/16,z=c.Z-k.OriginZ/16;return x>=0&&z>=0&&x<grid&&z<grid&&hidden[z*grid+x];}},none).Terrain;Func<LodMesh,double> skirts=v=>{double sum=0;for(int i=0;i<v.Indices.Length;i+=3){int a=v.Indices[i]*3,b=v.Indices[i+1]*3,c=v.Indices[i+2]*3;var p=v.Positions;double ux=p[b]-p[a],uy=p[b+1]-p[a+1],uz=p[b+2]-p[a+2],vx=p[c]-p[a],vy=p[c+1]-p[a+1],vz=p[c+2]-p[a+2];if(Math.Abs(uz*vx-ux*vz)<1e-3)sum+=Math.Sqrt(Math.Pow(uy*vz-uz*vy,2)+Math.Pow(ux*vy-uy*vx,2))/2;}return sum;};Check(Math.Abs(skirts(ground)-skirts(cut))<skirts(cut)*.01+1,"skirts beside hidden chunks L"+k.Level+" "+skirts(ground).ToString("0")+"/"+skirts(cut).ToString("0"));
+   Packed(m,grid,hidden,k.Level);
    for(int i=0;i<hidden.Length;i++)hidden[i]=true;Check(LodSwitch.Ground(m.Terrain,grid,hidden).Length==0&&LodSwitch.Other(m.Solids,hidden).Length==0&&LodSwitch.Other(m.Trees,hidden).Length==0,"nothing left when all chunks are loaded");
    if(k.Level==1){var w=System.Diagnostics.Stopwatch.StartNew();for(int i=0;i<200;i++){LodSwitch.Ground(m.Terrain,grid,new bool[grid*grid]);LodSwitch.Other(m.Trees,new bool[grid*grid]);LodSwitch.Other(m.Water,new bool[grid*grid]);LodSwitch.Other(m.Solids,new bool[grid*grid]);}Console.WriteLine("switching one 256 m tile takes "+(w.Elapsed.TotalMilliseconds/200).ToString("0.000")+" ms, triangles sorted="+m.Terrain.Triangles+" plain="+one.Terrain.Triangles);}
   }

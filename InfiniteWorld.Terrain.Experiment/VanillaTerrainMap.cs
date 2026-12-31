@@ -20,7 +20,7 @@ namespace InfiniteWorld.Terrain.Experiment
     // Texel centres are lattice points, therefore scale and offset differ from size/16 by half a cell.
     var scale=new Vector4(n*cell/16,n*cell/16,(.5f-.5f*cell)/16,(.5f-.5f*cell)/16);
     result.size=n;for(int pass=0;pass<data.Controls.Length;pass++){var map=data.Controls[pass];
-     var texture=Control(n,LodShade.Apply(map.Pixels,data.Shade));result.controls.Add(texture);
+     var texture=Control(n,data.Maps[pass]);result.controls.Add(texture);
      var material=new Material(pass==0?first:add){name="IWE spatial native terrain layers",renderQueue=1990+pass};result.Materials.Add(material);result.layers.Add(map.Layers);result.Segments+=map.Layers.Length;material.SetTexture("_Control",texture);material.SetShaderPassEnabled("ShadowCaster",false);for(int channel=0;channel<4;channel++)material.SetVector("_Splat"+channel+"_ST",scale);
     }result.Bind(pool);return result;
    }catch{result.Dispose();throw;}

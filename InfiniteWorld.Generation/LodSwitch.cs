@@ -18,8 +18,24 @@ namespace InfiniteWorld.Generation
    return new LodMesh(mesh.Positions,mesh.Normals,mesh.Uv,sorted,starts);
   }
   /// <summary>Triangles of the visible chunks. hidden: grid x grid, row by row. Interior skirts only beside a hidden chunk.</summary>
-  public static int[] Ground(LodMesh mesh,int grid,bool[] hidden){return Pick(mesh,(chunk,part)=>{if(hidden[chunk])return false;if(part==0)return true;int x=chunk%grid+(part==1?-1:part==2?1:0),z=chunk/grid+(part==3?-1:part==4?1:0);return x<0||z<0||x>=grid||z>=grid||hidden[z*grid+x];},GroundParts);}
+  public static int[] Ground(LodMesh mesh,int grid,bool[] hidden){return Pick(mesh,(chunk,part)=>ShowsGround(grid,hidden,chunk,part),GroundParts);}
   public static int[] Other(LodMesh mesh,bool[] hidden){return Pick(mesh,(chunk,part)=>!hidden[chunk],1);}
+  /// <summary>
+  /// The same choice, copied from the prepared index list into a buffer that is used again. Returns the number of indices. parts: LodMesh.Parts.
+  /// ground: the mesh has the parts of a ground.
+  /// </summary>
+  public static int Copy(int[] parts,int grid,bool[] hidden,bool ground,LodUpload from,ref byte[] to)
+  {
+   if(to==null||to.Length<from.Indices.Length)to=new byte[from.Indices.Length];if(parts==null){Buffer.BlockCopy(from.Indices,0,to,0,from.Indices.Length);return from.IndexCount;}
+   int kinds=ground?GroundParts:1,n=parts.Length-1,at=0,start=-1,size=from.IndexSize;
+   for(int i=0;i<=n;i++)
+   {
+    bool show=i<n&&(ground?ShowsGround(grid,hidden,i/kinds,i%kinds):!hidden[i]);if(show&&start<0)start=parts[i];if(show||start<0)continue;
+    int length=(parts[i]-start)*size;Buffer.BlockCopy(from.Indices,start*size,to,at,length);at+=length;start=-1;
+   }
+   return at/size;
+  }
+  private static bool ShowsGround(int grid,bool[] hidden,int chunk,int part){if(hidden[chunk])return false;if(part==0)return true;int x=chunk%grid+(part==1?-1:part==2?1:0),z=chunk/grid+(part==3?-1:part==4?1:0);return x<0||z<0||x>=grid||z>=grid||hidden[z*grid+x];}
   private static int[] Pick(LodMesh mesh,Func<int,int,bool> show,int kinds)
   {
    if(mesh.Parts==null)return mesh.Indices;int n=mesh.Parts.Length-1,count=0;var wanted=new bool[n];for(int i=0;i<n;i++)if(mesh.Parts[i+1]>mesh.Parts[i]&&show(i/kinds,i%kinds)){wanted[i]=true;count+=mesh.Parts[i+1]-mesh.Parts[i];}

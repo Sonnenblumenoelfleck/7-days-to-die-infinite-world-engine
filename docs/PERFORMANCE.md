@@ -136,6 +136,8 @@ so the distant view stayed at **one worker** on any processor. Holding the targe
 five seconds. With clear reserve it climbs by a quarter of the limit per second. A target above the screen and more than 4 GB of managed memory on a computer with plenty (now a quarter of
 the memory, at least 4 GB) no longer count as pressure.
 
+**Phase 1 scenes again, cold with 4 workers:** industry 887 → 741 ms, forest 657 → 506 ms; with one worker unchanged. All mesh hashes are the same as before phase 1.
+
 **Memory.** Building a distant tile in a known region threw 30 MB away and now 0.8 MB (largest levels 183–269 → 123–182 MB; the rest is planning that belongs to the identity of the
 generator). Finished tiles further away no longer keep a second copy of their meshes in main memory.
 
@@ -162,8 +164,9 @@ First level at 30 m/s with an empty cache, by workers. The front row behind the 
 | 4 | 2.0 s | 0.36 / 1.54 / 2.66 |
 | 6 (all cores of the VM) | 2.0 s | 0.37 / 2.21 / 4.86 |
 
-16 and 60 m/s behave the same (p99 2.7 and 3.2 ms with 4 workers). After seven jumps across the world the meshes in memory went from 44 to 17 MB, the queue stayed within its limit, and nothing was
-left after the end. Single pictures of 30 to 60 ms occur with 4 and 6 workers; with one worker the longest was 4 ms. The VM has only six cores for everything, so this may not happen on a
+At 16 m/s p99 is 2.7 ms and nothing is missing. At 60 m/s with an empty cache p99 is 3.7 ms and the front row is missing for a moment
+(on average 0.2 of 19 chunks; the distant tile stays visible there); with a filled cache nothing is missing. After seven jumps across the world the meshes in memory went from 44 to 17 MB, the queue stayed within its limit, and nothing was
+left after the end. Single pictures of 20 to 70 ms occur with 4 and 6 workers; with one worker the longest was 4 ms. The VM has only six cores for everything, so this may not happen on a
 real computer, but it is **not explained for certain**. The best number of workers for a 12-core processor has to be measured there.
 
 ### Density of the textures
@@ -251,7 +254,7 @@ Results lie in `userdata/IWE/Benchmark/<name>` of the client, with a picture of 
 
 The picture itself has never been seen with this version.
 
-Full run of 31 December 2026 in the real server: new world, all 14 probes, restart, all 14 probes again, no exceptions. The two warnings per start are spawns outside the world border, refused as intended.
+Full run of 31 December 2026 in the real server, repeated at the end of phase 2: new world, all 14 probes, restart, all 14 probes again, no exceptions. The two warnings per start are spawns outside the world border, refused as intended.
 
 ## Not solved
 

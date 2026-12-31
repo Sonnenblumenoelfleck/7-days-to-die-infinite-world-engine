@@ -28,6 +28,16 @@ class Tests(unittest.TestCase):
  def test_what_limits(self):
   get=lambda **k:(lambda d:bench.limit_of(d['view'],d['meta']))(next(iter(bench.load(self.result('r%d'%len(k)+str(sorted(k.items()))[:40].replace('/','').replace(' ',''),'x',[10.0]*100,**k)).values())))
   self.assertEqual(get(gpu=9.8),'GPU');self.assertEqual(get(gpu=4),'CPU');self.assertEqual(get(),'not measurable');self.assertEqual(get(gpu=5,targetFrameRate=100),'frame limit')
+ def test_which_thread_limits(self):
+  n=dict(median=10,gpu=4,main=None,render=None,wait=None);self.assertEqual(bench.limit_of(n,{}),'CPU');self.assertEqual(bench.limit_of(dict(n,main=9.7,wait=.2,render=5),{}),'CPU: main thread');self.assertEqual(bench.limit_of(dict(n,main=9.8,wait=5,render=9.6),{}),'CPU: render thread (draw calls)')
+ def test_causes_of_long_pictures(self):
+  row=lambda t,gc=0,gpu=-1,**own:dict({'intervalMs':str(t),'collections':str(gc),'gpuMs':str(gpu)},**{'iwe-'+k+' [Ms]':str(v) for k,v in own.items()})
+  calm=[row(10,all=.5)]*4;rows=calm+[row(30,all=18,meshUpload=15,tileDraw=1)]+calm+[row(25,1,all=.5)]+[row(10,1,all=.5)]*4+[row(40,1,39,all=.5)]+[row(10,1,all=.5)]*4+[row(22,1,all=.5)]
+  self.assertEqual(bench.spikes(rows,10),{'distant view: upload of near meshes':1,'garbage collection':1,'graphics card':1,'game or system':1})
+ def test_costs_of_parts(self):
+  self.result('c','cost-complete',[10.0]*50,gpu=9);self.result('c','cost-no-tree-models',[8.0]*50,gpu=7.5);f=self.result('c','cost-no-game-shadows',[6.0]*50,gpu=5,shadowDistance=100);out=io.StringIO()
+  with contextlib.redirect_stdout(out):bench.report([f])
+  text=out.getvalue();self.assertRegex(text,r'tree-models +2.00 ms, graphics card 1.50 ms');self.assertIn('NOT VALID: the game put its shadows back',text)
  def test_doubtful_runs_are_marked(self):
   self.assertEqual(len(bench.load(self.result('b','x',[10.0]*10,settled=False,windowOpen=True))['x']['doubts']),2)
  def test_reports(self):
@@ -45,5 +55,5 @@ class Tests(unittest.TestCase):
   self.assertEqual((json.loads((park/'parked.json').read_text()),(park/'1-x').exists(),(park/'2-y').exists(),list((self.root/'runtime/Mods').iterdir())),({'ZZZ_Other':'2-y'},False,True,[]))
  def test_scenarios_match_the_mod(self):
   text=(REPO/'tools/client-benchmark/ClientBenchmark.cs').read_text()
-  for s in bench.SCENARIOS:self.assertIn('Name="%s"'%s,text)
+  for s in bench.SCENARIOS+bench.SHORT+bench.COSTS:self.assertIn('Name="%s"'%s,text)
 if __name__=='__main__':unittest.main()

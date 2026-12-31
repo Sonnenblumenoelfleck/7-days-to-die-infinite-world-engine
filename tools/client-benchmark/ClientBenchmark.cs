@@ -6,7 +6,7 @@ public sealed class ClientBenchmark:IModApi
  private static readonly CultureInfo Inv=CultureInfo.InvariantCulture;
  private struct Frame{public int Phase,Collections;public double Interval,Gpu,Main,Render,Present;}
  private sealed class Counter{public string Name;public ProfilerRecorder Value;public long[] Samples;}
- private sealed class Scenario{public string Name,Place,Quality;public int Radius;public double Speed,Seconds;public bool Back;}
+ private sealed class Scenario{public string Name,Place,Quality,Without;public bool Short;public int Radius;public double Speed,Seconds;public bool Back;}
  [Serializable]private sealed class Report
  {
   public string run,scenario,place,utc,meaning="time between two updates of the game; not the moment a picture reaches the screen",build,graphicsDevice,graphicsApi,graphicsDriver,processor,operatingSystem,world,lodSettings,statusBefore,statusAfter,stagesBefore,stagesAfter;
@@ -14,6 +14,8 @@ public sealed class ClientBenchmark:IModApi
   public double arriveSeconds;public Vector3 from,to;public string[] counters,graphicsOptions;
  }
  private const int Most=60000;private readonly Frame[] frames=new Frame[Most];private readonly List<Counter> counters=new List<Counter>();private readonly FrameTiming[] timing=new FrameTiming[1];
+ // Main thread times of the distant view itself, always there; see ProceduralDistantRenderer.Costs.
+ private readonly double[] costs=(double[])Internal("ProceduralDistantRenderer","Costs");private readonly string[] costNames=(string[])Internal("ProceduralDistantRenderer","CostNames");private readonly float[] parts=new float[Most*10];
  private string folder,run,world;private readonly Queue<Scenario> work=new Queue<Scenario>();private Scenario now;private int phase,count,lost,quiet,lastFrame=-1;private long previous;private float phaseStart,nextLook,nextPoll;private string statusSeen;private Report report;private Task writer;private Task<Dictionary<string,Vector2>> finding;private Dictionary<string,Vector2> places;private LodGraphicsSettings before;private Vector3 start;private Vector2 heading;private double done;private float height;private bool timings;
  // These parts are internal to the mod and stay so; a missing one stops the benchmark instead of giving wrong numbers.
  private static object Internal(string type,string member){const System.Reflection.BindingFlags any=System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.Public|System.Reflection.BindingFlags.NonPublic;var t=typeof(LodClientSettings).Assembly.GetType("InfiniteWorld.Terrain.Experiment."+type,true);var p=t.GetProperty(member,any);if(p!=null)return p.GetValue(null,null);var f=t.GetField(member,any);if(f!=null)return f.GetValue(null);var m=t.GetMethod(member,any,null,Type.EmptyTypes,null);if(m==null)throw new MissingMemberException(type,member);return m.Invoke(null,null);}
@@ -32,7 +34,11 @@ public sealed class ClientBenchmark:IModApi
  {
   new Scenario{Name="forest-4km",Place="forest",Radius=4096,Seconds=40},new Scenario{Name="city-4km",Place="city",Radius=4096,Seconds=40},new Scenario{Name="forest-8km",Place="forest",Radius=8192,Seconds=40},new Scenario{Name="city-8km",Place="city",Radius=8192,Seconds=40},
   new Scenario{Name="ride",Place="city",Speed=22,Seconds=60},new Scenario{Name="transitions",Place="edge",Speed=6,Seconds=48,Back=true},
-  new Scenario{Name="balanced-forest",Place="forest",Quality="Balanced",Seconds=30},new Scenario{Name="near-native-forest",Place="forest",Quality="Near Native",Seconds=30},new Scenario{Name="balanced-city",Place="city",Quality="Balanced",Seconds=30},new Scenario{Name="near-native-city",Place="city",Quality="Near Native",Seconds=30}
+  new Scenario{Name="balanced-forest",Place="forest",Quality="Balanced",Seconds=30},new Scenario{Name="near-native-forest",Place="forest",Quality="Near Native",Seconds=30},new Scenario{Name="balanced-city",Place="city",Quality="Balanced",Seconds=30},new Scenario{Name="near-native-city",Place="city",Quality="Near Native",Seconds=30},
+  // Short run: own settings, two places and two ways.
+  new Scenario{Name="short-city",Place="city",Seconds=12,Short=true},new Scenario{Name="short-forest",Place="forest",Seconds=12,Short=true},new Scenario{Name="short-ride",Place="city",Speed=30,Seconds=20,Short=true},new Scenario{Name="short-turn-back",Place="forest",Speed=60,Seconds=20,Back=true,Short=true},
+  // Diagnosis, not a result for the game: the same picture with one part left out. The difference is what that part costs.
+  new Scenario{Name="cost-complete",Place="city",Seconds=10,Short=true,Without=""},new Scenario{Name="cost-no-tree-models",Place="city",Seconds=10,Short=true,Without="objects"},new Scenario{Name="cost-no-near-meshes",Place="city",Seconds=10,Short=true,Without="near"},new Scenario{Name="cost-no-iwe-shadows",Place="city",Seconds=10,Short=true,Without="shadows"},new Scenario{Name="cost-no-game-shadows",Place="city",Seconds=10,Short=true,Without="game-shadows"},new Scenario{Name="cost-no-distant-view",Place="city",Seconds=10,Short=true,Without="all"}
  };
  // The same places in every run: they follow from the generator of the world alone.
  private static Dictionary<string,Vector2> Find(AdvancedWorldGenerator source)
@@ -66,17 +72,19 @@ public sealed class ClientBenchmark:IModApi
  }
  private void Begin(EntityPlayerLocal player)
  {
-  now=work.Dequeue();var s=before.Copy();if(now.Quality=="Balanced"){s=LodGraphicsSettings.Preset("Balanced");s.Radius=before.Radius;}if(now.Quality=="Near Native")s.NearDetail=3;if(now.Radius>0)s.Radius=now.Radius;LodClientSettings.Apply(s);
+  now=work.Dequeue();var s=before.Copy();if(now.Quality=="Balanced"){s=LodGraphicsSettings.Preset("Balanced");s.Radius=before.Radius;}if(now.Quality=="Near Native")s.NearDetail=3;if(now.Radius>0)s.Radius=now.Radius;if(now.Without=="objects")s.Objects=0;if(now.Without=="near")s.Buildings=s.NearDetail=0;if(now.Without=="shadows")s.Shadows=0;if(now.Without=="all")s.Enabled=false;GameShadows(now.Without!="game-shadows");LodClientSettings.Apply(s);
   var at=places[now.Place];heading=Heading(places);height=Ground(at,heading)+(now.Speed>0?14:3);start=new Vector3(at.x,height,at.y);if(player.AttachedToEntity!=null)throw new InvalidOperationException("leave the vehicle first");Place(player,start,Yaw(heading));
   phase=0;count=lost=quiet=0;done=0;phaseStart=nextLook=Time.realtimeSinceStartup;statusSeen=null;report=new Report{run=run,scenario=now.Name,place=now.Place,utc=DateTime.UtcNow.ToString("o"),world=world,lodSettings=s.Canonical,from=start,statusBefore=Status,stagesBefore=Stages,frameTimings=timings};Say("scenario "+now.Name+": arriving");
  }
+ // Only the reach of the shadows for this scenario; the options of the player are not written.
+ private float shadowsBefore=-1;private void GameShadows(bool on){if(!on&&shadowsBefore<0){shadowsBefore=QualitySettings.shadowDistance;QualitySettings.shadowDistance=0;}else if(on&&shadowsBefore>=0){QualitySettings.shadowDistance=shadowsBefore;shadowsBefore=-1;}}
  private static float Yaw(Vector2 h){return Mathf.Atan2(h.x,h.y)*Mathf.Rad2Deg;}
  private static void Place(EntityPlayerLocal player,Vector3 at,float yaw){player.SetPosition(at);player.SetRotation(new Vector3(0,yaw,0));}
  private void Record(double interval)
  {
   if(count>=Most){lost++;return;}var f=new Frame{Phase=phase,Interval=interval,Collections=GC.CollectionCount(0),Gpu=-1,Main=-1,Render=-1,Present=-1};
   if(timings){FrameTimingManager.CaptureFrameTimings();if(FrameTimingManager.GetLatestTimings(1,timing)>0){var t=timing[0];if(t.gpuFrameTime>0)f.Gpu=t.gpuFrameTime;if(t.cpuMainThreadFrameTime>0){f.Main=t.cpuMainThreadFrameTime;f.Render=t.cpuRenderThreadFrameTime;f.Present=t.cpuMainThreadPresentWaitTime;}}}
-  foreach(var c in counters)c.Samples[count]=c.Value.Valid&&c.Value.Count>0?c.Value.LastValue:-1;frames[count++]=f;
+  for(int i=0;i<costs.Length;i++)parts[count*costs.Length+i]=(float)costs[i];foreach(var c in counters)c.Samples[count]=c.Value.Valid&&c.Value.Count>0?c.Value.LastValue:-1;frames[count++]=f;
  }
  private static int Number(string status,string name){var m=Regex.Match(status," "+name+"=(\\d+)");return m.Success?int.Parse(m.Groups[1].Value,Inv):-1;}
  private void Step(EntityPlayerLocal player)
@@ -87,7 +95,7 @@ public sealed class ClientBenchmark:IModApi
   if(phase==1)
   {
    player.SetPosition(start);if(Time.realtimeSinceStartup>=nextLook){nextLook=Time.realtimeSinceStartup+.5f;string status=Status;if(!object.ReferenceEquals(status,statusSeen)){statusSeen=status;bool calm=t>4&&Number(status,"coarse")==0&&Number(status,"openChunks")==0&&Number(status,"nativeWaiting")<=0;quiet=calm?quiet+1:0;}}
-   if(quiet<2&&t<240)return;report.settled=quiet>=2;report.arriveSeconds=t;phase=2;phaseStart=Time.realtimeSinceStartup;Say("scenario "+now.Name+": "+(report.settled?"complete after ":"NOT complete after ")+t.ToString("F1",Inv)+" s");return;
+   if(now.Without=="all"&&t>8)quiet=2;if(quiet<2&&t<(now.Short?90:240))return;report.settled=quiet>=2;report.arriveSeconds=t;phase=2;phaseStart=Time.realtimeSinceStartup;Say("scenario "+now.Name+": "+(report.settled?"complete after ":"NOT complete after ")+t.ToString("F1",Inv)+" s");return;
   }
   if(phase==2){player.SetPosition(start);if(t<3)return;phase=3;phaseStart=Time.realtimeSinceStartup;return;}
   float yaw=Yaw(heading);
@@ -106,10 +114,10 @@ public sealed class ClientBenchmark:IModApi
   r.counters=counters.Select(c=>c.Name).ToArray();r.graphicsOptions=Enum.GetValues(typeof(EnumGamePrefs)).Cast<EnumGamePrefs>().Where(k=>k.ToString().StartsWith("OptionsGfx",StringComparison.Ordinal)).Select(k=>k+"="+GamePrefs.GetObject(k)).ToArray();
   string path=Path.Combine(folder,run,now.Name),json=JsonUtility.ToJson(r,true);ScreenCapture.CaptureScreenshot(path+".png");Say("scenario "+now.Name+": "+count+" frames");int n=count;now=null;
   // The arrays are used again by the next scenario, which waits for the end of the writing.
-  writer=Task.Run(()=>{using(var f=new StreamWriter(path+".csv")){f.WriteLine("phase,intervalMs,gpuMs,cpuMainMs,cpuRenderMs,presentWaitMs,collections"+string.Concat(counters.Select(c=>","+c.Name).ToArray()));var line=new StringBuilder();for(int i=0;i<n;i++){var s=frames[i];line.Length=0;line.Append(s.Phase).Append(',').Append(s.Interval.ToString("F4",Inv)).Append(',').Append(s.Gpu.ToString("F4",Inv)).Append(',').Append(s.Main.ToString("F4",Inv)).Append(',').Append(s.Render.ToString("F4",Inv)).Append(',').Append(s.Present.ToString("F4",Inv)).Append(',').Append(s.Collections);foreach(var c in counters)line.Append(',').Append(c.Samples[i]);f.WriteLine(line);}}File.WriteAllText(path+".json",json);});
+  writer=Task.Run(()=>{using(var f=new StreamWriter(path+".csv")){f.WriteLine("phase,intervalMs,gpuMs,cpuMainMs,cpuRenderMs,presentWaitMs,collections"+string.Concat(costNames.Select(c=>",iwe-"+c+" [Ms]").ToArray())+string.Concat(counters.Select(c=>","+c.Name).ToArray()));var line=new StringBuilder();for(int i=0;i<n;i++){var s=frames[i];line.Length=0;line.Append(s.Phase).Append(',').Append(s.Interval.ToString("F4",Inv)).Append(',').Append(s.Gpu.ToString("F4",Inv)).Append(',').Append(s.Main.ToString("F4",Inv)).Append(',').Append(s.Render.ToString("F4",Inv)).Append(',').Append(s.Present.ToString("F4",Inv)).Append(',').Append(s.Collections);for(int c=0;c<costs.Length;c++)line.Append(',').Append(parts[i*costs.Length+c].ToString("F3",Inv));foreach(var c in counters)line.Append(',').Append(c.Samples[i]);f.WriteLine(line);}}File.WriteAllText(path+".json",json);});
   if(work.Count==0)writer.ContinueWith(t=>File.WriteAllText(Path.Combine(folder,run,t.IsFaulted?"failed":"complete"),DateTime.UtcNow.ToString("o")));if(work.Count==0)Restore();
  }
- private void Restore(){if(before!=null){LodClientSettings.Apply(before);before=null;}}
+ private void Restore(){GameShadows(true);if(before!=null){LodClientSettings.Apply(before);before=null;}}
  private void Stop(string why){now=null;work.Clear();Restore();string file=Path.Combine(folder,"command");if(File.Exists(file))File.Delete(file);Say(why);}
  private void Shutdown(ref ModEvents.SGameShutdownData data){Restore();foreach(var c in counters)c.Value.Dispose();counters.Clear();}
 }

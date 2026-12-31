@@ -5,6 +5,7 @@
   tools/client-benchmark.py cold               put the distant-view caches of this world aside (client closed), for a cold start
   tools/client-benchmark.py client [vulkan|opengl] [--size WxH]   start the client with the benchmark; a normal start leaves it out
   tools/client-benchmark.py run NAME [SCENARIOS]   measure; the client is in the world and the player has the God buff
+      SCENARIOS: names with commas, or  all (default, about 20 minutes)  short (about 4 minutes)  costs (what each part of the picture costs)
   tools/client-benchmark.py report NAME [NAME] table of one run, or comparison of two
   tools/client-benchmark.py remove             take the benchmark out again
 
@@ -13,6 +14,9 @@ Works only with a world whose dashboard name contains "benchmark", because the p
 import argparse,csv,json,math,os,pathlib,re,shutil,statistics,subprocess,sys,time
 REPO=pathlib.Path(__file__).resolve().parents[1]
 SCENARIOS=('forest-4km','city-4km','forest-8km','city-8km','ride','transitions','balanced-forest','near-native-forest','balanced-city','near-native-city')
+SHORT=('short-city','short-forest','short-ride','short-turn-back')
+COSTS=('cost-complete','cost-no-tree-models','cost-no-near-meshes','cost-no-iwe-shadows','cost-no-game-shadows','cost-no-distant-view')
+GROUPS={'all':SCENARIOS,'short':SHORT,'costs':COSTS}
 MOD='ZZZ_ClientBenchmark'
 CACHES=('LodTiles-v10/{0}','StaticLodMeshes-v1/{0}','StaticLod-v1/{0}/snapshots')
 class Problem(Exception):pass
@@ -84,8 +88,8 @@ def run(root,name,scenarios,limit):
  if not running(root):raise Problem('The client is not running')
  if not name.replace('-','').replace('_','').isalnum():raise Problem('NAME: letters, digits, - and _')
  if (folder/name).exists():raise Problem('Results named '+name+' exist already')
- unknown=[s for s in scenarios if s not in SCENARIOS]
- if unknown:raise Problem('Unknown scenario: '+', '.join(unknown)+'. Known: '+', '.join(SCENARIOS))
+ unknown=[s for s in scenarios if s not in SCENARIOS+SHORT+COSTS]
+ if unknown:raise Problem('Unknown scenario: '+', '.join(unknown)+'. Known: '+', '.join(SCENARIOS+SHORT+COSTS))
  temporary=folder/'command.new';temporary.write_text('run %s %s\n'%(name,','.join(scenarios)));temporary.replace(folder/'command');shown=None;end=time.time()+limit
  print('Close all windows in the game, click into it once and leave mouse and keyboard alone.',flush=True)
  while time.time()<end:
@@ -108,7 +112,23 @@ def phase_numbers(rows):
   if '[' in column:
    v=[float(r[column]) for r in rows if float(r[column])>=0]
    if len(v)>len(rows)/2:out[column.split(' [')[0]]=statistics.median(v)*(1e-6 if column.endswith('[TimeNanoseconds]') else 1)
+   if column.startswith('iwe-') and v:out[column.split(' [')[0]+' p99']=part(sorted(v),.99)
+ out['spikes']=spikes(rows,out['median'])
  return out
+PARTS={'iwe-native':'chunk hand-over','iwe-tileUpload':'upload of distant tiles','iwe-tileDraw':'drawing distant tiles','iwe-meshUpload':'upload of near meshes','iwe-meshDraw':'drawing near meshes','iwe-objects':'trees and objects','iwe-report':'status report'}
+def spikes(rows,median):
+ """Long pictures, by what the numbers of that picture (or the one before, which it may be counted to) show."""
+ found={}
+ for i,r in enumerate(rows):
+  t=float(r['intervalMs']);extra=t-median
+  if i==0 or t<1.5*median or extra<4:continue
+  near=[r,rows[i-1]];own=max(near,key=lambda x:float(x.get('iwe-all [Ms]') or 0));all_=float(own.get('iwe-all [Ms]') or 0)
+  if all_>=.5*extra:key='distant view: '+PARTS[max(PARTS,key=lambda k:float(own.get(k+' [Ms]') or 0))]
+  elif int(r['collections'])>int(rows[i-1]['collections']) or i>1 and int(rows[i-1]['collections'])>int(rows[i-2]['collections']):key='garbage collection'
+  elif float(r['gpuMs'])>=.8*t:key='graphics card'
+  else:key='game or system'
+  found[key]=found.get(key,0)+1
+ return found
 def limit_of(n,meta):
  """What holds the frame rate back, only where the numbers show it."""
  if meta.get('vsync',0)>0 or meta.get('targetFrameRate',-1)>0:
@@ -116,9 +136,15 @@ def limit_of(n,meta):
   if meta.get('vsync',0)>0 and n.get('WaitForTargetFPS',0)>.1*n['median'] or target>0 and abs(1000/target-n['median'])<.05*n['median']:return 'frame limit'
  if n['gpu'] is not None and n['gpu']>=.9*n['median']:return 'GPU'
  wait=n['wait'] if n['wait'] is not None else n.get('Gfx.WaitForPresentOnGfxThread')
- if n['gpu'] is not None and n['gpu']<.75*n['median']:return 'CPU'
+ if n['gpu'] is not None and n['gpu']<.75*n['median']:return processor(n)
  if wait is not None and wait>.25*n['median']:return 'GPU or display'
  return 'not measurable'
+def processor(n):
+ main=n['main'];render=n['render']
+ if main is not None and n['wait'] is not None:main-=n['wait']
+ if render is not None and render>=.85*n['median'] and render>=(main or 0):return 'CPU: render thread (draw calls)'
+ if main is not None and main>=.85*n['median']:return 'CPU: main thread'
+ return 'CPU'
 def load(folder):
  result={}
  for f in sorted(folder.glob('*.json')):
@@ -136,6 +162,7 @@ def report(folders):
   print('%-20s %7s %7s %7s %7s %7s %8s %7s %7s %8s %9s  %s'%('scenario','FPS','median','p95','p99','1% low','longest','GPU','draws','loading','p99 load','limited by'))
   for k,d in data[0].items():
    v=d['view'];print('%-20s %7.1f %7.2f %7.2f %7.2f %7.1f %8.1f %7s %7s %7.1fs %9s  %s%s'%(k,v['fps'],v['median'],v['p95'],v['p99'],v['low'],v['longest'],number(v['gpu'],2),number(v.get('Draw Calls Count'),0),d['meta']['arriveSeconds'],number(d['arrive'] and d['arrive']['p99'],2),limit_of(v,d['meta']),'  NOT VALID: '+', '.join(d['doubts']) if d['doubts'] else ''))
+  details(data[0])
  else:
   for key in ('processor','graphicsDevice','graphicsApi','width','height','nativeViewDistance'):
    if first[key]!=next(iter(data[1].values()))['meta'][key]:print('Not comparable: '+key+' differs')
@@ -143,6 +170,19 @@ def report(folders):
   for k in data[0]:
    if k not in data[1]:continue
    a,b=data[0][k],data[1][k];pair=lambda x,y:'%7.2f > %7.2f'%(x,y);print('%-20s %18s %18s %18s %20s%s'%(k,pair(a['view']['fps'],b['view']['fps']),pair(a['view']['median'],b['view']['median']),pair(a['view']['p99'],b['view']['p99']),pair(a['meta']['arriveSeconds'],b['meta']['arriveSeconds']),'  NOT VALID' if a['doubts'] or b['doubts'] else '')+('  settings differ' if a['meta']['lodSettings']!=b['meta']['lodSettings'] else ''))
+def details(data):
+ rows=[(k,d['view'],d['meta']) for k,d in data.items() if d['view'].get('iwe-all') is not None]
+ if rows:
+  print('\nMain thread times of the distant view itself, ms (median / p99)\n%-20s %15s %15s %15s %15s %15s %8s %9s %9s'%('scenario','all','uploads','drawing','trees, objects','report','workers','draws','SetPass'))
+  for k,v,m in rows:
+   pair=lambda *names:'%5.2f / %5.2f'%(sum(v[n] for n in names),max(v[n+' p99'] for n in names));print('%-20s %15s %15s %15s %15s %15s %8s %9s %9s'%(k,pair('iwe-all'),pair('iwe-tileUpload','iwe-meshUpload'),pair('iwe-tileDraw','iwe-meshDraw'),pair('iwe-objects'),pair('iwe-report'),number(v['iwe-workers'],0),number(v.get('Draw Calls Count'),0),number(v.get('SetPass Calls Count'),0)))
+  print('\nLong pictures (over 1.5 times the median and at least 4 ms more) by cause')
+  for k,v,m in rows:print('%-20s %s'%(k,', '.join('%s %d'%(c,n) for c,n in sorted(v['spikes'].items(),key=lambda x:-x[1])) or 'none'))
+ base=data.get('cost-complete');parts=[(k,d) for k,d in data.items() if k in COSTS[1:]]
+ if base and parts:
+  print('\nWhat a part costs: median of the picture with everything (%.2f ms) minus without it. A diagnosis, no result for playing.'%base['view']['median'])
+  for k,d in parts:
+   why=['the game put its shadows back'] if k=='cost-no-game-shadows' and d['meta'].get('shadowDistance',0)>0 else [];why+=d['doubts']+base['doubts'];gpu=(base['view']['gpu'],d['view']['gpu']);print('%-22s %6.2f ms%s%s'%(k[8:],base['view']['median']-d['view']['median'],'' if None in gpu else ', graphics card %.2f ms'%(gpu[0]-gpu[1]),'  NOT VALID: '+', '.join(why) if why else ''))
 def main():
  p=argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter);s=p.add_subparsers(dest='action',required=True)
  for n in ('prepare','cold','remove'):s.add_parser(n)
@@ -154,7 +194,7 @@ def main():
   elif a.action=='remove':remove(root)
   elif a.action=='client':client(root,a.renderer,a.size)
   elif a.action=='cold':cold(root,world)
-  elif a.action=='run':run(root,a.name,list(SCENARIOS) if a.scenarios=='all' else a.scenarios.split(','),a.limit)
+  elif a.action=='run':run(root,a.name,list(GROUPS.get(a.scenarios) or a.scenarios.split(',')),a.limit)
   else:
    if len(a.names)>2:raise Problem('One or two runs')
    report([root/'userdata/IWE/Benchmark'/n for n in a.names])

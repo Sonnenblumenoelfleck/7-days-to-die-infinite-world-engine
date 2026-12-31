@@ -27,7 +27,7 @@ As of 31 December 2026, branch `natural-worldgen-lod-stability`. This is newer t
 | [First level behind the loaded chunks](M8_LOD_REWORK.md#first-level-behind-the-loaded-chunks) | Ground, buildings, windows and water come from the mesh generator of the game, trees are its solid models. Width 32 to 176 blocks, option **Hinter Chunks**. | Not yet |
 | [Hand-over of chunks](M8_LOD_REWORK.md#hand-over-between-loaded-chunks-and-distant-view) | Prepared before the game removes a chunk and swapped in the same picture. No soft crossfade. | Not yet with the new first level |
 | [Server tests](docs/NATIVE_SERVER_TESTS.md) | The mod runs in the real dedicated server b10, with restart and all probes. One probe, the path search of a zombie, fails now and then; it did so before as well. | Server only |
-| Client performance | In progress: the stages of the first level are being measured before they are changed. | Frame rate, draw calls and graphics memory have never been measured for it |
+| [Client performance](docs/PERFORMANCE.md) | The first level is built 4.2 to 4.5 times as fast at a new place, comes from the disk 4 to 5 times as fast, and needs a third less mesh memory, with bit-identical meshes. Finished chunks appear one by one. Measured on the server without a graphics card. | Not yet. Frame rate, draw calls and graphics memory have never been measured; [`tools/client-benchmark.py`](docs/PERFORMANCE.md#measuring-on-a-computer-with-a-graphics-card) does that on a real PC |
 
 What a player still has to check is listed in the [in-game test plan](docs/INGAME_TEST_PLAN.md).
 
@@ -211,6 +211,7 @@ Individual suites include `tools/test-generation.sh`, `test-coherent.sh`, `test-
 `test-server-streaming.sh`, `test-dashboard.sh` and, with Firefox, `python3 tools/test-dashboard-browser.py`.
 With an installed dedicated server b10, `tools/test-native-server.sh` and `tools/test-dashboard-server.py` test the mod
 [in the running server](docs/NATIVE_SERVER_TESTS.md), without a client.
+`python3 tools/client-benchmark.py` measures a real client in a benchmark world, see [Client performance](docs/PERFORMANCE.md#measuring-on-a-computer-with-a-graphics-card).
 World generation can be rendered and measured without the game with
 [`tools/headless-worldgen.sh`](M8_NATURAL_WORLDGEN.md#headless-tools). Releases must also pass
 `tools/test-production-policy.py`. Read [AGENTS.md](AGENTS.md) for the test and benchmark policy.

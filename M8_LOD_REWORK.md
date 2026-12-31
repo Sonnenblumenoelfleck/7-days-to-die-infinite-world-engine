@@ -93,6 +93,7 @@ the possible blocks stands there. After the first visit the saved chunk is used.
 
 ### Cost
 
+**Before the work on speed of 31 December 2026; newer times, memory and file formats are in [docs/PERFORMANCE.md](docs/PERFORMANCE.md).**
 Measured in the server process on 6 slow cores, one worker, 64 chunks each. Hand-over time is without a graphics card.
 
 | Per chunk | Forest | Flats | Industry |

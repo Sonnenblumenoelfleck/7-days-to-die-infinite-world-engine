@@ -38,6 +38,8 @@ Needed: the dedicated server (default `~/7dtd-development/server-b10`), Mono wit
 | `seasons` | Weather values of the server with and without seasons, the values for the clients, storage over a restart |
 | `equipment` | Classic equipment: items, slots, protection, recipes. Without the option: unchanged game |
 | `treasure` | The search of the game for the place of a treasure quest, directly after a restart: how long the server stands still |
+| `mesh-files` | Files of finished meshes: restart, damage, wrong names, limits, six workers at once |
+| `performance`, `performance-industrial`, `-stairs`, `-forest`, `-halves` | Only on request: times of the first distant level and hashes of its meshes, see [PERFORMANCE.md](PERFORMANCE.md) |
 | `load` | Many far jumps with saving; chunks per second, waiting times, memory |
 
 ## What stands in for a player

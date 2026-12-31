@@ -56,7 +56,7 @@ Bilder der installierten Baummodelle und die echten Blockfarben. Je höher die S
 | Geometrie niedrig/mittel/hoch | Basisraster 33/65/129, unterschiedliche Fehlergrenzen |
 | Material niedrig/mittel/hoch | Native Texturidentität mit unterschiedlichem Mipmap-Bias |
 | Parallele CPU-Meshjobs | 1–4 begrenzte Meshjobs |
-| Mesh-Uploads pro Frame | 1–4; zusätzlich ein Zeitansatz entsprechend Geometriequalität |
+| Mesh-Uploads pro Frame | 1–4; für die erste Stufe hinter den Chunks ein Zeitfaktor statt einer Anzahl (2 = normal), siehe [Hand-over](docs/PERFORMANCE.md#hand-over-in-small-steps) |
 | CPU-Cache | 32–512 Tiles |
 | Budget aktiver Tiles | 128 oder 256; komplette Fernabdeckung durch gröbere Tiles erhalten |
 

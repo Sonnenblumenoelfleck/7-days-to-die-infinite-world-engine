@@ -116,24 +116,19 @@ and the `PP7_LOD_STATE` line (`ringChunks=`, `ringReady=`, `ringTriangles=`, `ri
 
 ## 5. Performance
 
-The frame probe belongs only into a marked isolated client copy, never into a package.
+Use the benchmark in a new world with "benchmark" in its name; all commands are in
+[PERFORMANCE.md](PERFORMANCE.md#measuring-on-a-computer-with-a-graphics-card). It covers forest and city at 4 and 8 km, a fast ride, the edge of the
+loaded chunks, Balanced against Near native, and cold against warm caches.
 
-```bash
-bash tools/install-preview12-probe.sh /path/to/marked/isolated/client
-python3 tools/analyze-frame-benchmark.py --help
-```
+| No. | Step | Expected |
+|---|---|---|
+| 36 | `run cold1`, restart the client, `run warm1`, `report cold1 warm1` | No "NOT VALID"; warm loading clearly shorter. Please send the table |
+| 37 | Same with `client vulkan --size 1280x720` | Shows whether processor or graphics card is the limit |
+| 38 | Real 4x4 at full speed through a town, HUD with Ctrl+F10 | `visibleGaps=0`; note FPS, `slowestUploadMs`, `drawMs` |
+| 39 | Places 28 to 33 once more | Picture as before; no missing face, no wrong colour or light |
+| 40 | Remove a wall of a house in the first level, walk away, restart the client | The change stays visible |
 
-Record average FPS, 1% low, 95th and 99th percentile, resolution, renderer, driver, cache state, camera
-position and settings. Run each case three times, with Vulkan and OpenGL:
-
-| Case | Path |
-|---|---|
-| Standing | Hill with a view over forest and town, 60 s |
-| Running | 500 m through forest, 60 s |
-| Driving | Regional road, 60 s |
-| Cold cache | Rename `userdata/IWE/LodTiles-v10` of the test client first |
-| Warm cache | Rejoin at the same place |
-| Baseline | Same cases with the previous release in its own world |
+`tools/install-preview12-probe.sh` with `tools/analyze-frame-benchmark.py` remains for comparisons with older builds.
 
 ## 6. Streaming and teleports
 

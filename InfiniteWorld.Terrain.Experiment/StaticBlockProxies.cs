@@ -94,11 +94,12 @@ namespace InfiniteWorld.Terrain.Experiment
   }
   private static readonly Comparison<Entry> byRank=(a,b)=>{int o=a.Rank.CompareTo(b.Rank);return o!=0?o:a.Order.CompareTo(b.Order);};
   private static bool InView(Entry e,Plane[] planes){e.Place(Origin.position);return GeometryUtility.TestPlanesAABB(planes,new Bounds(e.Offset+new Vector3(8,128,8),new Vector3(18,258,18)));}
+  /// <param name="p">Block of the player.</param>
   /// <param name="planes">Sides of the picture of the camera.</param>
   /// <param name="uploadMilliseconds">Main thread time for new meshes in this picture. One mesh is always handed over.</param>
-  public void Update(World world,HashSet<ChunkCoordinate> native,HashSet<ChunkCoordinate> masked,Camera camera,Plane[] planes,LodGraphicsSettings settings,int terrainJobs,bool terrainNeedsWork,double uploadMilliseconds)
+  public void Update(Vector3i p,HashSet<ChunkCoordinate> native,HashSet<ChunkCoordinate> masked,Camera camera,Plane[] planes,LodGraphicsSettings settings,int terrainJobs,bool terrainNeedsWork,double uploadMilliseconds)
   {
-   if(!AdvancedWorldAdapter.Enabled||MeshDescription.meshes==null)return;var player=world.GetPrimaryPlayer();if(player==null)return;var p=player.GetBlockPosition();float time=Time.realtimeSinceStartup;if(positioned&&LodCoverage.Discontinuity(p.x,p.z,selectionX,selectionZ,256)){generation++;cancellation.Cancel();Choose(new ChunkCoordinate[0],ring,owners);nextSelection=0;manual.Clear();foreach(var e in entries.Values){e.Epoch++;e.Dirty=true;}}selectionX=p.x;selectionZ=p.z;positioned=true;
+   if(!AdvancedWorldAdapter.Enabled||MeshDescription.meshes==null)return;float time=Time.realtimeSinceStartup;if(positioned&&LodCoverage.Discontinuity(p.x,p.z,selectionX,selectionZ,256)){generation++;cancellation.Cancel();Choose(new ChunkCoordinate[0],ring,owners);nextSelection=0;manual.Clear();foreach(var e in entries.Values){e.Epoch++;e.Dirty=true;}}selectionX=p.x;selectionZ=p.z;positioned=true;
    if(selecting!=null&&selecting.IsCompleted){if(selecting.IsFaulted){lastError="selection: "+selecting.Exception.GetBaseException().Message;hasSelection=false;}else if(!selecting.IsCanceled&&selectingGeneration==generation)Choose(selecting.Result.Chunks,selecting.Result.Ring,selecting.Result.Owners);selecting=null;}
    int loaded=GameUtils.GetViewDistance()*16,reach=Math.Min(settings.Radius,Reach(settings,loaded)),edge=Math.Max(0,loaded-NearRing.Prepared(settings)*16),budget=Budget(settings);var known=StaticBlockLodService.KnownRevisions();bool moved=!hasSelection||generation!=selectedGeneration||Math.Abs((long)p.x-selectedX)>=16||Math.Abs((long)p.z-selectedZ)>=16||!object.ReferenceEquals(known,selectedRevisions)||native.Count!=selectedNative||reach!=selectedRadius||budget+NearRing.Chunks(settings)!=selectedCache;
    if(selecting==null&&time>=nextSelection&&moved)StartSelection(p,native,settings,loaded,reach,edge,budget,known,time);

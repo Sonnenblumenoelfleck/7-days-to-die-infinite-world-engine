@@ -150,7 +150,17 @@ class Server:
   refs=[managed/n for n in ('mscorlib.dll','System.dll','System.Core.dll','System.Xml.dll','netstandard.dll','UnityEngine.CoreModule.dll','Assembly-CSharp.dll','MemoryPack.dll')]+[self.work.server/'Mods/0_TFP_Harmony/0Harmony.dll']+[mods/'InfiniteWorldEngine'/n for n in ('InfiniteWorld.Core.dll','InfiniteWorld.Bridge.dll')]+[mods/'ZZ_InfiniteWorldTerrain'/n for n in ('InfiniteWorld.Generation.dll','InfiniteWorld.Terrain.Experiment.dll')]
   built=subprocess.run(['mcs','-langversion:7.2','-target:library','-nostdlib','-d:IWE_TERRAIN_CLIENT','-out:'+str(self.mod/'NativeServerProbe.dll')]+['-r:'+str(r) for r in refs]+[str(p) for p in sorted((REPO/'tools/native-probe').glob('*.cs'))+[REPO/'InfiniteWorld.Terrain.Experiment'/n for n in ('NativeChunkMesher.cs','NearMesh.cs','StaticMeshCache.cs')]],capture_output=True,text=True)
   if built.returncode:raise Failure('probe does not compile:\n'+built.stdout+built.stderr)
+  if any(str(n).startswith('performance-client') for n in self.probes):self.client_library(managed,mods)
   (self.mod/'ModInfo.xml').write_text('<xml><Name value="ZZZ_NativeServerProbe"/><DisplayName value="IWE native server probe (development)"/><Author value="IWE tests"/><Version value="1.0.0"/><SkipWithAntiCheat value="true"/></xml>\n');(self.root/'.iwe-benchmark-environment').touch()
+ def client_library(self,managed,mods):
+  """The client renderer as a library for the harness. It lies outside of the mod folders, so the game never loads it by itself."""
+  target=self.root/'client-under-test';shutil.rmtree(target,ignore_errors=True);target.mkdir();text=(REPO/'tools/build-terrain-experiment.sh').read_text();sources=[str(REPO/f) for f in re.findall(r'sources=\(([^)]*)\)',text)[1].split()]
+  unity=('CoreModule','JSONSerializeModule','TerrainModule','AssetBundleModule','IMGUIModule','TextRenderingModule','InputLegacyModule');refs=['-r:'+str(managed/n) for n in ('mscorlib.dll','System.dll','System.Core.dll','System.Xml.dll','netstandard.dll','MemoryPack.dll','Noemax.GZip.dll','Unity.Postprocessing.Runtime.dll','Assembly-CSharp.dll','LogLibrary.dll')+tuple('UnityEngine.'+n+'.dll' for n in unity)]
+  refs+=['-r:'+str(self.work.server/'Mods/0_TFP_Harmony/0Harmony.dll')]+['-r:'+str(f) for f in sorted((mods/'InfiniteWorldEngine').glob('InfiniteWorld.*.dll')) if f.name!='InfiniteWorld.Bridge.dll']+['-r:'+str(mods/'ZZ_InfiniteWorldTerrain/InfiniteWorld.Generation.dll')]
+  friend=target/'Friend.cs';friend.write_text('[assembly:System.Runtime.CompilerServices.InternalsVisibleTo("ClientHarness")]\n')
+  for name,files,extra in (('ClientUnderTest',[*sources,*map(str,sorted((REPO/'InfiniteWorld.Bridge').glob('*.cs'))),str(friend)],[]),('ClientHarness',[str(REPO/'tools/native-probe/client/ClientHarness.cs')],['-r:'+str(target/'ClientUnderTest.dll')])):
+   built=subprocess.run(['mcs','-langversion:7.2','-target:library','-nostdlib','-d:IWE_TERRAIN_CLIENT','-out:'+str(target/(name+'.dll')),*refs,*extra,*files],capture_output=True,text=True)
+   if built.returncode:raise Failure(name+' does not compile:\n'+built.stdout+built.stderr)
  def text(self):return self.log.read_text(errors='replace') if self.log.exists() else ''
  def usage(self):
   try:

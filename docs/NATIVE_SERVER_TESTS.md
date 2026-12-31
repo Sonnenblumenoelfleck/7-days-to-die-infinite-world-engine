@@ -40,6 +40,8 @@ Needed: the dedicated server (default `~/7dtd-development/server-b10`), Mono wit
 | `treasure` | The search of the game for the place of a treasure quest, directly after a restart: how long the server stands still |
 | `mesh-files` | Files of finished meshes: restart, damage, wrong names, limits, six workers at once |
 | `performance`, `performance-industrial`, `-stairs`, `-forest`, `-halves` | Only on request: times of the first distant level and hashes of its meshes, see [PERFORMANCE.md](PERFORMANCE.md) |
+| `performance-calls` | Only on request: what single engine calls of the distant view cost (no graphics card) |
+| `performance-client-tiles`, `-objects`, `-drive`, `-jumps`, `-workers` | Only on request: the real client classes for tiles, trees and near meshes, compiled into a test library and driven at 16, 30 and 60 m/s, over jumps and with 1, 2, 4 and 6 workers. There is no player, no picture and no graphics card; the times are main thread times only |
 | `load` | Many far jumps with saving; chunks per second, waiting times, memory |
 
 ## What stands in for a player

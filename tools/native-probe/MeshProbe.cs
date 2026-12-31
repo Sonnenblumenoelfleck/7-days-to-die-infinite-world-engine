@@ -25,6 +25,11 @@ public sealed partial class NativeServerProbe
   add("town and forest",mx,mz);return found;
  }
  private static int Differences<T>(ArrayListMP<T> a,ArrayListMP<T> b,Func<T,T,bool> same)where T:new(){if(a==null||b==null)return (a==null?0:a.Count)+(b==null?0:b.Count);int n=Math.Abs(a.Count-b.Count);for(int i=0;i<Math.Min(a.Count,b.Count);i++)if(!same(a.Items[i],b.Items[i]))n++;return n;}
+ /// <summary>All meshes of a region at once. The mesher normally uses its meshes again; here each chunk keeps its own.</summary>
+ private static Dictionary<ChunkCoordinate,VoxelMesh[]> All(NativeChunkMesher mesher,ChunkCoordinate first,int width,int depth,Func<ChunkCoordinate,StaticBlockSnapshot> read,CancellationToken token)
+ {
+  var kept=new Dictionary<ChunkCoordinate,VoxelMesh[]>();var work=typeof(NativeChunkMesher).GetField("work",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic);mesher.Build(first,width,depth,read,token,null,(c,m)=>{kept.Add(c,m);work.SetValue(mesher,null);});return kept;
+ }
  private static int[] Triangles(VoxelMesh m){var ground=m as VoxelMeshTerrain;if(ground==null)return m.m_Indices.Items==null?new int[0]:m.m_Indices.Items.Take(m.m_Indices.Count).ToArray();return ground.submeshes.SelectMany(s=>s.triangles.Items==null?new int[0]:s.triangles.Items.Take(s.triangles.Count)).ToArray();}
  /// <summary>
  /// The meshes of the first distant level against the ones of the loaded chunk: the mesh generator of the game runs on the real, lit chunks of the server,
@@ -45,9 +50,9 @@ public sealed partial class NativeServerProbe
    var work=Task.Run(()=>{
     var near=new ChunkCacheNeighborChunks(World.ChunkCache);var generator=new MeshGeneratorMC2(new ChunkCacheNeighborBlocks(near),near);
     for(int z=-1;z<=1;z++)for(int x=-1;x<=1;x++){int ox=x,oz=z;native.Add(new ChunkCoordinate(center.X+x,center.Z+z),NativeChunkMesher.Mesh((i,j)=>real(ox+i,oz+j),generator,near,token));}
-    var mesher=new NativeChunkMesher();mesher.Build(corner,1,1,c=>copies[c],token);var t=Stopwatch.StartNew();copied=mesher.Build(corner,3,3,c=>copies[c],token);whole+=t.Elapsed.TotalMilliseconds;fill+=mesher.FillMs;light+=mesher.LightMs;mesh+=mesher.MeshMs;
-    var own=new Dictionary<ChunkCoordinate,StaticBlockSnapshot>();t.Restart();foreach(var c in copies.Keys)own.Add(c,Internal<StaticBlockSnapshot>("StaticBlockSource","Generate",c,Source,token));generate+=t.Elapsed.TotalMilliseconds;made=mesher.Build(corner,3,3,c=>own[c],token);
-    foreach(var c in copies.Keys)for(int i=0;i<65536;i++){var a=copies[c].Blocks[i];var b=own[c].Blocks[i];if(a.Equals(b))continue;var p=new BlockValue{rawData=a.Raw};var q=new BlockValue{rawData=b.Raw};string what=a.Raw!=b.Raw?p.Block.GetBlockName()+(p.type==q.type?" rotation/meta":" for "+q.Block.GetBlockName()):a.Density!=b.Density?"density "+a.Density+" for "+b.Density+" "+p.Block.GetBlockName():a.Textures!=b.Textures?"paint "+p.Block.GetBlockName():a.WaterMass!=b.WaterMass?"water":"damage "+p.Block.GetBlockName();int n;blockWrong.TryGetValue(what,out n);blockWrong[what]=n+1;}});
+    var mesher=new NativeChunkMesher();All(mesher,corner,1,1,c=>copies[c],token);var t=Stopwatch.StartNew();copied=All(mesher,corner,3,3,c=>copies[c],token);whole+=t.Elapsed.TotalMilliseconds;fill+=mesher.FillMs;light+=mesher.LightMs;mesh+=mesher.MeshMs;
+    var own=new Dictionary<ChunkCoordinate,StaticBlockSnapshot>();t.Restart();foreach(var c in copies.Keys)own.Add(c,Internal<StaticBlockSnapshot>("StaticBlockSource","Generate",c,Source,token));generate+=t.Elapsed.TotalMilliseconds;made=All(mesher,corner,3,3,c=>own[c],token);
+    foreach(var c in copies.Keys){var was=copies[c].Blocks;var now=own[c].Blocks;for(int i=0;i<65536;i++){var a=was[i];var b=now[i];if(a.Equals(b))continue;var p=new BlockValue{rawData=a.Raw};var q=new BlockValue{rawData=b.Raw};string what=a.Raw!=b.Raw?p.Block.GetBlockName()+(p.type==q.type?" rotation/meta":" for "+q.Block.GetBlockName()):a.Density!=b.Density?"density "+a.Density+" for "+b.Density+" "+p.Block.GetBlockName():a.Textures!=b.Textures?"paint "+p.Block.GetBlockName():a.WaterMass!=b.WaterMass?"water":"damage "+p.Block.GetBlockName();int n;blockWrong.TryGetValue(what,out n);blockWrong[what]=n+1;}}});
    while(!work.IsCompleted)yield return .02;if(work.IsFaulted)throw work.Exception.GetBaseException();long here=0;int before=copyWrong,beforePlan=planWrong;
    foreach(var row in native)foreach(var set in new[]{new KeyValuePair<string,VoxelMesh[]>("copy",copied[row.Key]),new KeyValuePair<string,VoxelMesh[]>("plan",made[row.Key])})for(int i=0;i<row.Value.Length;i++)
    {
@@ -62,22 +67,22 @@ public sealed partial class NativeServerProbe
   // The way of the renderer: regions of 4 x 4 planned chunks, first whole, then without closed rooms, stored, read again and handed to Unity.
   var limits=new List<string>();foreach(var scene in plan.Result.Where(s=>s.Name=="forest"||s.Name.StartsWith("stairs")||s.Name.StartsWith("industrial")))
   {
-   var upload=new List<NearMesh>();string text="";var run=Task.Run(()=>{
+   var upload=new List<PackedMesh>();string text="";var run=Task.Run(()=>{
     double source=0,build=0,pack=0,hullMs=0;long whole2=0,outer=0,size=0,packed=0;int count=0;var m=new NativeChunkMesher();var token=CancellationToken.None;
     for(int r=0;r<4;r++)
     {
      long left=CoordinateConverter.FloorDivide(scene.X,64)*4+(r&1)*4-2,front=CoordinateConverter.FloorDivide(scene.Z,64)*4+(r>>1)*4-2;var own=new Dictionary<ChunkCoordinate,StaticBlockSnapshot>();var t=Stopwatch.StartNew();for(int z=-1;z<=4;z++)for(int x=-1;x<=4;x++){var c=new ChunkCoordinate(left+x,front+z);own.Add(c,Internal<StaticBlockSnapshot>("StaticBlockSource","Generate",c,Source,token));}source+=t.Elapsed.TotalMilliseconds;
-     t.Restart();var built=m.Build(new ChunkCoordinate(left,front),4,4,c=>own[c],token);build+=t.Elapsed.TotalMilliseconds;t.Restart();var hull=NearMesh.Outline(left-1,front-1,6,6,c=>own[c]);hullMs+=t.Elapsed.TotalMilliseconds;
+     t.Restart();var built=All(m,new ChunkCoordinate(left,front),4,4,c=>own[c],token);build+=t.Elapsed.TotalMilliseconds;t.Restart();var hull=NearMesh.Outline(left-1,front-1,6,6,c=>own[c]);hullMs+=t.Elapsed.TotalMilliseconds;
      foreach(var row in built)foreach(int g in new[]{0,1,2,5})
      {
-      var mesh1=NearMesh.From(row.Value[g],g);if(mesh1==null)continue;t.Restart();using(var file=new MemoryStream()){using(var w=new BinaryWriter(file,System.Text.Encoding.UTF8,true))mesh1.Write(w);packed+=file.Length;file.Position=0;var again=NearMesh.Read(new BinaryReader(file));Require(again.Vertices.SequenceEqual(mesh1.Vertices)&&again.Normals.SequenceEqual(mesh1.Normals)&&again.Tangents.SequenceEqual(mesh1.Tangents)&&again.Colors.SequenceEqual(mesh1.Colors)&&again.Uv.SequenceEqual(mesh1.Uv)&&again.Uv2.SequenceEqual(mesh1.Uv2)&&again.Uv3.SequenceEqual(mesh1.Uv3)&&again.Uv4.SequenceEqual(mesh1.Uv4)&&again.Textures.SequenceEqual(mesh1.Textures)&&again.Triangles.Length==mesh1.Triangles.Length&&again.Triangles.Zip(mesh1.Triangles,(a,b)=>a.SequenceEqual(b)).All(v=>v),"stored mesh differs");}pack+=t.Elapsed.TotalMilliseconds;
-      Require(mesh1.TriangleCount==Triangles(row.Value[g]).Length/3,"triangles lost");whole2+=mesh1.TriangleCount;size+=mesh1.Bytes;if(r==0)upload.Add(mesh1);
+      var mesh1=NearMesh.From(row.Value[g],g);if(mesh1==null)continue;t.Restart();var form=PackedMesh.From(mesh1);byte[] none;var file=StaticMeshCache.Pack("probe",new[]{form},new byte[324]);packed+=file.Length;var again=StaticMeshCache.Unpack(file,"probe",out none);pack+=t.Elapsed.TotalMilliseconds;Require(again.Length==1&&Same(again[0],form),"stored mesh differs");
+      Require(mesh1.TriangleCount==Triangles(row.Value[g]).Length/3,"triangles lost");whole2+=mesh1.TriangleCount;size+=form.Bytes;if(r==0)upload.Add(form);
       if(g!=0&&g!=2){outer+=mesh1.TriangleCount;continue;}int ox=(int)(row.Key.X-left+1)*16,oz=(int)(row.Key.Z-front+1)*16;t.Restart();var cut=mesh1.Outside((x,y,z)=>hull.Visible(ox+x,y,oz+z));hullMs+=t.Elapsed.TotalMilliseconds;if(cut==null)continue;outer+=cut.TriangleCount;Require(cut.Vertices.Length<=mesh1.Vertices.Length&&cut.Triangles.All(p=>p.All(i=>i<cut.Vertices.Length)),"hull indices");
      }
      count+=16;
     }
     text=scene.Name+": "+count+" chunks, per chunk source "+(source/count).ToString("F1")+" ms, meshes "+(build/count).ToString("F1")+" ms, hull "+(hullMs/count).ToString("F1")+" ms, store+read "+(pack/count).ToString("F1")+" ms, triangles "+whole2/count+", without rooms "+outer/count+", "+(size/1048576.0/count).ToString("F2")+" MB";});
-   while(!run.IsCompleted)yield return .02;if(run.IsFaulted)throw run.Exception.GetBaseException();var hand=Stopwatch.StartNew();double worst=0;foreach(var m in upload){double before=hand.Elapsed.TotalMilliseconds;var made=m.Upload();worst=Math.Max(worst,hand.Elapsed.TotalMilliseconds-before);Require(made.vertexCount==m.Vertices.Length,"Unity mesh");UnityEngine.Object.Destroy(made);}
+   while(!run.IsCompleted)yield return .02;if(run.IsFaulted)throw run.Exception.GetBaseException();var hand=Stopwatch.StartNew();double worst=0;foreach(var m in upload){double before=hand.Elapsed.TotalMilliseconds;var made=m.Upload();worst=Math.Max(worst,hand.Elapsed.TotalMilliseconds-before);Require(made.vertexCount==m.Count,"Unity mesh");UnityEngine.Object.Destroy(made);}
    limits.Add(text+", hand-over "+(hand.Elapsed.TotalMilliseconds/16).ToString("F2")+" ms (largest mesh "+worst.ToString("F2")+", without graphics card)");
   }
   data["regions"]=string.Join("; ",limits.ToArray());log.Dispose();data["scenes"]=string.Join("; ",places.ToArray());data["chunks"]=chunks;data["nativeTriangles"]=nativeTriangles;data["lodTriangles"]=lodTriangles;data["copyGroupsDifferent"]=copyWrong;data["copyGroupsWithOtherLight"]=copyLight;data["colourVertices"]="red "+light0+" green "+light3+" blue "+light1+" alpha "+light2+" first "+lightAt;data["planBlocks"]=string.Join("; ",blockWrong.OrderByDescending(b=>b.Value).Take(25).Select(b=>b.Key+"="+b.Value).ToArray());data["firstDifference"]=first;data["planGroupsDifferent"]=planWrong;data["firstPlanDifference"]=planned;data["meshMBPerChunk"]=Math.Round(bytes/1048576.0/chunks,2);

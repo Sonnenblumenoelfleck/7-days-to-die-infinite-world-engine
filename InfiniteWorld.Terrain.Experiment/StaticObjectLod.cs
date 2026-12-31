@@ -10,7 +10,14 @@ namespace InfiniteWorld.Terrain.Experiment
   public static int DiagnosticMode=0;private readonly Dictionary<Material,Material> individualMaterials=new Dictionary<Material,Material>();private string shaderInventory="not loaded";private float nextInventory,nextStatus;
   private struct SourceKey:IEquatable<SourceKey>{public ChunkCoordinate Chunk;public int Span;public SourceKey(ChunkCoordinate c,int span){Chunk=c;Span=span;}public bool Equals(SourceKey b){return Span==b.Span&&Chunk.Equals(b.Chunk);}public override bool Equals(object b){return b is SourceKey&&Equals((SourceKey)b);}public override int GetHashCode(){unchecked{return Chunk.GetHashCode()*397^Span;}}}
   internal struct Root{public int X,Y,Z;public uint Raw;public int Kind;}
-  private sealed class Cell{public Root[] Roots;public long Revision;}
+  private sealed class Cell
+  {
+   public Root[] Roots;public long Revision;
+   // Triangles of the trees and of everything else per level, -1 while a model is missing. They count only as long as no model was thrown out.
+   private readonly long[] trees={-1,-1,-1,-1},others={-1,-1,-1,-1};private int version=-1;
+   public long Known(int level,bool tree,int now){if(version!=now){for(int i=0;i<4;i++)trees[i]=others[i]=-1;version=now;}return (tree?trees:others)[level];}
+   public void Remember(int level,bool tree,long triangles){(tree?trees:others)[level]=triangles;}
+  }
   private struct RootPose{public Quaternion Rotation;public Vector3 Offset;}private readonly Dictionary<uint,RootPose> rootPoses=new Dictionary<uint,RootPose>();private long poseHits,poseMisses;
   private struct PartPose{public Matrix4x4 Matrix;public Bounds Bounds;}
   private sealed class Part{public readonly Dictionary<uint,PartPose> Poses=new Dictionary<uint,PartPose>();public Mesh Mesh;public Material Material;public Matrix4x4 Local;public Bounds Bounds;public int Sub;public long Triangles;public string BatchKey;}
@@ -43,7 +50,7 @@ namespace InfiniteWorld.Terrain.Experiment
   private Part[] Asset(BlockValue block,int level,ref int loads)
   {
    int key=block.type*4+level;Part[] parts;if(assets.TryGetValue(key,out parts)){assetUse[key]=frame;return parts;}if(loads>=4||loads>0&&assetClock!=null&&assetClock.Elapsed.TotalMilliseconds>=2)return new Part[0];
-   if(assets.Count>=384){var old=assetUse.OrderBy(v=>v.Value).First();if(old.Value>=frame-60)return new Part[0];assets.Remove(old.Key);assetUse.Remove(old.Key);var retained=new HashSet<Material>(assets.Values.SelectMany(a=>a).Select(a=>a.Material));foreach(var pair in materials.ToArray())if(!retained.Contains(pair.Value)){UnityEngine.Object.Destroy(pair.Value);materials.Remove(pair.Key);}}
+   if(assets.Count>=384){var old=assetUse.OrderBy(v=>v.Value).First();if(old.Value>=frame-60)return new Part[0];assets.Remove(old.Key);assetUse.Remove(old.Key);assetVersion++;var retained=new HashSet<Material>(assets.Values.SelectMany(a=>a).Select(a=>a.Material));foreach(var pair in materials.ToArray())if(!retained.Contains(pair.Value)){UnityEngine.Object.Destroy(pair.Value);materials.Remove(pair.Key);}}
    assetUse[key]=frame;loads++;
    var shape=block.Block.shape as BlockShapeModelEntity;if(shape==null)return new Part[0];var root=shape.getPrefab();if(root==null){assets[key]=new Part[0];return assets[key];}
    var groups=root.GetComponentsInChildren<LODGroup>(true);var excluded=new HashSet<Renderer>();var included=new HashSet<Renderer>();foreach(var group in groups){var levels=group.GetLODs();if(levels.Length==0)continue;int choice=level>=3?levels.Length-1:Math.Min(levels.Length-1,level);while(choice>0&&!levels[choice].renderers.Any(r=>r is MeshRenderer&&r.GetComponent<MeshFilter>()!=null))choice--;
@@ -61,36 +68,54 @@ namespace InfiniteWorld.Terrain.Experiment
   private bool Leaving(ChunkCoordinate c,float now){float until;return leaving.TryGetValue(c,out until)&&now<until;}
   private static int DetailLevel(double distance,LodGraphicsSettings settings,int nearRadius){return distance<128?Math.Max(0,3-settings.Objects):distance<384?1:distance<nearRadius?2:3;}
   private Part[] Parts(BlockValue block,int level){var parts=Asset(block,level,ref loads);if(assets.ContainsKey(block.type*4+level))return parts;for(int other=3;other>=0;other--){Part[] loaded;if(assets.TryGetValue(block.type*4+other,out loaded))return loaded;}return parts;}
+  private int assetVersion;
+  // Triangles of one kind of models in a cell. ready: every model is there; otherwise others stand in for the missing ones.
+  private long Triangles(Cell cell,int level,bool tree,out bool ready)
+  {
+   // Close to the limit of loaded models every use has to be seen, or a used one would be thrown out.
+   bool remember=assets.Count<360;ready=true;if(remember){long known=cell.Known(level,tree,assetVersion);if(known>=0)return known;}
+   long sum=0;foreach(var root in cell.Roots){if(root.Kind==1!=tree)continue;var block=new BlockValue{rawData=root.Raw};foreach(var part in Parts(block,level))sum+=part.Triangles;ready&=assets.ContainsKey(block.type*4+level);}
+   if(ready&&remember&&assets.Count<360){cell.Known(level,tree,assetVersion);cell.Remember(level,tree,sum);}return sum;
+  }
   private static double Away(ChunkCoordinate c,long x,long z){return Math.Max(Math.Abs((double)c.X*16+8-x),Math.Abs((double)c.Z*16+8-z));}
+  // The selected cells that are read already, nearest first, then by place. Sorted by one number each instead of by objects.
+  private long[] rowKeys=new long[0];private int[] rowIndex;private Cell[] rowCells;private ChunkCoordinate[] rowChunks;private HashSet<ChunkCoordinate> spareOwned;private Dictionary<ChunkCoordinate,int> spareLook=new Dictionary<ChunkCoordinate,int>();
+  private int Nearest(long x,long z)
+  {
+   if(rowKeys.Length<selected.Length){int size=selected.Length+256;rowKeys=new long[size];rowIndex=new int[size];rowCells=new Cell[size];rowChunks=new ChunkCoordinate[size];}
+   long cx=CoordinateConverter.FloorDivide(x,16),cz=CoordinateConverter.FloorDivide(z,16);int n=0;for(int i=0;i<selected.Length;i++){var c=selected[i].Chunk;if(!cells.ContainsKey(selected[i]))continue;long away=Math.Max(Math.Abs(c.X*16+8-x),Math.Abs(c.Z*16+8-z));rowKeys[n]=(away<<24)+((c.X-cx+2048)<<12)+(c.Z-cz+2048);rowIndex[n++]=i;}
+   Array.Sort(rowKeys,rowIndex,0,n);for(int i=0;i<n;i++){var key=selected[rowIndex[i]];rowChunks[i]=key.Chunk;rowCells[i]=cells[key];}return n;
+  }
   // Per chunk: model level of its trees plus one, and 8 when bushes and small objects are drawn as well.
   private Dictionary<ChunkCoordinate,int> look=new Dictionary<ChunkCoordinate,int>();private HashSet<ChunkCoordinate> lookNative;private bool ownAgain=true;private long ownX,ownZ;
   private void Own(long x,long z,LodGraphicsSettings settings,int nearRadius,HashSet<ChunkCoordinate> native,float now)
   {
    ownAgain|=loads>0;loads=0;if(now<nextOwned&&object.ReferenceEquals(lookNative,native))return;
    // Standing still with everything loaded gives the same answer again. Not relied upon when models may be thrown out for others.
-   if(!ownAgain&&leaving.Count==0&&x==ownX&&z==ownZ&&object.ReferenceEquals(lookNative,native)&&assets.Count<384){nextOwned=now+.25f;return;}ownAgain=false;ownX=x;ownZ=z;nextOwned=now+.25f;lookNative=native;long budget=settings.Objects==1?150000:settings.Objects==2?400000:settings.Objects==3?1000000:2500000,extra=settings.Objects==1?50000:settings.Objects==2?100000:settings.Objects==3?200000:400000,used=0,small=0;var next=new HashSet<ChunkCoordinate>();var state=new Dictionary<ChunkCoordinate,int>();var wanted=new HashSet<SourceKey>(selected);bool full=false;
+   if(!ownAgain&&leaving.Count==0&&x==ownX&&z==ownZ&&object.ReferenceEquals(lookNative,native)&&assets.Count<384){nextOwned=now+.25f;return;}ownAgain=false;ownX=x;ownZ=z;nextOwned=now+.25f;lookNative=native;long budget=settings.Objects==1?150000:settings.Objects==2?400000:settings.Objects==3?1000000:2500000,extra=settings.Objects==1?50000:settings.Objects==2?100000:settings.Objects==3?200000:400000,used=0,small=0;var next=spareOwned??new HashSet<ChunkCoordinate>();spareOwned=null;next.Clear();var state=spareLook;state.Clear();bool full=false;
    // The ring behind the loaded chunks comes first and has budgets of its own: all of its trees are solid models, and doors, furniture,
    // cars and bushes stand there too.
-   var rows=cells.Where(r=>wanted.Contains(r.Key)).OrderBy(r=>Away(r.Key.Chunk,x,z)).ThenBy(r=>r.Key.Chunk.X).ThenBy(r=>r.Key.Chunk.Z).ToArray();int finest=NearRing.FinestTree(settings);var first=new List<Cell>();var places=new List<ChunkCoordinate>();var costs=new List<long[]>();
-   foreach(var row in rows)
+   int count=Nearest(x,z),finest=NearRing.FinestTree(settings);var first=new List<Cell>();var places=new List<ChunkCoordinate>();var costs=new List<long[]>();bool there;
+   for(int i=0;i<count;i++)
    {
-    var chunk=row.Key.Chunk;if(!ring.Contains(chunk))continue;var cost=new long[3];bool ready=true;foreach(var root in row.Value.Roots){if(root.Kind!=1)continue;var block=new BlockValue{rawData=root.Raw};for(int l=finest;l<3;l++){foreach(var part in Parts(block,l))cost[l]+=part.Triangles;ready&=assets.ContainsKey(block.type*4+l);}}
-    if(!ready)continue;first.Add(row.Value);places.Add(chunk);costs.Add(native.Contains(chunk)?new long[3]:cost);
+    var chunk=rowChunks[i];if(!ring.Contains(chunk))continue;var cell=rowCells[i];var cost=new long[3];bool ready=true;for(int l=finest;l<3;l++){cost[l]=Triangles(cell,l,true,out there);ready&=there;}
+    if(!ready)continue;first.Add(cell);places.Add(chunk);costs.Add(native.Contains(chunk)?new long[3]:cost);
    }
    var levels=NearRing.TreeLevels(costs,finest,NearRing.TreeTriangles(settings));long things=0,thingLimit=NearRing.ObjectTriangles(settings);ringTrees=ringMissing=0;ringTriangles=0;
    for(int i=0;i<places.Count;i++)
    {
-    var chunk=places[i];if(levels[i]<0){ringMissing++;continue;}next.Add(chunk);if(native.Contains(chunk))continue;ringTrees++;ringTriangles+=costs[i][levels[i]];int value=levels[i]+1;long other=0;foreach(var root in first[i].Roots)if(root.Kind!=1)foreach(var part in Parts(new BlockValue{rawData=root.Raw},levels[i]))other+=part.Triangles;if(things+other<=thingLimit){things+=other;value|=8;}state[chunk]=value;
+    var chunk=places[i];if(levels[i]<0){ringMissing++;continue;}next.Add(chunk);if(native.Contains(chunk))continue;ringTrees++;ringTriangles+=costs[i][levels[i]];int value=levels[i]+1;long other=Triangles(first[i],levels[i],false,out there);if(things+other<=thingLimit){things+=other;value|=8;}state[chunk]=value;
    }
-   foreach(var row in rows)
+   for(int i=0;i<count;i++)
    {
-    var chunk=row.Key.Chunk;if(ring.Contains(chunk))continue;bool loaded=native.Contains(chunk);double distance=Away(chunk,x,z);int level=Math.Max(finest,DetailLevel(distance,settings,nearRadius));long cost=0,other=0;bool ready=true;
-    foreach(var root in row.Value.Roots){var block=new BlockValue{rawData=root.Raw};if(root.Kind!=1&&distance>nearRadius/2)continue;foreach(var part in Parts(block,level))if(root.Kind==1)cost+=part.Triangles;else other+=part.Triangles;if(root.Kind==1&&!assets.ContainsKey(block.type*4+level)){ready=false;break;}}
+    var chunk=rowChunks[i];if(ring.Contains(chunk))continue;bool loaded=native.Contains(chunk),ready;double distance=Away(chunk,x,z);int level=Math.Max(finest,DetailLevel(distance,settings,nearRadius));
+    // Models of further chunks are asked for even when the budget is used up, so that they are there when it is not.
+    long cost=Triangles(rowCells[i],level,true,out ready),other=distance>nearRadius/2?0:Triangles(rowCells[i],level,false,out there);
     if(!ready||full)continue;if(!loaded){if(used+cost>budget){full=true;continue;}used+=cost;}next.Add(chunk);int value=level+1;if(!loaded&&distance<=nearRadius/2&&small+other<=extra){small+=other;value|=8;}if(!loaded)state[chunk]=value;
    }
-   foreach(var c in owned)if(!next.Contains(c))leaving[c]=now+1;foreach(var c in leaving.Where(r=>r.Value<=now||next.Contains(r.Key)).Select(r=>r.Key).ToArray())leaving.Remove(c);ownAgain|=loads>0;ownedTriangles=used;if(!owned.SetEquals(next))owned=next;
+   foreach(var c in owned)if(!next.Contains(c))leaving[c]=now+1;foreach(var c in leaving.Where(r=>r.Value<=now||next.Contains(r.Key)).Select(r=>r.Key).ToArray())leaving.Remove(c);ownAgain|=loads>0;ownedTriangles=used;if(!owned.SetEquals(next))owned=next;else spareOwned=next;
    foreach(var c in leaving.Keys){int old;if(!native.Contains(c)&&look.TryGetValue(c,out old))state[c]=old;}
-   foreach(var row in state){int old;if(!look.TryGetValue(row.Key,out old)||old!=row.Value)Touch(row.Key);}foreach(var c in look.Keys)if(!state.ContainsKey(c))Touch(c);look=state;
+   foreach(var row in state){int old;if(!look.TryGetValue(row.Key,out old)||old!=row.Value)Touch(row.Key);}foreach(var c in look.Keys)if(!state.ContainsKey(c))Touch(c);spareLook=look;look=state;
   }
   // Finished instance lists for areas of 8 x 8 chunks. They change only with their content, not with the camera.
   private sealed class Batch{public Part Part;public Matrix4x4[] Matrices;}
@@ -118,6 +143,14 @@ namespace InfiniteWorld.Terrain.Experiment
    }
    k.Batches=lists.Select(row=>new Batch{Part=parts[row.Key],Matrices=row.Value.ToArray()}).ToArray();
   }
+  // The place of everything in a finished area after the game has moved its origin.
+  private static void Shift(Cluster k)
+  {
+   var by=k.Origin-Origin.position;k.Origin=Origin.position;
+   // Adding large numbers costs digits; after a long jump the area is also worked out again.
+   if(by.sqrMagnitude>4096f*4096f)k.Dirty=true;
+   k.Bounds.center+=by;foreach(var batch in k.Batches){var m=batch.Matrices;for(int i=0;i<m.Length;i++){m[i].m03+=by.x;m[i].m13+=by.y;m[i].m23+=by.z;}}
+  }
   private int measured;
   /// <summary>Hands the size of every installed tree model to the distant forest. A few milliseconds per frame, true when done.</summary>
   public bool MeasureTrees()
@@ -135,9 +168,9 @@ namespace InfiniteWorld.Terrain.Experiment
   public static bool FrustumVisible(Plane[] planes,Bounds bounds){var c=bounds.center;var e=bounds.extents;for(int i=0;i<planes.Length;i++){var n=planes[i].normal;float distance=n.x*c.x+n.y*c.y+n.z*c.z+planes[i].distance;float radius=Math.Abs(n.x)*e.x+Math.Abs(n.y)*e.y+Math.Abs(n.z)*e.z;if(distance+radius<-.01f)return false;}return true;}
   private static Bounds ConservativeBounds(Part part,Matrix4x4 matrix){var e=part.Bounds.extents;var extents=new Vector3(Mathf.Abs(matrix.m00)*e.x+Mathf.Abs(matrix.m01)*e.y+Mathf.Abs(matrix.m02)*e.z,Mathf.Abs(matrix.m10)*e.x+Mathf.Abs(matrix.m11)*e.y+Mathf.Abs(matrix.m12)*e.z,Mathf.Abs(matrix.m20)*e.x+Mathf.Abs(matrix.m21)*e.y+Mathf.Abs(matrix.m22)*e.z);var pivot=matrix.MultiplyPoint3x4(Vector3.zero);float radius=extents.magnitude+(matrix.MultiplyPoint3x4(part.Bounds.center)-pivot).magnitude+2;return new Bounds(pivot,Vector3.one*(radius*2));}
   private Material Individual(Material source){Material result;if(individualMaterials.TryGetValue(source,out result))return result;if(individualMaterials.Count>=256){var old=individualMaterials.First();UnityEngine.Object.Destroy(old.Value);individualMaterials.Remove(old.Key);}result=new Material(source){enableInstancing=false};individualMaterials[source]=result;return result;}
-  public void Update(World world,HashSet<ChunkCoordinate> native,Camera camera,Plane[] planes,LodGraphicsSettings settings,int busy)
+  public void Update(Vector3i p,HashSet<ChunkCoordinate> native,Camera camera,Plane[] planes,LodGraphicsSettings settings,int busy)
   {
-   frame=Time.frameCount;if(!AdvancedWorldAdapter.Enabled||!AdvancedWorldAdapter.Source.Features||settings.Objects==0){if(settingsRevision!=LodClientSettings.SourceRevision){epoch++;cancel.Cancel();cancel.Dispose();cancel=new CancellationTokenSource();cells.Clear();clusters.Clear();look.Clear();owned=new HashSet<ChunkCoordinate>();selected=new SourceKey[0];settingsRevision=LodClientSettings.SourceRevision;manual.Clear();ManualTotal=0;}Status="Static objects disabled";return;}var p=world.GetPrimaryPlayer().GetBlockPosition();bool reset=settingsRevision!=LodClientSettings.SourceRevision||positioned&&LodCoverage.Discontinuity(p.x,p.z,lastX,lastZ,256);if(reset){lookAgain=ownAgain=true;manual.Clear();ManualTotal=0;epoch++;cancel.Cancel();cancel.Dispose();cancel=new CancellationTokenSource();selected=new SourceKey[0];nextSelection=0;}settingsRevision=LodClientSettings.SourceRevision;positioned=true;lastX=p.x;lastZ=p.z;
+   frame=Time.frameCount;if(!AdvancedWorldAdapter.Enabled||!AdvancedWorldAdapter.Source.Features||settings.Objects==0){if(settingsRevision!=LodClientSettings.SourceRevision){epoch++;cancel.Cancel();cancel.Dispose();cancel=new CancellationTokenSource();cells.Clear();clusters.Clear();look.Clear();owned=new HashSet<ChunkCoordinate>();selected=new SourceKey[0];settingsRevision=LodClientSettings.SourceRevision;manual.Clear();ManualTotal=0;}Status="Static objects disabled";return;}bool reset=settingsRevision!=LodClientSettings.SourceRevision||positioned&&LodCoverage.Discontinuity(p.x,p.z,lastX,lastZ,256);if(reset){lookAgain=ownAgain=true;manual.Clear();ManualTotal=0;epoch++;cancel.Cancel();cancel.Dispose();cancel=new CancellationTokenSource();selected=new SourceKey[0];nextSelection=0;}settingsRevision=LodClientSettings.SourceRevision;positioned=true;lastX=p.x;lastZ=p.z;
    for(int w=works.Count-1;w>=0;w--){var job=works[w];var done=job.Task;if(!done.IsCompleted)continue;works.RemoveAt(w);lookAgain=ownAgain=true;if(done.IsFaulted){var reason=done.Exception.GetBaseException();if(reason is StaticLodPendingException)sourceWaits++;else failures++;readAfter=Time.realtimeSinceStartup+(reason is StaticLodPendingException?1:2);}else if(!done.IsCanceled&&job.Epoch==epoch){foreach(var row in done.Result){if(job.Changed.Contains(row.Key)){stale++;continue;}if(row.Value==null){sourceWaits++;sourceRetry[row.Key]=Time.realtimeSinceStartup+1;continue;}sourceRetry.Remove(row.Key);cells[row.Key]=row.Value;Touch(row.Key.Chunk);changed.Remove(row.Key);manual.Remove(row.Key);rebuild.Complete(row.Key);reads++;}}else stale++;}
    int loadedReach=GameUtils.GetViewDistance()*16,edge=Math.Max(0,loadedReach-NearRing.Prepared(settings)*16),nearRadius=Math.Max(settings.Objects==1?256:settings.Objects==2?512:settings.Objects==3?768:1024,loadedReach+NearRing.Width(settings)*16+64),budget=settings.Objects==1?128:settings.Objects==2?384:settings.Objects==3?768:1536;float now=Time.realtimeSinceStartup;
    if(now>=nextSelection){nextSelection=now+1;lookAgain=ownAgain=true;int r=(nearRadius+15)/16;long cx=CoordinateConverter.FloorDivide(p.x,16),cz=CoordinateConverter.FloorDivide(p.z,16);var around=NearRing.Select(new ChunkCoordinate(cx,cz),loadedReach/16,settings,native,ring);ring=new HashSet<ChunkCoordinate>(around);var candidates=new List<ChunkCoordinate>();for(int z=-r;z<=r;z++)for(int x=-r;x<=r;x++){var c=new ChunkCoordinate(cx+x,cz+z);if((!native.Contains(c)||Away(c,p.x,p.z)>=edge)&&x*x+z*z<=r*r&&!ring.Contains(c))candidates.Add(c);}var near=candidates.OrderBy(c=>Math.Abs(c.X-cx)+Math.Abs(c.Z-cz)).ThenBy(c=>c.X).ThenBy(c=>c.Z).Take(budget).Select(c=>new SourceKey(c,1));selected=around.Select(c=>new SourceKey(c,1)).Concat(near).ToArray();var retain=new HashSet<SourceKey>(selected);// Keep old authoritative proxies until the replacement selection has source data.
@@ -160,7 +193,7 @@ namespace InfiniteWorld.Terrain.Experiment
    Own(p.x,p.z,settings,nearRadius,native,now);int trees=0,others=0,calls=0,rebuilt=0,casting=0;long triangles=0;float shadowReach=settings.Shadows>=4?QualitySettings.shadowDistance:0;var eye=camera.transform.position;
    empty.Clear();foreach(var row in clusters)
    {
-    var k=row.Value;bool moved=k.Origin!=Origin.position;if(moved||k.Dirty&&rebuilt<6){rebuilt++;Fill(row.Key,k);if(k.Batches.Length==0&&!k.Dirty){empty.Add(row.Key);continue;}}
+    var k=row.Value;if(k.Origin!=Origin.position)Shift(k);if(k.Dirty&&rebuilt<6){rebuilt++;Fill(row.Key,k);if(k.Batches.Length==0&&!k.Dirty){empty.Add(row.Key);continue;}}
     if(k.Batches.Length==0||DiagnosticMode!=2&&!FrustumVisible(planes,k.Bounds)&&(shadowReach<=0||(k.Bounds.ClosestPoint(eye)-eye).magnitude>64))continue;trees+=k.Trees;others+=k.Others;triangles+=k.Triangles;
     // Real shadows where the game draws shadows at all; further away the shade is part of the distant ground.
     bool cast=shadowReach>0&&(k.Bounds.ClosestPoint(eye)-eye).magnitude<shadowReach;var mode=cast?UnityEngine.Rendering.ShadowCastingMode.On:UnityEngine.Rendering.ShadowCastingMode.Off;if(cast)casting++;

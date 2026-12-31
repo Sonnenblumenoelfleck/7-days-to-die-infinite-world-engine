@@ -122,6 +122,8 @@ loaded chunks, Balanced against Near native, and cold against warm caches.
 
 | No. | Step | Expected |
 |---|---|---|
+| 35a | `run quick1 short`, then `run costs1 costs` | No "NOT VALID"; the second table says what each part of the picture costs. Please send both |
+| 35b | VSync on, new place, HUD with Ctrl+F10 | `workers=` rises above 1 while the landscape loads |
 | 36 | `run cold1`, restart the client, `run warm1`, `report cold1 warm1` | No "NOT VALID"; warm loading clearly shorter. Please send the table |
 | 37 | Same with `client vulkan --size 1280x720` | Shows whether processor or graphics card is the limit |
 | 38 | Real 4x4 at full speed through a town, HUD with Ctrl+F10 | `visibleGaps=0`; note FPS, `slowestUploadMs`, `drawMs` |

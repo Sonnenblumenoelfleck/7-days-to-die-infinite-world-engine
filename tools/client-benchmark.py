@@ -5,7 +5,7 @@
   tools/client-benchmark.py cold               put the distant-view caches of this world aside (client closed), for a cold start
   tools/client-benchmark.py client [vulkan|opengl] [--size WxH]   start the client with the benchmark; a normal start leaves it out
   tools/client-benchmark.py run NAME [SCENARIOS]   measure; the client is in the world and the player has the God buff
-      SCENARIOS: names with commas, or  all (default, about 20 minutes)  short (about 4 minutes)  costs (what each part of the picture costs)
+      SCENARIOS: names with commas, or  all (default, about 20 minutes)  short (a minute of measuring plus loading)  costs (what each part of the picture costs)
   tools/client-benchmark.py report NAME [NAME] table of one run, or comparison of two
   tools/client-benchmark.py remove             take the benchmark out again
 

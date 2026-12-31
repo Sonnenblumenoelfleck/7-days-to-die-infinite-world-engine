@@ -1,4 +1,6 @@
-# Client performance, phase 1
+# Client performance
+
+Phase 1 made building faster, [phase 2](#phase-2-the-main-thread) relieves the main thread. To measure on your own computer: [benchmark](#measuring-on-a-computer-with-a-graphics-card).
 
 State: 31 December 2026, branch `natural-worldgen-lod-stability`. The picture is meant to stay exactly the same: no fewer triangles, no shorter
 distance, no other materials.
@@ -108,9 +110,67 @@ therefore **server and client need the same build**, as always.
 
 Not touched in this phase: shaders, materials, graphics backend.
 
+# Phase 2: the main thread
+
+Three kinds of numbers appear here, none of them from a graphics card:
+
+- **Timing without the game** (`tools/benchmark-lod-drive.sh`, allocation counts): landscape code alone.
+- **Real client classes in the dedicated server** (probes `performance-client-*`): the classes of the client for tiles, trees and near meshes are compiled into a test library
+  and driven along a way at 60 pictures per second. There is no player, no picture, and Unity runs with a null device, so the driver's share is missing.
+- **Native server run** (`tools/test-native-server.sh`): correctness, not speed.
+
+## What changed
+
+| Work on the main thread | Before | Now |
+|---|---|---|
+| Density of the textures for mipmap streaming | Unity searched every triangle of every near mesh | A worker knows it already, see below |
+| Handing over a distant tile | Copied each number into new arrays, then Unity copied again | The worker packs final bytes (`LodUpload`); two block copies |
+| Shade of the ground of a distant tile | 0.7 to 1.2 ms per texture map, up to three maps per tile | On the worker |
+| A chunk changes hands near the player | All four meshes of the tile got new, checked index lists | Only the meshes that show other chunks than before, from a buffer that is used again |
+| The game moves its origin (while driving every few hundred blocks) | All tree areas were collected again in one picture | The finished places are moved |
+| Choice of the chunks with solid trees, four times a second | Asked for the models of every single tree, sorted objects | Each chunk remembers its costs; sorted by one number |
+| Status texts and stage times | Put together twice a second even if nobody read them | Only when read; half the time under the lock |
+
+**Workers that never came.** The number of workers grew only while the frame time was below 95 % of the target. With VSync or a frame limit at the target that is never the case,
+so the distant view stayed at **one worker** on any processor. Holding the target now counts as "there is room"; if the frame time rises over the target, the number falls again and waits
+five seconds. With clear reserve it climbs by a quarter of the limit per second. A target above the screen and more than 4 GB of managed memory on a computer with plenty (now a quarter of
+the memory, at least 4 GB) no longer count as pressure.
+
+**Memory.** Building a distant tile in a known region threw 30 MB away and now 0.8 MB (largest levels 183–269 → 123–182 MB; the rest is planning that belongs to the identity of the
+generator). Finished tiles further away no longer keep a second copy of their meshes in main memory.
+
+## Measured
+
+| Real client classes, ms on the main thread | p50 before | now | p95 before | now | p99 before | now | sum before | now |
+|---|---|---|---|---|---|---|---|---|
+| Hand-over of one distant mesh (41 meshes, 20 tiles) | 0.24 | 0.03 | 1.84 | 0.46 | 9.6 | 1.3 | 30.1 | 4.5 |
+| Shade per texture map (30 maps) | 0.73 | 0 | 1.19 | 0 | 2.28 | 0 | 22.5 | 0 |
+| New choice of chunks per mesh | 0.04 | 0.01 | 0.12 | 0.03 | 0.16 | 0.09 | – | – |
+| Trees, 30 m/s, picture in which the origin moves | 3.65 | 0.58 | 3.98 | 1.61 | – | – | – | – |
+| Trees, 60 m/s, picture in which the origin moves | 4.58 | 0.90 | 5.04 | 0.97 | – | – | – | – |
+| Trees, 60 m/s, all other pictures | 0.91 | 0.90 | 3.98 | 3.09 | 6.09 | 4.56 | 1,071 | 940 |
+
+The probe compares every distant mesh with the old way: same layout, vertices, normals, texture coordinates, tangents, triangles and bounds. Standing still, the trees drawn before
+and after are the same: 481 trees, 338 objects, 1,480,876 triangles, 893 calls. Triangle counts and draw calls are **not** lower; that was not the aim.
+
+First level at 30 m/s with an empty cache, by workers. The front row behind the loaded chunks was never missing, and it was complete when the vehicle stopped:
+
+| Workers | First fill | Update p50 / p95 / p99, ms |
+|---|---|---|
+| 1 | 11.3 s | 0.41 / 1.13 / 1.50 |
+| 2 | 3.4 s | 0.41 / 1.34 / 2.14 |
+| 4 | 2.0 s | 0.36 / 1.54 / 2.66 |
+| 6 (all cores of the VM) | 2.0 s | 0.37 / 2.21 / 4.86 |
+
+16 and 60 m/s behave the same (p99 2.7 and 3.2 ms with 4 workers). After seven jumps across the world the meshes in memory went from 44 to 17 MB, the queue stayed within its limit, and nothing was
+left after the end. Single pictures of 30 to 60 ms occur with 4 and 6 workers; with one worker the longest was 4 ms. The VM has only six cores for everything, so this may not happen on a
+real computer, but it is **not explained for certain**. The best number of workers for a 12-core processor has to be measured there.
+
+### Density of the textures
+
 `Mesh.RecalculateUVDistributionMetrics` took three quarters of the hand-over. It advises the streaming of mipmaps and has to stay, but its value is now worked out by the worker
 that builds the mesh (`TextureDensity`). The main thread hands it over with a single triangle of that density before the real contents follow. The rule was found by measuring and is
-compared with Unity for every mesh of the three scenes: largest relative difference 5 / 1,000,000. Hand-over per mesh, dedicated server b10 on the 6-core VM, null graphics device:
+compared with Unity for every mesh of the three scenes: largest relative difference 5 / 1,000,000. Hand-over per near mesh, dedicated server b10 on the 6-core VM, null graphics device:
 
 | Scene | p50 | p95 | p99 | all meshes |
 |---|---|---|---|---|
@@ -120,6 +180,14 @@ compared with Unity for every mesh of the three scenes: largest relative differe
 | Stairs, now | 0.08 ms | 0.20 ms | 0.30 ms | 23 ms |
 | Forest, before | 0.21 ms | 0.35 ms | 0.96 ms | 37 ms (152 meshes) |
 | Forest, now | 0.09 ms | 0.13 ms | 0.21 ms | 14 ms |
+
+
+### Looked at and left alone
+
+- **`Graphics.RenderMesh` instead of `DrawMesh` for the near ground.** One call with a property block costs 0.54 instead of 2.54 µs on the null device, perhaps a millisecond per picture with
+  "Near native". The two differ in their defaults for light and reflection probes and motion vectors, so the picture could change. Needs a look at a real client first.
+- **Shadows.** Near meshes and trees cast real shadows only within the shadow distance of the game, which mostly ends before the distant view begins. No change without a measurement.
+- **Two surveys of the ground per column** when new block data is made: the other half lies in code that belongs to the identity of the generators.
 
 ## Measuring on a computer with a graphics card
 
@@ -154,6 +222,13 @@ tools/client-benchmark.py remove                # when finished
 | `transitions` | Forth and back over the edge between loaded chunks and distant view |
 | `balanced-forest`, `near-native-forest`, `balanced-city`, `near-native-city` | Preset Balanced against the own settings with "Near native" behind the loaded chunks |
 
+**Short:** `run quick1 short` measures about a minute with your own settings, plus at most 90 seconds of loading per scene: city, forest, a ride at 30 blocks per second, and 60 blocks per second with sudden turns back.
+
+**What costs how much:** `run costs1 costs` shows the same place in the city complete and then without tree models, near meshes, shadows of IWE, shadows of the game and the whole distant view.
+The differences tell which part to turn down first, even if the client delivers no times of the graphics card. These are diagnoses, no results for playing.
+
+The report also lists the main thread times of the distant view itself and the causes of long pictures: hand-over of meshes, trees, garbage collection, graphics card, or the game.
+
 Single scenarios: `run test2 city-4km,ride`. The frame limit and VSync must be off, otherwise the report says "frame limit". Settings are put back at the end.
 
 **Graphics card or processor?** The report names the limit only when the client delivers the times of the graphics card. Without them, measure a second time in a small window: `client vulkan --size 1280x720`. If the
@@ -170,8 +245,11 @@ Results lie in `userdata/IWE/Benchmark/<name>` of the client, with a picture of 
 | Probe `mesh-files` | Restart, 200 changed bits, cut files, wrong name, other level, limit, six workers |
 | `tools/test-stability.sh caches` | Block data in every form, unchanged network bytes, files of older builds, memory limit, many workers on one folder, full queue, pacing of uploads |
 | `tools/test-client-benchmark.py` | Guards and evaluation of the benchmark, with made-up numbers |
+| Probes `performance-client-*` | Real client classes: distant meshes identical to the old way, ways at 16, 30 and 60 m/s, jumps, 1 to 6 workers, nothing left behind |
+| `tools/test-lod.sh` | Packed tiles say the same as the lists of numbers, also after a choice of chunks |
+| `tools/TestPreview11.cs` | Number of workers with VSync, frame limit, slow game, much memory |
 
-The bookkeeping per picture, the order of building and the hand-over in the renderer need a player and a camera and have only been compiled against the game, not run.
+The picture itself has never been seen with this version.
 
 Full run of 31 December 2026 in the real server: new world, all 14 probes, restart, all 14 probes again, no exceptions. The two warnings per start are spawns outside the world border, refused as intended.
 

@@ -17,7 +17,21 @@ world seed and settings.
 > addresses chunks with signed 16-bit numbers, so the reachable area is currently about
 > **±524,288 blocks** on X and Z. See [Known limitations](#known-limitations).
 
-**Contents:** [Features](#supported-features) · [Compatibility](#compatibility) ·
+## Current state of development
+
+As of 31 December 2026, branch `natural-worldgen-lod-stability`. This is newer than the last package, Preview 15.
+
+| Area | State | Seen in the game client? |
+|---|---|---|
+| [View distance](M8_LOD_REWORK.md#same-distance-at-every-angle-near-native-first-level) | Land ends at the chosen distance in every direction, up to 16 km. Fog is measured by distance, no longer by camera depth. | The version before was played once and looked clearly better, but showed more land at the edge of the picture. The correction has not been seen yet. |
+| [First level behind the loaded chunks](M8_LOD_REWORK.md#first-level-behind-the-loaded-chunks) | Ground, buildings, windows and water come from the mesh generator of the game, trees are its solid models. Width 32 to 176 blocks, option **Hinter Chunks**. | Not yet |
+| [Hand-over of chunks](M8_LOD_REWORK.md#hand-over-between-loaded-chunks-and-distant-view) | Prepared before the game removes a chunk and swapped in the same picture. No soft crossfade. | Not yet with the new first level |
+| [Server tests](docs/NATIVE_SERVER_TESTS.md) | The mod runs in the real dedicated server b10, with restart and all probes. One probe, the path search of a zombie, fails now and then; it did so before as well. | Server only |
+| Client performance | In progress: the stages of the first level are being measured before they are changed. | Frame rate, draw calls and graphics memory have never been measured for it |
+
+What a player still has to check is listed in the [in-game test plan](docs/INGAME_TEST_PLAN.md).
+
+**Contents:** [Current state](#current-state-of-development) · [Features](#supported-features) · [Compatibility](#compatibility) ·
 [Quick start](#quick-start) · [Dashboard](#dashboard) · [Code guide](#code-guide) ·
 [Milestones](#milestones) · [Known limitations](#known-limitations) · [Documentation](#documentation)
 
@@ -70,11 +84,14 @@ world seed and settings.
 | Feature | Status | Details |
 |---|---|---|
 | Distant terrain (LOD), configurable from 1 to 16 km | ✅ | [M7 LOD](M7_LOD_V2.md), [PP9](M8_PLAYABLE_PREVIEW_9.md); not every radius was accepted |
-| New distant landscape: forests to the horizon, tile cache | 🟡 | [LOD rework](M8_LOD_REWORK.md); not yet tested in the game |
+| New distant landscape: forests to the horizon, tile cache | 🟡 | [LOD rework](M8_LOD_REWORK.md); played once, acceptance still open |
+| Same view distance at every camera angle | 🟡 | [LOD rework](M8_LOD_REWORK.md#same-distance-at-every-angle-near-native-first-level); not yet tested in the game |
+| Near-native first level: real block shapes and solid trees behind the loaded chunks | 🟡 | [LOD rework](M8_LOD_REWORK.md#first-level-behind-the-loaded-chunks); not yet tested in the game |
+| Shadows of the distant landscape | 🟡 | [LOD rework](M8_LOD_REWORK.md#shadows) |
 | Distant buildings, trees, water and bridges | 🟡 | [PP7](M8_PLAYABLE_PREVIEW_7.md), [PP8](M8_PLAYABLE_PREVIEW_8.md), [PP14](M8_PLAYABLE_PREVIEW_14.md) |
 | LOD profiles: Performance, Balanced, Quality, Ultra, Custom | 🟡 | [Graphics settings](LOD_GRAPHICS_SETTINGS.md) |
 | In-game map for generated terrain | 🟡 | [PP7](M8_PLAYABLE_PREVIEW_7.md), [PP10](M8_PLAYABLE_PREVIEW_10.md) |
-| Native view distance selector, 4 to 12 | 🟡 | [PP13](M8_PLAYABLE_PREVIEW_13.md) |
+| Radius of loaded chunks, 4 to 64, changed while playing | 🟡 | [Graphics settings](LOD_GRAPHICS_SETTINGS.md); the server decides, large values fill slowly |
 | Round minimap, off by default | 🟡 | [Map and minimap](M8_MAP_MINIMAP.md); not yet tested in the game |
 | Diagnostic HUD | 🟡 | [Shortcuts](#hud-shortcuts) |
 
@@ -92,7 +109,7 @@ world seed and settings.
 | Optional seasons, switched in the dashboard without a restart | 🟡 | [PP22](M8_PP22_SEASONS.md); not yet tested in the game |
 | Dashboard: backups of stopped worlds, verified restore | 🟡 | [PP23](M8_PP23_EQUIPMENT.md); not yet tested with saves of the game |
 | Classic equipment (Alpha 21 style) | ❌ | Rules and migration engine only, no items or slots in the game; [PP23](M8_PP23_EQUIPMENT.md) |
-| Dashboard: player slots, save and restart | 🟡 | [PP15](M8_PLAYABLE_PREVIEW_15.md) |
+| Dashboard: player slots, save, restart and shutdown | 🟡 | [PP15](M8_PLAYABLE_PREVIEW_15.md) |
 | Dashboard: permission levels and kick | 🟡 | [Dashboard guide](DASHBOARD.md) |
 | Dashboard: ban, unban and teleport | ❌ | Disabled |
 
@@ -172,7 +189,7 @@ Create and select a world in the dashboard, then run each role in its own termin
 ```bash
 bash tools/run-selected-world.sh check
 bash tools/run-selected-world.sh server
-bash tools/run-selected-world.sh client opengl
+bash tools/run-selected-world.sh client opengl   # or: vulkan
 ```
 
 To package a client for other players:
@@ -313,7 +330,10 @@ These items follow from the open points in the reports; they are not a dated pla
   far from the origin is also limited by the engine's floating-point positions.
 - **World upgrades:** a world is locked to its generator. Changing the generator requires a new world.
 - **First load:** a cold load can block the game's main thread for minutes.
-- **Performance:** no sustained 60 FPS claim is made.
+- **Performance:** no sustained 60 FPS claim is made. The first distant level has only been measured on the processor side, without a
+  graphics card.
+- **First distant level:** in places nobody has visited, containers, some furniture and trees on plots can change once when the chunk
+  loads, because the game draws them by chance.
 - **Visuals:** foliage can disappear at some camera angles. Wrong terrain tint was reported near
   X/Z ≤ −10,000 and remains deferred.
 - **Vulkan:** fullscreen is unstable with the RADV driver. OpenGL is the accepted renderer.
@@ -328,7 +348,7 @@ These items follow from the open points in the reports; they are not a dated pla
 | World generation | [Overview](M8_WORLD_GENERATION.md), [hydrology](M8_HYDROLOGY.md), [roads](M8_ROAD_NETWORK.md), [settlements](M8_SETTLEMENTS.md), [vegetation](M8_VEGETATION.md) |
 | Rendering | [LOD rework](M8_LOD_REWORK.md), [LOD architecture](M7_LOD_ARCHITECTURE.md), [LOD integration](M8_LOD_INTEGRATION.md), [graphics settings](LOD_GRAPHICS_SETTINGS.md) |
 | Gameplay | [Traders and quests](M8_TRADERS_QUESTS.md), [map and minimap](M8_MAP_MINIMAP.md), [zombies, animals and AI](M8_PP20_GAMEPLAY.md), [regions, roads and landmarks](M8_PP21_REGIONS.md), [optional seasons](M8_PP22_SEASONS.md), [equipment, backups and migration](M8_PP23_EQUIPMENT.md), [dashboard layout](M8_PP24_DASHBOARD.md) |
-| Tests | [In-game test plan](docs/INGAME_TEST_PLAN.md), [stability audit](docs/STABILITY_AUDIT_2.md) |
+| Tests | [In-game test plan](docs/INGAME_TEST_PLAN.md), [real dedicated server](docs/NATIVE_SERVER_TESTS.md), [stability audit](docs/STABILITY_AUDIT_2.md) |
 | Game internals | [Engine analysis](ENGINE_ANALYSIS.md), [Harmony patches](HARMONY_PATCHES.md), [world boundary](WORLD_BOUNDARY_ANALYSIS_B10.md) |
 | Game versions | [Compatibility and update check](VERSION_COMPATIBILITY.md) |
 | Contributing | [Development and benchmark policy](AGENTS.md) |

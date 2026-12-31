@@ -95,7 +95,7 @@ namespace InfiniteWorld.Terrain.Experiment
    if(camera!=player.playerCamera){RestoreCamera();camera=player.playerCamera;originalClip=camera.farClipPlane;}DistantViewCamera.Request(camera,settings.Radius,settings.Haze);DistantViewCamera.Culling=Settle;worldNow=world;
    var position=player.GetBlockPosition();bool rebased=positioned&&Origin.position!=previousOrigin;if(rebased)rebaseEvents++;if(positioned&&LodCoverage.Movement(position.x,position.z,previousX,previousZ,256,rebased)==LodMovement.Teleport){StaticBlockLodService.SelectionChanged();teleports++;nextMask=0;lookAhead.Reset();gaps.Clear();}previousX=position.x;previousZ=position.z;previousOrigin=Origin.position;positioned=true;
    var driver=UnityDistantTerrainTest.Instance;if(driver!=null&&driver.unityTerrain!=null&&driver.unityTerrain.visibleParentObj!=null){var obj=driver.unityTerrain.visibleParentObj;if(legacy!=obj){RestoreLegacy();legacy=obj;legacyActive=obj.activeSelf;}if(gpu.Count>0)obj.SetActive(false);}
-   uploadBacklog=streamer.WaitingUploads;bool loading=streamer.Jobs>0||uploadBacklog>0||objects.WantsSlot||proxies.NeedsWork;workBudget.Update(now,Time.unscaledDeltaTime*1000,settings,streamer.Coarse+proxies.Backlog,uploadBacklog,loading,GC.GetTotalMemory(false));var runtime=settings.Copy();runtime.Workers=workBudget.Workers;runtime.BackgroundGenerationAllowed=workBudget.BackgroundAllowed;PlanWork.Threads=workBudget.Workers;
+   uploadBacklog=streamer.WaitingUploads;bool loading=streamer.Jobs>0||uploadBacklog>0||objects.WantsSlot||proxies.NeedsWork;workBudget.Update(now,Time.unscaledDeltaTime*1000,settings,streamer.Coarse+proxies.Backlog,uploadBacklog,loading,GC.GetTotalMemory(false),FrameLimit(now),managedLimit);var runtime=settings.Copy();runtime.Workers=workBudget.Workers;runtime.BackgroundGenerationAllowed=workBudget.BackgroundAllowed;PlanWork.Threads=workBudget.Workers;
    Predict(position,now);CaptureNative(world,now);
    GeometryUtility.CalculateFrustumPlanes(camera,planes);
    // Other object jobs keep a share; without background time only visible changes are finished.
@@ -108,6 +108,15 @@ namespace InfiniteWorld.Terrain.Experiment
    if(ledgerWrite!=null&&ledgerWrite.IsCompleted)ledgerWrite=null;if(ledgerWrite==null&&now>=nextLedger){nextLedger=now+15;var l=ledger;ledgerWrite=Task.Run(()=>{l.Save();});}
    if(manualRunning||recovering){int left=streamer.Coarse,total=Math.Max(manualTotal,streamer.Planned);bool done=streamer.Settled&&proxies.ManualPending==0&&objects.ManualPending==0;RegenerationStatus=(done?"Completed ":proxies.ManualErrors>0?"Failed / retrying ":"Rebuilding ")+(total-left)+"/"+total;if(done)manualRunning=recovering=false;}
    mainLodMs=clock.Elapsed.TotalMilliseconds;timings.Observe("main-thread-lod",mainLodMs);timings.Observe("frame",Time.unscaledDeltaTime*1000);if(now>=nextReport){nextReport=now+2;Report(world,player.GetBlockPosition());}
+  }
+  private double frameLimit;private float nextLimit;
+  // A quarter of the memory of the computer, but never less than before.
+  private readonly long managedLimit=Math.Max(4294967296L,(long)SystemInfo.systemMemorySize*1048576/4);
+  // Pictures per second that VSync or the limiter of the game lets through, 0 without a limit.
+  private double FrameLimit(float now)
+  {
+   if(now<nextLimit)return frameLimit;nextLimit=now+2;int every=QualitySettings.vSyncCount;double limit=0;if(every>0)limit=Screen.currentResolution.refreshRateRatio.value/every;else if(Application.targetFrameRate>0)limit=Application.targetFrameRate;
+   return frameLimit=double.IsNaN(limit)||double.IsInfinity(limit)?0:limit;
   }
   private Bounds TileBounds(ProceduralTile key){return new Bounds(new Vector3((float)((decimal)key.OriginX-(decimal)Origin.position.x)+key.Size*.5f,128-Origin.position.y,(float)((decimal)key.OriginZ-(decimal)Origin.position.z)+key.Size*.5f),new Vector3(key.Size+32,296,key.Size+32));}
   private bool InView(ProceduralTile key){return GeometryUtility.TestPlanesAABB(planes,TileBounds(key));}

@@ -13,23 +13,31 @@ namespace InfiniteWorld.Generation
   public readonly int LogicalCpus;public int Workers{get;private set;}public int Ceiling{get;private set;}
   public double FrameMilliseconds{get;private set;}public double UploadMilliseconds{get;private set;}
   public bool BackgroundAllowed{get;private set;}=true;
-  private double nextAdjustment,nextFairAdmission;public LodWorkBudget(int logicalCpus){LogicalCpus=Math.Max(1,logicalCpus);Workers=1;}
-  public void Update(double now,double frameMs,LodGraphicsSettings settings,int backlog,int pendingUploads,bool recovery,long managedBytes)
+  private double nextAdjustment,nextFairAdmission,calmAfter;public LodWorkBudget(int logicalCpus){LogicalCpus=Math.Max(1,logicalCpus);Workers=1;}
+  /// <summary>
+  /// frameLimit: pictures per second that the screen (VSync) or the frame limiter lets through, 0 without a limit. A target above it can never be
+  /// reached and must not count as pressure. managedLimit: managed memory in bytes above which the background steps back.
+  /// </summary>
+  public void Update(double now,double frameMs,LodGraphicsSettings settings,int backlog,int pendingUploads,bool recovery,long managedBytes,double frameLimit=0,long managedLimit=4294967296L)
   {
    if(double.IsNaN(frameMs)||frameMs<=0)return;
    FrameMilliseconds=FrameMilliseconds==0?frameMs:FrameMilliseconds*.95+Math.Min(frameMs,250)*.05;
    int reserve=LogicalCpus<=4?1:2;int available=Math.Max(1,LogicalCpus-reserve);
    int divisor=settings.GenerationPerformance==0?4:settings.GenerationPerformance==1?2:1;Ceiling=settings.AutoWorkers?Math.Min(16,Math.Max(1,(settings.GenerationPerformance==2?available*2/3:available/divisor))):Math.Min(24,Math.Min(available,settings.Workers));
-   double target=1000.0/settings.TargetFps;
+   double target=1000.0/(frameLimit>=20?Math.Min(settings.TargetFps,frameLimit):settings.TargetFps);
    // Loading does not override the gameplay frame-time target. Rare admission
    // windows prevent optional refinement starvation without a recovery worker floor.
-   bool pressure=FrameMilliseconds>target*1.06||pendingUploads>Math.Max(4,Workers*2)||managedBytes>4294967296L;
+   bool pressure=FrameMilliseconds>target*1.06||pendingUploads>Math.Max(4,Workers*2)||managedBytes>managedLimit;
    BackgroundAllowed=!pressure||now>=nextFairAdmission;
    if(pressure&&BackgroundAllowed)nextFairAdmission=now+(settings.GenerationPerformance==0?2:settings.GenerationPerformance==1?1:settings.GenerationPerformance==2?.4:.2);
-   UploadMilliseconds=Math.Max(.25,Math.Min(3,(target-FrameMilliseconds)*.3+.5));
+   // With VSync or a frame limit the frame time stands at the target however little there is to do, so holding the target is all that can be seen.
+   bool holds=FrameMilliseconds<=target*1.03;if(pressure)calmAfter=now+5;bool calm=holds&&now>=calmAfter;
+   UploadMilliseconds=Math.Max(calm?1:.25,Math.Min(3,(target-FrameMilliseconds)*.3+.5));
    if(now<nextAdjustment)return;nextAdjustment=now+1;
    if(Workers>Ceiling||pressure)Workers=Math.Max(1,Math.Min(Ceiling,Workers-(FrameMilliseconds>target*1.5?2:1)));
-   else if(backlog>Workers&&FrameMilliseconds<target*.95)Workers=Math.Min(Ceiling,Workers+1);
+   // Clear reserve and a lot to do: a computer with many cores does not have to climb one by one.
+   else if(backlog>Workers*4&&FrameMilliseconds<target*.8)Workers=Math.Min(Ceiling,Workers+Math.Max(1,Ceiling/4));
+   else if(backlog>Workers&&(FrameMilliseconds<target*.95||calm))Workers=Math.Min(Ceiling,Workers+1);
   }
  }
  public sealed class LodStageTimings

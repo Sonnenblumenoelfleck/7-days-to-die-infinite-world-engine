@@ -1,0 +1,49 @@
+#!/usr/bin/env python3
+"""The parts of tools/client-benchmark.py that need no game: guards, evaluation, cold start. All numbers here are made up."""
+import contextlib,importlib.util,io,json,pathlib,tempfile,unittest
+REPO=pathlib.Path(__file__).resolve().parents[1]
+spec=importlib.util.spec_from_file_location('client_benchmark',REPO/'tools/client-benchmark.py');bench=importlib.util.module_from_spec(spec);spec.loader.exec_module(bench)
+HEAD='phase,intervalMs,gpuMs,cpuMainMs,cpuRenderMs,presentWaitMs,collections,Draw Calls Count [Count],WaitForTargetFPS [TimeNanoseconds]\n'
+class Tests(unittest.TestCase):
+ def setUp(self):
+  self.dir=tempfile.TemporaryDirectory();self.root=pathlib.Path(self.dir.name).resolve()
+  for f in ('runtime/Mods','userdata/IWE/Benchmark'):(self.root/f).mkdir(parents=True)
+  (self.root/'.iwe-test-environment').write_text('x\n');(self.root/'.iwe-world').write_text('IWE-WORLD-1\nid=abc\nname=x\n');self.world={'name':'My Benchmark','clientRoot':str(self.root)}
+ def tearDown(self):self.dir.cleanup()
+ def result(self,run,name,frames,gpu=-1,**meta):
+  folder=self.root/'userdata/IWE/Benchmark'/run;folder.mkdir(exist_ok=True)
+  data=dict(processor='made up',graphicsDevice='made up',graphicsApi='Vulkan',width=1,height=1,build='x',nativeViewDistance=8,settled=True,godBuff=True,focused=True,windowOpen=False,framesNotKept=0,arriveSeconds=5,lodSettings='a',vsync=0,targetFrameRate=-1);data.update(meta)
+  (folder/(name+'.json')).write_text(json.dumps(data));(folder/(name+'.csv')).write_text(HEAD+''.join('1,50,-1,-1,-1,-1,0,1,0\n' for _ in range(5))+''.join('3,%f,%f,-1,-1,-1,%d,2000,0\n'%(t,gpu,i//50) for i,t in enumerate(frames)));return folder
+ def test_only_the_benchmark_world(self):
+  self.assertEqual(bench.target(self.world),(self.root,'abc'))
+  with self.assertRaises(bench.Problem):bench.target(dict(self.world,name='Home'))
+  (self.root/'.iwe-test-environment').unlink()
+  with self.assertRaises(bench.Problem):bench.target(self.world)
+ def test_linked_client_is_refused(self):
+  (self.root/'runtime/Mods').rmdir();(self.root/'runtime').rmdir();(self.root/'runtime').symlink_to('/usr')
+  with self.assertRaises(bench.Problem):bench.target(self.world)
+ def test_percentiles(self):
+  n=bench.load(self.result('a','forest-4km',[10.0]*98+[20.0,40.0]))['forest-4km']['view']
+  self.assertEqual((n['frames'],n['median'],n['p95'],n['p99'],n['longest'],n['over16'],n['collections']),(100,10,10,20,40,2,1));self.assertAlmostEqual(n['low'],25);self.assertAlmostEqual(n['fps'],1000/10.4);self.assertEqual(n['Draw Calls Count'],2000)
+ def test_what_limits(self):
+  get=lambda **k:(lambda d:bench.limit_of(d['view'],d['meta']))(next(iter(bench.load(self.result('r%d'%len(k)+str(sorted(k.items()))[:40].replace('/','').replace(' ',''),'x',[10.0]*100,**k)).values())))
+  self.assertEqual(get(gpu=9.8),'GPU');self.assertEqual(get(gpu=4),'CPU');self.assertEqual(get(),'not measurable');self.assertEqual(get(gpu=5,targetFrameRate=100),'frame limit')
+ def test_doubtful_runs_are_marked(self):
+  self.assertEqual(len(bench.load(self.result('b','x',[10.0]*10,settled=False,windowOpen=True))['x']['doubts']),2)
+ def test_reports(self):
+  a=self.result('one','city-4km',[10.0]*50);b=self.result('two','city-4km',[5.0]*50,lodSettings='b',width=2);out=io.StringIO()
+  with contextlib.redirect_stdout(out):bench.report([a]);bench.report([a,b])
+  text=out.getvalue();self.assertIn('settings differ',text);self.assertIn('Not comparable: width differs',text);self.assertIn('100.00 >  200.00',text)
+ def test_cold_start_moves_only_caches_of_this_world(self):
+  base=self.root/'userdata/IWE'
+  for f in ('LodTiles-v10/abc/a','LodTiles-v10/other/a','StaticLodMeshes-v1/abc/a','StaticLod-v1/abc/snapshots/a','StaticLod-v1/abc/revisions/a'):(base/f).parent.mkdir(parents=True,exist_ok=True);(base/f).write_text(f)
+  with contextlib.redirect_stdout(io.StringIO()):bench.cold(self.root,'abc')
+  left=sorted(str(p.relative_to(base)) for p in base.rglob('a') if 'set-aside' not in str(p));self.assertEqual(left,['LodTiles-v10/other/a','StaticLod-v1/abc/revisions/a']);self.assertEqual(len([p for p in base.rglob('a') if 'set-aside' in str(p)]),3)
+ def test_removal_takes_a_parked_copy_too(self):
+  park=self.root/'test-components';(park/'1-x').mkdir(parents=True);(park/'2-y').mkdir();(park/'parked.json').write_text(json.dumps({bench.MOD:'1-x','ZZZ_Other':'2-y'}));(self.root/'runtime/Mods'/bench.MOD).mkdir()
+  with contextlib.redirect_stdout(io.StringIO()):bench.remove(self.root)
+  self.assertEqual((json.loads((park/'parked.json').read_text()),(park/'1-x').exists(),(park/'2-y').exists(),list((self.root/'runtime/Mods').iterdir())),({'ZZZ_Other':'2-y'},False,True,[]))
+ def test_scenarios_match_the_mod(self):
+  text=(REPO/'tools/client-benchmark/ClientBenchmark.cs').read_text()
+  for s in bench.SCENARIOS:self.assertIn('Name="%s"'%s,text)
+if __name__=='__main__':unittest.main()

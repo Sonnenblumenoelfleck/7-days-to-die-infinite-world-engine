@@ -1,0 +1,162 @@
+#!/usr/bin/env python3
+"""Repeatable performance measurement in the real client, for a computer with a graphics card.
+
+  tools/client-benchmark.py prepare            install the benchmark into the selected world's isolated client
+  tools/client-benchmark.py cold               put the distant-view caches of this world aside (client closed), for a cold start
+  tools/client-benchmark.py client [vulkan|opengl] [--size WxH]   start the client with the benchmark; a normal start leaves it out
+  tools/client-benchmark.py run NAME [SCENARIOS]   measure; the client is in the world and the player has the God buff
+  tools/client-benchmark.py report NAME [NAME] table of one run, or comparison of two
+  tools/client-benchmark.py remove             take the benchmark out again
+
+Works only with a world whose dashboard name contains "benchmark", because the player is moved. Saves and other worlds are never touched.
+"""
+import argparse,csv,json,math,os,pathlib,re,shutil,statistics,subprocess,sys,time
+REPO=pathlib.Path(__file__).resolve().parents[1]
+SCENARIOS=('forest-4km','city-4km','forest-8km','city-8km','ride','transitions','balanced-forest','near-native-forest','balanced-city','near-native-city')
+MOD='ZZZ_ClientBenchmark'
+CACHES=('LodTiles-v10/{0}','StaticLodMeshes-v1/{0}','StaticLod-v1/{0}/snapshots')
+class Problem(Exception):pass
+
+def marker(path):return dict(l.split('=',1) for l in path.read_text().splitlines() if '=' in l)
+def selected():
+ cfg=REPO/'config/dashboard.json';state=json.loads(cfg.read_text()).get('Dashboard',{}).get('WorldStateDirectory') if cfg.is_file() else None
+ state=pathlib.Path(state) if state else REPO/'artifacts/dashboard/worlds';state=state if state.is_absolute() else REPO/state
+ if not (state/'selected.json').is_file():raise Problem('Select the benchmark world in the dashboard first')
+ return json.loads((state/'selected.json').read_text())
+def target(world):
+ """The isolated client of the benchmark world, or a reason why nothing is touched."""
+ name=str(world.get('name',''));root=pathlib.Path(world['clientRoot']).resolve()
+ if 'benchmark' not in name.lower():raise Problem('The selected world is "%s". Create a new world with "benchmark" in its name and select it; the measurement moves the player.'%name)
+ for f in ('.iwe-test-environment','.iwe-world'):
+  if not (root/f).is_file():raise Problem('Not a prepared isolated client: '+str(root))
+ for f in ('runtime','userdata'):
+  if (root/f).is_symlink() or not (root/f).is_dir():raise Problem(f+' of the client is not a folder of its own')
+ return root,marker(root/'.iwe-world')['id']
+def running(root):
+ found=[]
+ for p in pathlib.Path('/proc').glob('[0-9]*'):
+  try:
+   if ('-UserDataFolder='+str(root/'userdata')).encode() in (p/'cmdline').read_bytes().split(b'\0'):found.append(p.name)
+  except OSError:pass
+ return found
+def closed(root):
+ if running(root):raise Problem('Close the client first')
+
+def forget_parked(root):
+ # A normal start puts test components into this folder; an old copy there would come back.
+ index=root/'test-components/parked.json'
+ if index.is_file():
+  records=json.loads(index.read_text());old=records.pop(MOD,None)
+  if old and pathlib.Path(old).name==old and (index.parent/old).is_dir():shutil.rmtree(index.parent/old)
+  index.write_text(json.dumps(records,indent=2))
+def prepare(root,world):
+ closed(root);forget_parked(root);mods=root/'runtime/Mods';out=mods/MOD;managed=root/'runtime/7DaysToDie_Data/Managed'
+ if out.exists():shutil.rmtree(out)
+ refs=[managed/n for n in ('mscorlib.dll','System.dll','System.Core.dll','netstandard.dll','MemoryPack.dll','UnityEngine.CoreModule.dll','UnityEngine.JSONSerializeModule.dll','UnityEngine.ScreenCaptureModule.dll','Assembly-CSharp.dll')]+[mods/'InfiniteWorldEngine/InfiniteWorld.Core.dll']+[mods/'ZZ_InfiniteWorldTerrain'/n for n in ('InfiniteWorld.Generation.dll','InfiniteWorld.Terrain.Experiment.dll')]
+ missing=[str(r) for r in refs if not r.is_file()]
+ if missing:raise Problem('Missing: '+', '.join(missing))
+ out.mkdir()
+ try:built=subprocess.run(['mcs','-langversion:7.2','-target:library','-nostdlib','-out:'+str(out/'ClientBenchmark.dll')]+['-r:'+str(r) for r in refs]+[str(REPO/'tools/client-benchmark/ClientBenchmark.cs')],capture_output=True,text=True)
+ except FileNotFoundError:shutil.rmtree(out);raise Problem('mcs is missing (package mono)')
+ if built.returncode:shutil.rmtree(out);raise Problem('The benchmark does not compile:\n'+built.stdout+built.stderr)
+ (out/'ModInfo.xml').write_text('<xml><Name value="%s"/><DisplayName value="IWE client benchmark (development)"/><Author value="IWE tests"/><Version value="1.0.0"/><SkipWithAntiCheat value="true"/></xml>\n'%MOD)
+ folder=root/'userdata/IWE/Benchmark';folder.mkdir(parents=True,exist_ok=True);(folder/'world').write_text(world+'\n');(root/'.iwe-benchmark-environment').write_text('Explicit client benchmark.\n')
+ print('Installed. Start the server, then: tools/client-benchmark.py client vulkan')
+def remove(root):
+ closed(root);forget_parked(root);out=root/'runtime/Mods'/MOD
+ if out.is_dir():shutil.rmtree(out)
+ (root/'.iwe-benchmark-environment').unlink(missing_ok=True);print('Removed. The results stay in '+str(root/'userdata/IWE/Benchmark'))
+def client(root,renderer,size):
+ if not (root/'.iwe-benchmark-environment').is_file():raise Problem('Run "prepare" first')
+ closed(root);env=dict(os.environ,IWE_ISOLATED_TEST_COMPONENTS='1',IWE_AUTOMATION_ROOT=str(root),IWE_TEST_COMPONENTS=MOD)
+ if size:
+  if not re.fullmatch('[0-9]{3,5}x[0-9]{3,5}',size):raise Problem('--size WIDTHxHEIGHT')
+  env.update(IWE_EXPLICIT_BENCHMARK='1',IWE_BENCHMARK_RESOLUTION=size)
+ os.chdir(REPO);os.execvpe(sys.executable,[sys.executable,'tools/run-managed-world.py','client','',renderer],env)
+def cold(root,world):
+ closed(root);aside=root/'userdata/IWE/Benchmark/set-aside'/time.strftime('%Y%m%d-%H%M%S');moved=0
+ for c in CACHES:
+  source=root/'userdata/IWE'/c.format(world)
+  if source.is_dir():goal=aside/c.format(world);goal.parent.mkdir(parents=True,exist_ok=True);source.rename(goal);moved+=1
+ print('%d caches put aside in %s. The next start is cold.'%(moved,aside) if moved else 'No caches there, the next start is cold anyway.')
+def run(root,name,scenarios,limit):
+ folder=root/'userdata/IWE/Benchmark'
+ if not running(root):raise Problem('The client is not running')
+ if not name.replace('-','').replace('_','').isalnum():raise Problem('NAME: letters, digits, - and _')
+ if (folder/name).exists():raise Problem('Results named '+name+' exist already')
+ unknown=[s for s in scenarios if s not in SCENARIOS]
+ if unknown:raise Problem('Unknown scenario: '+', '.join(unknown)+'. Known: '+', '.join(SCENARIOS))
+ temporary=folder/'command.new';temporary.write_text('run %s %s\n'%(name,','.join(scenarios)));temporary.replace(folder/'command');shown=None;end=time.time()+limit
+ print('Close all windows in the game, click into it once and leave mouse and keyboard alone.',flush=True)
+ while time.time()<end:
+  status=(folder/'status').read_text().strip() if (folder/'status').is_file() else ''
+  if status!=shown:shown=status;print(status,flush=True)
+  if (folder/name/'complete').is_file():report([folder/name]);return
+  if (folder/name/'failed').is_file() or ' failed: ' in status or ' stopped: ' in status:raise Problem('The measurement ended early')
+  if not running(root):raise Problem('The client ended')
+  time.sleep(1)
+ raise Problem('No end within the time limit')
+
+def part(ordered,p):return ordered[max(0,math.ceil(p*len(ordered))-1)]
+def phase_numbers(rows):
+ t=sorted(float(r['intervalMs']) for r in rows)
+ if not t or t[0]<=0 or not all(math.isfinite(x) for x in t):raise ValueError('unusable frame times')
+ worst=t[-max(1,math.ceil(.01*len(t))):];out=dict(frames=len(t),seconds=sum(t)/1000,fps=1000/statistics.mean(t),median=part(t,.5),p95=part(t,.95),p99=part(t,.99),low=1000/statistics.mean(worst),longest=t[-1],over16=sum(x>1000/60 for x in t),collections=int(rows[-1]['collections'])-int(rows[0]['collections']))
+ for key,column in (('gpu','gpuMs'),('main','cpuMainMs'),('render','cpuRenderMs'),('wait','presentWaitMs')):
+  v=[float(r[column]) for r in rows if float(r[column])>=0];out[key]=statistics.median(v) if len(v)>len(rows)/2 else None
+ for column in rows[0]:
+  if '[' in column:
+   v=[float(r[column]) for r in rows if float(r[column])>=0]
+   if len(v)>len(rows)/2:out[column.split(' [')[0]]=statistics.median(v)*(1e-6 if column.endswith('[TimeNanoseconds]') else 1)
+ return out
+def limit_of(n,meta):
+ """What holds the frame rate back, only where the numbers show it."""
+ if meta.get('vsync',0)>0 or meta.get('targetFrameRate',-1)>0:
+  target=meta.get('targetFrameRate',-1)
+  if meta.get('vsync',0)>0 and n.get('WaitForTargetFPS',0)>.1*n['median'] or target>0 and abs(1000/target-n['median'])<.05*n['median']:return 'frame limit'
+ if n['gpu'] is not None and n['gpu']>=.9*n['median']:return 'GPU'
+ wait=n['wait'] if n['wait'] is not None else n.get('Gfx.WaitForPresentOnGfxThread')
+ if n['gpu'] is not None and n['gpu']<.75*n['median']:return 'CPU'
+ if wait is not None and wait>.25*n['median']:return 'GPU or display'
+ return 'not measurable'
+def load(folder):
+ result={}
+ for f in sorted(folder.glob('*.json')):
+  meta=json.loads(f.read_text());rows=list(csv.DictReader(f.with_suffix('.csv').read_text().splitlines()));measure=[r for r in rows if r['phase']=='3'];arrive=[r for r in rows if r['phase']=='1']
+  if not measure:raise Problem(f.stem+' has no measurement')
+  doubts=[text for text,bad in (('streaming was not finished',not meta.get('settled')),('a window was open',meta.get('windowOpen')),('no God buff',not meta.get('godBuff')),('game not in the foreground',not meta.get('focused')),('frames were lost',meta.get('framesNotKept',0)>0)) if bad]
+  result[f.stem]=dict(meta=meta,view=phase_numbers(measure),arrive=phase_numbers(arrive) if arrive else None,doubts=doubts)
+ if not result:raise Problem('No results in '+str(folder))
+ return result
+def number(v,digits=1):return '-' if v is None else ('%.'+str(digits)+'f')%v
+def report(folders):
+ data=[load(f) for f in folders];first=next(iter(data[0].values()))['meta']
+ for f,d in zip(folders,data):m=next(iter(d.values()))['meta'];print('%s: %s, %s, %s, %dx%d, build %s'%(f.name,m['processor'],m['graphicsDevice'],m['graphicsApi'],m['width'],m['height'],m['build']))
+ if len(data)==1:
+  print('%-20s %7s %7s %7s %7s %7s %8s %7s %7s %8s %9s  %s'%('scenario','FPS','median','p95','p99','1% low','longest','GPU','draws','loading','p99 load','limited by'))
+  for k,d in data[0].items():
+   v=d['view'];print('%-20s %7.1f %7.2f %7.2f %7.2f %7.1f %8.1f %7s %7s %7.1fs %9s  %s%s'%(k,v['fps'],v['median'],v['p95'],v['p99'],v['low'],v['longest'],number(v['gpu'],2),number(v.get('Draw Calls Count'),0),d['meta']['arriveSeconds'],number(d['arrive'] and d['arrive']['p99'],2),limit_of(v,d['meta']),'  NOT VALID: '+', '.join(d['doubts']) if d['doubts'] else ''))
+ else:
+  for key in ('processor','graphicsDevice','graphicsApi','width','height','nativeViewDistance'):
+   if first[key]!=next(iter(data[1].values()))['meta'][key]:print('Not comparable: '+key+' differs')
+  print('%-20s %18s %18s %18s %20s'%('scenario','FPS','median ms','p99 ms','loading s'))
+  for k in data[0]:
+   if k not in data[1]:continue
+   a,b=data[0][k],data[1][k];pair=lambda x,y:'%7.2f > %7.2f'%(x,y);print('%-20s %18s %18s %18s %20s%s'%(k,pair(a['view']['fps'],b['view']['fps']),pair(a['view']['median'],b['view']['median']),pair(a['view']['p99'],b['view']['p99']),pair(a['meta']['arriveSeconds'],b['meta']['arriveSeconds']),'  NOT VALID' if a['doubts'] or b['doubts'] else '')+('  settings differ' if a['meta']['lodSettings']!=b['meta']['lodSettings'] else ''))
+def main():
+ p=argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter);s=p.add_subparsers(dest='action',required=True)
+ for n in ('prepare','cold','remove'):s.add_parser(n)
+ c=s.add_parser('client');c.add_argument('renderer',nargs='?',choices=('vulkan','opengl'),default='vulkan');c.add_argument('--size')
+ r=s.add_parser('run');r.add_argument('name');r.add_argument('scenarios',nargs='?',default='all');r.add_argument('--limit',type=int,default=3600);q=s.add_parser('report');q.add_argument('names',nargs='+');a=p.parse_args()
+ try:
+  root,world=target(selected())
+  if a.action=='prepare':prepare(root,world)
+  elif a.action=='remove':remove(root)
+  elif a.action=='client':client(root,a.renderer,a.size)
+  elif a.action=='cold':cold(root,world)
+  elif a.action=='run':run(root,a.name,list(SCENARIOS) if a.scenarios=='all' else a.scenarios.split(','),a.limit)
+  else:
+   if len(a.names)>2:raise Problem('One or two runs')
+   report([root/'userdata/IWE/Benchmark'/n for n in a.names])
+ except Problem as e:sys.exit(str(e))
+if __name__=='__main__':main()

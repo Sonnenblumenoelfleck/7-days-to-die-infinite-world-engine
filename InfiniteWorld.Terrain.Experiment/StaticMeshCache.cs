@@ -9,7 +9,7 @@ namespace InfiniteWorld.Terrain.Experiment
  internal sealed class StaticMeshCache
  {
   // Part of every name, so meshes of other rules are never found and leave the folder as the oldest files.
-  private const string Format="iwe-near-mesh-3/",Extension=".mesh3";private const int Magic=0x334D5749,MaximumFiles=16384,MaximumFile=33554432,Head=16;
+  private const string Format="iwe-near-mesh-4/",Extension=".mesh4";private const int Magic=0x344D5749,MaximumFiles=16384,MaximumFile=33554432,Head=16;
   private readonly long maximum;private readonly string root;private readonly object gate=new object();private readonly BackgroundWriter writer=new BackgroundWriter(256);private long total=-1;private int count;public long Hits,Misses;
   public StaticMeshCache(string root,long maximum=536870912){this.root=root;this.maximum=maximum;Directory.CreateDirectory(root);AtomicFile.RemoveLeftovers(root,TimeSpan.FromMinutes(10));}
   public static string Hash(string text){using(var h=SHA256.Create())return BitConverter.ToString(h.ComputeHash(System.Text.Encoding.UTF8.GetBytes(text))).Replace("-","").ToLowerInvariant();}
@@ -41,7 +41,7 @@ namespace InfiniteWorld.Terrain.Experiment
   }
   public static PackedMesh[] Unpack(byte[] bytes,string key,out byte[] biomes)
   {
-   if(bytes.Length<Head||BitConverter.ToInt32(bytes,0)!=Magic||BitConverter.ToUInt64(bytes,8)!=FastChecksum.Of(bytes,Head,bytes.Length-Head))throw new InvalidDataException("Mesh checksum");int length=BitConverter.ToInt32(bytes,4);if(length<326||length>268435456)throw new InvalidDataException("Mesh length");
+   if(bytes.Length<Head||BitConverter.ToInt32(bytes,0)!=Magic||BitConverter.ToUInt64(bytes,8)!=FastChecksum.Of(bytes,Head,bytes.Length-Head))throw new InvalidDataException("Mesh checksum");int length=BitConverter.ToInt32(bytes,4);if(length<342||length>268435456)throw new InvalidDataException("Mesh length");
    var plain=new byte[length];using(var zip=new DeflateStream(new MemoryStream(bytes,Head,bytes.Length-Head),CompressionMode.Decompress)){int got=0,n;while(got<length&&(n=zip.Read(plain,got,length-got))>0)got+=n;if(got!=length)throw new InvalidDataException("Mesh length");}
    int at=0,chars=plain[at++];if(length<chars+326||System.Text.Encoding.ASCII.GetString(plain,at,chars)!=key)throw new InvalidDataException("Mesh name");at+=chars;biomes=new byte[324];Buffer.BlockCopy(plain,at,biomes,0,324);at+=324;int count=plain[at++];if(count>6)throw new InvalidDataException("Mesh groups");
    var meshes=new PackedMesh[count];for(int i=0;i<count;i++)meshes[i]=PackedMesh.Load(plain,ref at);if(at!=length)throw new InvalidDataException("Mesh length");return meshes;

@@ -65,7 +65,8 @@ namespace InfiniteWorld.Terrain.Experiment
   private const int Most=1000000,Fixed=28;private static readonly UnityEngine.Rendering.MeshUpdateFlags quiet=UnityEngine.Rendering.MeshUpdateFlags.DontValidateIndices|UnityEngine.Rendering.MeshUpdateFlags.DontRecalculateBounds|UnityEngine.Rendering.MeshUpdateFlags.DontNotifyMeshUsers|UnityEngine.Rendering.MeshUpdateFlags.DontResetBoneBounds;
   /// <summary>Bits of "Parts": normals, tangents, colours, then the four sets of texture coordinates.</summary>
   private const int HasNormal=1,HasTangent=2,HasColour=4,HasUv=8;
-  public int Group,Count,Parts;public byte[] Vertices,Indices;public int[] Lengths,Textures;public Bounds Bounds;public Bounds[] PartBounds;
+  public int Group,Count,Parts;public byte[] Vertices,Indices;public int[] Lengths,Textures;public Bounds Bounds;public Bounds[] PartBounds;/// <summary>Texture density of the four sets of coordinates, as Unity would find it.</summary>
+  public float[] Density;
   public int Stride{get{return Size(Parts);}}public bool Wide{get{return Count>65535;}}
   public int TriangleCount{get{int n=0;foreach(int l in Lengths)n+=l;return n/3;}}public long Bytes{get{return Vertices.LongLength+Indices.LongLength;}}
   private static int Size(int parts){int n=12;for(int i=0;i<3;i++)if((parts&1<<i)!=0)n+=8;for(int i=3;i<7;i++)if((parts&1<<i)!=0)n+=4;return n;}
@@ -95,7 +96,18 @@ namespace InfiniteWorld.Terrain.Experiment
    int total=0;foreach(var t in m.Triangles)total+=t.Length;r.Lengths=new int[m.Triangles.Length];r.PartBounds=new Bounds[m.Triangles.Length];r.Indices=new byte[total*(r.Wide?4:2)];ushort[] narrow=r.Wide?null:new ushort[total];int put=0;
    var all=Bounds3.Empty;for(int i=0;i<n;i++)all.Add(m.Vertices[i]);r.Bounds=all.Box;
    for(int p=0;p<m.Triangles.Length;p++){var t=m.Triangles[p];r.Lengths[p]=t.Length;var box=Bounds3.Empty;foreach(int i in t)box.Add(m.Vertices[i]);r.PartBounds[p]=box.Box;if(r.Wide)Buffer.BlockCopy(t,0,r.Indices,put*4,t.Length*4);else for(int i=0;i<t.Length;i++)narrow[put+i]=(ushort)t[i];put+=t.Length;}
-   if(!r.Wide)Buffer.BlockCopy(narrow,0,r.Indices,0,r.Indices.Length);return r;
+   if(!r.Wide)Buffer.BlockCopy(narrow,0,r.Indices,0,r.Indices.Length);r.Density=Densities(m,uvs,total/3);return r;
+  }
+  [ThreadStatic]private static TextureDensity density;
+  private static float[] Densities(NearMesh m,Vector2[][] uvs,int triangles)
+  {
+   var d=density??(density=new TextureDensity());var result=new[]{TextureDensity.None,TextureDensity.None,TextureDensity.None,TextureDensity.None};d.Mesh(triangles);
+   foreach(var part in m.Triangles)for(int i=0;i+2<part.Length;i+=3){var a=m.Vertices[part[i]];var b=m.Vertices[part[i+1]];var c=m.Vertices[part[i+2]];d.World(b.x-a.x,b.y-a.y,b.z-a.z,c.x-a.x,c.y-a.y,c.z-a.z);}d.Ready();
+   for(int k=0;k<4;k++)
+   {
+    var uv=uvs[k];if(uv.Length!=m.Vertices.Length)continue;d.Begin();foreach(var part in m.Triangles)for(int i=0;i+2<part.Length;i+=3){var a=uv[part[i]];var b=uv[part[i+1]];var c=uv[part[i+2]];d.Texture(Math.Abs((b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x))*.5f);}result[k]=d.End();
+   }
+   return result;
   }
   private static NearMesh Joined(NearMesh m)
   {
@@ -105,14 +117,21 @@ namespace InfiniteWorld.Terrain.Experiment
   private struct Bounds3{private Vector3 low,high;private bool any;public static Bounds3 Empty{get{return new Bounds3();}}public void Add(Vector3 v){if(!any){low=high=v;any=true;return;}if(v.x<low.x)low.x=v.x;else if(v.x>high.x)high.x=v.x;if(v.y<low.y)low.y=v.y;else if(v.y>high.y)high.y=v.y;if(v.z<low.z)low.z=v.z;else if(v.z>high.z)high.z=v.z;}public Bounds Box{get{return new Bounds((low+high)*.5f,high-low);}}}
   /// <summary>Main thread. The arrays are not needed afterwards; no copy stays in memory.</summary>
   public Mesh Upload(){var mesh=Create();mesh.UploadMeshData(true);return mesh;}
-  // Three quarters of the time go into the texture density, which Unity derives from every triangle as advice for the streaming of mipmaps. A sample of
-  // the triangles would be faster, but was wrong by up to 90 % for single meshes, so the exact value stays (docs/PERFORMANCE.md).
+  // Unity derives the texture density from every triangle, which took three quarters of the hand-over. The worker knows the value already (TextureDensity).
+  // There is no way to set it, but Unity keeps it when the contents of a mesh change: one triangle that has exactly this density goes first.
+  private static readonly float[] first=new float[33];private static readonly ushort[] firstIndices={0,1,2};private static readonly UnityEngine.Rendering.VertexAttributeDescriptor[] firstLayout=First();
+  private static UnityEngine.Rendering.VertexAttributeDescriptor[] First(){var l=new UnityEngine.Rendering.VertexAttributeDescriptor[5];l[0]=new UnityEngine.Rendering.VertexAttributeDescriptor(UnityEngine.Rendering.VertexAttribute.Position,UnityEngine.Rendering.VertexAttributeFormat.Float32,3);for(int i=0;i<4;i++)l[i+1]=new UnityEngine.Rendering.VertexAttributeDescriptor(UnityEngine.Rendering.VertexAttribute.TexCoord0+i,UnityEngine.Rendering.VertexAttributeFormat.Float32,2);return l;}
+  private void SetDensity(Mesh mesh)
+  {
+   float most=1;foreach(float d in Density)most=Math.Max(most,d);float leg=(float)Math.Sqrt(2.0*most);first[11]=leg;first[23]=leg;for(int k=0;k<4;k++){float side=(float)Math.Sqrt(2.0*most/Density[k]);first[11+3+k*2]=side;first[22+3+k*2+1]=side;}
+   mesh.SetVertexBufferParams(3,firstLayout);mesh.SetVertexBufferData(first,0,0,33,0,quiet);mesh.SetIndexBufferParams(3,UnityEngine.Rendering.IndexFormat.UInt16);mesh.SetIndexBufferData(firstIndices,0,0,3,quiet);mesh.subMeshCount=1;mesh.SetSubMesh(0,new UnityEngine.Rendering.SubMeshDescriptor(0,3),quiet);mesh.RecalculateUVDistributionMetrics(1e-9f);
+  }
   internal Mesh Create()
   {
-   var mesh=new Mesh{name="IWE near chunk"};var layout=layouts[Parts]??(layouts[Parts]=Layout(Parts));mesh.SetVertexBufferParams(Count,layout);mesh.SetVertexBufferData(Vertices,0,0,Vertices.Length,0,quiet);int size=Wide?4:2;
+   var mesh=new Mesh{name="IWE near chunk"};SetDensity(mesh);var layout=layouts[Parts]??(layouts[Parts]=Layout(Parts));mesh.SetVertexBufferParams(Count,layout);mesh.SetVertexBufferData(Vertices,0,0,Vertices.Length,0,quiet);int size=Wide?4:2;
    mesh.SetIndexBufferParams(Indices.Length/size,Wide?UnityEngine.Rendering.IndexFormat.UInt32:UnityEngine.Rendering.IndexFormat.UInt16);mesh.SetIndexBufferData(Indices,0,0,Indices.Length,quiet);mesh.subMeshCount=Lengths.Length;int start=0;
    for(int i=0;i<Lengths.Length;i++){mesh.SetSubMesh(i,new UnityEngine.Rendering.SubMeshDescriptor(start,Lengths[i],MeshTopology.Triangles){bounds=PartBounds[i],firstVertex=0,vertexCount=Count},quiet);start+=Lengths[i];}
-   mesh.bounds=Bounds;mesh.RecalculateUVDistributionMetrics(1e-9f);return mesh;
+   mesh.bounds=Bounds;return mesh;
   }
   private static readonly UnityEngine.Rendering.VertexAttributeDescriptor[][] layouts=new UnityEngine.Rendering.VertexAttributeDescriptor[128][];
   private static UnityEngine.Rendering.VertexAttributeDescriptor[] Layout(int parts)
@@ -124,20 +143,21 @@ namespace InfiniteWorld.Terrain.Experiment
   // the indices. That loses nothing and leaves long runs of zeros, which the fastest compression handles well.
   private static void Split(byte[] from,byte[] to,ref int at,int stride){int n=from.Length/stride;for(int b=0;b<stride;b++){byte last=0;for(int i=0,k=b;i<n;i++,k+=stride){byte v=from[k];to[at++]=(byte)(v-last);last=v;}}}
   private static void Join(byte[] from,ref int at,byte[] to,int stride){int n=to.Length/stride;for(int b=0;b<stride;b++){byte last=0;for(int i=0,k=b;i<n;i++,k+=stride){last+=from[at++];to[k]=last;}}}
-  internal int StoredSize{get{return Fixed+24+Lengths.Length*28+Textures.Length*4+Vertices.Length+Indices.Length;}}
+  internal int StoredSize{get{return Fixed+16+24+Lengths.Length*28+Textures.Length*4+Vertices.Length+Indices.Length;}}
   private static void Put(byte[] to,ref int at,int v){to[at++]=(byte)v;to[at++]=(byte)(v>>8);to[at++]=(byte)(v>>16);to[at++]=(byte)(v>>24);}
   private static int Get(byte[] from,ref int at){if(at>from.Length-4)throw new InvalidDataException("Mesh length");int v=from[at]|from[at+1]<<8|from[at+2]<<16|from[at+3]<<24;at+=4;return v;}
   private static void Put(byte[] to,ref int at,Bounds b){foreach(var v in new[]{b.center,b.extents})for(int i=0;i<3;i++){Bits x;x.U=0;x.F=v[i];Put(to,ref at,(int)x.U);}}
   private static Bounds Box(byte[] from,ref int at){var v=new float[6];for(int i=0;i<6;i++){Bits x;x.F=0;x.U=(uint)Get(from,ref at);v[i]=x.F;}var b=new Bounds();b.center=new Vector3(v[0],v[1],v[2]);b.extents=new Vector3(v[3],v[4],v[5]);return b;}
   internal void Store(byte[] to,ref int at)
   {
-   Put(to,ref at,Group);Put(to,ref at,Count);Put(to,ref at,Parts);Put(to,ref at,Vertices.Length);Put(to,ref at,Indices.Length);Put(to,ref at,Lengths.Length);Put(to,ref at,Textures.Length);Put(to,ref at,Bounds);for(int i=0;i<Lengths.Length;i++){Put(to,ref at,Lengths[i]);Put(to,ref at,PartBounds[i]);}foreach(int t in Textures)Put(to,ref at,t);
+   Put(to,ref at,Group);Put(to,ref at,Count);Put(to,ref at,Parts);Put(to,ref at,Vertices.Length);Put(to,ref at,Indices.Length);Put(to,ref at,Lengths.Length);Put(to,ref at,Textures.Length);foreach(float d in Density){Bits x;x.U=0;x.F=d;Put(to,ref at,(int)x.U);}Put(to,ref at,Bounds);for(int i=0;i<Lengths.Length;i++){Put(to,ref at,Lengths[i]);Put(to,ref at,PartBounds[i]);}foreach(int t in Textures)Put(to,ref at,t);
    Split(Vertices,to,ref at,Stride);Split(Indices,to,ref at,Wide?4:2);
   }
   internal static PackedMesh Load(byte[] from,ref int at)
   {
    var m=new PackedMesh{Group=Get(from,ref at),Count=Get(from,ref at),Parts=Get(from,ref at)};int vertices=Get(from,ref at),indices=Get(from,ref at),parts=Get(from,ref at),textures=Get(from,ref at);
-   if(m.Group<0||m.Group>5||m.Count<1||m.Count>Most||m.Parts<0||m.Parts>127||vertices!=(long)m.Count*m.Stride||indices<0||parts<1||parts>4096||textures!=0&&textures!=parts||(long)at+24+parts*28+textures*4+vertices+indices>from.Length)throw new InvalidDataException("Mesh header");
+   if(m.Group<0||m.Group>5||m.Count<1||m.Count>Most||m.Parts<0||m.Parts>127||vertices!=(long)m.Count*m.Stride||indices<0||parts<1||parts>4096||textures!=0&&textures!=parts||(long)at+16+24+parts*28+textures*4+vertices+indices>from.Length)throw new InvalidDataException("Mesh header");
+   m.Density=new float[4];for(int i=0;i<4;i++){Bits x;x.F=0;x.U=(uint)Get(from,ref at);if(!(x.F>0)||float.IsInfinity(x.F))throw new InvalidDataException("Mesh density");m.Density[i]=x.F;}
    m.Bounds=Box(from,ref at);m.Lengths=new int[parts];m.PartBounds=new Bounds[parts];long total=0;for(int i=0;i<parts;i++){int l=Get(from,ref at);if(l<0||l%3!=0)throw new InvalidDataException("Mesh part");total+=l;m.Lengths[i]=l;m.PartBounds[i]=Box(from,ref at);}if(total*(m.Wide?4:2)!=indices)throw new InvalidDataException("Mesh parts");
    m.Textures=new int[textures];for(int i=0;i<textures;i++)m.Textures[i]=Get(from,ref at);m.Vertices=new byte[vertices];Join(from,ref at,m.Vertices,m.Stride);m.Indices=new byte[indices];Join(from,ref at,m.Indices,m.Wide?4:2);
    // An index outside the vertices would be read past the end by the graphics card, so every one is checked even though the file has a checksum.

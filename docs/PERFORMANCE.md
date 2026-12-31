@@ -83,7 +83,7 @@ Building pauses while 128 finished chunks wait. One mesh cannot be divided.
 
 | Folder below `userdata/IWE` | Limit | Contents |
 |---|---|---|
-| `StaticLodMeshes-v1/<world>/<generator>` | 512 MB, 16,384 files | Finished meshes, `.mesh3` |
+| `StaticLodMeshes-v1/<world>/<generator>` | 512 MB, 16,384 files | Finished meshes, `.mesh4` |
 | `StaticLod-v1/<world>/snapshots` | 256 MB, 8,192 files | Block data, `.blocks3`; `.blocks1` of older builds is still read |
 
 A mesh is found by world, generator, version of the block rules, block list of the game, level, place and the contents of the nine chunks around it, so a changed block leads to
@@ -108,9 +108,18 @@ therefore **server and client need the same build**, as always.
 
 Not touched in this phase: shaders, materials, graphics backend.
 
-`Mesh.RecalculateUVDistributionMetrics` is called as in the game. Its values differ from before by up to 2 %, because it now sees the packed coordinates. It only advises the streaming of mipmaps.
-This one call takes three quarters of the hand-over (79 of 105 ms for the 223 meshes of the industrial site). Using 1,024 triangles as a sample made the largest meshes about twice as fast, but
-the value was wrong by up to 90 % for single meshes, so it was taken back. Whether the game streams the textures of these meshes at all can only be seen in a client; if it does not, the call can go.
+`Mesh.RecalculateUVDistributionMetrics` took three quarters of the hand-over. It advises the streaming of mipmaps and has to stay, but its value is now worked out by the worker
+that builds the mesh (`TextureDensity`). The main thread hands it over with a single triangle of that density before the real contents follow. The rule was found by measuring and is
+compared with Unity for every mesh of the three scenes: largest relative difference 5 / 1,000,000. Hand-over per mesh, dedicated server b10 on the 6-core VM, null graphics device:
+
+| Scene | p50 | p95 | p99 | all meshes |
+|---|---|---|---|---|
+| Industrial site, before | 0.19 ms | 2.02 ms | 5.45 ms | 126 ms (223 meshes) |
+| Industrial site, now | 0.08 ms | 0.17 ms | 0.46 ms | 25 ms |
+| Stairs, before | 0.19 ms | 1.95 ms | 4.83 ms | 91 ms (214 meshes) |
+| Stairs, now | 0.08 ms | 0.20 ms | 0.30 ms | 23 ms |
+| Forest, before | 0.21 ms | 0.35 ms | 0.96 ms | 37 ms (152 meshes) |
+| Forest, now | 0.09 ms | 0.13 ms | 0.21 ms | 14 ms |
 
 ## Measuring on a computer with a graphics card
 

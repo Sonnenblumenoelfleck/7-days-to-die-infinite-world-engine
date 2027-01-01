@@ -25,6 +25,16 @@ namespace InfiniteWorld.Terrain.Experiment
    if(empty==null){empty=new Texture2D(1,1,TextureFormat.RGBA32,false,true){name="IWE no finite splat controls"};empty.SetPixel(0,0,Color.clear);empty.Apply(false,false);}
    var p=new MaterialPropertyBlock();p.SetVector("_WorldDim",new Vector4(18,18,0,0));p.SetTexture("_CustomControl0",empty);p.SetTexture("_CustomControl1",empty);p.SetTexture("_ProcTexBiomeMask",first);p.SetTexture("_ProcTexBiomeMask2",second);return p;
   }
+  private sealed class Plain{public Texture2D First,Second;public MaterialPropertyBlock Properties;}
+  private readonly Dictionary<byte,Plain> plain=new Dictionary<byte,Plain>();
+  /// <summary>
+  /// Most chunks lie in one biome from edge to edge. Their pictures have the same colour everywhere, wherever the chunk is, so all of them use one pair
+  /// and one set of properties. Null if the chunk has several biomes and needs pictures of its own.
+  /// </summary>
+  public MaterialPropertyBlock Shared(byte[] biomes)
+  {
+   byte id=biomes[0];foreach(byte b in biomes)if(b!=id)return null;Plain p;if(plain.TryGetValue(id,out p))return p.Properties;p=new Plain{First=Mask("IWE one biome mask 1"),Second=Mask("IWE one biome mask 2")};Paint(new ChunkCoordinate(0,0),biomes,p.First,p.Second);p.Properties=Properties(p.First,p.Second);plain.Add(id,p);return p.Properties;
+  }
   /// <summary>Materials of a group, as the game chooses them for a loaded chunk.</summary>
   public Material Of(NearPiece piece,int part)
   {
@@ -40,7 +50,7 @@ namespace InfiniteWorld.Terrain.Experiment
   }
   /// <summary>The game changes its material with the graphics settings and the world; the copies follow.</summary>
   public void Refresh(float now){if(now<refresh)return;refresh=now+2;foreach(var row in copies.ToArray()){if(row.Key==null){UnityEngine.Object.Destroy(row.Value);copies.Remove(row.Key);continue;}var shader=row.Value.shader;row.Value.CopyPropertiesFromMaterial(row.Key);row.Value.shader=shader;}}
-  public void Stop(){foreach(var m in copies.Values)if(m!=null)UnityEngine.Object.Destroy(m);copies.Clear();if(empty!=null)UnityEngine.Object.Destroy(empty);empty=null;}
+  public void Stop(){foreach(var m in copies.Values)if(m!=null)UnityEngine.Object.Destroy(m);copies.Clear();foreach(var p in plain.Values){UnityEngine.Object.Destroy(p.First);UnityEngine.Object.Destroy(p.Second);}plain.Clear();if(empty!=null)UnityEngine.Object.Destroy(empty);empty=null;}
  }
 }
 #endif

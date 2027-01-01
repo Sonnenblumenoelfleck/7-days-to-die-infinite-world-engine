@@ -49,6 +49,25 @@ namespace InfiniteWorld.Generation
    found.Sort((a,b)=>{int o=a.Key.CompareTo(b.Key);if(o!=0)return o;o=a.Value.X.CompareTo(b.Value.X);return o!=0?o:a.Value.Z.CompareTo(b.Value.Z);});
    var result=new List<ChunkCoordinate>();int open=0,limit=Math.Max(Chunks(s),8*(loadedChunks+1));foreach(var row in found){if(!native.Contains(row.Value)){if(open>=limit)continue;open++;}result.Add(row.Value);}return result;
   }
+  /// <summary>Most chunks prepared ahead of the ring, and how far ahead.</summary>
+  public const int EarlyChunks=256,EarlyReach=10;
+  /// <summary>
+  /// Chunks that join the ring within the next moments if the player keeps moving, those needed first in front. They are prepared and not drawn, so a
+  /// fast vehicle finds them ready and the graphics card has no more to do than before.
+  /// </summary>
+  public static List<ChunkCoordinate> Early(ChunkCoordinate player,ChunkCoordinate ahead,int loadedChunks,LodGraphicsSettings s,ICollection<ChunkCoordinate> native,ICollection<ChunkCoordinate> ring)
+  {
+   var result=new List<ChunkCoordinate>();long dx=ahead.X-player.X,dz=ahead.Z-player.Z,steps=Math.Max(Math.Abs(dx),Math.Abs(dz));if(steps==0)return result;if(steps>EarlyReach){dx=dx*EarlyReach/steps;dz=dz*EarlyReach/steps;steps=Math.Max(1,Math.Max(Math.Abs(dx),Math.Abs(dz)));}
+   int outer=loadedChunks+Width(s);var seen=new HashSet<ChunkCoordinate>();
+   for(long k=1;k<=steps;k++)
+   {
+    // Only the edge of each further ring is new.
+    long px=player.X+dx*k/steps,pz=player.Z+dz*k/steps;var row=new List<KeyValuePair<long,ChunkCoordinate>>();
+    for(int i=-outer;i<=outer;i++)for(int side=0;side<4;side++){var c=side==0?new ChunkCoordinate(px+i,pz-outer):side==1?new ChunkCoordinate(px+i,pz+outer):side==2?new ChunkCoordinate(px-outer,pz+i):new ChunkCoordinate(px+outer,pz+i);if(native.Contains(c)||ring.Contains(c)||!seen.Add(c))continue;row.Add(new KeyValuePair<long,ChunkCoordinate>(((long)Math.Abs(i)<<32)+((c.X-player.X+4096)<<16)+c.Z-player.Z+4096,c));}
+    row.Sort((a,b)=>a.Key.CompareTo(b.Key));foreach(var r in row){if(result.Count>=EarlyChunks)return result;result.Add(r.Value);}
+   }
+   return result;
+  }
  }
  /// <summary>
  /// Which blocks of a building can be seen from outside. The second level of the distant view keeps their real shapes and leaves out rooms:

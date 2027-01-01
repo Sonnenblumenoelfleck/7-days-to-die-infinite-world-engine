@@ -15,7 +15,7 @@ public sealed partial class NativeServerProbe
   yield break;
  }
  private static ClimateController Climate{get{return Seasons.Farm.Surroundings;}}
- private static readonly string[] ClimateBlocks={"IWE_heatPipe","IWE_heatPipeCorner","IWE_heatPipeJoint","IWE_heatPipeCap","IWE_heatPipeInsulated","IWE_heatPipeInsulatedCorner","IWE_heatPipeInsulatedJoint","IWE_heatPipeInsulatedCap","IWE_heatRadiator","IWE_heatValve","IWE_thermostat","IWE_heatPump","IWE_heatBoiler","IWE_heatExchanger","IWE_airDuct","IWE_airOutlet","IWE_growLight"};
+ private static readonly string[] ClimateBlocks={"IWE_heatPipe","IWE_heatPipeCorner","IWE_heatPipeJoint","IWE_heatPipeCap","IWE_heatPipeInsulated","IWE_heatPipeInsulatedCorner","IWE_heatPipeInsulatedJoint","IWE_heatPipeInsulatedCap","IWE_heatRadiator","IWE_heatValve","IWE_thermostat","IWE_heatPump","IWE_heatBoiler","IWE_heatExchanger","IWE_airDuct","IWE_airOutlet","IWE_growLight1","IWE_growLight2","IWE_growLight3","IWE_growLight4","IWE_powerGenerator"};
  private string ClimateMemory{get{return Path.Combine(root,"native-climate-probe.txt");}}
  private static void ClimateSwitch(bool light,bool nets,bool body){Climate.Configure(new ClimateRules(light,nets,body),Climate.Rules.Revision);}
  private IEnumerator ClimateReady()

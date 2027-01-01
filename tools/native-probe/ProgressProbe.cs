@@ -13,7 +13,7 @@ public sealed partial class NativeServerProbe
   }
   var ways=Block.list.Where(b=>b!=null&&FarmBlocks.Course(b)!=null).GroupBy(b=>FarmBlocks.Course(b).Seed).ToArray();data["ways"]=ways.Length+" plants, "+ways.Sum(g=>g.Count())+" blocks: "+string.Join(", ",ways.Select(g=>FarmText.Plain(Block.list[g.Key].GetLocalizedBlockName())+" "+g.Count()).ToArray());
   Require(ways.All(g=>g.Count(b=>FarmBlocks.Course(b).Ripe)==1&&FarmBlocks.Course(Block.list[g.Key]).Before==0)&&FarmBlocks.Course(Named("mushroomBiome1").Block)==null&&FarmBlocks.Course(Named("plantedCorn3Harvest").Block)==null,"ways: "+data["ways"]);
-  yield return ClimateReady();Vector3i c;Require(Find(SeasonBiome.Forest,out c,9),"no forest");yield return Go(c.x,c.z,3);yield return Light(new Vector3(c.x,60,c.z),1);yield return Ground(c,9);int y=fieldY;yield return .5;
+  yield return ClimateReady();Vector3i c;Require(Find(SeasonBiome.Forest,out c,13),"no forest");yield return Go(c.x,c.z,3);yield return Light(new Vector3(c.x,60,c.z),1);yield return Ground(c,9);int y=fieldY;yield return .5;
   // In the open, summer: from the seed to ripe, over nights, compared with the sum of the factors shown.
   yield return Until(Season.Summer,2);yield return Hour(9);var p=new Vector3i(c.x-7,y,c.z-7);yield return Plants("plantedPotato1",p);double last=Shown(p),first=last,sum=last,worst=0,rate=Look(p).Growth.Factor,nightFrom=-1,nightTo=-1;ulong at=GameTimer.Instance.ticks;string stages="";int looks=0;var words=new List<string>();
   for(int i=0;i<700&&!FarmBlocks.Course(World.GetBlock(p).Block).Ripe;i++)

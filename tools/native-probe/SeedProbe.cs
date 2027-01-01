@@ -19,6 +19,12 @@ public sealed partial class NativeServerProbe
   // Twice in one message, twice in a row, and by two players at the same moment.
   yield return Stand("plantedCorn2",p);SeedOffice.Tell(stranger);Strike(farmer,p,p);Strike(stranger,p);Strike(farmer,p);string twice=Taken(p);Require(twice=="1 plantedCorn1","struck at the same time: "+twice);
   var field=Enumerable.Range(0,25).Select(i=>new Vector3i(c.x-6+i%5*3,y,c.z-6+i/5*3)).ToArray();yield return Stand("plantedPotato2",field);Strike(farmer,field);int seeds=field.Sum(f=>{string t=Taken(f);Require(t=="1 plantedPotato1","field: "+t);return 1;});data["atOnce"]="corn struck four times: "+twice+"; 25 potatoes in one message: "+seeds+" seeds";
+  // A plant that frost has killed still gives its seed, and its progress is forgotten. Only with seasonal farming.
+  if(NativeFarming.Installed&&Seasons.Farm!=null)
+  {
+   yield return FarmReady();yield return Stand("plantedCorn1",p);var frozen=Ledger(p);Require(frozen!=null,"the plant is not tracked");frozen.Damage=1;var dead=Look(p);Require(dead.Growth.Cause==GrowthCause.Dead,"not dead: "+Say(dead));Strike(farmer,p);string iced=Taken(p);Require(iced=="1 plantedCorn1"&&Ledger(p)==null,"frozen plant: "+iced);
+   yield return Stand("plantedCorn1",p);Require(Ledger(p)!=null&&Ledger(p).Damage==0&&Look(p).Total<.01,"the next plant starts anew: "+Say(Look(p)));Strike(farmer,p);Taken(p);data["frozen"]="dead corn: "+iced+"; planted again: 0 %, no stress";SeedOffice.Tell(farmer);
+  }
   // A player whose computer was not told gives himself the seed of the game, so the server gives none.
   var old=new Platform.Local.UserIdentifierLocal("iwe-probe-untold");yield return Stand("plantedCorn1",p);Strike(old,p);string untold=Taken(p);
   // Not by a player: the ground goes away, an explosion, the server itself. And ripe, wild and ordinary blocks.

@@ -78,7 +78,7 @@ def main():
    # An empty server loads nothing, so its map is rightly empty. The load probe lets the game load chunks at far places; the map must follow.
    while True:
     w=site.ask('world')
-    if w['chunks'] or time.monotonic()>end:break
+    if w['chunks'] and w['regions'] or time.monotonic()>end:break
     time.sleep(.5)
    need(w['online'] and len(w['regions'])>0 and len(w['chunks'])>0,'%d regions, %d chunks on the map'%(len(w['regions']),len(w['chunks'])))
    need(any('WORLD' in r['message'] for r in site.ask('logs')),'log lines of the server arrive')

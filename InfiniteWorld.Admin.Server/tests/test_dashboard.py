@@ -66,6 +66,18 @@ class TestDashboard(unittest.TestCase):
   r=self.bridge.submit({'action':'recover_quarantine','target':'IWE_quarantine','confirmed':True});self.assertEqual(verify(private_read(self.root/('request-'+r['id']+'.json')),self.key)['action'],'recover_quarantine')
   for bad in ({'target':'Steam_1'},{'entityId':4},{'confirmed':False}):
    with self.assertRaises(Problem):self.bridge.submit({'action':'recover_quarantine','target':'IWE_quarantine','confirmed':True}|bad)
+ def test_farming(self):
+  base={'action':'farm_configure','target':'IWE_farming','farmEnabled':True,'farmForestOnly':True,'farmWinterRest':False,'farmFrostDamage':True,'farmSpeed':150,'farmRevision':2,'confirmed':True}
+  with self.assertRaises(Problem):self.bridge.submit(base)
+  room={'x':-4,'y':61,'z':9,'usable':True,'text':'Gewächshaus dicht','devices':None,'cells':196,'inside':18.5,'outside':-4}
+  good={'connected':True,'enabled':False,'active':False,'forestOnly':True,'winterRest':True,'frostDamage':True,'speed':100,'revision':2,'problem':None,'plants':12,'roomCount':1,'causes':[{'text':'Frost','count':3}],'biomes':[{'name':'Schnee','temperature':-8.5,'growth':0,'reason':'Frost'}],'rooms':[room]};self.s['farming']=good;self.write();self.assertEqual(self.bridge.status()['data']['farming'],good)
+  r=self.bridge.submit(base);sent=verify(private_read(self.root/('request-'+r['id']+'.json')),self.key);self.assertEqual((sent['farmEnabled'],sent['farmWinterRest'],sent['farmSpeed'],sent['farmRevision']),(True,False,150,2));self.assertNotIn('seasonDays',sent)
+  for bad in ({'farmSpeed':24},{'farmSpeed':401},{'farmSpeed':True},{'farmSpeed':'100'},{'farmEnabled':1},{'farmRevision':1},{'farmRevision':-1},{'target':'IWE_seasons'},{'confirmed':False},{'entityId':4},{'action':'kick'},{'action':'season_reset'},{'seasonDays':28}):
+   with self.subTest(str(bad)),self.assertRaises(Problem):self.bridge.submit(base|bad)
+  missing=dict(base);del missing['farmSpeed']
+  with self.assertRaises(Problem):self.bridge.submit(missing)
+  for bad in (good|{'speed':0},good|{'active':1},good|{'rooms':[room|{'inside':'warm'}]},good|{'rooms':[4]},good|{'rooms':[room]*65},good|{'causes':[{'text':1,'count':1}]},good|{'biomes':None},[]):
+   with self.subTest(str(bad)[:60]):self.s['farming']=bad;self.write();self.assertFalse(self.bridge.online())
  def test_seasons(self):
   base={'action':'season_configure','target':'IWE_seasons','seasonsEnabled':True,'seasonDays':28,'seasonRevision':3,'confirmed':True}
   with self.assertRaises(Problem):self.bridge.submit(base)

@@ -37,6 +37,7 @@ Needed: the dedicated server (default `~/7dtd-development/server-b10`), Mono wit
 | `meshes` | Meshes of the first distant level against the ones of loaded chunks, at nine places; cost per chunk. No picture |
 | `seasons` | Weather values of the server with and without seasons, the values for the clients, storage over a restart |
 | `farm-biomes`, `farm-year`, `farm-house`, `farm-many` | Seasonal farming with real crops: each biome, a year, a greenhouse with generator, heater, missing wall and restart, 2,025 plants. The probe drives clock, scheduled blocks and generators |
+| `seeds` | [Seeds of destroyed plants](SEED_RETURN.md#tests): all stages, double strikes, 25 at once, cases without a seed |
 | `climate-light`, `climate-heat`, `climate-body`, `climate-shapes` | [Lamps, heating circuits, ducts, fires and body temperature](CLIMATE_SYSTEMS.md#tests) with real blocks, electricity and fuel; the ports of the pipe models. The probe drives clock and generators |
 | `foliage` | Materials, textures and models of the trees as the installed game has them |
 | `equipment` | Classic equipment: items, slots, protection, recipes. Without the option: unchanged game |
@@ -84,6 +85,7 @@ The second start of the full list was cut off by the time limit of the run after
 
 | Test | Result |
 |---|---|
+| `seeds` | PASS |
 | `climate-light`, `climate-heat`, `climate-body`, two starts | PASS, values in [climate systems](CLIMATE_SYSTEMS.md#tests) |
 | Unlocks, buffs, recipes and blocks as the game loaded them | present |
 | Dashboard with the real server, climate switches over the bridge | PASS |

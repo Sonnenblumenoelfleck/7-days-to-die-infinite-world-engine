@@ -337,6 +337,17 @@ Background: [climate systems](CLIMATE_SYSTEMS.md). Use a copy of a world. Dashbo
 16. A horde night near heaters and forges: behaviour of zombies as before.
 17. Several greenhouses and houses with circuits: server frame times with the switches off and on.
 
+## 16e. Seeds of destroyed plants
+
+Background: [seeds](SEED_RETURN.md). Dedicated server, two players, God Mode off. Count the seeds before and after.
+
+1. Destroy potato, corn, mushroom and an oak sapling in each growing stage, with fist, hoe and axe: one seed each, on the ground at the plant, nothing in the backpack at the same time.
+2. Two players strike the same plant together, ten times: ten seeds in all.
+3. Ripe plants: harvest as in a world without IWE, no seed on the ground from the server.
+4. Destroy a plant right after joining, and after leaving and joining again: one seed.
+5. Dig away the farm plot, throw a pipe bomb, let a zombie run through: no seed.
+6. The same plants in a single-player world: one seed each, in the backpack.
+
 ## 17. Measurements
 
 RX 7900 XTX: first Vulkan, then OpenGL. Same place, same route, same settings; zombies on, no spectator.

@@ -1,8 +1,8 @@
 # Client performance
 
-Phase 1 made building faster, [phase 2](#phase-2-the-main-thread) relieves the main thread. To measure on your own computer: [benchmark](#measuring-on-a-computer-with-a-graphics-card).
+Phase 1 made building faster, [phase 2](#phase-2-the-main-thread) relieves the main thread, [phase 3](#phase-3-workers-beside-the-game) keeps the workers out of its way and loads ahead of a fast vehicle. To measure on your own computer: [benchmark](#measuring-on-a-computer-with-a-graphics-card).
 
-State: 31 December 2026, branch `natural-worldgen-lod-stability`. The picture is meant to stay exactly the same: no fewer triangles, no shorter
+State: 1 January 2027, branch `natural-worldgen-lod-stability`. The picture is meant to stay exactly the same: no fewer triangles, no shorter
 distance, no other materials.
 
 **What is measured and what is not.** All numbers come from the real dedicated server V3.4.0 b10 in a virtual machine (QEMU, 6 cores, 12 GB memory, no graphics card).
@@ -167,7 +167,7 @@ First level at 30 m/s with an empty cache, by workers. The front row behind the 
 At 16 m/s p99 is 2.7 ms and nothing is missing. At 60 m/s with an empty cache p99 is 3.7 ms and the front row is missing for a moment
 (on average 0.2 of 19 chunks; the distant tile stays visible there); with a filled cache nothing is missing. After seven jumps across the world the meshes in memory went from 44 to 17 MB, the queue stayed within its limit, and nothing was
 left after the end. Single pictures of 20 to 70 ms occur with 4 and 6 workers; with one worker the longest was 4 ms. The VM has only six cores for everything, so this may not happen on a
-real computer, but it is **not explained for certain**. The best number of workers for a 12-core processor has to be measured there.
+real computer. What causes them is explained in [phase 3](#why-pictures-took-20-to-120-ms). The best number of workers for a 12-core processor has to be measured there.
 
 ### Density of the textures
 
@@ -191,6 +191,86 @@ compared with Unity for every mesh of the three scenes: largest relative differe
   "Near native". The two differ in their defaults for light and reflection probes and motion vectors, so the picture could change. Needs a look at a real client first.
 - **Shadows.** Near meshes and trees cast real shadows only within the shadow distance of the game, which mostly ends before the distant view begins. No change without a measurement.
 - **Two surveys of the ground per column** when new block data is made: the other half lies in code that belongs to the identity of the generators.
+
+# Phase 3: workers beside the game
+
+The same kinds of numbers as in phase 2: real client classes in the dedicated server b10 on the 6-core VM, **no graphics card, no client, no frame rate**.
+
+## Why pictures took 20 to 120 ms
+
+The probe now asks Linux for every slow call whether the main thread was working, ready without a free core, or asleep, and takes its call stack.
+
+| Cause | Share | What helps |
+|---|---|---|
+| **No free core.** Workers ran at the priority of the game. Each could start more helpers of its own, and the writers of the cache were not counted at all. | Most pictures of 4 to 10 ms | Own threads below the priority of the game, one limit for workers and helpers |
+| **Waiting for memory.** Mono has one lock for all new objects (`GC_lock`). Whoever does not get it sleeps, longer each time, and nobody is next in line. Workers spent 24 % of their time there. | Every picture over about 20 ms of which a stack was taken, up to 124 ms | Fewer new objects on the workers |
+| **Garbage collection** stops all threads 10 to 20 times in 16 s, 13 to 20 ms each. | Single pictures up to about 20 ms | Same |
+
+The lock belongs to the Mono of the game and cannot be replaced by a mod. **It can still happen**, only less often: in the runs below the longest calls were 47.7 ms (2 workers) and 98 ms (4 workers,
+once, a version before the last). Even without any workers the server allocates 30 to 60 MB/s in this test and collects as often.
+
+## What changed
+
+| Part | Before | Now |
+|---|---|---|
+| Threads | Pool of the runtime, normal priority | `LodWorkers`: at most cores + 2, started on demand, nice 5 on Linux, below normal on Windows |
+| Helpers of a planning step | Each worker could start as many again | Only while fewer threads work than the budget allows; nobody waits for one that has not started |
+| Slow game | One worker, whatever the reason | `CpuLoad` sees why. Cores missing: fewer. Graphics card or game itself: try more for 3 s, take them back if pictures get 5 % longer |
+| A number at which cores got short | Up and down every second | Left alone for 15 to 60 s |
+| New block data of a chunk | Ground surveyed twice per column, 4 to 5 objects each | Once, without lists |
+| Arrays for meshes | New for every mesh | Used again (`BytePool`): about 95 % |
+| Look-ahead of the near meshes | None; new choice once a second around the player | Up to 256 chunks in the direction of travel are prepared, choice three times a second when fast |
+| Order of work | Visible first, then by distance | Edge of the loaded area in view, edge behind, rest in view, ahead, rest |
+| Jobs nobody needs any more | Ran to the end | Stopped |
+| Biome pictures of the ground | Two textures per chunk, about 1,500 to 1,700 | Two per biome; own ones only for chunks with several biomes |
+| Size of the caches | Fixed | Follow memory and free disk (`CacheLimits`) |
+
+Meshes, generator and digests are unchanged. Prepared chunks are not drawn before they belong to the ring, so the picture holds no more than before.
+
+## Measured
+
+30 m/s, empty cache, 16 s ride, main thread time of the near meshes in ms. One run per line, so a single longest value says little:
+
+| Workers | First fill before / now | p50 | p95 | p99 | longest |
+|---|---|---|---|---|---|
+| 1 | 10.1 / 11.1 s | 0.43 / 0.51 | 1.16 / 1.35 | 1.67 / 1.96 | 67.4 / 8.6 |
+| 2 | 3.4 / 2.9 s | 0.43 / 0.52 | 1.40 / 1.53 | 3.31 / 2.51 | 6.8 / 47.7 |
+| 3 | 2.9 / 2.2 s | 0.42 / 0.49 | 1.60 / 1.58 | 3.57 / 2.61 | 7.4 / 9.2 |
+| 4 | 2.4 / 2.2 s | 0.41 / 0.48 | 1.74 / 1.72 | 3.75 / 2.68 | 123.8 / 10.3 |
+| 6 | 1.8 / 1.8 s | 0.38 / 0.47 | 2.11 / 1.89 | 3.43 / 2.94 | 82.2 / 6.8 |
+
+The usual picture costs about 0.1 ms more, because the chunks ahead are looked after as well. Only the pools exchanged, 6 workers, two runs each in turn: runtime pool p99 3.97 and 6.62, longest 23.2 and 34.1;
+own threads p99 3.51 and 3.86, longest 9.1 and 8.7.
+
+60 m/s with 4 workers. Missing means: at least one of the 72 chunks around the loaded area has no near mesh yet. The coarser distant ground stands there, never a hole.
+
+| Way | Time with missing chunks | Longest | p95 / p99 / longest call, ms |
+|---|---|---|---|
+| Empty cache, no look-ahead (two runs) | 3.0 and 5.1 % | 0.14 and 0.32 s | 1.89 / 3.19 / 10.6, 1.74 / 3.10 / 18.7 |
+| Empty cache, look-ahead (two runs) | 0 % | – | 1.96 / 3.69 / 10.1, 1.61 / 3.08 / 5.7 |
+| Files from the run before | 0 % | – | 1.50 / 2.19 / 2.9 |
+| Turning back after half the way | 0 % | – | 1.35 / 1.81 / 2.5 |
+| Right angles every 4 s | 0 % | – | 1.45 / 2.22 / 4.6 |
+| Looking back every 1.5 s | 0 % | – | 1.42 / 1.98 / 6.1 |
+| 45 m/s, 22 m/s, empty cache | 0 % | – | 1.32 / 1.80 / 2.4, 1.14 / 1.78 / 3.8 |
+
+Every ride ends with a hard stop; all chunks were complete at most 0.2 s later (0.5 s with one worker).
+
+**Long session.** Thirteen stays at two places 14 km apart, with a different width of the first level each time: 6,439 meshes, 4,518 textures, 1,420 materials and 69 threads at the fifth, ninth and thirteenth stay alike.
+Managed memory 985, 989, 994 MB, which includes the server. Nothing is left after the end.
+
+**Draw calls.** At the end of a ride 712 to 847 chunks with 736 to 1,023 calls; 83 to 97 % of them are ground, one call per chunk. Joining houses and water of 4 x 4 chunks would save 17 to 142 calls and would build
+16 chunks again for each change, so it was not done. Joining the ground would save most, but changes how its shader finds the biomes and needs a client to look at. The number of calls is **unchanged**; the calls of the
+ground now share their properties.
+
+**Cache limits.** With 64 GB of memory and free disk the former sizes stay: near meshes 512 MB, landscape tiles 256 MB, block lists 256 MB. All files together never take more than a tenth of the free space (at least 64 MB).
+`IWE_LOD_DISK_CACHE_MB=4096` (128 to 16384) sets another sum. `IWE_LOD_THREADS=runtime` brings the former thread pool back, for comparing or if a system has trouble with the own threads.
+
+### Tried or looked at, and left alone
+
+- **Real shadows of near meshes:** they are handed to Unity only within the shadow distance, and Unity leaves out what cannot be seen. No change without a picture to compare.
+- **Dividing the largest meshes:** the time for uploads is planned before each mesh; a single large one still cannot be interrupted.
+- **Memory bandwidth and cache latency** cannot be read by a game without special rights. The budget notices them only as longer pictures after a trial.
 
 ## Measuring on a computer with a graphics card
 
@@ -230,6 +310,10 @@ tools/client-benchmark.py remove                # when finished
 **What costs how much:** `run costs1 costs` shows the same place in the city complete and then without tree models, near meshes, shadows of IWE, shadows of the game and the whole distant view.
 The differences tell which part to turn down first, even if the client delivers no times of the graphics card. These are diagnoses, no results for playing.
 
+**Loading:** `run load1 stream` rides at 60 blocks per second through new land, the same way again, turns 180 degrees every 1.5 s, and goes back and forth (about 75 seconds of measuring). Use `cold` before the client starts, otherwise
+the first ride is not cold. `run workers1 workers` rides the same way with 1, 2, 4, 6 and the automatic number of workers; the first one finds the least in the cache, so compare the numbers under load, not the loading time.
+The table "Loading while measuring" shows missing chunks, backlog, busy workers, cache hits, new memory and the cost of moving the origin.
+
 The report also lists the main thread times of the distant view itself and the causes of long pictures: hand-over of meshes, trees, garbage collection, graphics card, or the game.
 
 Single scenarios: `run test2 city-4km,ride`. The frame limit and VSync must be off, otherwise the report says "frame limit". Settings are put back at the end.
@@ -243,6 +327,8 @@ Results lie in `userdata/IWE/Benchmark/<name>` of the client, with a picture of 
 
 | Test | What it covers |
 |---|---|
+| `tools/test-scheduling.sh` | Own threads, helpers, failures, cancelling, budget with made-up loads from 2 to 24 threads, recycled arrays, cache limits, look-ahead, a made-up main thread beside more jobs than cores |
+| Probes `performance-client-scaling`, `-spikes`, `-profile`, `-fast`, `-ways`, `-life` | Phase 3: workers, causes of slow calls, 22 to 60 m/s, turns, long session |
 | Probes `performance-*` | Identical meshes in all cases, also with 4 workers; same bytes in Unity as before; number of draw calls |
 | Probe `performance-halves` | 240,000 numbers packed like Unity does |
 | Probe `mesh-files` | Restart, 200 changed bits, cut files, wrong name, other level, limit, six workers |
@@ -256,8 +342,14 @@ The picture itself has never been seen with this version.
 
 Full run of 31 December 2026 in the real server, repeated at the end of phase 2: new world, all 14 probes, restart, all 14 probes again, no exceptions. The two warnings per start are spawns outside the world border, refused as intended.
 
+Full run of 1 January 2027 at the end of phase 3: new world, all 14 probes, restart, all 14 probes again. A run before it failed in one probe after the restart: the search for a treasure took 5.7 s (limit 3 s, usual 1.7 to
+2.2 s). Other measurements were running on the same six cores at that time; repeated without them it passed. The 32 digests of the generators and the mesh hashes of industry, stairs and forest are those of phase 2.
+Not run here, because this computer lacks the files: the coverage test at the end of `tools/test-m7.sh` (needs the game client) and `tools/test-multiplayer-client-package.py` (needs a package).
+
 ## Not solved
 
 - One worker still needs 10 to 14 ms per new chunk; about half of it is planning the ground, plots and trees.
 - The largest single mesh cannot be divided and may cost several milliseconds in one picture.
 - The effect on p95 and p99 of the real frame time, above all on the reported 21 ms, is unknown.
+- The lock for new objects in the Mono of the game can still hold the main thread for tens of milliseconds.
+- One collection out of some hundred took 264 ms instead of 20. It was seen once and is not explained.

@@ -19,7 +19,7 @@ world seed and settings.
 
 ## Current state of development
 
-As of 31 December 2026, branch `natural-worldgen-lod-stability`. This is newer than the last package, Preview 15.
+As of 1 January 2027, branch `natural-worldgen-lod-stability`. This is newer than the last package, Preview 15.
 
 | Area | State | Seen in the game client? |
 |---|---|---|
@@ -27,7 +27,7 @@ As of 31 December 2026, branch `natural-worldgen-lod-stability`. This is newer t
 | [First level behind the loaded chunks](M8_LOD_REWORK.md#first-level-behind-the-loaded-chunks) | Ground, buildings, windows and water come from the mesh generator of the game, trees are its solid models. Width 32 to 176 blocks, option **Hinter Chunks**. | Not yet |
 | [Hand-over of chunks](M8_LOD_REWORK.md#hand-over-between-loaded-chunks-and-distant-view) | Prepared before the game removes a chunk and swapped in the same picture. No soft crossfade. | Not yet with the new first level |
 | [Server tests](docs/NATIVE_SERVER_TESTS.md) | The mod runs in the real dedicated server b10, with restart and all probes. One probe, the path search of a zombie, fails now and then; it did so before as well. | Server only |
-| [Client performance](docs/PERFORMANCE.md) | The first level is built 4.2 to 4.5 times as fast at a new place, comes from the disk 4 to 5 times as fast, and needs a third less mesh memory, with bit-identical meshes. Finished chunks appear one by one. Handing over meshes costs the main thread 15 to 40 % of the time it did before, and the distant view now uses its workers with VSync on too. Measured on the server without a graphics card. | Not yet. Frame rate, draw calls and graphics memory have never been measured; [`tools/client-benchmark.py`](docs/PERFORMANCE.md#measuring-on-a-computer-with-a-graphics-card) does that on a real PC |
+| [Client performance](docs/PERFORMANCE.md) | The first level is built 4.2 to 4.5 times as fast at a new place, with bit-identical meshes. Handing meshes over costs the main thread 15 to 40 % of the time it did before. New: the workers run below the priority of the game and their number follows the reason why pictures are slow; near chunks are prepared ahead, so none is missing at 60 m/s with an empty cache. Single slow pictures became rarer but can still happen. Measured on the server without a graphics card. | Not yet. Frame rate, draw calls and graphics memory have never been measured; [`tools/client-benchmark.py`](docs/PERFORMANCE.md#measuring-on-a-computer-with-a-graphics-card) does that on a real PC |
 
 What a player still has to check is listed in the [in-game test plan](docs/INGAME_TEST_PLAN.md).
 

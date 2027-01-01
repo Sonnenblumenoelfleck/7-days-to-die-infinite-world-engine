@@ -123,6 +123,8 @@ loaded chunks, Balanced against Near native, and cold against warm caches.
 | No. | Step | Expected |
 |---|---|---|
 | 35a | `run quick1 short`, then `run costs1 costs` | No "NOT VALID"; the second table says what each part of the picture costs. Please send both |
+| 35c | `cold`, start the client, `run load1 stream`, then `run workers1 workers` | "missing" near 0 %; please send both tables. They decide the best number of workers |
+| 35d | Border between two biomes in the first level behind the loaded chunks, and the middle of a biome | Ground looks like the loaded one on both sides of the edge |
 | 35b | VSync on, new place, HUD with Ctrl+F10 | `workers=` rises above 1 while the landscape loads |
 | 36 | `run cold1`, restart the client, `run warm1`, `report cold1 warm1` | No "NOT VALID"; warm loading clearly shorter. Please send the table |
 | 37 | Same with `client vulkan --size 1280x720` | Shows whether processor or graphics card is the limit |

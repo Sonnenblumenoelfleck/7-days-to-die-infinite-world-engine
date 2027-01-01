@@ -42,6 +42,7 @@ Needed: the dedicated server (default `~/7dtd-development/server-b10`), Mono wit
 | `performance`, `performance-industrial`, `-stairs`, `-forest`, `-halves` | Only on request: times of the first distant level and hashes of its meshes, see [PERFORMANCE.md](PERFORMANCE.md) |
 | `performance-calls` | Only on request: what single engine calls of the distant view cost (no graphics card) |
 | `performance-client-tiles`, `-objects`, `-drive`, `-jumps`, `-workers` | Only on request: the real client classes for tiles, trees and near meshes, compiled into a test library and driven at 16, 30 and 60 m/s, over jumps and with 1, 2, 4 and 6 workers. There is no player, no picture and no graphics card; the times are main thread times only |
+| `performance-client-scaling`, `-spikes`, `-profile`, `-control`, `-fast`, `-ways`, `-life` | Only on request: the same with a watcher for the memory of Mono (`gcwatch.c`, needs gcc): 1 to 6 workers, own threads against the pool of the runtime, where workers spend their time, no workers at all, 22 to 60 m/s with and without look-ahead, turns, thirteen stays. Run them alone, other work falsifies the times |
 | `load` | Many far jumps with saving; chunks per second, waiting times, memory |
 
 ## What stands in for a player

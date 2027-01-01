@@ -81,6 +81,8 @@ namespace InfiniteWorld.Admin.Core
             {if(c.Target!="IWE_seasons"||!c.SeasonRevision.HasValue||c.SeasonRevision<0||c.Action=="season_configure"&&(!c.SeasonsEnabled.HasValue||!c.SeasonDays.HasValue||c.SeasonDays<4||c.SeasonDays>1000))throw new ArgumentException("Invalid season settings.");}
             else if(c.Action=="farm_configure")
             {if(c.Target!="IWE_farming"||!c.FarmEnabled.HasValue||!c.FarmForestOnly.HasValue||!c.FarmWinterRest.HasValue||!c.FarmFrostDamage.HasValue||!c.FarmSpeed.HasValue||c.FarmSpeed<25||c.FarmSpeed>400||!c.FarmRevision.HasValue||c.FarmRevision<0)throw new ArgumentException("Invalid farming settings.");}
+            else if(c.Action=="climate_configure")
+            {if(c.Target!="IWE_climate"||!c.ClimateLight.HasValue||!c.ClimateNetworks.HasValue||!c.ClimateSurvival.HasValue||!c.ClimateRevision.HasValue||c.ClimateRevision<0)throw new ArgumentException("Invalid climate settings.");}
             else if(c.Action!="recover_quarantine")throw new ArgumentException("Unsupported administrator action.");
         }
     }

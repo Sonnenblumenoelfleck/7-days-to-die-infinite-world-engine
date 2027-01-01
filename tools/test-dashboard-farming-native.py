@@ -27,3 +27,13 @@ except Problem as e:assert e.args
 r=send(**rules(before));assert r.get('success'),r
 back=wait(lambda:farm() if farm()['revision']==before['revision']+2 else None,'rules not put back');assert all(back[k]==before[k] for k in ('enabled','forestOnly','winterRest','frostDamage','speed')),back
 print('PASS farming rules over the bridge: changed, shown, old revision refused, put back; plants',back['plants'],'rooms',back['roomCount'],'biomes',', '.join('%s %.0f°C %.0f%% %s'%(b['name'],b['temperature'],b['growth']*100,b['reason']) for b in back['biomes']))
+def climate():return bridge.data.get('climate') or {}
+def switches(v,**change):return {'action':'climate_configure','target':'IWE_climate','climateLight':v['light'],'climateNetworks':v['networks'],'climateSurvival':v['survival'],'climateRevision':climate()['revision']}|change
+start=climate();assert start.get('connected'),start
+r=send(**switches(start,climateLight=not start['light'],climateSurvival=not start['survival']));assert r.get('success'),r
+seen=wait(lambda:climate() if climate()['revision']==start['revision']+1 else None,'new climate rules not shown');assert (seen['light'],seen['networks'],seen['survival'])==(not start['light'],start['networks'],not start['survival']),seen
+try:bridge.submit(switches(start,climateRevision=start['revision'],confirmed=True));raise SystemExit('FAIL old climate revision accepted')
+except Problem as e:assert e.args
+r=send(**switches(start));assert r.get('success'),r
+back=wait(lambda:climate() if climate()['revision']==start['revision']+2 else None,'climate rules not put back');assert all(back[k]==start[k] for k in ('light','networks','survival')),back
+print('PASS climate switches over the bridge: changed, shown, old revision refused, put back; networks',back['networkCount'],'lamps',back['lamps'])

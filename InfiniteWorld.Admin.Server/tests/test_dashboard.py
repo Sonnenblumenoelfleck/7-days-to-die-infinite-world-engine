@@ -78,6 +78,18 @@ class TestDashboard(unittest.TestCase):
   with self.assertRaises(Problem):self.bridge.submit(missing)
   for bad in (good|{'speed':0},good|{'active':1},good|{'rooms':[room|{'inside':'warm'}]},good|{'rooms':[4]},good|{'rooms':[room]*65},good|{'causes':[{'text':1,'count':1}]},good|{'biomes':None},[]):
    with self.subTest(str(bad)[:60]):self.s['farming']=bad;self.write();self.assertFalse(self.bridge.online())
+ def test_climate(self):
+  base={'action':'climate_configure','target':'IWE_climate','climateLight':True,'climateNetworks':True,'climateSurvival':False,'climateRevision':4,'confirmed':True}
+  with self.assertRaises(Problem):self.bridge.submit(base)
+  circuit={'x':4,'y':61,'z':-9,'working':True,'text':'Heizkreis in Betrieb'};body={'name':'Player','state':'kalt','felt':-4.5,'wet':0,'cold':0.25,'heat':0}
+  good={'connected':True,'active':True,'light':False,'networks':True,'survival':True,'revision':4,'problem':None,'lamps':2,'networkCount':1,'circuits':[circuit],'bodies':[body]};self.s['climate']=good;self.write();self.assertEqual(self.bridge.status()['data']['climate'],good)
+  r=self.bridge.submit(base);sent=verify(private_read(self.root/('request-'+r['id']+'.json')),self.key);self.assertEqual(tuple(sent[k] for k in ('climateLight','climateNetworks','climateSurvival','climateRevision')),(True,True,False,4));self.assertNotIn('farmSpeed',sent)
+  for bad in ({'climateLight':1},{'climateRevision':3},{'climateRevision':-1},{'climateRevision':True},{'target':'IWE_farming'},{'confirmed':False},{'entityId':4},{'action':'farm_configure'},{'farmSpeed':100},{'seasonDays':28}):
+   with self.subTest(str(bad)),self.assertRaises(Problem):self.bridge.submit(base|bad)
+  missing=dict(base);del missing['climateSurvival']
+  with self.assertRaises(Problem):self.bridge.submit(missing)
+  for bad in (good|{'lamps':-1},good|{'light':0},good|{'circuits':[circuit|{'x':1.5}]},good|{'circuits':[circuit]*65},good|{'bodies':[body|{'cold':2}]},good|{'bodies':[body|{'name':None}]},good|{'bodies':None},[]):
+   with self.subTest(str(bad)[:60]):self.s['climate']=bad;self.write();self.assertFalse(self.bridge.online())
  def test_seasons(self):
   base={'action':'season_configure','target':'IWE_seasons','seasonsEnabled':True,'seasonDays':28,'seasonRevision':3,'confirmed':True}
   with self.assertRaises(Problem):self.bridge.submit(base)

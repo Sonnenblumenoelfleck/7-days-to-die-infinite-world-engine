@@ -74,11 +74,14 @@ def validate_snapshot(s):
  if seasons is not None and not seasons_valid(seasons):raise ValueError('Invalid season record.')
  farming=s.get('farming')
  if farming is not None and not farming_valid(farming):raise ValueError('Invalid farming record.')
+ climate=s.get('climate')
+ if climate is not None and not climate_valid(climate):raise ValueError('Invalid climate record.')
  for row in s['logs']:
   if not isinstance(row.get('id'),str) or type(row.get('utcMs')) is not int or not isinstance(row.get('message'),str):raise ValueError('Invalid log record.')
  return s
 
 FARM_FIELDS=('farmEnabled','farmForestOnly','farmWinterRest','farmFrostDamage','farmSpeed','farmRevision')
+CLIMATE_FIELDS=('climateLight','climateNetworks','climateSurvival','climateRevision')
 SEASON_STATES=('NotStarted','Off','Active','Faulted','Stopped')
 def seasons_valid(v):
  return type(v) is dict and v.get('state') in SEASON_STATES and type(v.get('enabled')) is bool and v['enabled']==(v['state']=='Active') and v.get('season') in ('Spring','Summer','Autumn','Winter') and type(v.get('cycleDays')) is int and 4<=v['cycleDays']<=1000 and type(v.get('revision')) is int and v['revision']>=0 and type(v.get('dayOfCycle')) is int and all(type(v.get(k)) in (int,float) and 0<=v[k]<=1 for k in ('progress','seasonProgress')) and (v.get('problem') is None or isinstance(v['problem'],str))
@@ -87,6 +90,11 @@ def farming_valid(v):
  if type(v) is not dict or any(type(v.get(k)) is not bool for k in ('connected','enabled','active','forestOnly','winterRest','frostDamage')) or type(v.get('speed')) is not int or not 25<=v['speed']<=400 or any(type(v.get(k)) is not int or v[k]<0 for k in ('revision','plants','roomCount')) or not text(v.get('problem')):return False
  if any(type(v.get(k)) is not list or len(v[k])>limit or any(type(r) is not dict for r in v[k]) for k,limit in (('causes',32),('biomes',16),('rooms',64))):return False
  return all(isinstance(r.get('text'),str) and type(r.get('count')) is int and r['count']>=0 for r in v['causes']) and all(isinstance(r.get('name'),str) and isinstance(r.get('reason'),str) and number(r.get('temperature')) and number(r.get('growth')) for r in v['biomes']) and all(type(r.get(k)) is int for r in v['rooms'] for k in ('x','y','z','cells')) and all(type(r.get('usable')) is bool and text(r.get('text')) and text(r.get('devices')) and number(r.get('inside')) and number(r.get('outside')) for r in v['rooms'])
+def climate_valid(v):
+ number=lambda x,low,high:type(x) in (int,float) and low<=x<=high
+ if type(v) is not dict or any(type(v.get(k)) is not bool for k in ('connected','active','light','networks','survival')) or any(type(v.get(k)) is not int or v[k]<0 for k in ('revision','lamps','networkCount')) or not (v.get('problem') is None or isinstance(v['problem'],str)):return False
+ if any(type(v.get(k)) is not list or len(v[k])>64 or any(type(r) is not dict for r in v[k]) for k in ('circuits','bodies')):return False
+ return all(all(type(r.get(k)) is int for k in ('x','y','z')) and type(r.get('working')) is bool and isinstance(r.get('text'),str) for r in v['circuits']) and all(isinstance(r.get('name'),str) and isinstance(r.get('state'),str) and number(r.get('felt'),-1000,1000) and all(number(r.get(k),0,1) for k in ('wet','cold','heat')) for r in v['bodies'])
 class Auth:
  def __init__(self,state):
   self.path=state/'credentials.json';self.sessions={};self.failures=collections.deque(maxlen=64);self.lock=threading.RLock()
@@ -275,10 +283,10 @@ class Bridge:
  def log_rows(self):
   with self.lock:return list(self.logs)
  def submit(self,request):
-  allowed={'action','target','entityId','permissionLevel','confirmed','acknowledgeLastAdmin','seasonsEnabled','seasonDays','seasonRevision',*FARM_FIELDS}
+  allowed={'action','target','entityId','permissionLevel','confirmed','acknowledgeLastAdmin','seasonsEnabled','seasonDays','seasonRevision',*FARM_FIELDS,*CLIMATE_FIELDS}
   if type(request) is not dict or set(request)-allowed:raise Problem(400,'Unbekannte Aktionsfelder.')
   action=request.get('action');target=request.get('target')
-  if action not in ('set_permission','kick','recover_quarantine','season_configure','season_reset','season_resync','farm_configure'):raise Problem(400,'Diese Aktion wird noch nicht unterstützt.')
+  if action not in ('set_permission','kick','recover_quarantine','season_configure','season_reset','season_resync','farm_configure','climate_configure'):raise Problem(400,'Diese Aktion wird noch nicht unterstützt.')
   if action=='recover_quarantine' and (target!='IWE_quarantine' or request.get('entityId') is not None):raise Problem(400,'Ungültiges Ziel für die Quarantäne-Freigabe.')
   season={k:request[k] for k in ('seasonsEnabled','seasonDays','seasonRevision') if request.get(k) is not None};expected={'season_configure':{'seasonsEnabled','seasonDays','seasonRevision'},'season_reset':{'seasonRevision'},'season_resync':{'seasonRevision'}}.get(action,set())
   if set(season)!=expected:raise Problem(400,'Unpassende Jahreszeiten-Felder.')
@@ -288,6 +296,9 @@ class Bridge:
   if set(farm)!=(set(FARM_FIELDS) if action=='farm_configure' else set()):raise Problem(400,'Unpassende Anbau-Felder.')
   if farm and (target!='IWE_farming' or request.get('entityId') is not None or any(type(farm[k]) is not bool for k in FARM_FIELDS[:4]) or type(farm['farmRevision']) is not int or farm['farmRevision']<0):raise Problem(400,'Ungültige Anbauregeln.')
   if farm and (type(farm['farmSpeed']) is not int or not 25<=farm['farmSpeed']<=400):raise Problem(400,'Die Wachstumsgeschwindigkeit muss 25 bis 400 Prozent sein.')
+  climate={k:request[k] for k in CLIMATE_FIELDS if request.get(k) is not None}
+  if set(climate)!=(set(CLIMATE_FIELDS) if action=='climate_configure' else set()):raise Problem(400,'Unpassende Klima-Felder.')
+  if climate and (target!='IWE_climate' or request.get('entityId') is not None or any(type(climate[k]) is not bool for k in CLIMATE_FIELDS[:3]) or type(climate['climateRevision']) is not int or climate['climateRevision']<0):raise Problem(400,'Ungültige Klimaregeln.')
   if not isinstance(target,str) or not PLATFORM.fullmatch(target):raise Problem(400,'Ungültige kanonische Plattform-ID.')
   entity=request.get('entityId')
   if entity is not None and (type(entity) is not int or not 0<=entity<=2147483647):raise Problem(400,'Ungültige Entity-ID.')
@@ -303,10 +314,12 @@ class Bridge:
    if expected and self.data['seasons']['revision']!=season['seasonRevision']:raise Problem(409,'Die Jahreszeiten wurden inzwischen geändert. Anzeige prüfen und erneut speichern.')
    if farm and not (self.data.get('farming') or {}).get('connected'):raise Problem(409,'Der laufende Server hat keinen saisonalen Anbau.')
    if farm and self.data['farming']['revision']!=farm['farmRevision']:raise Problem(409,'Die Anbauregeln wurden inzwischen geändert. Anzeige prüfen und erneut speichern.')
+   if climate and not (self.data.get('climate') or {}).get('connected'):raise Problem(409,'Der laufende Server hat kein Raumklima.')
+   if climate and self.data['climate']['revision']!=climate['climateRevision']:raise Problem(409,'Die Klimaregeln wurden inzwischen geändert. Anzeige prüfen und erneut speichern.')
    if entity is not None and not any(p['entityId']==entity and target in (p.get('platformId'),p.get('crossplatformId')) and p.get('connected') for p in self.data['players']):raise Problem(409,'Spieler ist nicht mehr verbunden. Liste aktualisieren.')
    self._prune_commands()
    if sum(c['result'] is None for c in self.commands.values())>=32:raise Problem(429,'Befehlswarteschlange ist voll.')
-   ident=uuid.uuid4().hex;stamp=now_ms();command={'id':ident,'instance':self.data['instance'],'issuedUtcMs':stamp,'expiresUtcMs':stamp+15000,'actor':'admin','action':action,'target':target,'entityId':entity,'permissionLevel':level,'confirmed':True,'acknowledgeLastAdmin':request.get('acknowledgeLastAdmin',False)}|season|farm
+   ident=uuid.uuid4().hex;stamp=now_ms();command={'id':ident,'instance':self.data['instance'],'issuedUtcMs':stamp,'expiresUtcMs':stamp+15000,'actor':'admin','action':action,'target':target,'entityId':entity,'permissionLevel':level,'confirmed':True,'acknowledgeLastAdmin':request.get('acknowledgeLastAdmin',False)}|season|farm|climate
    self.audit.add(action,'queued',target,ident)
    atomic_write(self.root/('request-'+ident+'.json'),sign(command,self.key));self.commands[ident]={'command':command,'result':None}
    return {'id':ident,'status':'queued'}

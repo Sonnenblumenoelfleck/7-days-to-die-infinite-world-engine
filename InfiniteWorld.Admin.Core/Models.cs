@@ -54,6 +54,7 @@ namespace InfiniteWorld.Admin.Core
         [DataMember(Name="compatibility",EmitDefaultValue=false)] public Compatibility Compatibility;
         [DataMember(Name="seasons",EmitDefaultValue=false)] public SeasonStatus Seasons;
         [DataMember(Name="farming",EmitDefaultValue=false)] public FarmStatus Farming;
+        [DataMember(Name="climate",EmitDefaultValue=false)] public ClimateStatus Climate;
         [DataMember(Name="logs")] public LogEntry[] Logs;
     }
     /// <summary>Optional seasons as the server runs them. Missing if the server does not have the module.</summary>
@@ -108,6 +109,41 @@ namespace InfiniteWorld.Admin.Core
         [DataMember(Name="cells")] public int Cells;
         [DataMember(Name="inside")] public double Inside;
         [DataMember(Name="outside")] public double Outside;
+    }
+    /// <summary>Plant light, heating and air networks, and body temperature as the server runs them.</summary>
+    [DataContract] public sealed class ClimateStatus
+    {
+        [DataMember(Name="connected")] public bool Connected;
+        [DataMember(Name="active")] public bool Active;
+        [DataMember(Name="light")] public bool Light;
+        [DataMember(Name="networks")] public bool Networks;
+        [DataMember(Name="survival")] public bool Survival;
+        [DataMember(Name="revision")] public long Revision;
+        [DataMember(Name="problem")] public string Problem;
+        [DataMember(Name="lamps")] public int Lamps;
+        [DataMember(Name="networkCount")] public int NetworkCount;
+        [DataMember(Name="circuits")] public ClimateCircuit[] Circuits;
+        [DataMember(Name="bodies")] public ClimateBody[] Bodies;
+    }
+    [DataContract] public sealed class ClimateCircuit
+    {
+        [DataMember(Name="x")] public int X;
+        [DataMember(Name="y")] public int Y;
+        [DataMember(Name="z")] public int Z;
+        [DataMember(Name="working")] public bool Working;
+        [DataMember(Name="text")] public string Text;
+    }
+    /// <summary>Connected players only.</summary>
+    [DataContract] public sealed class ClimateBody
+    {
+        [DataMember(Name="name")] public string Name;
+        [DataMember(Name="state")] public string State;
+        /// <summary>Degrees Celsius.</summary>
+        [DataMember(Name="felt")] public double Felt;
+        /// <summary>0 to 1: wetness, strain by cold and by heat.</summary>
+        [DataMember(Name="wet")] public double Wet;
+        [DataMember(Name="cold")] public double Cold;
+        [DataMember(Name="heat")] public double Heat;
     }
     /// <summary>The decision the running mod made at start, not a second opinion. Optional: older servers do not send it.</summary>
     [DataContract] public sealed class Compatibility
@@ -238,6 +274,10 @@ namespace InfiniteWorld.Admin.Core
         [DataMember(Name="farmFrostDamage",EmitDefaultValue=false)] public bool? FarmFrostDamage;
         [DataMember(Name="farmSpeed",EmitDefaultValue=false)] public int? FarmSpeed;
         [DataMember(Name="farmRevision",EmitDefaultValue=false)] public long? FarmRevision;
+        [DataMember(Name="climateLight",EmitDefaultValue=false)] public bool? ClimateLight;
+        [DataMember(Name="climateNetworks",EmitDefaultValue=false)] public bool? ClimateNetworks;
+        [DataMember(Name="climateSurvival",EmitDefaultValue=false)] public bool? ClimateSurvival;
+        [DataMember(Name="climateRevision",EmitDefaultValue=false)] public long? ClimateRevision;
         [DataMember(Name="confirmed")] public bool Confirmed;
         [DataMember(Name="acknowledgeLastAdmin")] public bool AcknowledgeLastAdmin;
     }

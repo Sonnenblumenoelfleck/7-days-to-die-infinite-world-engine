@@ -6,6 +6,8 @@
   tools/client-benchmark.py client [vulkan|opengl] [--size WxH]   start the client with the benchmark; a normal start leaves it out
   tools/client-benchmark.py run NAME [SCENARIOS]   measure; the client is in the world and the player has the God buff
       SCENARIOS: names with commas, or  all (default, about 20 minutes)  short (a minute of measuring plus loading)  costs (what each part of the picture costs)
+                 stream (60 m/s through new land, the same way again, 180 degree turns, there and back; use "cold" before the client starts)
+                 workers (the same ride with 1, 2, 4, 6 and the automatic number of workers)
   tools/client-benchmark.py report NAME [NAME] table of one run, or comparison of two
   tools/client-benchmark.py remove             take the benchmark out again
 
@@ -16,7 +18,10 @@ REPO=pathlib.Path(__file__).resolve().parents[1]
 SCENARIOS=('forest-4km','city-4km','forest-8km','city-8km','ride','transitions','balanced-forest','near-native-forest','balanced-city','near-native-city')
 SHORT=('short-city','short-forest','short-ride','short-turn-back')
 COSTS=('cost-complete','cost-no-tree-models','cost-no-near-meshes','cost-no-iwe-shadows','cost-no-game-shadows','cost-no-distant-view')
-GROUPS={'all':SCENARIOS,'short':SHORT,'costs':COSTS}
+STREAM=('stream-new','stream-again','stream-turns','stream-back')
+WORKERS=('workers-1','workers-2','workers-4','workers-6','workers-auto')
+GROUPS={'all':SCENARIOS,'short':SHORT,'costs':COSTS,'stream':STREAM,'workers':WORKERS}
+KNOWN=SCENARIOS+SHORT+COSTS+STREAM+WORKERS
 MOD='ZZZ_ClientBenchmark'
 CACHES=('LodTiles-v10/{0}','StaticLodMeshes-v1/{0}','StaticLod-v1/{0}/snapshots')
 class Problem(Exception):pass
@@ -88,8 +93,8 @@ def run(root,name,scenarios,limit):
  if not running(root):raise Problem('The client is not running')
  if not name.replace('-','').replace('_','').isalnum():raise Problem('NAME: letters, digits, - and _')
  if (folder/name).exists():raise Problem('Results named '+name+' exist already')
- unknown=[s for s in scenarios if s not in SCENARIOS+SHORT+COSTS]
- if unknown:raise Problem('Unknown scenario: '+', '.join(unknown)+'. Known: '+', '.join(SCENARIOS+SHORT+COSTS))
+ unknown=[s for s in scenarios if s not in KNOWN]
+ if unknown:raise Problem('Unknown scenario: '+', '.join(unknown)+'. Known: '+', '.join(KNOWN))
  temporary=folder/'command.new';temporary.write_text('run %s %s\n'%(name,','.join(scenarios)));temporary.replace(folder/'command');shown=None;end=time.time()+limit
  print('Close all windows in the game, click into it once and leave mouse and keyboard alone.',flush=True)
  while time.time()<end:
@@ -113,9 +118,22 @@ def phase_numbers(rows):
    v=[float(r[column]) for r in rows if float(r[column])>=0]
    if len(v)>len(rows)/2:out[column.split(' [')[0]]=statistics.median(v)*(1e-6 if column.endswith('[TimeNanoseconds]') else 1)
    if column.startswith('iwe-') and v:out[column.split(' [')[0]+' p99']=part(sorted(v),.99)
- out['spikes']=spikes(rows,out['median'])
+ out['spikes']=spikes(rows,out['median']);out['stream']=streaming(rows);shifts=[max(float(r['intervalMs']) for r in rows[i:i+2]) for i,r in enumerate(rows) if r.get('originShift')=='1'];out['shifts']=(len(shifts),max(shifts)) if shifts else (0,None)
  return out
 PARTS={'iwe-native':'chunk hand-over','iwe-tileUpload':'upload of distant tiles','iwe-tileDraw':'drawing distant tiles','iwe-meshUpload':'upload of near meshes','iwe-meshDraw':'drawing near meshes','iwe-objects':'trees and objects','iwe-report':'status report'}
+def streaming(rows):
+ """Waiting work, and how long near chunks were missing. None for results of an older benchmark."""
+ if 'lod-edgeMissing [Count]' not in rows[0]:return None
+ get=lambda n:[float(r['lod-'+n+' [Count]']) for r in rows];missing=get('edgeMissing');longest=now=0
+ for r,m in zip(rows,missing):now=now+float(r['intervalMs'])/1000 if m else 0;longest=max(longest,now)
+ busy=get('busyWorkers');allowed=sum(float(r['iwe-workers [Ms]']) for r in rows);backlog=sorted(a+b for a,b in zip(get('openChunks'),get('coarse')))
+ return dict(missing=100*sum(float(r['intervalMs']) for r,m in zip(rows,missing) if m)/sum(float(r['intervalMs']) for r in rows),missingMost=max(missing),longest=longest,busy=statistics.mean(busy),use=100*sum(busy)/allowed if allowed else None,queued=max(get('queuedJobs')),backlog=statistics.median(backlog),backlogMost=backlog[-1],allocated=sum(float(r.get('GC Allocated In Frame [Bytes]') or 0) for r in rows)/sum(float(r['intervalMs']) for r in rows)*1000/1048576)
+def value(status,name):
+ m=re.search(r'(?:^|[ ,;])'+re.escape(name)+r'=(-?[0-9.]+)',status or '');return float(m.group(1)) if m else None
+def caches(meta):
+ """Hits and misses while measuring: the difference of two status lines, each up to two seconds old."""
+ first=meta.get('statusMeasure') or meta.get('statusBefore');last=meta.get('statusAfter');delta=lambda n:None if value(first,n) is None or value(last,n) is None else max(0,value(last,n)-value(first,n))
+ return {n:delta(n) for n in ('memoryHits','diskHits','diskMisses','meshCacheHits','meshCacheMisses','meshArraysReused','meshArraysMade','abandoned','builds')}
 def spikes(rows,median):
  """Long pictures, by what the numbers of that picture (or the one before, which it may be counted to) show."""
  found={}
@@ -171,6 +189,7 @@ def report(folders):
    if k not in data[1]:continue
    a,b=data[0][k],data[1][k];pair=lambda x,y:'%7.2f > %7.2f'%(x,y);print('%-20s %18s %18s %18s %20s%s'%(k,pair(a['view']['fps'],b['view']['fps']),pair(a['view']['median'],b['view']['median']),pair(a['view']['p99'],b['view']['p99']),pair(a['meta']['arriveSeconds'],b['meta']['arriveSeconds']),'  NOT VALID' if a['doubts'] or b['doubts'] else '')+('  settings differ' if a['meta']['lodSettings']!=b['meta']['lodSettings'] else ''))
 def details(data):
+ loading(data)
  rows=[(k,d['view'],d['meta']) for k,d in data.items() if d['view'].get('iwe-all') is not None]
  if rows:
   print('\nMain thread times of the distant view itself, ms (median / p99)\n%-20s %15s %15s %15s %15s %15s %8s %9s %9s'%('scenario','all','uploads','drawing','trees, objects','report','workers','draws','SetPass'))
@@ -183,6 +202,14 @@ def details(data):
   print('\nWhat a part costs: median of the picture with everything (%.2f ms) minus without it. A diagnosis, no result for playing.'%base['view']['median'])
   for k,d in parts:
    why=['the game put its shadows back'] if k=='cost-no-game-shadows' and d['meta'].get('shadowDistance',0)>0 else [];why+=d['doubts']+base['doubts'];gpu=(base['view']['gpu'],d['view']['gpu']);print('%-22s %6.2f ms%s%s'%(k[8:],base['view']['median']-d['view']['median'],'' if None in gpu else ', graphics card %.2f ms'%(gpu[0]-gpu[1]),'  NOT VALID: '+', '.join(why) if why else ''))
+def share(hits,misses):return '-' if hits is None or misses is None or hits+misses==0 else '%d%%'%round(100*hits/(hits+misses))
+def loading(data):
+ rows=[(k,d['view'],d['meta']) for k,d in data.items() if d['view'].get('stream')]
+ if not rows:return
+ print('\nLoading while measuring. missing: part of the time in which a chunk at the edge of the loaded area had only the coarser distant ground\n%-20s %8s %9s %6s %13s %7s %8s %7s %10s %10s %11s %9s %12s'%('scenario','missing','longest','most','backlog/most','busy','of limit','queued','near cache','tile cache','arrays kept','alloc/s','origin moves'))
+ for k,v,m in rows:
+  s=v['stream'];c=caches(m);tiles=None if c['memoryHits'] is None or c['diskHits'] is None else c['memoryHits']+c['diskHits'];n,longest=v['shifts'];print('%-20s %7.1f%% %8.2fs %6d %6d/%6d %7.1f %7s%% %7d %10s %10s %11s %6.1f MB %12s'%(k,s['missing'],s['longest'],s['missingMost'],s['backlog'],s['backlogMost'],s['busy'],number(s['use'],0),s['queued'],share(c['meshCacheHits'],c['meshCacheMisses']),share(tiles,c['diskMisses']),share(c['meshArraysReused'],c['meshArraysMade']),s['allocated'],'%d'%n+('' if longest is None else ' (%.1f ms)'%longest)))
+ print('alloc/s: managed memory of all threads only as far as the game reports it per picture. Near chunks that were missing never left a hole: the distant ground stays until they are ready.')
 def main():
  p=argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter);s=p.add_subparsers(dest='action',required=True)
  for n in ('prepare','cold','remove'):s.add_parser(n)

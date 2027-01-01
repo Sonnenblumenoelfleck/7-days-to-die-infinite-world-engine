@@ -56,4 +56,16 @@ class Tests(unittest.TestCase):
  def test_scenarios_match_the_mod(self):
   text=(REPO/'tools/client-benchmark/ClientBenchmark.cs').read_text()
   for s in bench.SCENARIOS+bench.SHORT+bench.COSTS:self.assertIn('Name="%s"'%s,text)
+ def test_loading_figures(self):
+  f=self.result('s','stream-new',[10.0]*100,statusMeasure='LOD memoryHits=5 diskHits=1 diskMisses=4 meshCacheHits=10 meshCacheMisses=10 meshArraysReused=0 meshArraysMade=5',statusAfter='LOD memoryHits=8 diskHits=2 diskMisses=8 meshCacheHits=40 meshCacheMisses=20 meshArraysReused=9 meshArraysMade=6');csvfile=f/'stream-new.csv';lines=csvfile.read_text().splitlines()
+  names=',originShift,iwe-workers [Ms],iwe-all [Ms],lod-edgeMissing [Count],lod-openChunks [Count],lod-coarse [Count],lod-busyWorkers [Count],lod-queuedJobs [Count],GC Allocated In Frame [Bytes]';out=[lines[0]+names]
+  for i,l in enumerate(lines[1:]):k=i-5;out.append(l+',%d,4,1,%d,%d,2,3,%d,10485'%(k==50,3 if 20<=k<30 or k==40 else 0,6,1 if k==2 else 0))
+  csvfile.write_text('\n'.join(out)+'\n');v=bench.load(f)['stream-new'];s=v['view']['stream'];self.assertAlmostEqual(s['missing'],11);self.assertAlmostEqual(s['longest'],.1);self.assertEqual((s['missingMost'],s['busy'],s['use'],s['queued'],s['backlog']),(3,3,75,1,8));self.assertAlmostEqual(s['allocated'],1,2);self.assertEqual(v['view']['shifts'],(1,10.0))
+  c=bench.caches(v['meta']);self.assertEqual((c['meshCacheHits'],c['meshCacheMisses'],c['diskMisses']),(30,10,4));text=io.StringIO()
+  with contextlib.redirect_stdout(text):bench.loading(bench.load(f))
+  self.assertRegex(text.getvalue(),r'stream-new +11.0% +0.10s +3 .* 75% +50% +90%')
+ def test_results_without_loading_figures(self):
+  self.assertIsNone(bench.load(self.result('o','x',[10.0]*10))['x']['view']['stream'])
+ def test_scenarios_exist_in_the_component(self):
+  text=(REPO/'tools/client-benchmark/ClientBenchmark.cs').read_text();self.assertEqual([n for n in bench.KNOWN if 'Name="%s"'%n not in text],[])
 if __name__=='__main__':unittest.main()

@@ -11,6 +11,7 @@ namespace InfiniteWorld.Terrain.Experiment
   [ThreadStatic]private static int asking;private static long widened;public static long Widened{get{return Interlocked.Read(ref widened);}}public static bool Installed{get;private set;}
   public static void Install(Harmony harmony)
   {
+   try{NativeSeeds.Install(harmony);}catch(Exception e)when(FaultPolicy.Handleable(e)){new GameLog().Error("IWE_SEEDS_UNAVAILABLE",e);}
    Installed=false;if(!RuntimeGuard.Enabled(GameCapability.Gameplay)||!InfiniteNativeWorldAdapter.Enabled||!AdvancedWorldAdapter.Enabled)return;
    const BindingFlags all=BindingFlags.Instance|BindingFlags.Static|BindingFlags.Public|BindingFlags.NonPublic;var extent=typeof(World).GetMethod("GetWorldExtent",all,null,new[]{typeof(Vector3i).MakeByRefType(),typeof(Vector3i).MakeByRefType()},null);
    var game=typeof(World).Assembly;var asks=new[]{typeof(World).GetMethod("AdjustBoundsForPlayers",all,null,new[]{typeof(Vector3).MakeByRefType(),typeof(float)},null),Method(game,"AIDirectorHordeComponent","FindOnGroundPos",typeof(Vector3).MakeByRefType()),Method(game,"EntityVehicle","CheckPosition"),Method(game,"WaterSimulationNative","IsChunkInWorldBounds",typeof(Chunk))};

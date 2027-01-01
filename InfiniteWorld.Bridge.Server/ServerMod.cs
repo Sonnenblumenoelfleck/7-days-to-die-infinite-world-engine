@@ -213,7 +213,7 @@ namespace InfiniteWorld.Bridge.Server
             try
             {
                 if(!response || !awaiting.ContainsKey(sender))throw new InvalidOperationException("Unexpected IWE handshake response.");
-                identity.RequireCompatible(peer);awaiting.Remove(sender);IweHelloPackage.MarkValidated(sender);Step("SEASONS_JOIN_FAILED",()=>SeasonServer.Joined(sender));GameLog.Info("HANDSHAKE_ACCEPTED client="+sender.ClientNumber+" mod="+peer.ModVersion+" peerBuild="+WorldContract.Build(peer.GeneratorVersion)+" contract="+WorldContract.Current);
+                identity.RequireCompatible(peer);awaiting.Remove(sender);IweHelloPackage.MarkValidated(sender);Step("SEASONS_JOIN_FAILED",()=>SeasonServer.Joined(sender));Step("SEEDS_JOIN_FAILED",()=>SeedOffice.Joined(sender));GameLog.Info("HANDSHAKE_ACCEPTED client="+sender.ClientNumber+" mod="+peer.ModVersion+" peerBuild="+WorldContract.Build(peer.GeneratorVersion)+" contract="+WorldContract.Current);
             }
             catch(Exception ex){awaiting.Remove(sender);log.Error("HANDSHAKE_REJECTED",ex);ConnectionManager.Instance.DisconnectClient(sender,false,false);}
         }
@@ -221,7 +221,7 @@ namespace InfiniteWorld.Bridge.Server
         {worldEnding=true;GameLog.Info("WORLD_END");StopSession();if(admin!=null)try{admin.Pulse(null,null,true);}catch(Exception ex){log.Error("ADMIN_FINAL_CAPTURE_FAILED",ex);}}
         private void StopSession()
         {
-            worldEnding=true;Step("SEASONS_STOP_FAILED",SeasonServer.Stop);StandaloneWorldIntegration.Session.Stop();observer=null;identity=null;awaiting.Clear();IweHelloPackage.ClearReceipts();
+            worldEnding=true;Step("SEASONS_STOP_FAILED",SeasonServer.Stop);SeedOffice.Clear();StandaloneWorldIntegration.Session.Stop();observer=null;identity=null;awaiting.Clear();IweHelloPackage.ClearReceipts();
             var current=session;if(current==null){ServerHealth.Current.EndWorld();return;}
             var stop=current.StopAsync();
             try

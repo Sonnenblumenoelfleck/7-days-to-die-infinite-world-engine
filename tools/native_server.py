@@ -69,10 +69,15 @@ class Work:
   env={k:v for k,v in os.environ.items() if not k.startswith('IWE_')};env.update(SERVER_DIR=str(self.server),**extra);env.pop('CLIENT_DIR',None);return env
  def update(self,root):
   """An older test world gets the present build, as a server does with an update. The libraries are replaced; its own files beside them stay."""
+  # Files of the earlier build that the present one no longer has are taken away, but only if nobody changed them.
   changed=False
   for made in (self.source/'artifacts/mods/server/InfiniteWorldEngine',self.source/'artifacts/mods/experiment/ZZ_InfiniteWorldTerrain'):
+   there=root/'runtime/Mods'/made.name;listed=there/'SHA256SUMS'
+   for line in listed.read_text().splitlines() if listed.is_file() else []:
+    digest,name=line.split('  ',1);old=there/name
+    if '..' not in pathlib.Path(name).parts and not pathlib.Path(name).is_absolute() and old.is_file() and not (made/name).exists() and hashlib.sha256(old.read_bytes()).hexdigest()==digest:old.unlink();changed=True
    for f in sorted(made.rglob('*')):
-    at=root/'runtime/Mods'/made.name/f.relative_to(made)
+    at=there/f.relative_to(made)
     if f.is_file() and (not at.exists() or at.read_bytes()!=f.read_bytes()):at.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(f,at);changed=True
   return changed
  def create(self,name,seed,size,shape,options,traders,classic=False):

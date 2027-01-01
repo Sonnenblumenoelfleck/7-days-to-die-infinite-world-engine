@@ -70,7 +70,7 @@ namespace InfiniteWorld.Core
    add(GameCapability.WorldMap,"InfiniteMapAdapter VanillaTerrainMap");
    add(GameCapability.Minimap,"HudMinimap NativeMapSymbols MinimapOptions XUiC_IweMinimapSettings");
    add(GameCapability.Gameplay,"NativeGameplay");
-   add(GameCapability.Seasons,"Seasons IweSeasonPackage IweFarmPackage SeasonServer NativeSeasons NativeWeather NativeFarming NativeFarmWorld FarmBlocks SeasonView FarmHud");
+   add(GameCapability.Seasons,"Seasons IweSeasonPackage IweFarmPackage SeasonServer NativeSeasons NativeWeather NativeFarming NativeFarmWorld FarmBlocks SeasonView SeasonFoliage FarmHud");
    add(GameCapability.Fullscreen,"LinuxFullscreenCoordinator");
    add(GameCapability.ServerAdministration,"GameAdmin");
    add(GameCapability.Diagnostics,"IweDebugHud IweDebugHudMod DamageDiagnostics PlayerPositionDiagnostics BoundaryDiagnostics TerrainMod LodUiProbe");

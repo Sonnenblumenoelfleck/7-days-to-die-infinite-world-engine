@@ -155,6 +155,11 @@ namespace InfiniteWorld.Terrain.Experiment
   }
   private int measured;
   /// <summary>Hands the size of every installed tree model to the distant forest. A few milliseconds per frame, true when done.</summary>
+  /// <summary>The own copies of materials of the game take the colour of their originals. Returns how many.</summary>
+  public int Recolour(Dictionary<Material,Color> colours)
+  {
+   int n=0;foreach(var pair in materials){Color c;if(pair.Key.Key!=null&&pair.Value!=null&&pair.Key.Value.a<=0&&colours.TryGetValue(pair.Key.Key,out c)&&pair.Value.HasProperty("_Color")){pair.Value.SetColor("_Color",c);if(pair.Key.Key.HasProperty("_MainTex"))pair.Value.SetTexture("_MainTex",pair.Key.Key.GetTexture("_MainTex"));n++;}}return n;
+  }
   public bool MeasureTrees()
   {
    var clock=System.Diagnostics.Stopwatch.StartNew();while(measured<LodSpecies.All.Length&&clock.Elapsed.TotalMilliseconds<4)

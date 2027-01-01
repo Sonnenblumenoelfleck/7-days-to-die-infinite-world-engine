@@ -9,9 +9,20 @@ namespace InfiniteWorld.Terrain.Experiment
  /// </summary>
  internal sealed class TreeImpostors
  {
-  private const int Capture=1024;
+  internal const int Capture=1024;
   private readonly List<LodImpostorSource> sources=new List<LodImpostorSource>();private readonly Dictionary<string,int> known=new Dictionary<string,int>();private readonly List<float> heights=new List<float>();private readonly int[] models=Enumerable.Repeat(-1,LodSpecies.All.Length).ToArray();private readonly float[] scales=Enumerable.Repeat(1f,LodSpecies.All.Length).ToArray();
   private int next;private Task<LodImpostorSheet> building;private readonly CancellationTokenSource cancel=new CancellationTokenSource();private Texture2D atlas;private bool finished;private double captureMs,longestMs;private string reason="none";
+  /// <summary>Where the picture of one model came from. Broad: trees that lose their leaves.</summary>
+  public sealed class Origin{public int Model;public bool Broad;public Material Native;public Texture Picture;public float[] Positions,Uv;}
+  public readonly List<Origin> Origins=new List<Origin>();
+  /// <summary>A new copy of the picture as the game delivers it.</summary>
+  public LodImpostorSource Copy(Origin o){return new LodImpostorSource(Capture,Capture,Read(o.Picture),o.Positions,o.Uv);}
+  /// <summary>Puts changed parts into the texture of the distant forest without touching the rest. Main thread.</summary>
+  public void Apply(LodImpostorPatch p)
+  {
+   var t=new Texture2D(p.Width,p.Height,TextureFormat.RGBA32,false,false){hideFlags=HideFlags.HideAndDontSave};try{t.SetPixelData(p.Rgba,0);t.Apply(false,false);Graphics.CopyTexture(t,0,0,0,0,p.Width,p.Height,atlas,0,p.Level,p.X,p.Y);}finally{UnityEngine.Object.Destroy(t);}
+  }
+  public bool CanRepaint{get{return Sheet!=null&&atlas!=null&&(SystemInfo.copyTextureSupport&UnityEngine.Rendering.CopyTextureSupport.Basic)!=0;}}
   /// <summary>Null until finished, or if the installed game offers no usable pictures.</summary>
   public LodImpostorSheet Sheet{get;private set;}public Material Material{get;private set;}public string Status="collecting";
   /// <summary>One model per call at most. True when done, with or without a result.</summary>
@@ -45,10 +56,10 @@ namespace InfiniteWorld.Terrain.Experiment
    // Only the picture levels of the models qualify: a few planes with a texture that shows whole trees.
    if(filter==null||filter.sharedMesh==null||!material.IsKeywordEnabled("EFFECT_BILLBOARD")||!filter.sharedMesh.isReadable||filter.sharedMesh.vertexCount<12||filter.sharedMesh.vertexCount>96)return;var texture=material.mainTexture;if(texture==null)return;
    var matrix=Matrix4x4.Scale(root.localScale)*root.worldToLocalMatrix*filter.transform.localToWorldMatrix;var vertices=filter.sharedMesh.vertices;var uv=filter.sharedMesh.uv;int count=vertices.Length/6*6;if(uv.Length<count)return;var positions=new float[count*3];var coordinates=new float[count*2];float low=float.MaxValue,high=float.MinValue;for(int i=0;i<count;i++){var p=matrix.MultiplyPoint3x4(vertices[i]);positions[i*3]=p.x;positions[i*3+1]=p.y;positions[i*3+2]=p.z;coordinates[i*2]=uv[i].x;coordinates[i*2+1]=uv[i].y;low=Math.Min(low,p.y);high=Math.Max(high,p.y);}
-   if(!(high-low>.2f&&high-low<120))return;string key=filter.sharedMesh.GetInstanceID()+":"+texture.GetInstanceID();int model;if(!known.TryGetValue(key,out model)){captured=true;model=sources.Count;sources.Add(new LodImpostorSource(Capture,Capture,Read(texture),positions,coordinates));heights.Add(high-low);known.Add(key,model);}models[species]=model;scales[species]=(high-low)/heights[model];
+   if(!(high-low>.2f&&high-low<120))return;string key=filter.sharedMesh.GetInstanceID()+":"+texture.GetInstanceID();int model;if(!known.TryGetValue(key,out model)){captured=true;model=sources.Count;sources.Add(new LodImpostorSource(Capture,Capture,Read(texture),positions,coordinates));heights.Add(high-low);known.Add(key,model);Origins.Add(new Origin{Model=model,Native=material,Picture=texture,Positions=positions,Uv=coordinates});}if(kind.Crown==LodCrown.Broadleaf)foreach(var o in Origins)if(o.Model==model)o.Broad=true;models[species]=model;scales[species]=(high-low)/heights[model];
   }
   // The installed textures are not readable; the graphics card hands out a reduced copy once.
-  private static byte[] Read(Texture source)
+  internal static byte[] Read(Texture source)
   {
    var target=RenderTexture.GetTemporary(Capture,Capture,0,RenderTextureFormat.ARGB32,RenderTextureReadWrite.sRGB);var active=RenderTexture.active;bool write=GL.sRGBWrite;Texture2D copy=null;
    try{GL.sRGBWrite=QualitySettings.activeColorSpace==ColorSpace.Linear;Graphics.Blit(source,target);RenderTexture.active=target;copy=new Texture2D(Capture,Capture,TextureFormat.RGBA32,false,false);copy.ReadPixels(new Rect(0,0,Capture,Capture),0,0,false);return copy.GetRawTextureData();}

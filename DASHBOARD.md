@@ -254,3 +254,7 @@ M6-Telemetrie: m6Desired, m6Ready, m6Pending, m6Requests sowie Bereitschafts-/Wa
 Die Seite „Jahreszeiten“ schaltet das optionale Modul im laufenden Betrieb ein und aus und ändert die Zykluslänge. Sie nutzt die signierte
 Aktionsschnittstelle mit drei festen Aktionen: `season_configure`, `season_reset`, `season_resync`, Ziel immer `IWE_seasons`. Jede Aktion
 trägt die Revision der Anzeige; bei einem veralteten Stand lehnt der Server ab. Ohne laufende Welt ist nichts änderbar. Einzelheiten: [PP22](M8_PP22_SEASONS.md).
+
+Der Bereich „Anbau“ auf derselben Seite schaltet die Anbauregeln (`farm_configure`, Ziel `IWE_farming`, eigene Revision): nur Heimatbiome, Winterruhe,
+Frostschaden, Tempo 25 bis 400 %. Er zeigt je Biom Temperatur, Wachstum und Grund, die Gewächshäuser mit Geräten und Strom sowie die Gründe nach Zahl der Pflanzen.
+Anzeigen des Spiels (Hinweis an der Pflanze, Laubfarben) stellt jeder Spieler selbst ein: [Anbau](docs/SEASONS_FARMING.md).

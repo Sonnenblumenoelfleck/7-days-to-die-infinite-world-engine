@@ -36,6 +36,8 @@ Needed: the dedicated server (default `~/7dtd-development/server-b10`), Mono wit
 | `gameplay` | Limits of the world, ground for hordes, water simulation, spawning, creatures in the ground, refused positions, AI task, path and steps of a zombie, day of the blood moon |
 | `meshes` | Meshes of the first distant level against the ones of loaded chunks, at nine places; cost per chunk. No picture |
 | `seasons` | Weather values of the server with and without seasons, the values for the clients, storage over a restart |
+| `farm-biomes`, `farm-year`, `farm-house`, `farm-many` | Seasonal farming with real crops: each biome, a year, a greenhouse with generator, heater, missing wall and restart, 2,025 plants. The probe drives clock, scheduled blocks and generators |
+| `foliage` | Materials, textures and models of the trees as the installed game has them |
 | `equipment` | Classic equipment: items, slots, protection, recipes. Without the option: unchanged game |
 | `treasure` | The search of the game for the place of a treasure quest, directly after a restart: how long the server stands still |
 | `mesh-files` | Files of finished meshes: restart, damage, wrong names, limits, six workers at once |
@@ -65,6 +67,17 @@ Six cores, 12 GB, no player. Figures of this machine, not of a server with playe
 | The same before templates were shared | 4.7 GB, managed memory still growing at 1.6 GB; buildings read from files 14,450 times instead of 1,574 |
 | Treasure search after a restart, 24 starts | PASS; 1.1 to 1.4 s once where nothing is planned, otherwise a few ms |
 | The same before planning stopped waiting for helpers that had not started | 4 of 17 starts stood still for 31 to 43 s |
+
+## Seasonal farming, 1 January 2027
+
+| Test | Result |
+|---|---|
+| All standard probes, first start | PASS, except two farming probes that disturbed each other: one levelled the field that another kept for the restart. Since then each has its own place |
+| `farm-biomes`, `farm-year`, `farm-house`, `farm-many`, two starts | PASS; 2,025 of 2,025 plants there after the restart |
+| Mesh hashes industrial, stairs, forest | unchanged |
+| Dashboard with the real server, farming rules over the bridge | PASS |
+
+The second start of the full list was cut off by the time limit of the run after 12 passed probes; the four farming probes were then run alone.
 
 If the game thread stands still for more than three seconds, the stacks of all threads are written to `logs/*-probe.jsonl.stacks` of the test world.
 

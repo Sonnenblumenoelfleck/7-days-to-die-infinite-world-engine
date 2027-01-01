@@ -282,6 +282,39 @@ Background: [PP22](../M8_PP22_SEASONS.md).
 8. Use the `weather` command of the game while seasons are on: it wins, and afterwards the seasons continue.
 9. Damage `seasons.txt` and its `.previous` in the **copy** of the world: the world starts with normal climate, the dashboard shows the reason, the damaged file is kept.
 
+## 16a. Farming and greenhouses
+
+Background: [seasonal farming](SEASONS_FARMING.md). Use a new world or a copy. Note season, time, biome and the hint (Ctrl+F7) for each case.
+
+1. Seasons on, farming off: plants grow as in the game.
+2. Dashboard: farming on, cycle 28 days. Plant corn, potatoes and mushrooms in forest, desert, snow, burnt forest and wasteland. Hint and dashboard name the reason at each place.
+3. Forest in summer: corn gets ripe. Move the time to autumn: slower. Winter: stops, frost damage rises, the plant stays. Spring: it grows on.
+4. Burnt forest and wasteland: only mushrooms grow. Cellar in the snow: mushrooms grow.
+5. Workbench: make heater, cooler and fan. Name, picture, model and placing are right; wires connect; the generator shows the load.
+6. Snow in winter: glass house about 7 x 7 x 4, farm plots, light, two heaters, generator. Inside about 20 °C, corn gets ripe.
+7. Switch the generator off: "no power", temperature falls within hours, growth stops. On again: it recovers.
+8. Open the door, then break a wall, then close everything: the hint changes each time within seconds.
+9. Very large hall with one heater: it does not get warm everywhere.
+10. Desert in summer: too hot in a glass house; cooler and fan help.
+11. Travel away for several days and come back: the growth of the time away is there, and only for the time with power.
+12. Change the season during growth, restart the server in between, switch farming off and on: no plant disappears, progress stays.
+13. Two clients at one greenhouse: same hint, same stage of the plants. A client without the devices in its `Config` must be refused by the version check.
+14. Hundreds of plants and several greenhouses: server frame times with farming on and off.
+
+## 16b. Trees through the four seasons
+
+Ctrl+F6 switches the experiment on. Stay where broad-leaved trees stand near, behind the loaded chunks and on the horizon. Same place, camera, hour and graphics settings for all pictures.
+
+1. Summer: no difference to the experiment switched off.
+2. Spring, autumn, winter: picture each. Look for a ring where the near trees end, and where the distant forest begins.
+3. Autumn: bark does not turn red in a disturbing way; firs, pines and dead trees are unchanged.
+4. Winter: trunk and branches are complete, shadow and crown fit; no flicker.
+5. Plant an oak and let it grow: colours as the other oaks.
+6. Move the time across a change while driving: frame times (section 17) with the experiment on and off. The log line `IWE_FOLIAGE_SHOWN` gives the longest step.
+7. Switch off, leave the world, join again, load another world: the original trees are back each time.
+8. OpenGL and Vulkan. If anything looks wrong: Ctrl+F6, and send the log lines with `IWE_FOLIAGE`.
+9. Snow: note what the game shows by itself when it snows. IWE adds no snow cover.
+
 ## 17. Measurements
 
 RX 7900 XTX: first Vulkan, then OpenGL. Same place, same route, same settings; zombies on, no spectator.

@@ -39,15 +39,18 @@ so a client cannot change anything. The package is part of the network contract:
 | Snow cover | **Not available.** The game offers no value for it that is safe to use |
 | Animals | Fewer wild animals by season, biome, kind and hour (25 to 100 %). Never more, never enemies |
 | Fog | Percentage added to the weather of each biome |
-| Autumn colours, bare trees | **Calculated but not shown.** Colouring only the distant view would create a visible ring |
-| Farming | `GrowingConditions.At` gives season, temperature, frost and growth for a later system; neutral when off. Nothing uses it yet |
+| Autumn colours, bare trees | Experiment of the client, off by default, same step at every distance, never seen in the game: [seasonal trees](docs/SEASONS_FARMING.md#seasonal-trees-experiment) |
+| Farming, greenhouses | Own switch, off by default: [seasonal farming](docs/SEASONS_FARMING.md). `GrowingConditions.At` stays for other uses |
 
 The weather of the game belongs to the server: `WeatherManager.BiomeWeather.FrameUpdate` calculates temperature, precipitation and fog for each biome, and `NetPackageWeather`
 sends them to all clients. IWE adds the season to the final values right after this calculation (`NativeWeather`). So server rules, freezing, clothing and picture use the
 same numbers, and a client needs nothing for it. The console command `weather` that forces a temperature has priority. When the module is off, the values are those of the game at the next calculation; nothing remains.
 Earlier builds set values in the client. That could not work in multiplayer: the next message of the server replaced them, and two of the assumed names do not exist.
 
-Measured on the server with seed 414141, first day of spring: forest 63.7 to 43.5 °F, burnt forest 66.3 to 53.7, desert 86.3 to 73.5, snow 14.8 to 4.8, wasteland 68.5 to 55.9.
+The game keeps its summer weather all year. The season swings around a yearly mean below that: 12.5 °C lower in the forest, 8 in the desert, 5 in burnt forest and wasteland, 3 in the snow
+(`SeasonClimate.Annual`). So summer feels like the game without seasons, and the forest freezes in winter.
+
+Measured on the server before that step was added, seed 414141, first day of spring: forest 63.7 to 43.5 °F, burnt forest 66.3 to 53.7, desert 86.3 to 73.5, snow 14.8 to 4.8, wasteland 68.5 to 55.9.
 Log line `IWE_SEASONS_WEATHER_ARMED`.
 
 Cost: 3.4 ns per tick when off, 83 ns per temperature. Tests: `tools/test-seasons.sh` (251,911 checks, among them 100 on/off cycles with several simulated clients),

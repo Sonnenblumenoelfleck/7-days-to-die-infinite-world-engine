@@ -36,7 +36,7 @@ public sealed partial class NativeServerProbe
   w.Write((byte)m.Group);Put(w,m.Vertices);Put(w,m.Normals);w.Write(m.Tangents.Length);foreach(var t in m.Tangents){w.Write(t.x);w.Write(t.y);w.Write(t.z);w.Write(t.w);}w.Write(m.Colors.Length);foreach(var c in m.Colors){w.Write(c.r);w.Write(c.g);w.Write(c.b);w.Write(c.a);}Put(w,m.Uv);Put(w,m.Uv2);Put(w,m.Uv3);Put(w,m.Uv4);
   w.Write(m.Triangles.Length);foreach(var t in m.Triangles){w.Write(t.Length);foreach(int i in t)w.Write(i);}w.Write(m.Textures.Length);foreach(int t in m.Textures)w.Write(t);
  }
- private static bool Same(PackedMesh a,PackedMesh b){return a.Group==b.Group&&a.Count==b.Count&&a.Parts==b.Parts&&a.Vertices.SequenceEqual(b.Vertices)&&a.Indices.SequenceEqual(b.Indices)&&a.Lengths.SequenceEqual(b.Lengths)&&a.Textures.SequenceEqual(b.Textures)&&a.Bounds==b.Bounds&&a.PartBounds.SequenceEqual(b.PartBounds)&&a.Density.SequenceEqual(b.Density);}
+ private static bool Same(PackedMesh a,PackedMesh b){return a.Group==b.Group&&a.Count==b.Count&&a.Parts==b.Parts&&a.VertexBytes==b.VertexBytes&&a.IndexBytes==b.IndexBytes&&a.Vertices.Take(a.VertexBytes).SequenceEqual(b.Vertices.Take(b.VertexBytes))&&a.Indices.Take(a.IndexBytes).SequenceEqual(b.Indices.Take(b.IndexBytes))&&a.Lengths.SequenceEqual(b.Lengths)&&a.Textures.SequenceEqual(b.Textures)&&a.Bounds==b.Bounds&&a.PartBounds.SequenceEqual(b.PartBounds)&&a.Density.SequenceEqual(b.Density);}
  /// <summary>The conversion to half numbers inside Unity against PackedMesh.Half: all kinds of numbers, in every place of a vertex.</summary>
  private IEnumerator Halves()
  {
@@ -69,7 +69,7 @@ public sealed partial class NativeServerProbe
   });
   while(!work.IsCompleted)yield return .05;data["result"]=work.Result;Directory.Delete(folder,true);
  }
- private static IEnumerable<int> Ordered(PackedMesh m){for(int i=0;i<m.Indices.Length;i+=m.Wide?4:2)yield return m.Wide?BitConverter.ToInt32(m.Indices,i):BitConverter.ToUInt16(m.Indices,i);}
+ private static IEnumerable<int> Ordered(PackedMesh m){for(int i=0;i<m.IndexBytes;i+=m.Wide?4:2)yield return m.Wide?BitConverter.ToInt32(m.Indices,i):BitConverter.ToUInt16(m.Indices,i);}
  /// <summary>The hand-over of the builds before: Unity takes every array and packs the vertices itself. Null device, but the same data in memory.</summary>
  private static Mesh OldMesh(NearMesh m)
  {

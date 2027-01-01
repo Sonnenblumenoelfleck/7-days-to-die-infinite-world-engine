@@ -45,7 +45,7 @@ namespace InfiniteWorld.Generation
   {
    if(world==null||settings==null)throw new ArgumentNullException();this.world=world;this.store=store;this.edits=edits;this.mass=mass;this.layers=layers;this.settings=settings.Copy();memory=new LodTileMemory(MemoryBytes(settings));
   }
-  private static long MemoryBytes(LodGraphicsSettings s){return s.CacheTiles*300000L;}
+  private static long MemoryBytes(LodGraphicsSettings s){return Math.Min(s.CacheTiles*300000L,CacheLimits.Current.TileMemory);}
   public LodDisc Disc{get{return disc;}}public int Planned{get{return plan.Count;}}public int Jobs{get{return jobs.Count;}}public int WaitingUploads{get{return tiles.Values.Count(t=>t.Ready!=null);}}public int Tiles{get{return tiles.Count;}}public long MemoryBytesUsed{get{return memory.Bytes;}}
   public int Coarse{get{return plan.Count(k=>{Tile t;return !tiles.TryGetValue(k,out t)||!t.Complete;});}}
   /// <summary>True when every tile of the plan is final, meshed with the newest state and handed over.</summary>

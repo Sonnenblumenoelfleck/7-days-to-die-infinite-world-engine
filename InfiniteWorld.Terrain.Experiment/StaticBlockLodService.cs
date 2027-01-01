@@ -72,7 +72,11 @@ private static readonly HashSet<ProceduralTile> nativeMetadata=new HashSet<Proce
    try{return task.Wait(StopLimitMs);}
    catch(AggregateException e)when(FaultPolicy.Handleable(e)){Errors++;ServerHealth.Current.Report(new FaultContext("static-lod-worker",recovery:"shutdown"),e);return true;}
   }
-  private static void Bind(World world){if(object.ReferenceEquals(owner,world))return;string identity=InfiniteNativeWorldAdapter.BoundWorldId+"/"+AdvancedWorldProfile.Fingerprint(AdvancedWorldAdapter.Source.Terrain.Profile,AdvancedWorldAdapter.Source.Features,AdvancedWorldAdapter.Source.CityDensity,AdvancedWorldAdapter.Source.Settings);string path=Path.Combine(GameIO.GetUserGameDataDir(),"IWE/StaticLod-v1",InfiniteNativeWorldAdapter.BoundWorldId);var snapshots=new StaticSnapshotStore(Path.Combine(path,"snapshots"),InfiniteNativeWorldAdapter.BoundWorldId,identity);var index=new StaticRevisionIndex(Path.Combine(path,"revisions"),identity);store=snapshots;revisions=index;owner=world;
+  private static void Bind(World world){if(object.ReferenceEquals(owner,world))return;
+#if IWE_TERRAIN_CLIENT
+   CacheLimits.Measure((long)UnityEngine.SystemInfo.systemMemorySize*1048576,GameIO.GetUserGameDataDir());
+#endif
+   string identity=InfiniteNativeWorldAdapter.BoundWorldId+"/"+AdvancedWorldProfile.Fingerprint(AdvancedWorldAdapter.Source.Terrain.Profile,AdvancedWorldAdapter.Source.Features,AdvancedWorldAdapter.Source.CityDensity,AdvancedWorldAdapter.Source.Settings);string path=Path.Combine(GameIO.GetUserGameDataDir(),"IWE/StaticLod-v1",InfiniteNativeWorldAdapter.BoundWorldId);var snapshots=new StaticSnapshotStore(Path.Combine(path,"snapshots"),InfiniteNativeWorldAdapter.BoundWorldId,identity,CacheLimits.Current.Blocks);var index=new StaticRevisionIndex(Path.Combine(path,"revisions"),identity);store=snapshots;revisions=index;owner=world;
 #if IWE_TERRAIN_SERVER
    ServerHealth.Current.Track("staticChanges",changes);ServerHealth.Current.Gauge("staticRequests",()=>{return serverRequests.Count;});ServerHealth.Current.Gauge("staticDirty",()=>{lock(gate)return dirty.Count;});ServerHealth.Current.Gauge("staticResponses",()=>{lock(responses)return responses.Count;});ServerHealth.Current.Gauge("staticDroppedResponses",()=>System.Threading.Interlocked.Read(ref droppedResponses));ServerHealth.Current.Gauge("staticDroppedChanges",()=>System.Threading.Interlocked.Read(ref droppedChanges));
 #endif
@@ -100,6 +104,13 @@ private static readonly HashSet<ProceduralTile> nativeMetadata=new HashSet<Proce
   public static StaticBlockSnapshot Capture(Chunk chunk,long revision,string source){var values=StaticBlockSnapshot.Scratch();var biomes=new byte[256];ChunkCoordinate identity;chunk.EnterReadLock();try{identity=new ChunkCoordinate(chunk.X,chunk.Z);for(int z=0;z<16;z++)for(int x=0;x<16;x++){biomes[z*16+x]=chunk.GetBiomeId(x,z);for(int y=0;y<256;y++){var block=chunk.GetBlock(x,y,z);values[StaticBlockSnapshot.Index(x,y,z)]=new StaticVoxel{WaterMass=(ushort)chunk.GetWater(x,y,z).GetMass(),Raw=block.rawData,Damage=block.damage,Density=chunk.GetDensity(x,y,z),Textures=chunk.GetTextureFull(x,y,z,0)};}}}finally{chunk.ExitReadLock();}System.Threading.Interlocked.Increment(ref Captured);return new StaticBlockSnapshot(identity,values,biomes,revision,source);}
   private static void Remember(StaticBlockSnapshot snapshot){memory.Put(snapshot);}
   public static void SelectionChanged(){lock(gate){outgoing.Clear();backgroundOutgoing.Clear();requested.Clear();}}
+  /// <summary>Whether the server keeps this chunk, and its revision. The same as a look into Manifest without a copy of the list.</summary>
+  public static bool Saved(ChunkCoordinate chunk,out long revision)
+  {
+   var tile=new ProceduralTile(CoordinateConverter.FloorDivide(chunk.X,8),CoordinateConverter.FloorDivide(chunk.Z,8),0);
+   lock(gate){Dictionary<ChunkCoordinate,long> rows;if(manifests.TryGetValue(tile,out rows)){bool open=false;foreach(var row in rows)if(row.Value==0){open=true;break;}if(!open)return rows.TryGetValue(chunk,out revision);}}
+   return Manifest(tile).TryGetValue(chunk,out revision);
+  }
   public static Dictionary<ChunkCoordinate,long> Manifest(ProceduralTile tile){return Manifest(tile,false);}
   public static Dictionary<ChunkCoordinate,long> Manifest(ProceduralTile tile,bool includeNative){if(includeNative&&tile.Level>2)throw new ArgumentOutOfRangeException("tile","Native metadata query budget is at most 1024 chunks");lock(gate){Dictionary<ChunkCoordinate,long> rows;bool complete=tile.Level==0||nativeMetadata.Contains(tile);bool cached=manifests.TryGetValue(tile,out rows);long flag=includeNative&&tile.Level>0||nativeMetadata.Contains(tile)?1:0;string key="tile:"+tile.X+":"+tile.Z+":"+tile.Level+":"+flag;if(cached&&(!includeNative||complete)){DateTime received;if(rows.Values.Any(v=>v==0)&&(!manifestReceived.TryGetValue(tile,out received)||DateTime.UtcNow-received>TimeSpan.FromSeconds(10)))Queue(new IweStaticBlocksPackage().Setup(0,tile.X,tile.Z,(byte)tile.Level,flag),key);return new Dictionary<ChunkCoordinate,long>(rows);}Queue(new IweStaticBlocksPackage().Setup(0,tile.X,tile.Z,(byte)tile.Level,flag),key);throw new StaticLodPendingException();}}
 

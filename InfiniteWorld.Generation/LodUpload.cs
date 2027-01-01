@@ -15,14 +15,16 @@ namespace InfiniteWorld.Generation
   public int IndexCount{get{return Indices.Length/IndexSize;}}
   private LodUpload(LodMesh m,bool tangents)
   {
-   int n=Vertices=m.Vertices;Tangents=tangents;int words=tangents?12:8;Stride=words*4;var all=new float[n*words];for(int i=0,at=0;i<n;i++)
+   int n=Vertices=m.Vertices;Tangents=tangents;int words=tangents?12:8;Stride=words*4;int size=n*words;if(work==null||work.Length<size)work=new float[Math.Max(65536,size+size/4)];var all=work;Array.Clear(all,0,size);for(int i=0,at=0;i<n;i++)
    {
     for(int k=0;k<3;k++){float v=m.Positions[i*3+k];all[at++]=v;if(v<Low[k])Low[k]=v;if(v>High[k])High[k]=v;}
     all[at++]=m.Normals[i*3];all[at++]=m.Normals[i*3+1];all[at++]=m.Normals[i*3+2];if(tangents){all[at]=1;all[at+3]=-1;at+=4;}all[at++]=m.Uv[i*2];all[at++]=m.Uv[i*2+1];
    }
-   Data=new byte[all.Length*4];Buffer.BlockCopy(all,0,Data,0,Data.Length);IndexSize=n>65535?4:2;Indices=new byte[m.Indices.Length*IndexSize];
+   Data=new byte[size*4];Buffer.BlockCopy(all,0,Data,0,Data.Length);IndexSize=n>65535?4:2;Indices=new byte[m.Indices.Length*IndexSize];
    if(IndexSize==4)Buffer.BlockCopy(m.Indices,0,Indices,0,Indices.Length);else for(int i=0,at=0;i<m.Indices.Length;i++){int v=m.Indices[i];Indices[at++]=(byte)v;Indices[at++]=(byte)(v>>8);}
   }
+  // Work array of a worker; the largest tiles need about two megabytes.
+  [ThreadStatic]private static float[] work;
   /// <summary>The vertices are on the graphics card.</summary>
   public void Sent(){Data=null;}
   /// <summary>Null for an empty mesh.</summary>

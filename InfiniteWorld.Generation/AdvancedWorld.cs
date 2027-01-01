@@ -99,16 +99,19 @@ namespace InfiniteWorld.Generation
 
    return new SurfaceLayers{Surface=surface,Subsoil=subsoil,Rock=rock,Cover=cover,Soil=soil,Prefab=prefabSurface};
   }
-  private AdvancedColumn SurfaceColumn(long x,long z,bool includeRural)
+  private AdvancedColumn SurfaceColumn(long x,long z,bool includeRural){SurfacePoint s;return SurfaceColumn(x,z,includeRural,out s);}
+  private static readonly OreInterval[] noOres=new OreInterval[0];[ThreadStatic]private static List<OreInterval> foundOres;
+  /// <summary>The column together with the survey it was made from, for callers that need both.</summary>
+  internal AdvancedColumn SurfaceColumn(long x,long z,bool includeRural,out SurfacePoint s)
   {
-   SurfacePoint s;Survey(x,z,includeRural?SurfaceStage.Complete:SurfaceStage.Regional,out s);if(Terrain.Natural==null)s.Biome=Biome(x,z);var biome=s.Biome;double slope=GroundSlope(x,z);var layers=Layers(ref s,x,z,slope,true);
-   var intervals=new List<OreInterval>();long cx=CoordinateConverter.FloorDivide(x,128),cz=CoordinateConverter.FloorDivide(z,128);
+   Survey(x,z,includeRural?SurfaceStage.Complete:SurfaceStage.Regional,out s);if(Terrain.Natural==null)s.Biome=Biome(x,z);var biome=s.Biome;double slope=GroundSlope(x,z);var layers=Layers(ref s,x,z,slope,true);
+   var intervals=foundOres??(foundOres=new List<OreInterval>());intervals.Clear();long cx=CoordinateConverter.FloorDivide(x,128),cz=CoordinateConverter.FloorDivide(z,128);
    for(int az=-1;az<=1;az++)for(int ax=-1;ax<=1;ax++)for(int k=0;k<3;k++){
     long cellX=checked(cx+ax),cellZ=checked(cz+az);ulong hash=Hash(cellX,cellZ,Terrain.Profile.Seed,k);long ox=checked(cellX*128+(long)(hash%128)),oz=checked(cellZ*128+(long)((hash>>8)%128));
     double rx=8+(hash>>16)%12,rz=8+(hash>>24)%12,ry=3+(hash>>32)%7;double a=CoordinateConverter.Difference(x,ox)/rx,b=CoordinateConverter.Difference(z,oz)/rz,remaining=1-a*a-b*b;if(remaining<=0)continue;double half=ry*Math.Sqrt(remaining);int cy=8+(int)((hash>>40)%48);int kind=(int)((hash>>48)%5);if(kind==4&&biome!=AdvancedBiome.Desert)kind=0;
     intervals.Add(new OreInterval{Low=Math.Max(3,(int)Math.Ceiling(cy-half)),High=(int)Math.Floor(cy+half),Material=(GroundMaterial)((int)GroundMaterial.Iron+kind)});
    }
-   return new AdvancedColumn(biome,s.Sample.HeightByte,layers.Cover,layers.Soil,slope,layers.Surface,layers.Subsoil,layers.Rock,intervals.ToArray(),layers.Prefab);
+   return new AdvancedColumn(biome,s.Sample.HeightByte,layers.Cover,layers.Soil,slope,layers.Surface,layers.Subsoil,layers.Rock,intervals.Count==0?noOres:intervals.ToArray(),layers.Prefab);
   }
   // natural-v1: rock where soil cannot hold, scree below it, thin alpine ground.
   private void NaturalSurface(NaturalPoint p,long x,long z,double slope,AdvancedBiome biome,ref GroundMaterial surface,ref GroundMaterial subsoil,ref int cover,ref int soil)

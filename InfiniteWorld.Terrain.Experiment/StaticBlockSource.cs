@@ -27,9 +27,13 @@ namespace InfiniteWorld.Terrain.Experiment
 #if IWE_TERRAIN_CLIENT
   private static readonly object[] sourceGates=Enumerable.Range(0,64).Select(i=>new object()).ToArray();
   /// <summary>The server keeps this chunk, so its blocks may differ from the generated ones.</summary>
-  public static bool Saved(ChunkCoordinate chunk){return StaticBlockLodService.Manifest(new ProceduralTile(CoordinateConverter.FloorDivide(chunk.X,8),CoordinateConverter.FloorDivide(chunk.Z,8),0)).ContainsKey(chunk);}
-  public static StaticBlockSnapshot Read(ChunkCoordinate chunk,AdvancedWorldGenerator source,CancellationToken token){token.ThrowIfCancellationRequested();if(!object.ReferenceEquals(source,AdvancedWorldAdapter.Source))throw new OperationCanceledException();var tile=new ProceduralTile(CoordinateConverter.FloorDivide(chunk.X,8),CoordinateConverter.FloorDivide(chunk.Z,8),0);var manifest=StaticBlockLodService.Manifest(tile);long revision;if(manifest.TryGetValue(chunk,out revision))return StaticBlockLodService.Snapshot(chunk,revision);
-   var cached=StaticBlockLodService.Cached(chunk,0);if(cached!=null&&cached.Source==Generation)return cached;lock(sourceGates[(chunk.GetHashCode()&int.MaxValue)%sourceGates.Length]){token.ThrowIfCancellationRequested();cached=StaticBlockLodService.Cached(chunk,0);if(cached!=null&&cached.Source==Generation)return cached;return Generate(chunk,source,token);}}
+  public static bool Saved(ChunkCoordinate chunk){long revision;return StaticBlockLodService.Saved(chunk,out revision);}
+  // One lock per place in an area of 8 x 8 chunks: neighbours, which are made at the same time, never share one.
+  private static object Gate(ChunkCoordinate c){return sourceGates[(int)(c.X&7)|(int)(c.Z&7)<<3];}
+  /// <summary>False if another worker makes this chunk right now. Jobs share the chunks at their borders; whoever comes second does something else first.</summary>
+  public static bool TryRead(ChunkCoordinate chunk,AdvancedWorldGenerator source,CancellationToken token,out StaticBlockSnapshot result){result=null;var gate=Gate(chunk);if(!Monitor.TryEnter(gate))return false;try{result=Read(chunk,source,token);return true;}finally{Monitor.Exit(gate);}}
+  public static StaticBlockSnapshot Read(ChunkCoordinate chunk,AdvancedWorldGenerator source,CancellationToken token){token.ThrowIfCancellationRequested();if(!object.ReferenceEquals(source,AdvancedWorldAdapter.Source))throw new OperationCanceledException();long revision;if(StaticBlockLodService.Saved(chunk,out revision))return StaticBlockLodService.Snapshot(chunk,revision);
+   var cached=StaticBlockLodService.Cached(chunk,0);if(cached!=null&&cached.Source==Generation)return cached;lock(Gate(chunk)){token.ThrowIfCancellationRequested();cached=StaticBlockLodService.Cached(chunk,0);if(cached!=null&&cached.Source==Generation)return cached;return Generate(chunk,source,token);}}
 #endif
   /// <summary>NativeHydrology.Plan for a column that is surveyed already.</summary>
   internal static NativeHydrology.ColumnPlan Plan(ref SurfaceSurvey s)
@@ -45,7 +49,7 @@ namespace InfiniteWorld.Terrain.Experiment
    {
     token.ThrowIfCancellationRequested();for(int x=0;x<16;x++)
     {
-     int i=z*16+x,at=i*256;var column=source.Column(chunk.X*16+x,chunk.Z*16+z);biomes[i]=BiomeId(column.Biome);surveys[i]=SurfaceSurvey.At(source,chunk.X*16+x,chunk.Z*16+z);float height=surveys[i].Ground.Height;
+     int i=z*16+x,at=i*256;var column=SurfaceSurvey.Column(source,chunk.X*16+x,chunk.Z*16+z,out surveys[i]);biomes[i]=BiomeId(column.Biome);float height=surveys[i].Ground.Height;
      for(int y=0;y<256;y++){bool earth=y<=column.Height;blocks[at+y]=new StaticVoxel{Raw=earth?palette[(int)column.At(y)].rawData:0,Density=CoherentTerrainProvider.Density(height,y,earth)};}
     }
    }

@@ -17,7 +17,7 @@ namespace InfiniteWorld.Core
    if(content==null)throw new ArgumentNullException("content");string temp=path+".tmp-"+Guid.NewGuid().ToString("N");bool moved=false;
    try
    {
-    using(var stream=new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None)){content(stream);if(durable)stream.Flush(true);}
+    using(var stream=new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None,durable?4096:1)){content(stream);if(durable)stream.Flush(true);}
     if(File.Exists(path))File.Replace(temp,path,null);else File.Move(temp,path);moved=true;
    }
    finally{if(!moved)Discard(temp);}

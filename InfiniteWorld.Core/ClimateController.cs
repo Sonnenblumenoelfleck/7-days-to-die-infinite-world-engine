@@ -166,6 +166,8 @@ namespace InfiniteWorld.Core
   internal sealed class LampState{public Lamp Lamp;public bool On;public ulong Used;public readonly List<KeyValuePair<ulong,bool>> Past=new List<KeyValuePair<ulong,bool>>();public bool Was(ulong w){for(int i=Past.Count-1;i>0;i--)if(Past[i].Key<=w)return Past[i].Value;return Past.Count>0?Past[0].Value:On;}}
   /// <summary>Lamps that reach one plant, the strongest first, and light of the sky there.</summary>
   public sealed class Lit{internal long Made;internal LampState[] Lamps;internal double[] Factors;public int Sky;
+   /// <summary>Next moment after w at which one of the lamps went on or off.</summary>
+   public ulong Switched(ulong w){ulong next=ulong.MaxValue;foreach(var l in Lamps)for(int i=1;i<l.Past.Count;i++)if(l.Past[i].Key>w){next=Math.Min(next,l.Past[i].Key);break;}return next;}
    public double At(ulong world,double dawn,double dusk,out LightSource source,out PlantSpot? lamp){double sun=GrowthFormula.Sky(Sky)*GrowthFormula.Day(world%24000/1000.0,dawn,dusk);source=sun>0?LightSource.Sun:LightSource.None;lamp=null;for(int i=0;i<Lamps.Length&&Factors[i]>sun;i++)if(Lamps[i].Was(world)){source=LightSource.Lamp;lamp=Lamps[i].Lamp.At;return Factors[i];}return sun;}}
   private readonly Dictionary<PlantSpot,LampState> lamps=new Dictionary<PlantSpot,LampState>();private readonly Dictionary<PlantSpot,Lit> lit=new Dictionary<PlantSpot,Lit>();private readonly Dictionary<long,KeyValuePair<long,IList<Lamp>>> chunkLamps=new Dictionary<long,KeyValuePair<long,IList<Lamp>>>();private readonly Dictionary<long,long> stamps=new Dictionary<long,long>();private long stamp;private readonly Queue<LampState> polling=new Queue<LampState>();
   private static long Chunk(int x,int z){return ((long)x<<32)|(uint)z;}

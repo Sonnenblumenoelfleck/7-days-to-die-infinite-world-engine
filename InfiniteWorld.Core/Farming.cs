@@ -5,7 +5,9 @@ namespace InfiniteWorld.Core
  public enum PlantKind:byte{Free,Crop,Mushroom,Tree,Arid,Cold}
  public enum GrowthState:byte{Normal,Slow,Stopped,Frost}
  /// <summary>Main reason why a plant does not grow at full speed. The numbers are part of the message to clients.</summary>
- public enum GrowthCause:byte{None,Winter,Cold,Frost,Heat,Biome,FrostDamage,Leaking,NoRoom,NoPower,NoHeating,NoCooling,Waiting,Dark,Night,LampOnly,HeatDamage}
+ public enum GrowthCause:byte{None,Winter,Cold,Frost,Heat,Biome,FrostDamage,Leaking,NoRoom,NoPower,NoHeating,NoCooling,Waiting,Dark,Night,LampOnly,HeatDamage,/// <summary>Long hard frost has killed the plant. It stays until somebody takes it away.</summary>
+  Dead,/// <summary>A lamp hangs above the plant, but it is off or has no power.</summary>
+  LampOff}
  public struct Growth
  {
   /// <summary>1 is the speed of the game without seasons.</summary>
@@ -15,6 +17,26 @@ namespace InfiniteWorld.Core
   /// <summary>Frost or heat harms only through the temperature, never because it is dark.</summary>
   public bool Scorched;public bool Alive{get{return Source==LightSource.Game?Factor>0:Warm>0;}}
   public GrowthState State{get{return Temperature<0&&Factor<=0?GrowthState.Frost:Factor<=0?GrowthState.Stopped:Factor<.95?GrowthState.Slow:GrowthState.Normal;}}
+ }
+ /// <summary>
+ /// What a plant endures. Too cold to grow is not the same as harm: stress begins only below Critical. Hours: world hours just below it until the
+ /// plant is dead; deeper frost is faster, warmth undoes the stress. So a cold night costs time and some strength, weeks of hard frost the plant.
+ /// </summary>
+ public sealed class FrostRule
+ {
+  public readonly double Critical,Hours;public FrostRule(double critical,double hours){if(!(critical>=-60&&critical<=10&&hours>=1&&hours<=10000))throw new ArgumentException("Frost rule");Critical=critical;Hours=hours;}
+  private static readonly FrostRule[] kinds={null,new FrostRule(-4,120),new FrostRule(-4,120),new FrostRule(-15,168),new FrostRule(-3,72),new FrostRule(-25,168)};
+  // Part of the block name, hardy plants first where one name contains another.
+  private static readonly KeyValuePair<string,FrostRule>[] species={Of("gracecorn",-5,120),Of("corn",-2,72),Of("potato",-4,120),Of("pumpkin",-2,72),Of("coffee",-1,48),Of("cotton",-1,60),Of("blueberr",-8,144),Of("hop",-5,120),Of("goldenrod",-7,144),Of("chrysanthemum",-5,120),Of("aloe",-1,48),Of("yucca",-5,96)};
+  private static KeyValuePair<string,FrostRule> Of(string name,double critical,double hours){return new KeyValuePair<string,FrostRule>(name,new FrostRule(critical,hours));}
+  /// <summary>tag: value of the optional block property IWE_Frost, "critical,hours". Null for wild plants.</summary>
+  public static FrostRule Of(string block,PlantKind kind,string tag=null)
+  {
+   if(kind==PlantKind.Free)return null;if(!string.IsNullOrEmpty(tag)){var p=tag.Split(',');double c,h;if(p.Length==2&&double.TryParse(p[0].Trim(),NumberStyles.Float,CultureInfo.InvariantCulture,out c)&&double.TryParse(p[1].Trim(),NumberStyles.Float,CultureInfo.InvariantCulture,out h))try{return new FrostRule(c,h);}catch(ArgumentException){/* keep the rule of the kind */}}
+   if(kind!=PlantKind.Tree&&!string.IsNullOrEmpty(block)){string n=block.ToLowerInvariant();foreach(var s in species)if(n.Contains(s.Key))return s.Value;}return kinds[(int)kind];
+  }
+  /// <summary>Share of the life of a plant that one hour at a temperature takes. At most four times the rate just below the limit.</summary>
+  public double PerHour(double t){return t>=Critical?0:Math.Min(4,1+(Critical-t)/6)/Hours;}
  }
  /// <summary>Settings of an administrator, one small text per saved game. Off until somebody switches them on.</summary>
  public sealed class FarmRules
@@ -96,13 +118,13 @@ namespace InfiniteWorld.Core
  public sealed class Plant
  {
   public int X,Y,Z,Block;/// <summary>Ticks of the game (20 a second) at full speed in the present stage.</summary>
-  public double Grown;/// <summary>0 to 1. Long hard frost slows a plant until it has recovered.</summary>
-  public double Damage;public ulong Tick,World;public Growth Last;
+  public double Grown;/// <summary>0 to 1. Frost and heat slow a plant until it has recovered; at 1 it is dead.</summary>
+  public double Damage;public bool Dead{get{return Damage>=1;}}public ulong Tick,World;public Growth Last;
  }
  /// <summary>All plants that grow under the rules. Main thread of the server only, except Snapshot, whose result can be written anywhere.</summary>
  public sealed class PlantLedger
  {
-  public const int Limit=200000,RowBytes=48;private const int Magic=0x31465749;private readonly Dictionary<PlantSpot,Plant> plants=new Dictionary<PlantSpot,Plant>();
+  public const int Limit=200000,RowBytes=48;private const int Magic=0x32465749,Before=0x31465749;private readonly Dictionary<PlantSpot,Plant> plants=new Dictionary<PlantSpot,Plant>();
   public int Count{get{return plants.Count;}}public IEnumerable<Plant> Plants{get{return plants.Values;}}public long Refused{get;private set;}
   public Plant Find(int x,int y,int z){Plant p;return plants.TryGetValue(new PlantSpot(x,y,z),out p)?p:null;}
   public Plant Put(Plant p){if(plants.Count>=Limit&&Find(p.X,p.Y,p.Z)==null){Refused++;return null;}plants[new PlantSpot(p.X,p.Y,p.Z)]=p;return p;}
@@ -114,8 +136,8 @@ namespace InfiniteWorld.Core
   public static PlantLedger Read(byte[] bytes)
   {
    if(bytes==null||bytes.Length<40||(bytes.Length-40)%RowBytes!=0||!AtomicFile.Same(AtomicFile.Hash(bytes,0,bytes.Length-32),bytes,bytes.Length-32))throw new InvalidDataException("Plant progress is damaged");
-   using(var r=new BinaryReader(new MemoryStream(bytes))){int magic=r.ReadInt32(),count=r.ReadInt32();if(magic!=Magic||count<0||count>Limit||count!=(bytes.Length-40)/RowBytes)throw new InvalidDataException("Plant progress has an unknown form");
-    var l=new PlantLedger();for(int i=0;i<count;i++){var p=new Plant{X=r.ReadInt32(),Y=r.ReadInt32(),Z=r.ReadInt32(),Block=r.ReadInt32(),Grown=r.ReadDouble(),Damage=r.ReadDouble(),Tick=r.ReadUInt64(),World=r.ReadUInt64()};if(!(p.Grown>=0&&p.Grown<1e12)||!(p.Damage>=0&&p.Damage<=1))throw new InvalidDataException("Plant progress has impossible values");l.Put(p);}return l;}
+   using(var r=new BinaryReader(new MemoryStream(bytes))){int magic=r.ReadInt32(),count=r.ReadInt32();if(magic!=Magic&&magic!=Before||count<0||count>Limit||count!=(bytes.Length-40)/RowBytes)throw new InvalidDataException("Plant progress has an unknown form");
+    var l=new PlantLedger();for(int i=0;i<count;i++){var p=new Plant{X=r.ReadInt32(),Y=r.ReadInt32(),Z=r.ReadInt32(),Block=r.ReadInt32(),Grown=r.ReadDouble(),Damage=r.ReadDouble(),Tick=r.ReadUInt64(),World=r.ReadUInt64()};if(!(p.Grown>=0&&p.Grown<1e12)||!(p.Damage>=0&&p.Damage<=1))throw new InvalidDataException("Plant progress has impossible values");/* Until version 1 full damage did not kill. No plant may die of an update. */if(magic==Before)p.Damage=Math.Min(.9,p.Damage);l.Put(p);}return l;}
   }
  }
  public struct PlantSpot:IEquatable<PlantSpot>
@@ -125,7 +147,8 @@ namespace InfiniteWorld.Core
  }
  /// <summary>Climate at one plant over a span of world time: outside, or inside a greenhouse.</summary>
  public interface IPlantClimate{/// <summary>False while the surroundings are not known yet. Nothing is lost then: the time is counted later.</summary>
-  bool Ready{get;}Growth At(ulong world);}
+  bool Ready{get;}Growth At(ulong world);/// <summary>Next moment after this one at which the light changes at once: dawn, dusk, a lamp. MaxValue if there is none.</summary>
+  ulong Turn(ulong world);}
  /// <summary>
  /// Growth of one plant over elapsed time. Time is counted in ticks of the game, climate by world time. So a changed world time never makes plants
  /// grow, and time in an unloaded chunk counts with the climate it really had.
@@ -133,24 +156,35 @@ namespace InfiniteWorld.Core
  public static class PlantGrowth
  {
   public const ulong Hour=1000;private const int Samples=2048;
-  /// <summary>World hours of hard frost until a plant is fully damaged, and of growth until it has recovered.</summary>
-  public const double DamageHours=96,RecoveryHours=48,HardFrost=-3;
+  /// <summary>World hours of extreme heat until a plant is fully damaged, and of growth until it has recovered. Relief: where it is too cold to grow, but not harmful.</summary>
+  public const double DamageHours=96,RecoveryHours=48,ReliefHours=96;/// <summary>Heat slows, but does not kill.</summary>
+  private const double HeatLimit=.95;
   /// <summary>Brings a plant up to now. Returns the world time at which it reached its target, or null. doneTick: the same moment in ticks of the game.</summary>
-  public static ulong? Advance(Plant p,double target,FarmRules rules,IPlantClimate climate,ulong tick,ulong world,out ulong doneTick)
+  public static ulong? Advance(Plant p,double target,FarmRules rules,IPlantClimate climate,ulong tick,ulong world,out ulong doneTick,FrostRule frost=null)
   {
    doneTick=tick;ulong first=p.Tick;double reached=1;
    ulong ticks=tick>p.Tick?tick-p.Tick:0,from=p.World,span=world>from?world-from:0;p.Last=Damaged(climate.At(world),p.Damage);if(ticks==0){p.World=world;p.Tick=tick;return p.Grown>=target&&p.Last.Factor>0?world:(ulong?)null;}
-   // One value per hour is enough; very long spans use longer steps.
-   int n=(int)Math.Min(Samples,Math.Max(1,(span+Hour/2)/Hour));double part=ticks/(double)n,hours=span/(double)Hour/n;ulong? done=null;
-   for(int i=0;i<n;i++)
+   // One value per hour is enough; very long spans use longer steps. Dawn, dusk and lamps going on or off always end a step, so no light is counted
+   // that was not there.
+   int n=(int)Math.Min(Samples,Math.Max(1,(span+Hour/2)/Hour));ulong? done=null;ulong start=from;
+   for(int i=0;i<n&&!done.HasValue;i++)
    {
-    ulong at=n==1?world:from+(ulong)(span*((i+.5)/n));var g=climate.At(at);
-    if(rules.FrostDamage){if(g.Temperature<HardFrost&&!g.Alive||g.Source!=LightSource.Game&&g.Scorched)p.Damage=Math.Min(1,p.Damage+hours/DamageHours);else if(g.Alive&&p.Damage>0)p.Damage=Math.Max(0,p.Damage-hours/RecoveryHours);}else p.Damage=0;
-    double f=Damaged(g,p.Damage).Factor;
-    if(p.Grown>=target){if(f>0){done=at;reached=(i+.5)/n;break;}continue;}double add=part*f;if(p.Grown+add>=target&&add>0){double share=(target-p.Grown)/add;p.Grown=target;reached=(i+share)/n;done=from+(ulong)(span*reached);break;}p.Grown+=add;
+    ulong edge=i==n-1?world:from+(ulong)(span*((i+1.0)/n));
+    do
+    {
+     ulong stop=Math.Min(edge,climate.Turn(start));if(stop<=start)stop=edge;double weight=span==0?1.0/n:(stop-start)/(double)span,hours=(stop-start)/(double)Hour,before=span==0?0:(start-from)/(double)span;ulong at=span==0?world:start+(stop-start)/2;var g=climate.At(at);
+     if(!rules.FrostDamage)p.Damage=0;else if(!p.Dead)
+     {
+      double harm=frost==null?0:frost.PerHour(g.Temperature);if(harm>0)p.Damage=Math.Min(1,p.Damage+hours*harm);else if(g.Source!=LightSource.Game&&g.Scorched)p.Damage=Math.Max(p.Damage,Math.Min(HeatLimit,p.Damage+hours/DamageHours));else if(g.Alive&&p.Damage>0)p.Damage=Math.Max(0,p.Damage-hours/RecoveryHours);else if(p.Damage>0&&!g.Scorched)p.Damage=Math.Max(0,p.Damage-hours/ReliefHours);
+     }
+     double f=Damaged(g,p.Damage).Factor;
+     if(p.Grown>=target){if(f>0){done=at;reached=before+weight*.5;break;}}
+     else{double add=ticks*weight*f;if(add>0&&p.Grown+add>=target){double share=(target-p.Grown)/add;p.Grown=target;reached=before+weight*share;done=from+(ulong)(span*reached);break;}p.Grown+=add;}
+     start=stop;
+    }while(start<edge);
    }
    if(done.HasValue)doneTick=first+(ulong)(ticks*reached);p.World=world;p.Tick=tick;p.Last=Damaged(climate.At(world),p.Damage);return done;
   }
-  internal static Growth Damaged(Growth g,double damage){if(damage<=.05||g.Factor<=0)return g;bool hot=g.Scorched;g.Factor*=1-.75*damage;if(g.Cause==GrowthCause.None)g.Cause=hot?GrowthCause.HeatDamage:GrowthCause.FrostDamage;return g;}
+  internal static Growth Damaged(Growth g,double damage){if(damage>=1){g.Factor=0;g.Cause=GrowthCause.Dead;return g;}if(damage<=.05||g.Factor<=0)return g;bool hot=g.Scorched;g.Factor*=1-.75*damage;if(g.Cause==GrowthCause.None)g.Cause=hot?GrowthCause.HeatDamage:GrowthCause.FrostDamage;return g;}
  }
 }

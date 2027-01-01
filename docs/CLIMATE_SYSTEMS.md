@@ -19,13 +19,23 @@ Nobody has seen this in the game client yet. What was checked where: [Tests](#te
 | Factor | Values |
 |---|---|
 | Temperature | Exactly 1.25 in the best range of the kind: crops 19 to 25 °C, mushrooms 14 to 20, trees 18 to 26, yucca and aloe 27 to 34, snowberry 4 to 10. Smooth down to 0 in the cold and in the heat |
-| Light | Sun 1.0, ordinary lamp 0.25, grow light up to 0.8, dark 0. Mushrooms need none |
+| Light | Sun 1.0, ordinary lamp 0.25, grow lights 0.5, 0.75, 1.0 and 0.75, dark 0. Mushrooms need none |
 | Water | 1.0. The place for a later water system is there |
 
 Best temperature with an ordinary lamp: 1.25 × 0.25 × 1.0 = **0.3125, or 31.25 %**. The speed set for farming (25 to 400 %) is applied on top.
 
-- Biome, winter rest and frost rules stay. Frost and lasting heat above the limit leave damage that slows a plant until it has recovered. No plant disappears.
-- Sun needs open sky or glass above, and daylight. Dawn and dusk come from the settings of the world, with two hours of transition. In an opaque closed room the sun counts 0.
+**Night is no special case.** Only the light that reaches the plant counts: at night the sun gives 0, a lamp gives the same as by day.
+
+| At the best temperature | Speed, day or night |
+|---|---|
+| Sun (only from dawn to dusk) | 1.25 |
+| Ordinary lamp | 0.3125 |
+| Grow light I / II / III / IV | 0.625 / 0.9375 / 1.25 / 0.9375 |
+| No light that works | 0 |
+
+- Biome, winter rest and frost rules stay: [cold and frost](SEASONS_FARMING.md#cold-and-frost).
+- Sun needs open sky or glass above, and daylight: the whole factor from dawn to dusk of the world, nothing outside of it. In an opaque closed room the sun counts 0.
+- A span that reaches over dawn, dusk or a power failure is split at that moment, so no light is counted that was not there.
 - The light check of the game is skipped for the moment in which these rules release a plant; growth is not limited twice.
 - Time away is calculated afterwards, with the hours in which a lamp had power.
 
@@ -39,12 +49,27 @@ Only these count. Candles, torches, car lights and decoration do not; neither do
 | `ceilingLight07_player` | 6 | 8 | 1 | 25 % | 10 W |
 | `industrialLight01_player` | 4 | 4 | 2 | 25 % | 7 W |
 | `industrialLight02_player` | 7 | 9 | 1 | 25 % | 5 W |
-| **Grow light** (new) | 7 | 7 | 0 | 80 % up to 4 blocks, falling to 40 % at the edge | 25 W |
+
+| Grow light | Lit plants | Light | Power | Unlock |
+|---|---|---|---|---|
+| I, `IWE_growLight1` | 3 × 3 = 9 | 50 % | 200 W | Electrician 25 |
+| II, `IWE_growLight2` | 5 × 5 = 25 | 75 % | 400 W | Electrician 45 |
+| III, `IWE_growLight3` | 5 × 5 = 25 | 100 % | 800 W | Electrician 65 |
+| IV, `IWE_growLight4` | 7 × 7 = 49 | 75 % | 600 W | Electrician 80 |
+
+**Hanging a grow light:** in the middle above the field, shining straight down, with the plant **1 to 5 blocks below** it. With the lamp in column X/Z it lights the plants in the columns
+X−n to X+n and Z−n to Z+n (n = 1, 2, 2, 3), corners included, all with the same factor. Plants outside, above or deeper get nothing. Hung sideways or upside down it is no grow light.
+
+**Electricity:** the power network of the game really takes these watts; with less the lamp is dark. The generator of the game gives 300 W with six engines, enough for one grow light I.
+The new **large generator** (Electrician 45) gives 1,500 W with six engines, has a tank of 5,000 and burns the same fuel per watt.
+
+**The old grow light** of Seasons 3.0 (`IWE_growLight`, 25 W, 80 % falling to 40 %) keeps working in worlds where it hangs, with its wires. It can no longer be made; a workbench turns it into a grow light I.
+It is not replaced automatically: 8 to 32 times the power would stop every network it hangs in.
 
 - "Down" is the side away from the wall or ceiling the lamp hangs on.
 - It must have power and be switched on. Opaque blocks between lamp and plant stop the light; glass does not.
 - Several lamps do not add up: the strongest counts. A lamp never adds to the sun.
-- Other mods can give a powered light the property `IWE_Light="range,down,up,factor[,full,edge]"`, for example `7,7,0,0.8,4,0.4`.
+- Other mods can give a powered light the property `IWE_Light="range,down,up,factor[,full,edge]"`, for example `7,7,0,0.8,4,0.4`, or `IWE_Light="square,side,down,factor"` for a grow light, for example `square,5,5,0.75`.
 
 ## Heating circuit
 
@@ -126,7 +151,11 @@ All in the workbench. "Electrician" is the crafting skill of the game.
 | Pump | 4 iron, 2 metal pipes, 4 mechanical, 3 electric parts | Electrician 25 |
 | Boiler | 10 iron, 4 metal pipes, 8 electric parts, 1 radiator | Electrician 25 |
 | Heat exchanger | 6 iron, 4 metal pipes, 1 radiator | Electrician 25 |
-| Grow light | 4 iron, 10 electric parts, 2 headlights | Electrician 45 |
+| Grow light I | 4 iron, 6 electric parts, 1 headlight; or one old grow light | Electrician 25 |
+| Grow light II | 8 iron, 12 electric parts, 2 headlights, 10 polymers | Electrician 45 |
+| Grow light III | 15 iron, 25 electric parts, 4 headlights, 20 polymers | Electrician 65 |
+| Grow light IV | 25 iron, 40 electric parts, 8 headlights, 40 polymers, 10 mechanical parts | Electrician 80 |
+| Large generator | 1 generator, 30 iron, 20 mechanical, 20 electric parts | Electrician 45 |
 
 Models and pictures come from the installed game; nothing of it is copied. Server and client need the same mod version. Before removing the mod, take these blocks down, like all blocks of mods.
 
@@ -154,6 +183,7 @@ Files beside `seasons.txt`: `climate.txt` (switches) and `climate-state.bin` (ta
 tools/test-climate.sh
 tools/test-farming.sh
 tools/test-native-server.sh --probe climate-light,climate-heat,climate-body
+tools/test-native-server.sh --probe grow-light,grow-frost --cycles 2
 python3 tools/test-dashboard-farming-native.py TEST_ROOT   # beside a running test server
 ```
 
@@ -162,7 +192,11 @@ On the real dedicated server V3.4.0 b10, with real blocks, generators, wood and 
 | Case | Result |
 |---|---|
 | Dark closed house at 20 °C, each of the four lamps | 31.25 %; after removing or switching off the lamp, or without power, 0 |
-| Grow light / ceiling between lamp and plant / sun through glass | 100 % / 0 / sun by day, lamp at night |
+| Old grow light / ceiling between lamp and plant / sun through glass | 100 % / 0 / sun by day, lamp at night |
+| Grow lights I to IV, closed house at 01:00 | exactly 9, 25, 25 and 49 plants; network takes 200, 400, 800, 600 W; growth 0.625, 0.9375, 1.25, 0.9375 |
+| The same at the generator of the game (300 W) | I works; II, III, IV stay dark |
+| Potato below grow light III, 22:00 to 03:30, sun 0 | grows at 1.25 |
+| The same night with the generator off | grows 0, "lamp is off or without power" |
 | Potato below the lamp | next stage after 3.24 times the schedule of the game (3.2 expected) |
 | Snow country, heating circuit | −8 °C without power, 19.6 °C with; thermostat at 12: 12.2 °C |
 | Valve shut, pipe missing, pipe turned the wrong way, power off | fault named, room falls to −4 to −8 °C |

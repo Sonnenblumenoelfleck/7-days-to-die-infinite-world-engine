@@ -11,7 +11,7 @@ namespace InfiniteWorld.Core
    {
     case GrowthCause.None:return "wächst normal";case GrowthCause.Winter:return "Winterruhe: im Freien wächst jetzt nichts";case GrowthCause.Cold:return "zu kalt";case GrowthCause.Frost:return "Frost";case GrowthCause.Heat:return "zu heiß";case GrowthCause.Biome:return "wächst in diesem Biom nur im Gewächshaus";
     case GrowthCause.FrostDamage:return "erholt sich von Frostschaden";case GrowthCause.Leaking:return "Gewächshaus ist nicht geschlossen";case GrowthCause.NoRoom:return "Raum ist zu groß für ein Gewächshaus";case GrowthCause.NoPower:return "Gerät ohne Strom";case GrowthCause.NoHeating:return "zu kalt, keine Heizung im Raum";case GrowthCause.NoCooling:return "zu heiß, keine Kühlung oder Lüftung im Raum";
-    case GrowthCause.Dark:return "zu dunkel oder kein Platz darüber";case GrowthCause.Night:return "nachts ohne Lampe wächst nichts";case GrowthCause.LampOnly:return "nur Lampenlicht, mit Sonne oder Pflanzenlampe ginge es schneller";case GrowthCause.HeatDamage:return "erholt sich von Hitzeschaden";default:return "Raum wird geprüft";
+    case GrowthCause.Dark:return "zu dunkel oder kein Platz darüber";case GrowthCause.Night:return "nachts ohne Lampe wächst nichts";case GrowthCause.LampOnly:return "nur Lampenlicht, mit Sonne oder Pflanzenlampe ginge es schneller";case GrowthCause.Dead:return "erfroren, sie wächst nicht mehr. Schlage sie ab";case GrowthCause.LampOff:return "Lampe ist aus oder ohne Strom";case GrowthCause.HeatDamage:return "erholt sich von Hitzeschaden";default:return "Raum wird geprüft";
    }
   }
   private static string Degrees(double t){return Math.Round(t).ToString("0",CultureInfo.InvariantCulture).Replace("-0","0").Replace("-","−")+" °C";}
@@ -28,7 +28,7 @@ namespace InfiniteWorld.Core
   public static string Describe(SeasonRecord s,FarmAnswer a)
   {
    var b=new StringBuilder();b.Append(Name(s.Season)).Append(", Tag ").Append(s.DayOfCycle).Append(" von ").Append(s.CycleDays).Append(" · außen ").Append(Degrees(a.Outside));bool house=a.Room==RoomState.Closed||a.Room==RoomState.Leaking;if(house)b.Append(" · hier ").Append(Degrees(a.Inside));
-   if(a.Kind!=PlantKind.Free){b.Append('\n');if(a.Growth.Source!=LightSource.Game)b.Append(ClimateText.Formula(a.Kind,a.Growth,a.Lamp));else if(a.Growth.Factor>0)b.Append("Wachstum ").Append(Percent(a.Growth.Factor));else b.Append("Wächst nicht");if(a.Growth.Cause!=GrowthCause.None)b.Append(": ").Append(Reason(a.Growth.Cause));b.Append("\nStufe zu ").Append(Percent(a.Grown)).Append(" gewachsen");if(a.Damage>.05)b.Append(a.Growth.Scorched?" · Hitzeschaden ":" · Frostschaden ").Append(Percent(a.Damage));}
+   if(a.Kind!=PlantKind.Free){b.Append('\n');if(a.Growth.Source!=LightSource.Game)b.Append(ClimateText.Formula(a.Kind,a.Growth,a.Lamp));else if(a.Growth.Factor>0)b.Append("Wachstum ").Append(Percent(a.Growth.Factor));else b.Append("Wächst nicht");if(a.Growth.Cause!=GrowthCause.None)b.Append(": ").Append(Reason(a.Growth.Cause));b.Append("\nStufe zu ").Append(Percent(a.Grown)).Append(" gewachsen");if(a.Damage>=1)b.Append(" · Pflanze ist tot");else if(a.Damage>.05)b.Append(a.Growth.Scorched?" · Hitzeschaden ":" · Frostschaden ").Append(Percent(a.Damage));}
    string device=ClimateText.Device(a);if(device!=null)b.Append('\n').Append(device);if(a.Network.HasValue)b.Append('\n').Append(ClimateText.Network(a.Network.Value));string room=Room(a),devices=Devices(a.Power);if(room!=null)b.Append('\n').Append(room);if(devices!=null)b.Append('\n').Append(devices);return b.ToString();
   }
  }

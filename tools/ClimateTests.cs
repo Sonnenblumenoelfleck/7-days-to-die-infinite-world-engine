@@ -51,7 +51,7 @@ static class ClimateTests
    double last=0;for(double t=-60;t<80;t+=.05){double v=GrowthFormula.Temperature(k,t);Check(v>=0&&v<=1.25&&Math.Abs(v-last)<.03,"continuous "+k+" "+t+" "+v);double w=FarmClimate.Warmth(k,t);Check(w<1?v==w:v>=1,"frost and heat as before "+k+" "+t);last=v;}Check(GrowthFormula.Temperature(k,-30)==0,"too cold "+k);
   }
   Check(Is(GrowthFormula.Temperature(PlantKind.Crop,13),1)&&Is(GrowthFormula.Temperature(PlantKind.Crop,32),1),"1.0 at the edge of the good range");Check(GrowthFormula.Temperature(PlantKind.Crop,8)<.5&&GrowthFormula.Temperature(PlantKind.Crop,38)<.7,"slow in the cold and the heat");
-  for(int l=0;l<16;l++)Check(GrowthFormula.Sky(l)==(l>=11?1:l<=4?0:(l-4)/7.0),"sky "+l);double d=0;for(double h=0;h<24;h+=.01){double v=GrowthFormula.Day(h);Check(Math.Abs(v-d)<.01,"no jump of daylight "+h);d=v;}Check(GrowthFormula.Day(12)==1&&GrowthFormula.Day(2)==0&&GrowthFormula.Day(23)==0,"day and night");
+  for(int l=0;l<16;l++)Check(GrowthFormula.Sky(l)==(l>=11?1:l<=4?0:(l-4)/7.0),"sky "+l);for(int m=0;m<24000;m++)Check(GrowthFormula.Day(m/1000.0)==(m>=4000&&m<22000?1:0),"sun by day, none at night "+m);Check(GrowthFormula.NextTurn(1000,4,22)==4000&&GrowthFormula.NextTurn(4000,4,22)==22000&&GrowthFormula.NextTurn(23999,4,22)==28000&&GrowthFormula.NextTurn(240005000,4,22)==240022000,"next dawn or dusk");
  }
  /// <summary>A dark warm room with a plant, without and with lamps.</summary>
  static Site Dark(double target=21,int size=7)
@@ -74,6 +74,7 @@ static class ClimateTests
   // Range of each type, in all directions, in the open at night.
   foreach(var t in LampType.Known)
   {
+   if(t.Square)continue;
    var m=new Model();var night=new Site(m,Year(.35));night.At(1);m.Bulb(0,80,0,t.Name);int far=0,down=0,up=0;for(int d=1;d<16;d++){if(night.Ask(P(d,79,0)).Growth.Light>0)far=d;if(night.Ask(P(0,80-d,0)).Growth.Light>0)down=d;if(night.Ask(P(0,80+d,0)).Growth.Light>0)up=d;}Console.WriteLine("  "+t.Name.PadRight(26)+" side "+far+" down "+down+" up "+up+" factor "+t.Factor+(t.Edge<t.Factor?" to "+t.Edge:"")+", "+t.Watts+" W");Check(far==(int)t.Range&&down==(int)t.Down&&up==(int)t.Up,"range of "+t.Name+": "+far+" "+down+" "+up);
    if(t.Name!="IWE_growLight")for(int x=-8;x<=8;x++)for(int z=-8;z<=8;z++)for(int y=-9;y<=2;y++){double l=t.At(x,y,z,1);Check(l==0||l==.25,"ordinary lamp never more than a quarter");}
   }
@@ -82,9 +83,43 @@ static class ClimateTests
   // A lamp behind the wall of the next chunk, and a change there.
   {var m=new Model();var n=new Site(m,Year(.35));n.At(1);m.Bulb(18,63,3);Check(n.Ask(P(14,61,3)).Growth.Light==.25,"lamp in the next chunk");int scans=m.LampScans;for(int i=0;i<50;i++)n.Ask(P(14,61,3));Check(m.LampScans==scans,"no new search without a change");for(int y=61;y<=65;y++)for(int z=-5;z<12;z++)m.Put(16,y,z,63);n.Changed(16,61,3);Check(n.Ask(P(14,61,3)).Growth.Light==0,"new wall");}
  }
+ /// <summary>The four grow lights: exact squares, heights, factors, direction, walls, overlap, and growth over whole days and nights.</summary>
+ static void GrowLights()
+ {
+  var want=new[]{new{N=1,Side=3,F=.5,W=200,G=.625},new{N=2,Side=5,F=.75,W=400,G=.9375},new{N=3,Side=5,F=1.0,W=800,G=1.25},new{N=4,Side=7,F=.75,W=600,G=.9375}};Check(LampType.Known.Count(l=>l.Square)==4,"four classes");
+  foreach(var q in want)
+  {
+   string name="IWE_growLight"+q.N;var t=LampType.Of(name);Check(t.Square&&t.Side==q.Side&&t.Factor==q.F&&t.Watts==q.W,name+" values");int lit=0;
+   for(int y=-8;y<=3;y++)for(int x=-9;x<=9;x++)for(int z=-9;z<=9;z++){double l=t.At(x,y,z,1);bool inside=Math.Abs(x)<=q.Side/2&&Math.Abs(z)<=q.Side/2&&y<=-1&&y>=-5;Check(l==(inside?q.F:0),name+" at "+x+" "+y+" "+z+": "+l);if(y==-3&&l>0)lit++;for(int d=0;d<6;d++)if(d!=1)Check(t.At(x,y,z,d)==0,"not hung downwards");}Check(lit==q.Side*q.Side,name+" lights "+lit);
+   // The same through the whole controller, in a closed room at night, for every height.
+   var s=Dark(21,11);s.At(1);foreach(int h in new[]{62,63,64,65}){s.World.Bulb(5,h,5,name);s.Changed(5,h,5);int n=0;for(int x=0;x<11;x++)for(int z=0;z<11;z++){if((x==0||x==10)&&(z==0||z==10))continue;var a=s.Ask(P(x,61,z));bool inside=Math.Abs(x-5)<=q.Side/2&&Math.Abs(z-5)<=q.Side/2;Check(a.Growth.Light==(inside?q.F:0),name+" from "+h+" at "+x+" "+z+": "+a.Growth.Light);if(a.Growth.Light>0){n++;Check(a.Growth.Source==LightSource.Lamp&&a.Lamp.Value.Equals(P(5,h,5)),"source");if(a.Growth.Warm==1.25)Check(a.Growth.Factor==q.G,name+" at the best temperature "+a.Growth.Factor);}}Check(n==q.Side*q.Side,name+" "+n+" plants from height "+h);s.World.Clear(5,h,5);s.Changed(5,h,5);}
+   // Two days and nights below the lamp: night is no loss.
+   s=Dark();s.World.Bulb(3,64,3,name);s.Changed(3,64,3);s.Ask(P(3,61,3));const double target=1e9;s.Farm.Schedule(3,61,3,1,PlantKind.Crop,(ulong)target,s.Tick,s.Time);double night=0,day=0,last=0;ulong before=s.Tick,nightTicks=0,dayTicks=0;
+   for(int i=0;i<48;i++){double hour=s.Time%24000/1000.0;s.Run(1);ulong delay;s.Farm.Due(3,61,3,1,PlantKind.Crop,(ulong)target,0,s.Tick,s.Time,out delay);double g=s.Farm.Ledger.Single().Grown;if(hour>=22||hour<3){night+=g-last;nightTicks+=s.Tick-before;}else if(hour>=5&&hour<21){day+=g-last;dayTicks+=s.Tick-before;}last=g;before=s.Tick;}
+   Console.WriteLine("  "+name+" "+q.Side+"x"+q.Side+" light "+q.F+" "+q.W+" W: day "+(day/dayTicks).ToString("F4")+" night "+(night/nightTicks).ToString("F4"));Check(Is(night/nightTicks,q.G,.02)&&Is(day/dayTicks,q.G,.02),"day and night alike");
+   // Power failure in the middle of a night, seen only afterwards.
+   s.At(23);double was=s.Farm.Ledger.Single().Grown;ulong d2;s.Farm.Due(3,61,3,1,PlantKind.Crop,(ulong)target,0,s.Tick,s.Time,out d2);was=s.Farm.Ledger.Single().Grown;ulong t0=s.Tick;s.Run(1);ulong t1=s.Tick;s.World.Off.Add(P(3,64,3));s.Run(1);s.Farm.Due(3,61,3,1,PlantKind.Crop,(ulong)target,0,s.Tick,s.Time,out d2);double got=s.Farm.Ledger.Single().Grown-was;Check(Is(got/(t1-t0),q.G,.03),"counts until the moment of the failure "+got/(t1-t0));Check(s.Ask(P(3,61,3)).Growth.Factor==0&&s.Ask(P(3,61,3)).Growth.Cause==GrowthCause.LampOff,"names the lamp without power");
+  }
+  // Overlap: the strongest counts. Walls: closed floor stops, glass does not.
+  {var s=Dark();var p=P(3,61,3);s.World.Bulb(3,64,3,"IWE_growLight3");s.World.Bulb(4,64,3);s.World.Bulb(2,64,3,"IWE_growLight1");s.World.Bulb(3,64,4,"IWE_growLight4");s.Changed(3,64,3);s.At(1);var a=s.Ask(p);Check(a.Growth.Light==1&&a.Growth.Factor==1.25,"strongest of four "+a.Growth.Light);s.World.Off.Add(P(3,64,3));s.Run(.05);Check(s.Ask(p).Growth.Light==.75,"next strongest");s.World.Off.Add(P(3,64,4));s.Run(.05);Check(s.Ask(p).Growth.Light==.5,"then the small one");s.World.Off.Add(P(2,64,3));s.Run(.05);Check(s.Ask(p).Growth.Light==.25,"then the ordinary lamp");s.World.Off.Clear();s.Run(.05);for(int x=0;x<7;x++)for(int z=0;z<7;z++)s.World.Put(x,63,z,63);s.Changed(3,63,3);Check(s.Ask(p).Growth.Light==0,"no light through a closed floor");for(int x=0;x<7;x++)for(int z=0;z<7;z++)s.World.Put(x,63,z,63,CellHull.Glass);s.Changed(3,63,3);Check(s.Ask(p).Growth.Light==1,"light through glass");}
+  {var s=Dark();s.World.Bulb(3,64,3,"IWE_growLight3",5);s.Changed(3,64,3);Check(s.Ask(P(3,61,3)).Growth.Light==0,"a lamp on the wall that shines sideways");}
+  Check(LampType.Of("x","square,5,4,0.6").Side==5&&LampType.Of("x","square,4,4,0.6")==null&&LampType.Of("x","square,5,40,0.6")==null&&LampType.Of("x","square,5,4,2")==null,"grow light of another mod");Check(LampType.Of("IWE_growLight").Watts==25&&!LampType.Of("IWE_growLight").Square,"old lamp as before");
+ }
+ /// <summary>A field without a lamp over dawn and dusk with looks at any distance: the sum has to be exactly the daylight.</summary>
+ static void DayAndNight()
+ {
+  foreach(ulong step in new ulong[]{300,800,1000,2400,7300,24000,61000})
+  {
+   var s=new Site(new Model{Level=15},Year(.35));s.At(0);s.Farm.Schedule(3,61,3,1,PlantKind.Tree,1000000000,s.Tick,s.Time);ulong world=s.Time,start=world;s.World.Country=SeasonBiome.Forest;double warm=0;ulong lightTicks=0;
+   while(world<start+96000){ulong next=Math.Min(start+96000,world+step);for(ulong w=world;w<next;w++)if(w%24000>=4000&&w%24000<22000)lightTicks+=3;s.Tick+=(next-world)*3;s.Season=FarmClimate.At(s.Season,next);world=next;ulong d;s.Farm.Due(3,61,3,1,PlantKind.Tree,1000000000,0,s.Tick,s.Time,out d);}
+   var p=s.Farm.Ledger.Single();warm=p.Grown/lightTicks;Check(warm>.99&&warm<=1.25,"only daylight counts, step "+step+": "+warm);s.At(23);ulong e;s.Farm.Due(3,61,3,1,PlantKind.Tree,1000000000,0,s.Tick,s.Time,out e);double at=s.Farm.Ledger.Single().Grown;s.Tick+=15000;s.Season=FarmClimate.At(s.Season,s.Time+5000-1);s.Farm.Due(3,61,3,1,PlantKind.Tree,1000000000,0,s.Tick,s.Time,out e);Check(s.Farm.Ledger.Single().Grown==at,"nothing at all in the night "+(s.Farm.Ledger.Single().Grown-at));Check(s.Ask(P(3,61,3),PlantKind.Tree).Growth.Cause==GrowthCause.Night,"names the night");
+  }
+  // Saved in the night and read again: the same progress, no second counting.
+  {var s=new Site(new Model{Level=15},Year(.35));s.At(12);s.Farm.Schedule(3,61,3,1,PlantKind.Tree,1000000000,s.Tick,s.Time);s.Run(12);ulong d;s.Farm.Due(3,61,3,1,PlantKind.Tree,1000000000,0,s.Tick,s.Time,out d);var p=s.Farm.Ledger.Single();var q=PlantLedger.Read(s.Farm.TakeChanges()).Plants.Single();Check(q.Grown==p.Grown&&q.Tick==p.Tick&&q.World==p.World&&q.Damage==p.Damage,"progress of the night survives a restart");}
+ }
  static void Sun()
  {
-  var spot=P(3,61,3);var m=new Model();m.House(0,0,7,7,4,CellHull.Glass);m.Device(0,61,0,CellDevice.Heater);var s=new Site(m,Year(.35));s.Settle();s.Run(3);s.At(13);var a=s.Ask(spot);Check(a.Growth.Light==1&&a.Growth.Source==LightSource.Sun,"sun through a glass roof "+a.Growth.Light);s.At(1);a=s.Ask(spot);Check(a.Growth.Light==0&&a.Growth.Cause==GrowthCause.Night,"night "+a.Growth.Cause);m.Bulb(3,64,3);s.Changed(3,64,3);a=s.Ask(spot);Check(a.Growth.Light==.25,"lamp at night");s.At(13);a=s.Ask(spot);Check(a.Growth.Light==1&&a.Growth.Source==LightSource.Sun,"sun beats the lamp");s.At(5);a=s.Ask(spot);Check(a.Growth.Light==.5&&a.Growth.Source==LightSource.Sun,"dawn "+a.Growth.Light);
+  var spot=P(3,61,3);var m=new Model();m.House(0,0,7,7,4,CellHull.Glass);m.Device(0,61,0,CellDevice.Heater);var s=new Site(m,Year(.35));s.Settle();s.Run(3);s.At(13);var a=s.Ask(spot);Check(a.Growth.Light==1&&a.Growth.Source==LightSource.Sun,"sun through a glass roof "+a.Growth.Light);s.At(1);a=s.Ask(spot);Check(a.Growth.Light==0&&a.Growth.Cause==GrowthCause.Night,"night "+a.Growth.Cause);m.Bulb(3,64,3);s.Changed(3,64,3);a=s.Ask(spot);Check(a.Growth.Light==.25,"lamp at night");s.At(13);a=s.Ask(spot);Check(a.Growth.Light==1&&a.Growth.Source==LightSource.Sun,"sun beats the lamp");s.At(5);a=s.Ask(spot);Check(a.Growth.Light==1&&a.Growth.Source==LightSource.Sun,"after dawn "+a.Growth.Light);s.At(3.9);Check(s.Ask(spot).Growth.Light==.25,"before dawn only the lamp");s.At(21.9);Check(s.Ask(spot).Growth.Light==1,"sun until dusk");s.At(22);Check(s.Ask(spot).Growth.Light==.25,"dusk");
   var open=new Site(new Model(),Year(.35));open.At(13);a=open.Ask(P(3,61,3));Check(a.Growth.Light==1&&a.Growth.Factor>1,"field in summer "+a.Growth.Factor);Check(Is(a.Growth.Factor,a.Growth.Warm),"product");open.At(0);Check(open.Ask(P(3,61,3)).Growth.Factor==0,"no growth at night");Check(open.Ask(P(3,61,3),PlantKind.Mushroom).Growth.Factor>0&&open.Ask(P(3,61,3),PlantKind.Mushroom).Growth.Source==LightSource.NotNeeded,"mushrooms need no light");
   // A whole day outside in summer: about as fast as the game.
   double sum=0;for(int h=0;h<48;h++){open.At(h/2.0);sum+=open.Ask(P(3,61,3)).Growth.Factor/48;}Console.WriteLine("  field in summer, mean of a day: "+(sum*100).ToString("F0")+" % of the speed of the game");Check(sum>.7&&sum<1.1,"balance outside "+sum);
@@ -220,7 +255,7 @@ static class ClimateTests
  }
  static int Main(string[] only)
  {
-  foreach(var s in new Dictionary<string,Action>{{"formula",Formula},{"lamps",Lamps},{"sun",Sun},{"pipes",Pipes},{"power",Power},{"fires",Fires},{"air",Air},{"bodies",Bodies},{"places",Places},{"storage",Storage},{"messages",Messages},{"cost",Cost}}){if(only.Length>0&&!only.Contains(s.Key))continue;int c=checks,f=failures;var t=Stopwatch.StartNew();try{s.Value();}catch(Exception e){failures++;Console.WriteLine("  FAIL "+e);}Console.WriteLine((failures==f?"PASS":"FAIL")+" climate "+s.Key+" checks="+(checks-c)+" "+t.Elapsed.TotalSeconds.ToString("F1")+" s");}
+  foreach(var s in new Dictionary<string,Action>{{"formula",Formula},{"lamps",Lamps},{"growlights",GrowLights},{"daynight",DayAndNight},{"sun",Sun},{"pipes",Pipes},{"power",Power},{"fires",Fires},{"air",Air},{"bodies",Bodies},{"places",Places},{"storage",Storage},{"messages",Messages},{"cost",Cost}}){if(only.Length>0&&!only.Contains(s.Key))continue;int c=checks,f=failures;var t=Stopwatch.StartNew();try{s.Value();}catch(Exception e){failures++;Console.WriteLine("  FAIL "+e);}Console.WriteLine((failures==f?"PASS":"FAIL")+" climate "+s.Key+" checks="+(checks-c)+" "+t.Elapsed.TotalSeconds.ToString("F1")+" s");}
   Console.WriteLine((failures==0?"PASS":"FAIL")+" climate total checks="+checks+" failures="+failures);return failures==0?0:1;
  }
 }

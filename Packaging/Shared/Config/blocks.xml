@@ -312,9 +312,10 @@
       <property name="SortOrder1" value="B155" />
       <property name="SortOrder2" value="0927" />
     </block>
+    <!-- First grow light of Seasons 3.0: no longer made, kept with its name, range and 25 W for worlds in which it hangs. -->
     <block name="IWE_growLight">
       <property name="Extends" value="industrialLight02_player" param1="UnlockedBy,TraderStageTemplate,CustomIcon,DescriptionKey,Tags,ImposterExchange" />
-      <property name="CreativeMode" value="Player" />
+      <property name="CreativeMode" value="None" />
       <property name="UnlockedBy" value="craftingElectrician" />
       <property name="CustomIcon" value="lightIndustrial" />
       <property name="CustomIconTint" value="d080ff" />
@@ -327,6 +328,88 @@
       <property name="FilterTags" value="MC_playerBlocks,SC_electrical" />
       <property name="SortOrder1" value="B155" />
       <property name="SortOrder2" value="0928" />
+    </block>
+    <!-- Four classes of grow lights. Range and light: LampType in InfiniteWorld.Core; here only the electricity the game takes. -->
+    <block name="IWE_growLight1">
+      <property name="Extends" value="ceilingLight01_player" param1="UnlockedBy,TraderStageTemplate,CustomIcon,DescriptionKey,Tags,ImposterExchange" />
+      <property name="CreativeMode" value="Player" />
+      <property name="UnlockedBy" value="craftingElectrician" />
+      <property name="CustomIcon" value="lightCeilingBulbMountWhite" />
+      <property name="CustomIconTint" value="e0b0ff" />
+      <property name="DescriptionKey" value="IWE_growLight1Desc" />
+      <property name="RequiredPower" value="200" />
+      <property name="TintColor" value="e0b0ff" />
+      <property name="EconomicValue" value="150" />
+      <property name="SellableToTrader" value="false" />
+      <property name="Group" value="Science,TCScience" />
+      <property name="FilterTags" value="MC_playerBlocks,SC_electrical" />
+      <property name="SortOrder1" value="B155" />
+      <property name="SortOrder2" value="0929" />
+    </block>
+    <block name="IWE_growLight2">
+      <property name="Extends" value="industrialLight01_player" param1="UnlockedBy,TraderStageTemplate,CustomIcon,DescriptionKey,Tags,ImposterExchange" />
+      <property name="CreativeMode" value="Player" />
+      <property name="UnlockedBy" value="craftingElectrician" />
+      <property name="CustomIcon" value="industrialLight01" />
+      <property name="CustomIconTint" value="d080ff" />
+      <property name="DescriptionKey" value="IWE_growLight2Desc" />
+      <property name="RequiredPower" value="400" />
+      <property name="TintColor" value="d080ff" />
+      <property name="EconomicValue" value="250" />
+      <property name="SellableToTrader" value="false" />
+      <property name="Group" value="Science,TCScience" />
+      <property name="FilterTags" value="MC_playerBlocks,SC_electrical" />
+      <property name="SortOrder1" value="B155" />
+      <property name="SortOrder2" value="0930" />
+    </block>
+    <block name="IWE_growLight3">
+      <property name="Extends" value="ceilingLight07_player" param1="UnlockedBy,TraderStageTemplate,CustomIcon,DescriptionKey,Tags,ImposterExchange" />
+      <property name="CreativeMode" value="Player" />
+      <property name="UnlockedBy" value="craftingElectrician" />
+      <property name="CustomIcon" value="lightCeiling07" />
+      <property name="CustomIconTint" value="ff80c0" />
+      <property name="DescriptionKey" value="IWE_growLight3Desc" />
+      <property name="RequiredPower" value="800" />
+      <property name="TintColor" value="ff80c0" />
+      <property name="EconomicValue" value="450" />
+      <property name="SellableToTrader" value="false" />
+      <property name="Group" value="Science,TCScience" />
+      <property name="FilterTags" value="MC_playerBlocks,SC_electrical" />
+      <property name="SortOrder1" value="B155" />
+      <property name="SortOrder2" value="0931" />
+    </block>
+    <block name="IWE_growLight4">
+      <property name="Extends" value="industrialLight02_player" param1="UnlockedBy,TraderStageTemplate,CustomIcon,DescriptionKey,Tags,ImposterExchange" />
+      <property name="CreativeMode" value="Player" />
+      <property name="UnlockedBy" value="craftingElectrician" />
+      <property name="CustomIcon" value="lightIndustrial" />
+      <property name="CustomIconTint" value="80a0ff" />
+      <property name="DescriptionKey" value="IWE_growLight4Desc" />
+      <property name="RequiredPower" value="600" />
+      <property name="TintColor" value="80a0ff" />
+      <property name="EconomicValue" value="600" />
+      <property name="SellableToTrader" value="false" />
+      <property name="Group" value="Science,TCScience" />
+      <property name="FilterTags" value="MC_playerBlocks,SC_electrical" />
+      <property name="SortOrder1" value="B155" />
+      <property name="SortOrder2" value="0932" />
+    </block>
+    <!-- With the engines of V3.4 the generator of the game gives 300 W, and never more than 600: too little for the larger grow lights. This one is the same device with larger mounts for the engines
+         and tank; it burns the same fuel per watt. MaxPower leaves room for two full ticks above a new unit of fuel, so the light never flickers. -->
+    <block name="IWE_powerGenerator">
+      <property name="Extends" value="generatorbank" param1="UnlockedBy,TraderStageTemplate,CustomIcon,DescriptionKey" />
+      <property name="CreativeMode" value="Player" />
+      <property name="UnlockedBy" value="craftingElectrician" />
+      <property name="CustomIcon" value="generatorBankA" />
+      <property name="CustomIconTint" value="ffb080" />
+      <property name="DescriptionKey" value="IWE_powerGeneratorDesc" />
+      <property name="OutputPerStack" value="500" />
+      <property name="MaxPower" value="18000" />
+      <property name="OutputPerFuel" value="11250" />
+      <property name="MaxFuel" value="5000" />
+      <property name="EconomicValue" value="1500" />
+      <property name="SellableToTrader" value="false" />
+      <property name="SortOrder2" value="0001" />
     </block>
   </append>
 </configs>

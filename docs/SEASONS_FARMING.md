@@ -8,7 +8,7 @@ Part of [PP22](../M8_PP22_SEASONS.md). Everything here is optional and **off** u
 | Hint about the plant you look at | Ctrl+F7, `IWE/client-farming.ini` | Client, display only | Texts only; **never seen in the game** |
 | Autumn colours and bare trees | Ctrl+F6, `IWE/client-seasons.ini`, off by default | Client, display only | Colours, thinning and textures in tests; **never seen in the game** |
 
-Farming acts only while the seasons are on. Off means: every plant goes back to the growth of the game with the progress it has. No plant is ever removed by these rules.
+Farming acts only while the seasons are on. Off means: every plant goes back to the growth of the game with the progress it has. No plant is ever removed by these rules, not even a frozen one.
 
 ## Where plants grow
 
@@ -23,11 +23,36 @@ Farming acts only while the seasons are on. Off means: every plant goes back to 
 
 - The game has no biome "radioactive region". Places with radiation and unknown biomes count as wasteland.
 - Speeds: normal, slowed, stopped, frost. Between the limits the speed changes smoothly.
-- Hard frost adds frost damage. A damaged plant grows slower and recovers in the warmth. It does not die.
+- Cold stops growth, frost can harm: [cold and frost](#cold-and-frost).
 - Sowing in winter is allowed; the plant waits.
 - The light rule of the game applies. With the switch "Pflanzenlicht" sun, lamps and a grow light take its place: [plant light](CLIMATE_SYSTEMS.md#growth). There are no rules for water yet.
 - Absence counts: growth is calculated afterwards from season, day and night, and the power history of a greenhouse.
 - Other mods can set the block property `IWE_Plant` (Free, Crop, Mushroom, Tree, Arid, Cold).
+
+## Cold and frost
+
+Growing and surviving are two things. Below the growing range a plant only waits and goes on when it is warm again. Stress begins below its own limit:
+
+| Plant | Harm below | Dead after, just below the limit | At −22 °C |
+|---|---|---|---|
+| Coffee, aloe | −1 °C | 42 h | 13 h |
+| Cotton | −1 °C | 52 h | 16 h |
+| Corn, pumpkin | −2 °C | 62 h | 18 h |
+| Potato, mushroom, others | −4 °C | 103 h | 30 h |
+| Hop, chrysanthemum, super corn | −5 °C | 103 h | 32 h |
+| Yucca | −5 °C | 83 h | 26 h |
+| Goldenrod | −7 °C | 124 h | 42 h |
+| Blueberry | −8 °C | 124 h | 44 h |
+| Planted trees | −15 °C | 145 h | 78 h |
+| Snowberry | −25 °C | 145 h | no harm |
+
+- Hours of the world, 24 a day. Deeper frost harms up to four times as fast. Above the limit stress goes away: in 48 hours where the plant can grow, in 96 where it is only not harmful.
+- Above 5 % stress slows growth, up to a quarter of the speed. At 100 % the plant is dead: the block stays and never grows again until somebody takes it away.
+- So one cold night never kills. In an ordinary forest winter coffee, corn and the like die outdoors on the third or fourth day of hard frost; potatoes, hop and berries live and go on in spring.
+- Stress is stored with the progress and continues after a restart. Ripe plants are not tracked and do not freeze.
+- A heated room keeps its warmth when the sun sets: the temperature of a room moves slowly.
+- Progress of older versions: full damage did not kill then, so it is read as 90 %. An older version of the mod cannot read the new file and then takes its `.previous` copy.
+- Other limits: block property `IWE_Frost="critical,hours"`, for example `-6,96`. Extreme heat slows, but does not kill. The switch "Frostschaden" turns all of it off; frozen plants then live again.
 
 Settings: only home biomes, winter rest, frost damage, speed 25 to 400 %. Each request carries a revision, like the seasons.
 
@@ -68,6 +93,16 @@ Measured on the real server, snow country in winter, room of 100 blocks of air, 
 | Part of a wall missing | 0.8 / 0.8 °C | stands still, "leaking" |
 | Wall closed again | 20 / -3.0 °C | grows |
 | Server restarted | 20 / -12.4 °C | room, wires, rules and progress are there |
+
+Real crops in the open, forest and snow country, on the real server:
+
+| Step | Result |
+|---|---|
+| Autumn night down to −3 °C | all four stand; potato and blueberry without harm, corn 9 %, coffee 21 % |
+| Third day of winter | potato 10 %, corn 60 %, blueberry 0, coffee dead and still standing |
+| Spring | potato and blueberry in their next stage |
+| Snow country at −17 °C | corn 32 % after ten hours, dead after four days |
+| Server restarted | the same stress as before |
 
 ## Work on the server
 
@@ -113,6 +148,7 @@ tools/test-farming.sh                       # all rules, rooms, whole years, abs
 tools/test-seasons.sh
 tools/test-lod.sh "414141" natural-v1 impostors
 tools/test-native-server.sh --probe farm-biomes,farm-year,farm-house,farm-many,foliage
+tools/test-native-server.sh --probe grow-frost --cycles 2
 python3 tools/test-dashboard-farming-native.py TEST_ROOT   # beside a running test server: rules over the dashboard bridge
 ```
 

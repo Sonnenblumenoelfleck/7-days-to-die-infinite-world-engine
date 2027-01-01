@@ -1,0 +1,149 @@
+using System;using System.Collections.Generic;using System.Globalization;using System.IO;using System.Linq;using System.Text;
+namespace InfiniteWorld.Core
+{
+ /// <summary>How a plant reacts to climate. Free plants (wild growth, decoration) keep the rules of the game.</summary>
+ public enum PlantKind:byte{Free,Crop,Mushroom,Tree,Arid,Cold}
+ public enum GrowthState:byte{Normal,Slow,Stopped,Frost}
+ /// <summary>Main reason why a plant does not grow at full speed. The numbers are part of the message to clients.</summary>
+ public enum GrowthCause:byte{None,Winter,Cold,Frost,Heat,Biome,FrostDamage,Leaking,NoRoom,NoPower,NoHeating,NoCooling,Waiting,Dark}
+ public struct Growth
+ {
+  /// <summary>1 is the speed of the game without seasons.</summary>
+  public double Factor,Temperature;public GrowthCause Cause;
+  public Growth(double factor,double temperature,GrowthCause cause){Factor=factor;Temperature=temperature;Cause=cause;}
+  public GrowthState State{get{return Temperature<0&&Factor<=0?GrowthState.Frost:Factor<=0?GrowthState.Stopped:Factor<.95?GrowthState.Slow:GrowthState.Normal;}}
+ }
+ /// <summary>Settings of an administrator, one small text per saved game. Off until somebody switches them on.</summary>
+ public sealed class FarmRules
+ {
+  private const string Header="IWE-FARMING-1";public const int MinimumSpeed=25,MaximumSpeed=400;
+  public readonly bool Enabled,ForestOnly,WinterRest,FrostDamage;public readonly int Speed;public readonly long Revision;
+  public FarmRules(bool enabled=false,bool forestOnly=true,bool winterRest=true,bool frostDamage=true,int speed=100,long revision=0)
+  {
+   if(speed<MinimumSpeed||speed>MaximumSpeed)throw new ArgumentOutOfRangeException("speed","Growth speed is "+MinimumSpeed+" to "+MaximumSpeed+" percent");if(revision<0)throw new ArgumentOutOfRangeException("revision");
+   Enabled=enabled;ForestOnly=forestOnly;WinterRest=winterRest;FrostDamage=frostDamage;Speed=speed;Revision=revision;
+  }
+  public string Text{get{string b=string.Format(CultureInfo.InvariantCulture,"{0}\nenabled={1}\nforestOnly={2}\nwinterRest={3}\nfrostDamage={4}\nspeed={5}\nrevision={6}\n",Header,Bit(Enabled),Bit(ForestOnly),Bit(WinterRest),Bit(FrostDamage),Speed,Revision);return b+"check="+Check(b)+"\n";}}
+  private static int Bit(bool b){return b?1:0;}private static string Check(string body){byte[] b=Encoding.UTF8.GetBytes(body);return BitConverter.ToString(AtomicFile.Hash(b,0,b.Length),0,16).Replace("-","").ToLowerInvariant();}
+  public static FarmRules Parse(string text)
+  {
+   try
+   {
+    int at=text==null||text.Length>2048?-1:text.LastIndexOf("check=",StringComparison.Ordinal);if(at<0||!text.StartsWith(Header+"\n",StringComparison.Ordinal))throw new InvalidDataException("version");if(text.Substring(at)!="check="+Check(text.Substring(0,at))+"\n")throw new InvalidDataException("checksum");
+    var v=text.Substring(0,at).Split('\n').Skip(1).Where(l=>l.Length>0).Select(l=>l.Split('=')).ToDictionary(p=>p[0],p=>p[1]);if(v.Count!=6)throw new InvalidDataException("fields");Func<string,bool> bit=k=>{if(v[k]!="0"&&v[k]!="1")throw new InvalidDataException(k);return v[k]=="1";};
+    return new FarmRules(bit("enabled"),bit("forestOnly"),bit("winterRest"),bit("frostDamage"),int.Parse(v["speed"],NumberStyles.None,CultureInfo.InvariantCulture),long.Parse(v["revision"],NumberStyles.None,CultureInfo.InvariantCulture));
+   }
+   catch(Exception e)when(!(e is InvalidDataException)&&!(e is OutOfMemoryException)){throw new InvalidDataException("Farming rules are damaged: "+e.GetType().Name,e);}
+  }
+ }
+ /// <summary>Growth of plants by kind, place and time. Pure functions; seasons that are off give the speed of the game everywhere.</summary>
+ public static class FarmClimate
+ {
+  // Middle of the usual weather of each biome in biomes.xml of V3.4, in degrees Celsius: 78, 100, 30, 75 and 80 Fahrenheit.
+  private static readonly double[] native={25.6,37.8,-1.1,23.9,26.7};
+  // Nothing grows below the first value, full speed between the second and third, and above the fourth only the remainder is left.
+  private static readonly double[][] range={null,new double[]{4,13,32,42,.15},new double[]{1,9,26,38,0},new double[]{2,10,36,48,.3},new double[]{7,18,44,54,.2},new double[]{-10,-3,16,28,0}};
+  private static readonly string[] arid={"yucca","aloe"},cold={"snowberry"};
+  /// <summary>
+  /// Kind of a growing block by its name in the game. tag: value of the optional block property IWE_Plant, which other mods can set.
+  /// Only what players plant is governed; wild plants of the biomes stay as the game made them.
+  /// </summary>
+  public static PlantKind Kind(string block,string tag=null)
+  {
+   PlantKind k;if(!string.IsNullOrEmpty(tag)&&Enum.TryParse(tag,true,out k)&&Enum.IsDefined(typeof(PlantKind),k))return k;if(string.IsNullOrEmpty(block))return PlantKind.Free;string n=block.ToLowerInvariant();
+   if(n.StartsWith("treeplanted",StringComparison.Ordinal))return PlantKind.Tree;if(!n.StartsWith("planted",StringComparison.Ordinal)||n.StartsWith("plantedtree",StringComparison.Ordinal))return PlantKind.Free;
+   if(n.Contains("mushroom"))return PlantKind.Mushroom;foreach(var a in arid)if(n.Contains(a))return PlantKind.Arid;foreach(var c in cold)if(n.Contains(c))return PlantKind.Cold;return PlantKind.Crop;
+  }
+  /// <summary>Share of full speed at a temperature, 0 to 1. Continuous.</summary>
+  public static double Warmth(PlantKind kind,double t){var r=range[(int)kind];if(r==null)return 1;if(t<=r[0])return 0;if(t<r[1])return (t-r[0])/(r[1]-r[0]);if(t<=r[2])return 1;if(t>=r[3])return r[4];return 1-(1-r[4])*(t-r[2])/(r[3]-r[2]);}
+  /// <summary>Biomes in which a kind grows under the open sky.</summary>
+  public static bool AtHome(PlantKind kind,SeasonBiome b)
+  {
+   switch(kind){case PlantKind.Crop:return b==SeasonBiome.Forest;case PlantKind.Mushroom:return b!=SeasonBiome.Desert&&b!=SeasonBiome.Snow;case PlantKind.Arid:return b==SeasonBiome.Desert||b==SeasonBiome.Forest;case PlantKind.Cold:return b==SeasonBiome.Snow||b==SeasonBiome.Forest;default:return true;}
+  }
+  /// <summary>State of the seasons at an earlier or later world time, if they ran all the time.</summary>
+  public static SeasonRecord At(SeasonRecord now,ulong world){if(now==null||world==now.WorldTime)return now;long d=world>now.WorldTime?(long)(world-now.WorldTime):-(long)(now.WorldTime-world),p=(now.Position+d)%now.CycleTicks;return new SeasonRecord(now.Enabled,now.CycleDays,p<0?p+now.CycleTicks:p,world,now.Revision);}
+  /// <summary>Usual temperature outside at this place and time, in degrees Celsius.</summary>
+  public static double Outside(SeasonRecord s,SeasonBiome b,double altitude,ulong world){double hour=world%24000/1000.0,normal=native[(int)b]-4.2*(1-SeasonClimate.Sun(hour));return s==null?normal:SeasonClimate.Temperature(s,new SeasonPlace(b,altitude,hour),SeasonClimate.Annual(b,normal));}
+  private static GrowthCause Judge(PlantKind kind,double t){return t<0?GrowthCause.Frost:t<range[(int)kind][1]?GrowthCause.Cold:t>range[(int)kind][2]?GrowthCause.Heat:GrowthCause.None;}
+  /// <summary>
+  /// A plant outside. temperature: outside temperature at the place. covered: below a roof or the ground without being in a greenhouse; only
+  /// mushrooms gain from that, because a cellar is never as cold or hot as the open country.
+  /// </summary>
+  public static Growth Open(SeasonRecord s,FarmRules rules,PlantKind kind,SeasonBiome b,double temperature,bool covered)
+  {
+   if(kind==PlantKind.Free||s==null)return new Growth(1,temperature,GrowthCause.None);if(covered&&kind==PlantKind.Mushroom)temperature=12+(temperature-12)*.35;
+   if(rules.ForestOnly&&!AtHome(kind,b)&&!(covered&&kind==PlantKind.Mushroom))return new Growth(0,temperature,GrowthCause.Biome);if(rules.WinterRest&&s.Season==Season.Winter&&(kind==PlantKind.Crop||kind==PlantKind.Arid))return new Growth(0,temperature,temperature<0?GrowthCause.Frost:GrowthCause.Winter);
+   double f=Warmth(kind,temperature);return new Growth(f*rules.Speed/100,temperature,f>=.95?GrowthCause.None:Judge(kind,temperature));
+  }
+  /// <summary>Mean growth in the open over the day around a time, and the reason that costs most of it.</summary>
+  public static GrowthCause DayMean(SeasonRecord s,FarmRules rules,PlantKind kind,SeasonBiome b,double altitude,ulong world,out double growth)
+  {
+   growth=0;var lost=new double[Enum.GetValues(typeof(GrowthCause)).Length];double full=rules.Speed/100.0;ulong start=world/24000*24000;for(int i=0;i<12;i++){ulong w=start+(ulong)(i*2000+1000);var g=Open(s,rules,kind,b,Outside(s,b,altitude,w),false);growth+=g.Factor/12;lost[(int)g.Cause]+=full-g.Factor;}
+   int worst=0;for(int i=1;i<lost.Length;i++)if(lost[i]>lost[worst]+1e-9)worst=i;return growth>=.95*full?GrowthCause.None:(GrowthCause)worst;
+  }
+  /// <summary>A plant in a closed and heated or cooled room. Season and biome act only through the temperature.</summary>
+  public static Growth Inside(FarmRules rules,PlantKind kind,double temperature){if(kind==PlantKind.Free)return new Growth(1,temperature,GrowthCause.None);double f=Warmth(kind,temperature);return new Growth(f*rules.Speed/100,temperature,f>=.95?GrowthCause.None:Judge(kind,temperature));}
+ }
+ /// <summary>Stored progress of one planted block. Lost progress only costs time; the plant itself belongs to the world of the game.</summary>
+ public sealed class Plant
+ {
+  public int X,Y,Z,Block;/// <summary>Ticks of the game (20 a second) at full speed in the present stage.</summary>
+  public double Grown;/// <summary>0 to 1. Long hard frost slows a plant until it has recovered.</summary>
+  public double Damage;public ulong Tick,World;public Growth Last;
+ }
+ /// <summary>All plants that grow under the rules. Main thread of the server only, except Snapshot, whose result can be written anywhere.</summary>
+ public sealed class PlantLedger
+ {
+  public const int Limit=200000,RowBytes=48;private const int Magic=0x31465749;private readonly Dictionary<PlantSpot,Plant> plants=new Dictionary<PlantSpot,Plant>();
+  public int Count{get{return plants.Count;}}public IEnumerable<Plant> Plants{get{return plants.Values;}}public long Refused{get;private set;}
+  public Plant Find(int x,int y,int z){Plant p;return plants.TryGetValue(new PlantSpot(x,y,z),out p)?p:null;}
+  public Plant Put(Plant p){if(plants.Count>=Limit&&Find(p.X,p.Y,p.Z)==null){Refused++;return null;}plants[new PlantSpot(p.X,p.Y,p.Z)]=p;return p;}
+  public bool Remove(int x,int y,int z){return plants.Remove(new PlantSpot(x,y,z));}public void Clear(){plants.Clear();}
+  public byte[] Snapshot()
+  {
+   var bytes=new byte[8+plants.Count*RowBytes+32];using(var s=new MemoryStream(bytes))using(var w=new BinaryWriter(s)){w.Write(Magic);w.Write(plants.Count);foreach(var p in plants.Values){w.Write(p.X);w.Write(p.Y);w.Write(p.Z);w.Write(p.Block);w.Write(p.Grown);w.Write(p.Damage);w.Write(p.Tick);w.Write(p.World);}w.Flush();byte[] hash=AtomicFile.Hash(bytes,0,bytes.Length-32);Buffer.BlockCopy(hash,0,bytes,bytes.Length-32,32);}return bytes;
+  }
+  public static PlantLedger Read(byte[] bytes)
+  {
+   if(bytes==null||bytes.Length<40||(bytes.Length-40)%RowBytes!=0||!AtomicFile.Same(AtomicFile.Hash(bytes,0,bytes.Length-32),bytes,bytes.Length-32))throw new InvalidDataException("Plant progress is damaged");
+   using(var r=new BinaryReader(new MemoryStream(bytes))){int magic=r.ReadInt32(),count=r.ReadInt32();if(magic!=Magic||count<0||count>Limit||count!=(bytes.Length-40)/RowBytes)throw new InvalidDataException("Plant progress has an unknown form");
+    var l=new PlantLedger();for(int i=0;i<count;i++){var p=new Plant{X=r.ReadInt32(),Y=r.ReadInt32(),Z=r.ReadInt32(),Block=r.ReadInt32(),Grown=r.ReadDouble(),Damage=r.ReadDouble(),Tick=r.ReadUInt64(),World=r.ReadUInt64()};if(!(p.Grown>=0&&p.Grown<1e12)||!(p.Damage>=0&&p.Damage<=1))throw new InvalidDataException("Plant progress has impossible values");l.Put(p);}return l;}
+  }
+ }
+ public struct PlantSpot:IEquatable<PlantSpot>
+ {
+  public readonly int X,Y,Z;public PlantSpot(int x,int y,int z){X=x;Y=y;Z=z;}public bool Equals(PlantSpot o){return X==o.X&&Y==o.Y&&Z==o.Z;}public override bool Equals(object o){return o is PlantSpot&&Equals((PlantSpot)o);}
+  public override int GetHashCode(){unchecked{uint h=(uint)X*0x9e3779b1u^(uint)Z*0x85ebca77u^(uint)Y*0xc2b2ae3du;return (int)(h^(h>>15));}}
+ }
+ /// <summary>Climate at one plant over a span of world time: outside, or inside a greenhouse.</summary>
+ public interface IPlantClimate{/// <summary>False while the surroundings are not known yet. Nothing is lost then: the time is counted later.</summary>
+  bool Ready{get;}Growth At(ulong world);}
+ /// <summary>
+ /// Growth of one plant over elapsed time. Time is counted in ticks of the game, climate by world time. So a changed world time never makes plants
+ /// grow, and time in an unloaded chunk counts with the climate it really had.
+ /// </summary>
+ public static class PlantGrowth
+ {
+  public const ulong Hour=1000;private const int Samples=2048;
+  /// <summary>World hours of hard frost until a plant is fully damaged, and of growth until it has recovered.</summary>
+  public const double DamageHours=96,RecoveryHours=48,HardFrost=-3;
+  /// <summary>Brings a plant up to now. Returns the world time at which it reached its target, or null. doneTick: the same moment in ticks of the game.</summary>
+  public static ulong? Advance(Plant p,double target,FarmRules rules,IPlantClimate climate,ulong tick,ulong world,out ulong doneTick)
+  {
+   doneTick=tick;ulong first=p.Tick;double reached=1;
+   ulong ticks=tick>p.Tick?tick-p.Tick:0,from=p.World,span=world>from?world-from:0;p.Last=Damaged(climate.At(world),p.Damage);if(ticks==0){p.World=world;p.Tick=tick;return p.Grown>=target&&p.Last.Factor>0?world:(ulong?)null;}
+   // One value per hour is enough; very long spans use longer steps.
+   int n=(int)Math.Min(Samples,Math.Max(1,(span+Hour/2)/Hour));double part=ticks/(double)n,hours=span/(double)Hour/n;ulong? done=null;
+   for(int i=0;i<n;i++)
+   {
+    ulong at=n==1?world:from+(ulong)(span*((i+.5)/n));var g=climate.At(at);
+    if(rules.FrostDamage){if(g.Temperature<HardFrost&&g.Factor<=0)p.Damage=Math.Min(1,p.Damage+hours/DamageHours);else if(g.Factor>0&&p.Damage>0)p.Damage=Math.Max(0,p.Damage-hours/RecoveryHours);}else p.Damage=0;
+    double f=Damaged(g,p.Damage).Factor;
+    if(p.Grown>=target){if(f>0){done=at;reached=(i+.5)/n;break;}continue;}double add=part*f;if(p.Grown+add>=target&&add>0){double share=(target-p.Grown)/add;p.Grown=target;reached=(i+share)/n;done=from+(ulong)(span*reached);break;}p.Grown+=add;
+   }
+   if(done.HasValue)doneTick=first+(ulong)(ticks*reached);p.World=world;p.Tick=tick;p.Last=Damaged(climate.At(world),p.Damage);return done;
+  }
+  internal static Growth Damaged(Growth g,double damage){if(damage<=.05||g.Factor<=0)return g;return new Growth(g.Factor*(1-.75*damage),g.Temperature,g.Cause==GrowthCause.None?GrowthCause.FrostDamage:g.Cause);}
+ }
+}

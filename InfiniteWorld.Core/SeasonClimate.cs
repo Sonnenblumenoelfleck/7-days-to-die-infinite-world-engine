@@ -23,6 +23,13 @@ namespace InfiniteWorld.Core
    double v=amplitude*w*(w>0?1-.35*high:1+.25*high);if(p.Biome==SeasonBiome.Desert)v+=Math.Max(0,w)*4*Day(p.Hour);else v-=Math.Max(0,-w)*3*(1-Day(p.Hour));return v;
   }
   /// <summary>
+  /// The game keeps every biome at its summer weather all year (forest 24 to 27 degrees). The seasons swing around the mean of a year, which lies
+  /// below that. Without this step the forest would reach 40 degrees in summer and never freeze in winter.
+  /// </summary>
+  public static double Annual(SeasonBiome b,double native){return native-(b==SeasonBiome.Forest?12.5:b==SeasonBiome.Desert?8:b==SeasonBiome.Snow?3:5);}
+  /// <summary>Share of full sunlight at an hour of the day, 0 to 1.</summary>
+  public static double Sun(double hour){double h=Math.Abs(hour-13);return h>=9?0:Math.Cos(h*Math.PI/18);}
+  /// <summary>
   /// Temperature with season. The deserts stay above freezing by day, snow country stays cold in summer. These limits never make a place warmer
   /// or colder than it is without seasons.
   /// </summary>

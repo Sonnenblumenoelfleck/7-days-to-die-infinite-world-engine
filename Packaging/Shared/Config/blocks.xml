@@ -1,0 +1,51 @@
+<configs>
+  <append xpath="/blocks">
+    <!-- Devices of a greenhouse: models of the game with its own electricity. They act only in a closed room, see docs/SEASONS_FARMING.md. -->
+    <block name="IWE_greenhouseHeater">
+      <property name="Extends" value="electricwirerelay" param1="UnlockedBy,TraderStageTemplate,CustomIcon,DescriptionKey" />
+      <property name="CreativeMode" value="Player" />
+      <property name="RequiredPower" value="15" />
+      <property name="IWE_Climate" value="Heater" />
+      <property name="CustomIcon" value="radiatorHouse01" />
+      <property name="CustomIconTint" value="ffb080" />
+      <property name="DescriptionKey" value="IWE_greenhouseHeaterDesc" />
+      <property name="Material" value="Mmetal" />
+      <property name="Model" value="@:Entities/Appliances/radiatorHeaterPrefab.prefab" />
+      <property name="MaxDamage" value="300" />
+      <property name="EconomicValue" value="120" />
+      <property name="SellableToTrader" value="false" />
+      <property name="Place" value="TowardsPlacerInverted" />
+      <property name="SortOrder2" value="0901" />
+    </block>
+    <block name="IWE_greenhouseCooler">
+      <property name="Extends" value="electricwirerelay" param1="UnlockedBy,TraderStageTemplate,CustomIcon,DescriptionKey" />
+      <property name="CreativeMode" value="Player" />
+      <property name="RequiredPower" value="20" />
+      <property name="IWE_Climate" value="Cooler" />
+      <property name="CustomIcon" value="airConditioner" />
+      <property name="CustomIconTint" value="80c0ff" />
+      <property name="DescriptionKey" value="IWE_greenhouseCoolerDesc" />
+      <property name="Material" value="Mmetal" />
+      <property name="Model" value="@:Entities/Appliances/ACUnitPrefab.prefab" />
+      <property name="MaxDamage" value="300" />
+      <property name="EconomicValue" value="120" />
+      <property name="SellableToTrader" value="false" />
+      <property name="SortOrder2" value="0902" />
+    </block>
+    <block name="IWE_greenhouseFan">
+      <property name="Extends" value="electricwirerelay" param1="UnlockedBy,TraderStageTemplate,CustomIcon,DescriptionKey" />
+      <property name="CreativeMode" value="Player" />
+      <property name="RequiredPower" value="5" />
+      <property name="IWE_Climate" value="Fan" />
+      <property name="CustomIcon" value="airConditionVentFan" />
+      <property name="CustomIconTint" value="c0ffc0" />
+      <property name="DescriptionKey" value="IWE_greenhouseFanDesc" />
+      <property name="Material" value="Mmetal" />
+      <property name="Model" value="@:Entities/Appliances/ventFanPrefab.prefab" />
+      <property name="MaxDamage" value="300" />
+      <property name="EconomicValue" value="120" />
+      <property name="SellableToTrader" value="false" />
+      <property name="SortOrder2" value="0903" />
+    </block>
+  </append>
+</configs>

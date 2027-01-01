@@ -46,7 +46,7 @@ namespace InfiniteWorld.Core
     case GameCapability.WorldMap:return "map window outside the finite world";
     case GameCapability.Minimap:return "round map in the HUD";
     case GameCapability.Gameplay:return "hordes, animals, vehicles and water outside the finite world";
-    case GameCapability.Seasons:return "optional seasons: temperature, weather and animal activity";
+    case GameCapability.Seasons:return "optional seasons: temperature, weather, animal activity and farming";
     case GameCapability.PoiMenu:return "list and teleport entry of IWE places";
     case GameCapability.Fullscreen:return "Linux window mode";
     case GameCapability.ServerAdministration:return "dashboard bridge";
@@ -70,7 +70,7 @@ namespace InfiniteWorld.Core
    add(GameCapability.WorldMap,"InfiniteMapAdapter VanillaTerrainMap");
    add(GameCapability.Minimap,"HudMinimap NativeMapSymbols MinimapOptions XUiC_IweMinimapSettings");
    add(GameCapability.Gameplay,"NativeGameplay");
-   add(GameCapability.Seasons,"Seasons IweSeasonPackage SeasonServer NativeSeasons NativeWeather SeasonView");
+   add(GameCapability.Seasons,"Seasons IweSeasonPackage IweFarmPackage SeasonServer NativeSeasons NativeWeather NativeFarming NativeFarmWorld FarmBlocks SeasonView FarmHud");
    add(GameCapability.Fullscreen,"LinuxFullscreenCoordinator");
    add(GameCapability.ServerAdministration,"GameAdmin");
    add(GameCapability.Diagnostics,"IweDebugHud IweDebugHudMod DamageDiagnostics PlayerPositionDiagnostics BoundaryDiagnostics TerrainMod LodUiProbe");
@@ -128,6 +128,8 @@ namespace InfiniteWorld.Core
    N(GameCapability.Gameplay,"both","System.Boolean WaterSimulationNative::IsChunkInWorldBounds(Chunk)"),
    P(GameCapability.Gameplay,false,"server","System.Void World::SpawnEntityInWorld(Entity)"),
    P(GameCapability.Seasons,false,"server","System.Void WeatherManager/BiomeWeather::FrameUpdate(System.Boolean)"),
+   N(GameCapability.Seasons,"server","System.Void BlockPlantGrowing::addScheduledTick(WorldBase,Vector3i)"),
+   N(GameCapability.Seasons,"server","System.Boolean BlockPlantGrowing::UpdateTick(WorldBase,Vector3i,BlockValue,System.Boolean,System.UInt64,GameRandom)"),
    P(GameCapability.WorldMap,true,"client","System.Void XUiC_MapArea::PositionMapAt(UnityEngine.Vector3)"),
    P(GameCapability.WorldMap,true,"client","System.Void XUiC_MapArea::DragMap(UnityEngine.Vector2)"),
    P(GameCapability.WorldMap,true,"client","System.Void XUiC_MapArea::updateFullMap()"),

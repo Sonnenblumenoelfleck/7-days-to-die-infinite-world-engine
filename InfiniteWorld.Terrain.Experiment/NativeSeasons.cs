@@ -35,8 +35,10 @@ namespace InfiniteWorld.Terrain.Experiment
    Installed=false;if(!RuntimeGuard.Enabled(GameCapability.Seasons)||!AdvancedWorldAdapter.Enabled)return;
    var target=typeof(WeatherManager.BiomeWeather).GetMethod("FrameUpdate",BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic,null,new[]{typeof(bool)},null);RuntimeGuard.RequirePatchTarget(target);
    harmony.Patch(target,postfix:new HarmonyMethod(typeof(NativeWeather).GetMethod("Calculated")));Installed=true;GameLog.Info("IWE_SEASONS_WEATHER_ARMED temperature=true precipitation=true fog=true snowCover=unavailable");
+   // Weather and farming stand alone: if one does not fit the game, the other goes on.
+   try{NativeFarming.Install(harmony);}catch(Exception e)when(FaultPolicy.Handleable(e)){new GameLog().Error("IWE_FARMING_UNAVAILABLE",e);}
   }
-  internal static bool Biome(BiomeDefinition.BiomeType t,out SeasonBiome b)
+  public static bool Biome(BiomeDefinition.BiomeType t,out SeasonBiome b)
   {
    b=SeasonBiome.Forest;switch(t){case BiomeDefinition.BiomeType.PineForest:case BiomeDefinition.BiomeType.Forest:return true;case BiomeDefinition.BiomeType.Snow:b=SeasonBiome.Snow;return true;case BiomeDefinition.BiomeType.Desert:b=SeasonBiome.Desert;return true;case BiomeDefinition.BiomeType.Wasteland:b=SeasonBiome.Wasteland;return true;case BiomeDefinition.BiomeType.burnt_forest:b=SeasonBiome.Burnt;return true;default:return false;}
   }
@@ -48,7 +50,7 @@ namespace InfiniteWorld.Terrain.Experiment
    {
     var world=GameManager.Instance.World;var values=__instance.parameterFinals;SeasonBiome biome;if(world==null||values==null||values.Length<=Fog||__instance.biomeDefinition==null||!Biome(__instance.biomeDefinition.m_BiomeType,out biome))return;
     // The console command of the game has priority over the seasons.
-    if(WeatherManager.forceTemperature<=WeatherManager.cForceTempDefault)values[Temperature]=(float)(SeasonClimate.Temperature(c.Record,new SeasonPlace(biome,60,world.worldTime%24000/1000.0),(values[Temperature]-32)/1.8)*1.8+32);
+    if(WeatherManager.forceTemperature<=WeatherManager.cForceTempDefault)values[Temperature]=(float)(SeasonClimate.Temperature(c.Record,new SeasonPlace(biome,60,world.worldTime%24000/1000.0),SeasonClimate.Annual(biome,(values[Temperature]-32)/1.8))*1.8+32);
     // Storms are announced events of the game and keep their strength.
     if(__instance.stormState!=0)return;values[Precipitation]=Percent(values[Precipitation]*SeasonClimate.Precipitation(c.Record,biome));values[Fog]=Percent(values[Fog]*SeasonClimate.Fog(c.Record,biome));
    }

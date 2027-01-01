@@ -5,6 +5,12 @@ namespace InfiniteWorld.Bridge
  public static class Seasons
  {
   public static SeasonController Server;public static readonly SeasonMirror Client=new SeasonMirror();
+  /// <summary>Seasonal farming of this server, or null on a client. It acts only while the seasons are active and its rules are switched on.</summary>
+  public static FarmController Farm;
+  /// <summary>Set by the part that knows blocks and plants of the game: connects a controller with the world, and answers for one block.</summary>
+  public static Action<FarmController> ConnectFarm;public static Func<int,int,int,FarmAnswer?> AskFarm;
+  /// <summary>True while the world starts or ends. Overdue plants wait then, because nobody knows the rules yet.</summary>
+  public static bool FarmPending=true;
   public static SeasonRecord Now(ulong worldTime){var s=Server;return s!=null?(s.Active?s.Record:null):Client.At(worldTime);}
  }
  /// <summary>State of the seasons from the server to a client. A server never accepts it, so no client can change the seasons.</summary>

@@ -1,0 +1,7 @@
+Key,File,Type,UsedInMainMenu,NoTranslate,KeepLoaded,english,Context / Alternate Text,german
+IWE_greenhouseHeater,blocks,Electricity,,,,"Greenhouse Heater",,"Gewächshausheizung"
+IWE_greenhouseHeaterDesc,blocks,Electricity,,,,"Heats a closed room to 20 °C. Needs 15 W. One heater is enough for about 7 x 7 x 4 blocks in the forest in winter; snow, glass and open doors need more. Warms plants up to about 20 blocks away.",,"Heizt einen geschlossenen Raum auf 20 °C. Braucht 15 W. Eine Heizung reicht im Wald im Winter für etwa 7 x 7 x 4 Blöcke; Schnee, Glas und offene Türen brauchen mehr. Wirkt bis etwa 20 Blöcke weit."
+IWE_greenhouseCooler,blocks,Electricity,,,,"Greenhouse Cooler",,"Gewächshauskühlung"
+IWE_greenhouseCoolerDesc,blocks,Electricity,,,,"Cools a closed room to 26 °C. Needs 20 W. Useful in the desert.",,"Kühlt einen geschlossenen Raum auf 26 °C. Braucht 20 W. Nützlich in der Wüste."
+IWE_greenhouseFan,blocks,Electricity,,,,"Greenhouse Fan",,"Gewächshauslüfter"
+IWE_greenhouseFanDesc,blocks,Electricity,,,,"Lets warm air out when it is cooler outside, and carries the heat of heaters further. Needs 5 W.",,"Lässt warme Luft hinaus, wenn es draußen kühler ist, und trägt die Wärme von Heizungen weiter. Braucht 5 W."

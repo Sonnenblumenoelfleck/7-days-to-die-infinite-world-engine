@@ -53,6 +53,7 @@ namespace InfiniteWorld.Admin.Core
         [DataMember(Name="health",EmitDefaultValue=false)] public Health Health;
         [DataMember(Name="compatibility",EmitDefaultValue=false)] public Compatibility Compatibility;
         [DataMember(Name="seasons",EmitDefaultValue=false)] public SeasonStatus Seasons;
+        [DataMember(Name="farming",EmitDefaultValue=false)] public FarmStatus Farming;
         [DataMember(Name="logs")] public LogEntry[] Logs;
     }
     /// <summary>Optional seasons as the server runs them. Missing if the server does not have the module.</summary>
@@ -67,6 +68,46 @@ namespace InfiniteWorld.Admin.Core
         [DataMember(Name="dayOfCycle")] public int DayOfCycle;
         [DataMember(Name="revision")] public long Revision;
         [DataMember(Name="problem")] public string Problem;
+    }
+    /// <summary>Seasonal farming as the server runs it. Missing if the server does not have the module.</summary>
+    [DataContract] public sealed class FarmStatus
+    {
+        /// <summary>False if this version of the game does not fit; the rules can then not act.</summary>
+        [DataMember(Name="connected")] public bool Connected;
+        [DataMember(Name="enabled")] public bool Enabled;
+        [DataMember(Name="active")] public bool Active;
+        [DataMember(Name="forestOnly")] public bool ForestOnly;
+        [DataMember(Name="winterRest")] public bool WinterRest;
+        [DataMember(Name="frostDamage")] public bool FrostDamage;
+        [DataMember(Name="speed")] public int Speed;
+        [DataMember(Name="revision")] public long Revision;
+        [DataMember(Name="problem")] public string Problem;
+        [DataMember(Name="plants")] public int Plants;
+        [DataMember(Name="roomCount")] public int RoomCount;
+        [DataMember(Name="causes")] public FarmCause[] Causes;
+        [DataMember(Name="biomes")] public FarmBiome[] Biomes;
+        [DataMember(Name="rooms")] public FarmRoom[] Rooms;
+    }
+    [DataContract] public sealed class FarmCause{[DataMember(Name="text")] public string Text;[DataMember(Name="count")] public int Count;}
+    [DataContract] public sealed class FarmBiome
+    {
+        [DataMember(Name="name")] public string Name;
+        [DataMember(Name="temperature")] public double Temperature;
+        /// <summary>Crops in the open, mean of the day, 1 is the speed of the game.</summary>
+        [DataMember(Name="growth")] public double Growth;
+        [DataMember(Name="reason")] public string Reason;
+    }
+    [DataContract] public sealed class FarmRoom
+    {
+        [DataMember(Name="x")] public int X;
+        [DataMember(Name="y")] public int Y;
+        [DataMember(Name="z")] public int Z;
+        [DataMember(Name="usable")] public bool Usable;
+        [DataMember(Name="text")] public string Text;
+        [DataMember(Name="devices")] public string Devices;
+        [DataMember(Name="cells")] public int Cells;
+        [DataMember(Name="inside")] public double Inside;
+        [DataMember(Name="outside")] public double Outside;
     }
     /// <summary>The decision the running mod made at start, not a second opinion. Optional: older servers do not send it.</summary>
     [DataContract] public sealed class Compatibility
@@ -191,6 +232,12 @@ namespace InfiniteWorld.Admin.Core
         [DataMember(Name="seasonsEnabled",EmitDefaultValue=false)] public bool? SeasonsEnabled;
         [DataMember(Name="seasonDays",EmitDefaultValue=false)] public int? SeasonDays;
         [DataMember(Name="seasonRevision",EmitDefaultValue=false)] public long? SeasonRevision;
+        [DataMember(Name="farmEnabled",EmitDefaultValue=false)] public bool? FarmEnabled;
+        [DataMember(Name="farmForestOnly",EmitDefaultValue=false)] public bool? FarmForestOnly;
+        [DataMember(Name="farmWinterRest",EmitDefaultValue=false)] public bool? FarmWinterRest;
+        [DataMember(Name="farmFrostDamage",EmitDefaultValue=false)] public bool? FarmFrostDamage;
+        [DataMember(Name="farmSpeed",EmitDefaultValue=false)] public int? FarmSpeed;
+        [DataMember(Name="farmRevision",EmitDefaultValue=false)] public long? FarmRevision;
         [DataMember(Name="confirmed")] public bool Confirmed;
         [DataMember(Name="acknowledgeLastAdmin")] public bool AcknowledgeLastAdmin;
     }

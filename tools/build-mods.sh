@@ -60,6 +60,8 @@ XML
         "${compiler[@]}" "${game_common[@]}" -target:library "${refs[@]}" -r:artifacts/InfiniteWorld.Core.dll -r:"$package/InfiniteWorld.Bridge.dll" -out:"$package/InfiniteWorld.Bridge.Client.dll" "${client_sources[@]}"
         cp Packaging/Client/ModInfo.xml "$package/"
     fi
+    # Greenhouse devices, their recipes and texts: the same files on both sides.
+    mkdir -p "$package/Config"; cp Packaging/Shared/Config/{blocks.xml,recipes.xml,Localization.csv} "$package/Config/"
     if [[ "${IWE_RELEASE_BUILD:-0}" == 1 ]]; then python3 tools/release_policy.py "$package"; fi
     python3 tools/package-profile.py write "$role" "$install_dir" "$package"
     # The contract describes the reviewed game this package was built from, so that later game versions can be compared with it.

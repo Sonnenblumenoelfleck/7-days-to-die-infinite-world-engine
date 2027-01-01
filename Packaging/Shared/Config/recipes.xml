@@ -1,0 +1,20 @@
+<configs>
+  <append xpath="/recipes">
+    <recipe name="IWE_greenhouseHeater" count="1" craft_area="workbench" tags="workbenchCrafting">
+      <ingredient name="resourceForgedIron" count="4" />
+      <ingredient name="resourceElectricParts" count="4" />
+      <ingredient name="resourceRadiator" count="1" />
+    </recipe>
+    <recipe name="IWE_greenhouseCooler" count="1" craft_area="workbench" tags="workbenchCrafting">
+      <ingredient name="resourceForgedIron" count="6" />
+      <ingredient name="resourceElectricParts" count="8" />
+      <ingredient name="resourceMechanicalParts" count="4" />
+      <ingredient name="resourceRadiator" count="1" />
+    </recipe>
+    <recipe name="IWE_greenhouseFan" count="1" craft_area="workbench" tags="workbenchCrafting">
+      <ingredient name="resourceForgedIron" count="2" />
+      <ingredient name="resourceElectricParts" count="3" />
+      <ingredient name="resourceMechanicalParts" count="2" />
+    </recipe>
+  </append>
+</configs>

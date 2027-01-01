@@ -315,6 +315,28 @@ Ctrl+F6 switches the experiment on. Stay where broad-leaved trees stand near, be
 8. OpenGL and Vulkan. If anything looks wrong: Ctrl+F6, and send the log lines with `IWE_FOLIAGE`.
 9. Snow: note what the game shows by itself when it snows. IWE adds no snow cover.
 
+## 16c. Plant light, heating and body temperature
+
+Background: [climate systems](CLIMATE_SYSTEMS.md). Use a copy of a world. Dashboard: seasons and farming on, then the three climate switches one after the other. God Mode off for items 11 to 15.
+
+1. All three switches off: fires, lamps, plants and the body behave as in the game.
+2. Workbench: all new blocks with name, picture and recipe. Electrician below 25: valve, thermostat, pump, boiler and exchanger are locked; grow light until 45.
+3. Dark closed house, heater, `ceilingLight01_player` above a potato, generator on, 19 to 25 °C: the hint shows temperature factor 1.25, light 0.25, total 0.3125, growth 31.25 %.
+4. Lamp off; ceiling in between; lamp just out of reach; second lamp: nothing, nothing, nothing, no change.
+5. Grow light: 100 % at 4 blocks or less. Glass roof at noon and at night with a lamp.
+6. Snow: boiler, pump, valve, pipe through the wall, radiator, thermostat. Turn pipes by hand: does what looks connected count as connected? Hint at every part.
+7. Look at thermostat and valve, Page Up and Page Down. From more than 8 blocks away and in the land claim of another player: nothing happens.
+8. Take one pipe out, hit one below half, repair it; switch the generator off; let the fuel run out.
+9. Exchanger beside campfire and forge. Campfire inside a closed wooden house without electricity.
+10. Heater, fan, duct, outlet; then a cooler in the desert in summer. Long free pipes and ducts must not fall.
+11. Winter outside without and with armour, in wind and rain, in water, in a cold and a heated house. Does the line on the left fit? Do the buffs of the game appear at 50 and 32?
+12. Stay in extreme cold until hypothermia; go to a fire. Is there enough time to react?
+13. Turn the heating off at night: the body cools slowly, no jump. Leave and join again, restart the server: same value. Die: 70 again.
+14. Desert in summer with heavy armour, then a cooled room.
+15. Two players, one inside and one outside: each has the own value.
+16. A horde night near heaters and forges: behaviour of zombies as before.
+17. Several greenhouses and houses with circuits: server frame times with the switches off and on.
+
 ## 17. Measurements
 
 RX 7900 XTX: first Vulkan, then OpenGL. Same place, same route, same settings; zombies on, no spectator.

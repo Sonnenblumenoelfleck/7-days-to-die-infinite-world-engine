@@ -37,6 +37,7 @@ Needed: the dedicated server (default `~/7dtd-development/server-b10`), Mono wit
 | `meshes` | Meshes of the first distant level against the ones of loaded chunks, at nine places; cost per chunk. No picture |
 | `seasons` | Weather values of the server with and without seasons, the values for the clients, storage over a restart |
 | `farm-biomes`, `farm-year`, `farm-house`, `farm-many` | Seasonal farming with real crops: each biome, a year, a greenhouse with generator, heater, missing wall and restart, 2,025 plants. The probe drives clock, scheduled blocks and generators |
+| `climate-light`, `climate-heat`, `climate-body`, `climate-shapes` | [Lamps, heating circuits, ducts, fires and body temperature](CLIMATE_SYSTEMS.md#tests) with real blocks, electricity and fuel; the ports of the pipe models. The probe drives clock and generators |
 | `foliage` | Materials, textures and models of the trees as the installed game has them |
 | `equipment` | Classic equipment: items, slots, protection, recipes. Without the option: unchanged game |
 | `treasure` | The search of the game for the place of a treasure quest, directly after a restart: how long the server stands still |
@@ -78,6 +79,18 @@ Six cores, 12 GB, no player. Figures of this machine, not of a server with playe
 | Dashboard with the real server, farming rules over the bridge | PASS |
 
 The second start of the full list was cut off by the time limit of the run after 12 passed probes; the four farming probes were then run alone.
+
+## Plant light, heating, body temperature, 1 January 2027
+
+| Test | Result |
+|---|---|
+| `climate-light`, `climate-heat`, `climate-body`, two starts | PASS, values in [climate systems](CLIMATE_SYSTEMS.md#tests) |
+| Unlocks, buffs, recipes and blocks as the game loaded them | present |
+| Dashboard with the real server, climate switches over the bridge | PASS |
+| `farm-*`, `seasons`, `foliage`, `gameplay`, `traders` with the climate switches on, two starts | PASS; a room kept its 18 °C over the restart |
+| Mesh hashes industrial, stairs, forest; 32 landscape digests | unchanged |
+
+Found by these runs and corrected: pipes and ducts carried nothing and a free run would have fallen; a thermostat missed its moment after long pauses of the server.
 
 If the game thread stands still for more than three seconds, the stacks of all threads are written to `logs/*-probe.jsonl.stacks` of the test world.
 

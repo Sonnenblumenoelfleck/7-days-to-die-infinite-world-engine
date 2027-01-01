@@ -29,6 +29,7 @@ As of 1 January 2027, branch `natural-worldgen-lod-stability`. This is newer tha
 | [Server tests](docs/NATIVE_SERVER_TESTS.md) | The mod runs in the real dedicated server b10, with restart and all probes. One probe, the path search of a zombie, fails now and then; it did so before as well. | Server only |
 | [Client performance](docs/PERFORMANCE.md) | The first level is built 4.2 to 4.5 times as fast at a new place, with bit-identical meshes. Handing meshes over costs the main thread 15 to 40 % of the time it did before. New: the workers run below the priority of the game and their number follows the reason why pictures are slow; near chunks are prepared ahead, so none is missing at 60 m/s with an empty cache. Single slow pictures became rarer but can still happen. Measured on the server without a graphics card. | Not yet. Frame rate, draw calls and graphics memory have never been measured; [`tools/client-benchmark.py`](docs/PERFORMANCE.md#measuring-on-a-computer-with-a-graphics-card) does that on a real PC |
 | [Seasonal farming and greenhouses](docs/SEASONS_FARMING.md) | New, off by default. Crops grow in the forest and rest in winter; elsewhere they need a closed room with heater or cooler and electricity. Works on the real server with real crops, without a player. | Not yet |
+| [Plant light, heating networks, body temperature](docs/CLIMATE_SYSTEMS.md) | New, three switches, off by default. Lamps let crops grow slowly in closed rooms (31.25 % at the best temperature), a grow light faster. Boilers, pipes, pumps, valves, radiators, thermostats and air ducts heat and cool rooms; campfires and forges do too. Cold and heat act on players, a heated room protects. Works on the real server without a player. | Not yet |
 | [Seasonal trees](docs/SEASONS_FARMING.md#seasonal-trees-experiment) | New experiment, off by default: autumn colours and bare oaks, the same at every distance. Only calculated and tested without a picture. No snow cover. | Not yet |
 
 What a player still has to check is listed in the [in-game test plan](docs/INGAME_TEST_PLAN.md).
@@ -110,6 +111,7 @@ What a player still has to check is listed in the [in-game test plan](docs/INGAM
 | Fault isolation, health state, crash records | 🟡 | [Stability](M8_STABILITY.md); not yet tested in the game |
 | Optional seasons, switched in the dashboard without a restart | 🟡 | [PP22](M8_PP22_SEASONS.md); not yet tested in the game |
 | Optional seasonal farming: biomes, frost, greenhouses with heaters, coolers and electricity | 🟡 | [Seasonal farming](docs/SEASONS_FARMING.md); works on the real server, not yet tested with a player |
+| Optional plant light, heating and air networks, survival in cold and heat | 🟡 | [Climate systems](docs/CLIMATE_SYSTEMS.md); works on the real server, not yet tested with a player |
 | Autumn colours and bare trees at every distance, off by default | 🟡 | [Experiment](docs/SEASONS_FARMING.md#seasonal-trees-experiment); never seen in the game |
 | Dashboard: backups of stopped worlds, verified restore | 🟡 | [PP23](M8_PP23_EQUIPMENT.md); not yet tested with saves of the game |
 | Classic equipment (Alpha 21 style) | ❌ | Rules and migration engine only, no items or slots in the game; [PP23](M8_PP23_EQUIPMENT.md) |
@@ -228,7 +230,8 @@ World generation can be rendered and measured without the game with
 | `Ctrl+F9` | Write a JSON snapshot |
 | `Ctrl+F10` | Change the detail level |
 | `Ctrl+F11` | Toggle overlays |
-| `Ctrl+F7` | Show or hide the hint why a plant does not grow |
+| `Ctrl+F7` | Show or hide the hints about plants, heating and your body |
+| `Page Up`, `Page Down` | Thermostat warmer or colder, valve open or shut, while you look at it |
 | `Ctrl+F6` | Seasonal trees on or off (experiment) |
 
 ## Dashboard
@@ -325,6 +328,7 @@ These items follow from the open points in the reports; they are not a dated pla
 - Accept sleepers, quests, traders and quest resets
 - Bind the classic equipment system to the game's equipment classes ([PP23](M8_PP23_EQUIPMENT.md))
 - Review the six patches of PP20 and the weather names of PP22 against the game
+- Accept [plant light, heating and body temperature](docs/CLIMATE_SYSTEMS.md) in the game; water for plants is open
 - Accept [farming, greenhouses and seasonal trees](docs/SEASONS_FARMING.md) in the game; snow cover is open
 - Announce discovered landmarks
 - Shorten the first world load and prove sustained frame rates

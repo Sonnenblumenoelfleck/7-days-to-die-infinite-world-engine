@@ -25,7 +25,7 @@ Farming acts only while the seasons are on. Off means: every plant goes back to 
 - Speeds: normal, slowed, stopped, frost. Between the limits the speed changes smoothly.
 - Hard frost adds frost damage. A damaged plant grows slower and recovers in the warmth. It does not die.
 - Sowing in winter is allowed; the plant waits.
-- The light rule of the game still applies. There are no rules for water and no grow lamps.
+- The light rule of the game applies. With the switch "Pflanzenlicht" sun, lamps and a grow light take its place: [plant light](CLIMATE_SYSTEMS.md#growth). There are no rules for water yet.
 - Absence counts: growth is calculated afterwards from season, day and night, and the power history of a greenhouse.
 - Other mods can set the block property `IWE_Plant` (Free, Crop, Mushroom, Tree, Arid, Cold).
 
@@ -49,6 +49,7 @@ A greenhouse is a closed room of any blocks; nothing has to be registered. The s
 
 The three devices are new blocks made in the workbench. They use models of the installed game and its electricity: generator, wires, fuses and switches work as usual.
 Radiators, air conditioners and ducts that are part of buildings stay decoration, because a building would otherwise heat itself.
+Pipes, boilers, thermostats, air ducts and heating without electricity: [climate systems](CLIMATE_SYSTEMS.md).
 
 Typical results of the tests (two heaters in the snow, one in the forest): 20 °C inside at -10 °C outside, corn ripe after about 2 days. Without power the room follows the weather within hours.
 A glass house in the desert gets too hot and needs a cooler.

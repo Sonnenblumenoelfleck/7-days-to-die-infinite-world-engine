@@ -41,6 +41,7 @@ so a client cannot change anything. The package is part of the network contract:
 | Fog | Percentage added to the weather of each biome |
 | Autumn colours, bare trees | Experiment of the client, off by default, same step at every distance, never seen in the game: [seasonal trees](docs/SEASONS_FARMING.md#seasonal-trees-experiment) |
 | Farming, greenhouses | Own switch, off by default: [seasonal farming](docs/SEASONS_FARMING.md). `GrowingConditions.At` stays for other uses |
+| Plant light, heating circuits, air ducts, body temperature | Three switches, off by default: [climate systems](docs/CLIMATE_SYSTEMS.md) |
 
 The weather of the game belongs to the server: `WeatherManager.BiomeWeather.FrameUpdate` calculates temperature, precipitation and fog for each biome, and `NetPackageWeather`
 sends them to all clients. IWE adds the season to the final values right after this calculation (`NativeWeather`). So server rules, freezing, clothing and picture use the

@@ -13,13 +13,13 @@ namespace InfiniteWorld.Core
  public sealed class FarmFiles:IFarmStore
  {
   private readonly string rules,plants;public FarmFiles(string folder){rules=Path.Combine(folder,"farming.txt");plants=Path.Combine(folder,"farming-plants.bin");}
-  private static T Load<T>(string path,Func<byte[],T> parse,out bool recovered)where T:class
+  internal static T Load<T>(string path,Func<byte[],T> parse,out bool recovered)where T:class
   {
    recovered=false;string previous=path+".previous";if(!File.Exists(path)&&!File.Exists(previous))return null;Exception problem=null;
    if(File.Exists(path))try{return parse(File.ReadAllBytes(path));}catch(InvalidDataException e){problem=e;string kept=path+".damaged";if(!File.Exists(kept))File.Copy(path,kept);}
    if(File.Exists(previous))try{var r=parse(File.ReadAllBytes(previous));recovered=true;return r;}catch(InvalidDataException e){problem=problem??e;}throw new InvalidDataException("Damaged and without a usable copy: "+Path.GetFileName(path),problem);
   }
-  private static void Save(string path,byte[] bytes,Func<byte[],object> parse)
+  internal static void Save(string path,byte[] bytes,Func<byte[],object> parse)
   {
    Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path)));if(File.Exists(path)){byte[] old=File.ReadAllBytes(path);bool good=true;try{parse(old);}catch(InvalidDataException){good=false;}if(good)AtomicFile.Write(path+".previous",old);}AtomicFile.Write(path,bytes);
   }
@@ -28,22 +28,31 @@ namespace InfiniteWorld.Core
   public PlantLedger LoadPlants(out bool recovered){return Load(plants,PlantLedger.Read,out recovered);}public void SavePlants(byte[] bytes){Save(plants,bytes,PlantLedger.Read);}
  }
  /// <summary>Everything the player or the dashboard may ask about one place.</summary>
- public struct FarmAnswer{public PlantKind Kind;public Growth Growth;public double Grown,Damage,Outside;public RoomState? Room;public int RoomId,Cells,Openings;public double Inside;public PlantSpot? Opening;public RoomPower Power;}
+ public struct FarmAnswer{public PlantKind Kind;public Growth Growth;public double Grown,Damage,Outside;public RoomState? Room;public int RoomId,Cells,Openings;public double Inside;public PlantSpot? Opening;public RoomPower Power;/// <summary>The thermostat of the room has switched the heat on.</summary>
+  public bool Calling;/// <summary>Lamp that lights the plant now.</summary>
+  public PlantSpot? Lamp;/// <summary>The device looked at, and whether it runs or the valve is open.</summary>
+  public CellDevice Device;public bool DeviceOn;public double Target;public NetAnswer? Network;}
  /// <summary>Question for one block, or the answer to it. Fixed size.</summary>
  public struct FarmFrame
  {
-  public const int Bytes=1+12+51;public bool Question;public int X,Y,Z;public bool Active;public FarmAnswer Answer;
+  public const int Bytes=1+12+51+26+13+8+48;public bool Question;public int X,Y,Z;public bool Active;public FarmAnswer Answer;
   public void Write(BinaryWriter w)
   {
    w.Write((byte)(Question?1:2));w.Write(X);w.Write(Y);w.Write(Z);if(Question)return;var a=Answer;w.Write(Active);w.Write((byte)a.Kind);w.Write((byte)a.Growth.Cause);w.Write((float)a.Growth.Factor);w.Write((float)a.Growth.Temperature);w.Write((float)a.Grown);w.Write((float)a.Damage);w.Write((float)a.Outside);w.Write((float)a.Inside);
    w.Write((byte)(a.Room.HasValue?(int)a.Room.Value+1:0));w.Write(a.Cells);w.Write((ushort)Math.Min(65535,a.Openings));var o=a.Opening??new PlantSpot(X,Y,Z);w.Write(o.X);w.Write((byte)Math.Max(0,Math.Min(255,o.Y)));w.Write(o.Z);foreach(int n in new[]{a.Power.Heaters,a.Power.HeatersOn,a.Power.Coolers,a.Power.CoolersOn,a.Power.Fans,a.Power.FansOn})w.Write((byte)Math.Min(255,n));w.Write((ushort)Math.Max(0,Math.Min(65535,a.Power.Fire)));
+   w.Write((float)a.Growth.Warm);w.Write((float)a.Growth.Light);w.Write((float)a.Growth.Water);w.Write((byte)a.Growth.Source);w.Write(a.Growth.Scorched);foreach(double v in new[]{a.Power.NetHeat,a.Power.NetCool,a.Power.NetAir})w.Write((ushort)Math.Max(0,Math.Min(65535,v)));w.Write((float)a.Power.Target);w.Write((byte)Math.Min(255,a.Power.Radiators));w.Write((byte)Math.Min(255,a.Power.Outlets));
+   Spot(w,a.Lamp);w.Write(a.Calling);w.Write(a.DeviceOn);w.Write((float)a.Target);w.Write((byte)a.Device);w.Write(a.Power.Managed);var net=a.Network??new NetAnswer();w.Write(a.Network.HasValue);w.Write(net.Air);w.Write((byte)net.Fault);foreach(int c in new[]{net.Parts,net.Sources,net.SourcesOn,net.Pumps,net.PumpsOn,net.Ends,net.Shut,net.Watts})w.Write((ushort)Math.Max(0,Math.Min(65535,c)));foreach(double v in new[]{net.Available,net.Delivered,net.Loss,net.Fuel})w.Write((float)v);Spot(w,net.Problem);
   }
+  private static void Spot(BinaryWriter w,PlantSpot? p){var o=p??new PlantSpot();w.Write(p.HasValue);w.Write(o.X);w.Write(o.Y);w.Write(o.Z);}private static bool Bit(BinaryReader r){byte b=r.ReadByte();if(b>1)throw new InvalidDataException("Farm message");return b==1;}private static PlantSpot? Spot(BinaryReader r){bool there=Bit(r);int x=r.ReadInt32(),y=r.ReadInt32(),z=r.ReadInt32();return there?new PlantSpot(x,y,z):(PlantSpot?)null;}
+  private static double Watts(BinaryReader r){float f=r.ReadSingle();if(!(f>=-1&&f<=1e8f))throw new InvalidDataException("Farm message");return f;}
   private static double Real(BinaryReader r){float f=r.ReadSingle();if(float.IsNaN(f)||f<-1000||f>1000)throw new InvalidDataException("Farm message");return f;}
   public static FarmFrame Read(BinaryReader r)
   {
-   byte kind=r.ReadByte();if(kind!=1&&kind!=2)throw new InvalidDataException("Farm message");var f=new FarmFrame{Question=kind==1,X=r.ReadInt32(),Y=r.ReadInt32(),Z=r.ReadInt32()};if(f.Question)return f;byte active=r.ReadByte(),plant=r.ReadByte(),cause=r.ReadByte();if(active>1||plant>(byte)PlantKind.Cold||cause>(byte)GrowthCause.Dark)throw new InvalidDataException("Farm message");f.Active=active==1;
+   byte kind=r.ReadByte();if(kind!=1&&kind!=2)throw new InvalidDataException("Farm message");var f=new FarmFrame{Question=kind==1,X=r.ReadInt32(),Y=r.ReadInt32(),Z=r.ReadInt32()};if(f.Question)return f;byte active=r.ReadByte(),plant=r.ReadByte(),cause=r.ReadByte();if(active>1||plant>(byte)PlantKind.Cold||cause>(byte)GrowthCause.HeatDamage)throw new InvalidDataException("Farm message");f.Active=active==1;
    var a=new FarmAnswer{Kind=(PlantKind)plant};double factor=Real(r),temperature=Real(r);a.Growth=new Growth(factor,temperature,(GrowthCause)cause);a.Grown=Real(r);a.Damage=Real(r);a.Outside=Real(r);a.Inside=Real(r);byte room=r.ReadByte();if(room>(byte)RoomState.Unloaded+1)throw new InvalidDataException("Farm message");if(room>0)a.Room=(RoomState)(room-1);a.Cells=r.ReadInt32();a.Openings=r.ReadUInt16();int x=r.ReadInt32(),y=r.ReadByte(),z=r.ReadInt32();if(a.Openings>0)a.Opening=new PlantSpot(x,y,z);
-   a.Power=new RoomPower{Heaters=r.ReadByte(),HeatersOn=r.ReadByte(),Coolers=r.ReadByte(),CoolersOn=r.ReadByte(),Fans=r.ReadByte(),FansOn=r.ReadByte(),Fire=r.ReadUInt16()};f.Answer=a;return f;
+   a.Power=new RoomPower{Heaters=r.ReadByte(),HeatersOn=r.ReadByte(),Coolers=r.ReadByte(),CoolersOn=r.ReadByte(),Fans=r.ReadByte(),FansOn=r.ReadByte(),Fire=r.ReadUInt16()};
+   a.Growth.Warm=Real(r);a.Growth.Light=Real(r);a.Growth.Water=Real(r);byte source=r.ReadByte();if(source>(byte)LightSource.NotNeeded)throw new InvalidDataException("Farm message");a.Growth.Source=(LightSource)source;a.Growth.Scorched=Bit(r);a.Power.NetHeat=r.ReadUInt16();a.Power.NetCool=r.ReadUInt16();a.Power.NetAir=r.ReadUInt16();a.Power.Target=Real(r);a.Power.Radiators=r.ReadByte();a.Power.Outlets=r.ReadByte();
+   a.Lamp=Spot(r);a.Calling=Bit(r);a.DeviceOn=Bit(r);a.Target=Real(r);byte device=r.ReadByte();if(device>(byte)CellDevice.Thermostat)throw new InvalidDataException("Farm message");a.Device=(CellDevice)device;a.Power.Managed=Bit(r);bool network=Bit(r);var n=new NetAnswer{Air=Bit(r)};byte fault=r.ReadByte();if(fault>(byte)NetFault.Partial)throw new InvalidDataException("Farm message");n.Fault=(NetFault)fault;n.Parts=r.ReadUInt16();n.Sources=r.ReadUInt16();n.SourcesOn=r.ReadUInt16();n.Pumps=r.ReadUInt16();n.PumpsOn=r.ReadUInt16();n.Ends=r.ReadUInt16();n.Shut=r.ReadUInt16();n.Watts=r.ReadUInt16();n.Available=Watts(r);n.Delivered=Watts(r);n.Loss=Watts(r);n.Fuel=Watts(r);n.Problem=Spot(r);if(network)a.Network=n;f.Answer=a;return f;
   }
  }
  /// <summary>
@@ -53,11 +62,14 @@ namespace InfiniteWorld.Core
  public sealed class FarmController
  {
   /// <summary>Ticks between two looks at one plant: two minutes, spread so that a field does not ask at once.</summary>
-  public const ulong Look=2400,Soon=40;public const int MaximumRooms=256,CellsPerStep=500;private const ulong RoomEvery=40,KeepRoom=72000,KeepFailure=4000;
-  private readonly IFarmStore store;private readonly Action<string,Exception> report;private readonly Func<SeasonRecord> season;private IFarmWorld world;private PlantLedger ledger=new PlantLedger();private readonly List<Greenhouse> rooms=new List<Greenhouse>();private readonly Queue<PlantSpot> wanted=new Queue<PlantSpot>();private readonly HashSet<PlantSpot> queued=new HashSet<PlantSpot>();private RoomSurvey survey;private Greenhouse renewing;private bool surveyStale;private int nextId=1,turn;private ulong nextRooms;private bool dirty;
+  public const ulong Look=2400,Soon=40;public const int CellsPerStep=ClimateController.CellsPerStep;
+  /// <summary>Rooms, lamps and networks, shared with everything else that needs a climate.</summary>
+  public readonly ClimateController Surroundings;/// <summary>Water for a place, 0 to 1. There is no irrigation yet, so it is 1 everywhere; the formula and the display already use it.</summary>
+  public Func<int,int,int,double> Water=(x,y,z)=>1;
+  private readonly IFarmStore store;private readonly Action<string,Exception> report;private readonly Func<SeasonRecord> season;private IFarmWorld world;private PlantLedger ledger=new PlantLedger();private bool dirty;
   private readonly Dictionary<PlantSpot,KeyValuePair<ulong,ulong>> reached=new Dictionary<PlantSpot,KeyValuePair<ulong,ulong>>();private readonly Dictionary<MeanKey,Growth> cache=new Dictionary<MeanKey,Growth>();private long cacheRevision=-1;
-  public FarmRules Rules{get;private set;}public string Problem{get;private set;}public bool Faulted{get;private set;}public int Plants{get{return ledger.Count;}}public IList<Greenhouse> Rooms{get{return rooms;}}public IEnumerable<Plant> Ledger{get{return ledger.Plants;}}public long Surveys{get;private set;}public long SurveyedCells{get;private set;}public long Looks{get;private set;}public long Stages{get;private set;}
-  public FarmController(IFarmStore store,Func<SeasonRecord> season,Action<string,Exception> report){this.store=store??throw new ArgumentNullException("store");this.season=season??throw new ArgumentNullException("season");this.report=report??((s,e)=>{});Rules=new FarmRules();}
+  public FarmRules Rules{get;private set;}public string Problem{get;private set;}public bool Faulted{get;private set;}public int Plants{get{return ledger.Count;}}public IList<Greenhouse> Rooms{get{return Surroundings.Rooms;}}public IEnumerable<Plant> Ledger{get{return ledger.Plants;}}public long Surveys{get{return Surroundings.Surveys;}}public long SurveyedCells{get{return Surroundings.SurveyedCells;}}public long Looks{get;private set;}public long Stages{get;private set;}
+  public FarmController(IFarmStore store,Func<SeasonRecord> season,Action<string,Exception> report,ClimateController surroundings=null){this.store=store??throw new ArgumentNullException("store");this.season=season??throw new ArgumentNullException("season");this.report=report??((s,e)=>{});Rules=new FarmRules();Surroundings=surroundings??new ClimateController(null,season,report);Surroundings.Farming=()=>Active;}
   /// <summary>The rules apply now. Season null means seasons are off.</summary>
   public bool Active{get{return !Faulted&&Rules.Enabled&&world!=null&&season()!=null;}}
   public void Start()
@@ -68,7 +80,7 @@ namespace InfiniteWorld.Core
    try{var p=store.LoadPlants(out recovered);if(recovered){Problem="Der Wachstumsfortschritt war beschädigt. Der vorherige Stand wurde geladen.";report("farm-plants-recovered",null);}if(p!=null)ledger=p;}
    catch(Exception e)when(FaultPolicy.Handleable(e)){Problem="Wachstumsfortschritt nicht lesbar; die laufende Stufe der Pflanzen gilt als gewachsen.";report("farm-plants-unreadable",e);}
   }
-  public void Attach(IFarmWorld farmWorld){world=farmWorld;rooms.Clear();wanted.Clear();queued.Clear();survey=null;renewing=null;}
+  public void Attach(IFarmWorld farmWorld){world=farmWorld;Surroundings.Attach(farmWorld);}
   public void Configure(FarmRules next,long expectedRevision)
   {
    if(expectedRevision!=Rules.Revision)throw new InvalidOperationException("Die Anbauregeln wurden inzwischen geändert. Anzeige aktualisieren und erneut versuchen.");next=new FarmRules(next.Enabled,next.ForestOnly,next.WinterRest,next.FrostDamage,next.Speed,checked(Rules.Revision+1));store.SaveRules(next);Rules=next;Faulted=false;Problem=null;cache.Clear();
@@ -112,62 +124,41 @@ namespace InfiniteWorld.Core
   /// <summary>A block changed. Only a change that air, devices or a tracked plant can notice costs anything.</summary>
   public void Changed(int x,int y,int z,int blockNow,bool hull)
   {
-   var p=ledger.Find(x,y,z);if(p!=null&&p.Block!=blockNow&&!reached.ContainsKey(new PlantSpot(x,y,z))){ledger.Remove(x,y,z);dirty=true;}if(!hull)return;
-   foreach(var g in rooms)if(!g.Dirty&&g.Room.Near(x,y,z))g.Dirty=true;if(survey!=null&&survey.Room.Near(x,y,z))surveyStale=true;
+   var p=ledger.Find(x,y,z);if(p!=null&&p.Block!=blockNow&&!reached.ContainsKey(new PlantSpot(x,y,z))){ledger.Remove(x,y,z);dirty=true;}Surroundings.Changed(x,y,z,hull);
   }
-  private Greenhouse RoomAt(int x,int y,int z){foreach(var g in rooms)if(g.Room.Contains(x,y,z))return g;return null;}
-  private void Want(PlantSpot s){if(queued.Count<4096&&queued.Add(s))wanted.Enqueue(s);}
   private sealed class Place:IPlantClimate
   {
-   public FarmController Farm;public SeasonRecord Season;public PlantKind Kind;public SeasonBiome Biome;public double Altitude;public bool Covered;public Greenhouse House;public int X,Y,Z;public bool Ready{get;set;}
-   public Growth At(ulong w)
+   public FarmController Farm;public SeasonRecord Season;public PlantKind Kind;public SeasonBiome Biome;public double Altitude;public bool Covered;public Greenhouse House;public int X,Y,Z;public bool Ready{get;set;}public ClimateController.Lit Light;public bool Formula;public double Water;public PlantSpot? Lamp;
+   public Growth At(ulong w){var g=Temperate(w);return Formula?Lighted(g,w):g;}
+   private Growth Temperate(ulong w)
    {
-    var s=FarmClimate.At(Season,w);if(House!=null&&House.Room.Usable){var g=FarmClimate.Inside(Farm.Rules,Kind,House.At(s,w,X,Y,Z));g.Cause=House.Explain(g);return g;}var key=new MeanKey{Kind=Kind,Biome=Biome,Altitude=(int)Math.Floor(Altitude/16),Hour=w/250,Covered=Covered};Growth r;if(Farm.cache.TryGetValue(key,out r))return r;
-    r=FarmClimate.Open(s,Farm.Rules,Kind,Biome,FarmClimate.Outside(s,Biome,key.Altitude*16+8,w),Covered);if(Farm.cache.Count>8192)Farm.cache.Clear();Farm.cache[key]=r;
+    var s=FarmClimate.At(Season,w);if(House!=null&&House.Room.Usable){var g=FarmClimate.Inside(Farm.Rules,Kind,House.At(s,w,X,Y,Z),Formula);g.Cause=House.Explain(g);return g;}var key=new MeanKey{Kind=Kind,Biome=Biome,Altitude=(int)Math.Floor(Altitude/16),Hour=w/250,Covered=Covered,Formula=Formula};Growth r;if(Farm.cache.TryGetValue(key,out r))return r;
+    r=FarmClimate.Open(s,Farm.Rules,Kind,Biome,FarmClimate.Outside(s,Biome,key.Altitude*16+8,w),Covered,Formula);if(Farm.cache.Count>8192)Farm.cache.Clear();Farm.cache[key]=r;
     return r;
    }
+   /// <summary>The whole formula: temperature times light times water.</summary>
+   private Growth Lighted(Growth g,ulong w)
+   {
+    g.Warm=GrowthFormula.Temperature(Kind,g.Temperature);g.Scorched=g.Temperature>GrowthFormula.Scorching(Kind);g.Water=Water;if(!GrowthFormula.NeedsLight(Kind)){g.Light=1;g.Source=LightSource.NotNeeded;}else{PlantSpot? lamp;g.Light=Light.At(w,Farm.Surroundings.Dawn,Farm.Surroundings.Dusk,out g.Source,out lamp);Lamp=lamp;}
+    bool grows=g.Factor>0;g.Factor*=g.Light*g.Water;if(grows&&g.Factor<=0)g.Cause=g.Light<=0&&Light!=null&&GrowthFormula.Sky(Light.Sky)>0?GrowthCause.Night:GrowthCause.Dark;else if(grows&&g.Cause==GrowthCause.None&&g.Source==LightSource.Lamp&&g.Light<.95)g.Cause=GrowthCause.LampOnly;return g;
+   }
   }
-  private struct MeanKey:IEquatable<MeanKey>{public PlantKind Kind;public SeasonBiome Biome;public int Altitude;public ulong Hour;public bool Covered;public bool Equals(MeanKey o){return Kind==o.Kind&&Biome==o.Biome&&Altitude==o.Altitude&&Hour==o.Hour&&Covered==o.Covered;}public override bool Equals(object o){return o is MeanKey&&Equals((MeanKey)o);}public override int GetHashCode(){return (int)(Hour*31+(ulong)Biome*7+(ulong)Kind)*397^Altitude^(Covered?1<<20:0);}}
+  private struct MeanKey:IEquatable<MeanKey>{public PlantKind Kind;public SeasonBiome Biome;public int Altitude;public ulong Hour;public bool Covered,Formula;public bool Equals(MeanKey o){return Formula==o.Formula&&Kind==o.Kind&&Biome==o.Biome&&Altitude==o.Altitude&&Hour==o.Hour&&Covered==o.Covered;}public override bool Equals(object o){return o is MeanKey&&Equals((MeanKey)o);}public override int GetHashCode(){return (int)(Hour*31+(ulong)Biome*7+(ulong)Kind)*397^Altitude^(Covered?1<<20:0)^(Formula?1<<21:0);}}
   private Place Climate(Plant p,PlantKind kind)
   {
    var s=season();if(cacheRevision!=s.Revision){cacheRevision=s.Revision;cache.Clear();}var c=new Place{Farm=this,Season=s,Kind=kind,X=p.X,Y=p.Y,Z=p.Z,Altitude=p.Y,Ready=true};
-   if(!world.Biome(p.X,p.Z,out c.Biome)){c.Ready=false;return c;}var g=RoomAt(p.X,p.Y,p.Z);if(g!=null&&!g.Dirty&&g.Room.State!=RoomState.Unloaded){g.LastUsed=s.WorldTime;c.House=g;c.Covered=true;return c;}
-   if(g==null){c.Covered=world.Top(p.X,p.Z)>p.Y+1;if(!c.Covered)return c;if(rooms.Count>=MaximumRooms){c.House=null;return c;}Want(new PlantSpot(p.X,p.Y,p.Z));}c.Ready=false;return c;
+   if(Surroundings.LightActive){c.Formula=true;c.Water=Math.Max(0,Math.Min(1,Water(p.X,p.Y,p.Z)));if(GrowthFormula.NeedsLight(kind)){c.Light=Surroundings.Light(p.X,p.Y,p.Z,s.WorldTime);if(c.Light==null){c.Formula=false;c.Ready=false;return c;}}}
+   if(!world.Biome(p.X,p.Z,out c.Biome)){c.Ready=false;return c;}var g=Surroundings.RoomAt(p.X,p.Y,p.Z);if(g!=null&&!g.Dirty&&g.Room.State!=RoomState.Unloaded){g.LastUsed=s.WorldTime;c.House=g;c.Covered=true;return c;}
+   if(g==null){c.Covered=world.Top(p.X,p.Z)>p.Y+1;if(!c.Covered)return c;if(Rooms.Count>=ClimateController.MaximumRooms){c.House=null;return c;}Surroundings.Want(p.X,p.Y,p.Z);}c.Ready=false;return c;
   }
-  /// <summary>Bounded work for rooms, called every tick of the server: one step of a survey, and now and then the heat of all rooms.</summary>
-  public void Update(ulong tick,ulong worldTime)
-  {
-   if(!Active){if(rooms.Count>0||wanted.Count>0){rooms.Clear();wanted.Clear();queued.Clear();survey=null;renewing=null;}return;}var s=season();
-   if(survey==null)
-   {
-    renewing=null;for(int i=0;i<rooms.Count&&renewing==null;i++){var g=rooms[(turn+i)%rooms.Count];if(g.Dirty&&world.Loaded(g.Room.Seed.X,g.Room.Seed.Z)){renewing=g;turn=(turn+i+1)%rooms.Count;}}
-    if(renewing!=null){var at=renewing.Room.Seed;survey=new RoomSurvey(at.X,at.Y,at.Z);}else while(wanted.Count>0&&survey==null){var w=wanted.Dequeue();queued.Remove(w);if(RoomAt(w.X,w.Y,w.Z)==null)survey=new RoomSurvey(w.X,w.Y,w.Z);}surveyStale=false;
-   }
-   if(survey!=null)
-   {
-    if(surveyStale){var at=survey.Room.Seed;survey=new RoomSurvey(at.X,at.Y,at.Z);surveyStale=false;}int before=survey.Room.Cells;bool end=survey.Step(world,CellsPerStep);SurveyedCells+=survey.Room.Cells-before;if(end){Surveys++;Finish(survey.Room,s);survey=null;renewing=null;}
-   }
-   if(tick<nextRooms&&nextRooms-tick<=RoomEvery)return;nextRooms=tick+RoomEvery;for(int i=rooms.Count-1;i>=0;i--){var g=rooms[i];ulong idle=s.WorldTime>g.LastUsed?s.WorldTime-g.LastUsed:0;if(idle>(g.Room.Usable?KeepRoom:KeepFailure)){rooms.RemoveAt(i);continue;}if(g.Room.Usable)Heat(g,s);}
-  }
-  private void Finish(Room r,SeasonRecord s)
-  {
-   if(r.State==RoomState.Unloaded){if(renewing==null)return;renewing.Dirty=false;return;}
-   SeasonBiome biome;if(!world.Biome(r.Seed.X,r.Seed.Z,out biome))biome=SeasonBiome.Forest;if(renewing!=null&&rooms.Contains(renewing))renewing.Renew(r);
-   else{// The air of two rooms can become one; the older room keeps its history.
-    Greenhouse same=rooms.FirstOrDefault(g=>r.Contains(g.Room.Seed.X,g.Room.Seed.Y,g.Room.Seed.Z));if(same!=null)same.Renew(r);else{same=new Greenhouse(nextId++,r,biome){LastUsed=s.WorldTime};rooms.Add(same);}renewing=same;}
-   rooms.RemoveAll(g=>g!=renewing&&r.Contains(g.Room.Seed.X,g.Room.Seed.Y,g.Room.Seed.Z));if(r.Usable)Heat(renewing,s);
-  }
-  private void Heat(Greenhouse g,SeasonRecord s)
-  {
-   var p=new RoomPower();foreach(var d in g.Room.Devices){bool present,on=world.Running(d,out present);if(!present)continue;if(d.Kind==CellDevice.Door){if(on!=d.Open)g.Dirty=true;continue;}switch(d.Kind){case CellDevice.Heater:p.Heaters++;if(on)p.HeatersOn++;break;case CellDevice.Cooler:p.Coolers++;if(on)p.CoolersOn++;break;case CellDevice.Fan:p.Fans++;if(on)p.FansOn++;break;case CellDevice.Campfire:if(on)p.Fire+=RoomClimate.Campfire;break;case CellDevice.Forge:if(on)p.Fire+=RoomClimate.Forge;break;}}
-   g.Update(s,s.WorldTime,p);
-  }
+  /// <summary>Called every tick of the server.</summary>
+  public void Update(ulong tick,ulong worldTime){Surroundings.Update(tick,worldTime);}
   /// <summary>Answer for a place somebody looks at. Starts a look at the room if it is not known yet.</summary>
   public FarmAnswer Ask(int x,int y,int z,int block,PlantKind kind,double target,ulong worldTime)
   {
-   var s=season();var a=new FarmAnswer{Kind=kind};SeasonBiome b;if(!Active||!world.Biome(x,z,out b))return a;a.Outside=FarmClimate.Outside(s,b,y,worldTime);var g=RoomAt(x,y,z);if(g==null&&world.Top(x,z)>y+1&&rooms.Count<MaximumRooms)Want(new PlantSpot(x,y,z));
-   if(g!=null){g.LastUsed=s.WorldTime;a.Room=g.Room.State;a.RoomId=g.Id;a.Cells=g.Room.Cells;a.Openings=g.Room.Openings;a.Opening=g.Room.Opening;a.Power=g.Power;a.Inside=g.Room.Usable?g.At(s,worldTime,x,y,z):a.Outside;}
-   var p=ledger.Find(x,y,z);if(p!=null&&p.Block==block){a.Damage=p.Damage;a.Grown=target<=0?0:Math.Min(1,p.Grown/target);}if(kind==PlantKind.Free)return a;var c=Climate(p??new Plant{X=x,Y=y,Z=z,Block=block,World=worldTime},kind);a.Growth=c.Ready?PlantGrowth.Damaged(c.At(worldTime),a.Damage):new Growth(0,a.Outside,GrowthCause.Waiting);
+   var s=season();var a=new FarmAnswer{Kind=kind};SeasonBiome b;if(!Surroundings.Active||!world.Biome(x,z,out b))return a;a.Network=Surroundings.Network(x,y,z);a.Outside=FarmClimate.Outside(s,b,y,worldTime);var g=Surroundings.RoomAt(x,y,z);if(g==null&&world.Top(x,z)>y+1)Surroundings.Want(x,y,z);
+   if(g!=null){g.LastUsed=s.WorldTime;a.Room=g.Room.State;a.RoomId=g.Id;a.Cells=g.Room.Cells;a.Openings=g.Room.Openings;a.Opening=g.Room.Opening;a.Power=g.Power;a.Calling=g.Calling;a.Inside=g.Room.Usable?g.At(s,worldTime,x,y,z):a.Outside;}
+   var p=ledger.Find(x,y,z);if(p!=null&&p.Block==block){a.Damage=p.Damage;a.Grown=target<=0?0:Math.Min(1,p.Grown/target);}if(kind==PlantKind.Free||!Active)return a;var c=Climate(p??new Plant{X=x,Y=y,Z=z,Block=block,World=worldTime},kind);a.Growth=c.Ready?PlantGrowth.Damaged(c.At(worldTime),a.Damage):new Growth(0,a.Outside,GrowthCause.Waiting);a.Lamp=c.Lamp;
    if(p!=null&&p.Last.Cause==GrowthCause.Dark&&p.Block==block&&p.Grown>=target&&a.Growth.Factor>0)a.Growth.Cause=GrowthCause.Dark;if(a.Growth.Cause==GrowthCause.Biome&&g!=null)a.Growth.Cause=g.Room.State==RoomState.TooLarge?GrowthCause.NoRoom:GrowthCause.Leaking;return a;
   }
   /// <summary>Progress as bytes for the disk, or null if nothing changed. Writing may happen on another thread.</summary>

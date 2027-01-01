@@ -5,12 +5,15 @@ namespace InfiniteWorld.Core
  public enum PlantKind:byte{Free,Crop,Mushroom,Tree,Arid,Cold}
  public enum GrowthState:byte{Normal,Slow,Stopped,Frost}
  /// <summary>Main reason why a plant does not grow at full speed. The numbers are part of the message to clients.</summary>
- public enum GrowthCause:byte{None,Winter,Cold,Frost,Heat,Biome,FrostDamage,Leaking,NoRoom,NoPower,NoHeating,NoCooling,Waiting,Dark}
+ public enum GrowthCause:byte{None,Winter,Cold,Frost,Heat,Biome,FrostDamage,Leaking,NoRoom,NoPower,NoHeating,NoCooling,Waiting,Dark,Night,LampOnly,HeatDamage}
  public struct Growth
  {
   /// <summary>1 is the speed of the game without seasons.</summary>
-  public double Factor,Temperature;public GrowthCause Cause;
-  public Growth(double factor,double temperature,GrowthCause cause){Factor=factor;Temperature=temperature;Cause=cause;}
+  public double Factor,Temperature;public GrowthCause Cause;/// <summary>The parts of the growth formula. Without the formula Source is Game and the parts have no meaning.</summary>
+  public double Warm,Light,Water;public LightSource Source;
+  public Growth(double factor,double temperature,GrowthCause cause){Factor=factor;Temperature=temperature;Cause=cause;Warm=Light=Water=0;Source=LightSource.Game;Scorched=false;}
+  /// <summary>Frost or heat harms only through the temperature, never because it is dark.</summary>
+  public bool Scorched;public bool Alive{get{return Source==LightSource.Game?Factor>0:Warm>0;}}
   public GrowthState State{get{return Temperature<0&&Factor<=0?GrowthState.Frost:Factor<=0?GrowthState.Stopped:Factor<.95?GrowthState.Slow:GrowthState.Normal;}}
  }
  /// <summary>Settings of an administrator, one small text per saved game. Off until somebody switches them on.</summary>
@@ -56,6 +59,10 @@ namespace InfiniteWorld.Core
   }
   /// <summary>Share of full speed at a temperature, 0 to 1. Continuous.</summary>
   public static double Warmth(PlantKind kind,double t){var r=range[(int)kind];if(r==null)return 1;if(t<=r[0])return 0;if(t<r[1])return (t-r[0])/(r[1]-r[0]);if(t<=r[2])return 1;if(t>=r[3])return r[4];return 1-(1-r[4])*(t-r[2])/(r[3]-r[2]);}
+  /// <summary>Range of full speed, and the temperature from which only the remainder is left.</summary>
+  public static void Good(PlantKind kind,out double low,out double high){low=range[(int)kind][1];high=range[(int)kind][2];}public static double Hot(PlantKind kind){return range[(int)kind][3];}
+  /// <summary>Speed by temperature alone; formula: with the gain of the best temperature.</summary>
+  private static double Speed(PlantKind kind,double t,bool formula){return formula?GrowthFormula.Temperature(kind,t):Warmth(kind,t);}
   /// <summary>Biomes in which a kind grows under the open sky.</summary>
   public static bool AtHome(PlantKind kind,SeasonBiome b)
   {
@@ -70,11 +77,11 @@ namespace InfiniteWorld.Core
   /// A plant outside. temperature: outside temperature at the place. covered: below a roof or the ground without being in a greenhouse; only
   /// mushrooms gain from that, because a cellar is never as cold or hot as the open country.
   /// </summary>
-  public static Growth Open(SeasonRecord s,FarmRules rules,PlantKind kind,SeasonBiome b,double temperature,bool covered)
+  public static Growth Open(SeasonRecord s,FarmRules rules,PlantKind kind,SeasonBiome b,double temperature,bool covered,bool formula=false)
   {
    if(kind==PlantKind.Free||s==null)return new Growth(1,temperature,GrowthCause.None);if(covered&&kind==PlantKind.Mushroom)temperature=12+(temperature-12)*.35;
    if(rules.ForestOnly&&!AtHome(kind,b)&&!(covered&&kind==PlantKind.Mushroom))return new Growth(0,temperature,GrowthCause.Biome);if(rules.WinterRest&&s.Season==Season.Winter&&(kind==PlantKind.Crop||kind==PlantKind.Arid))return new Growth(0,temperature,temperature<0?GrowthCause.Frost:GrowthCause.Winter);
-   double f=Warmth(kind,temperature);return new Growth(f*rules.Speed/100,temperature,f>=.95?GrowthCause.None:Judge(kind,temperature));
+   double f=Speed(kind,temperature,formula);return new Growth(f*rules.Speed/100,temperature,f>=.95?GrowthCause.None:Judge(kind,temperature));
   }
   /// <summary>Mean growth in the open over the day around a time, and the reason that costs most of it.</summary>
   public static GrowthCause DayMean(SeasonRecord s,FarmRules rules,PlantKind kind,SeasonBiome b,double altitude,ulong world,out double growth)
@@ -83,7 +90,7 @@ namespace InfiniteWorld.Core
    int worst=0;for(int i=1;i<lost.Length;i++)if(lost[i]>lost[worst]+1e-9)worst=i;return growth>=.95*full?GrowthCause.None:(GrowthCause)worst;
   }
   /// <summary>A plant in a closed and heated or cooled room. Season and biome act only through the temperature.</summary>
-  public static Growth Inside(FarmRules rules,PlantKind kind,double temperature){if(kind==PlantKind.Free)return new Growth(1,temperature,GrowthCause.None);double f=Warmth(kind,temperature);return new Growth(f*rules.Speed/100,temperature,f>=.95?GrowthCause.None:Judge(kind,temperature));}
+  public static Growth Inside(FarmRules rules,PlantKind kind,double temperature,bool formula=false){if(kind==PlantKind.Free)return new Growth(1,temperature,GrowthCause.None);double f=Speed(kind,temperature,formula);return new Growth(f*rules.Speed/100,temperature,f>=.95?GrowthCause.None:Judge(kind,temperature));}
  }
  /// <summary>Stored progress of one planted block. Lost progress only costs time; the plant itself belongs to the world of the game.</summary>
  public sealed class Plant
@@ -138,12 +145,12 @@ namespace InfiniteWorld.Core
    for(int i=0;i<n;i++)
    {
     ulong at=n==1?world:from+(ulong)(span*((i+.5)/n));var g=climate.At(at);
-    if(rules.FrostDamage){if(g.Temperature<HardFrost&&g.Factor<=0)p.Damage=Math.Min(1,p.Damage+hours/DamageHours);else if(g.Factor>0&&p.Damage>0)p.Damage=Math.Max(0,p.Damage-hours/RecoveryHours);}else p.Damage=0;
+    if(rules.FrostDamage){if(g.Temperature<HardFrost&&!g.Alive||g.Source!=LightSource.Game&&g.Scorched)p.Damage=Math.Min(1,p.Damage+hours/DamageHours);else if(g.Alive&&p.Damage>0)p.Damage=Math.Max(0,p.Damage-hours/RecoveryHours);}else p.Damage=0;
     double f=Damaged(g,p.Damage).Factor;
     if(p.Grown>=target){if(f>0){done=at;reached=(i+.5)/n;break;}continue;}double add=part*f;if(p.Grown+add>=target&&add>0){double share=(target-p.Grown)/add;p.Grown=target;reached=(i+share)/n;done=from+(ulong)(span*reached);break;}p.Grown+=add;
    }
    if(done.HasValue)doneTick=first+(ulong)(ticks*reached);p.World=world;p.Tick=tick;p.Last=Damaged(climate.At(world),p.Damage);return done;
   }
-  internal static Growth Damaged(Growth g,double damage){if(damage<=.05||g.Factor<=0)return g;return new Growth(g.Factor*(1-.75*damage),g.Temperature,g.Cause==GrowthCause.None?GrowthCause.FrostDamage:g.Cause);}
+  internal static Growth Damaged(Growth g,double damage){if(damage<=.05||g.Factor<=0)return g;bool hot=g.Scorched;g.Factor*=1-.75*damage;if(g.Cause==GrowthCause.None)g.Cause=hot?GrowthCause.HeatDamage:GrowthCause.FrostDamage;return g;}
  }
 }

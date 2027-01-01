@@ -22,6 +22,15 @@ class NativeViewUI(unittest.TestCase):
    for n in boxes.values():
     if n.get('localization_prefix','').startswith('iwe'):
      for v in n.get('values').split(','):self.assertIn(n.get('localization_prefix')+v,labels)
+ def test_farm_tab_matches_its_code(self):
+  doc=ET.parse(ROOT/'Packaging/TerrainClient/Config/XUi_Menu/windows.xml');code=(ROOT/'InfiniteWorld.Terrain.Experiment/NativeFarming.cs').read_text();import re
+  wanted=set(re.findall(r'=Switch\("(\w+)"\)',code));self.assertEqual(wanted,{'iweFarmProgress','iweFarmHint'});tabs=[n for n in doc.getroot().iter('rect') if n.get('name')=='iweFarmTab'];self.assertEqual(len(tabs),2)
+  with (ROOT/'Packaging/TerrainClient/Config/Localization.txt').open() as f:labels={r[0] for r in csv.reader(f) if r}
+  for tab in tabs:
+   self.assertIn(tab.get('tab_key'),labels);self.assertEqual({n.get('name') for n in tab.iter('combobox')},wanted)
+   for n in tab.iter('label'):
+    if n.get('text_key'):self.assertIn(n.get('text_key'),labels)
+  self.assertIn('iweFarmNote',labels)
  def test_lod_tab_matches_its_code(self):
   doc=ET.parse(ROOT/'Packaging/TerrainClient/Config/XUi_Menu/windows.xml');code=(ROOT/'InfiniteWorld.Terrain.Experiment/LodGraphicsController.cs').read_text();import re
   wanted=set(re.findall(r'Combo\("(\w+)"\)',code))|{'iweEnabled'};tabs=[n for n in doc.getroot().iter('rect') if n.get('name')=='iweLodTab'];self.assertEqual(len(tabs),2)

@@ -119,7 +119,7 @@ namespace InfiniteWorld.Core
  {
   public int X,Y,Z,Block;/// <summary>Ticks of the game (20 a second) at full speed in the present stage.</summary>
   public double Grown;/// <summary>0 to 1. Frost and heat slow a plant until it has recovered; at 1 it is dead.</summary>
-  public double Damage;public bool Dead{get{return Damage>=1;}}public ulong Tick,World;public Growth Last;
+  public double Damage;public bool Dead{get{return Damage>=1;}}public ulong Tick,World;public Growth Last;public Plant Copy(){return (Plant)MemberwiseClone();}
  }
  /// <summary>All plants that grow under the rules. Main thread of the server only, except Snapshot, whose result can be written anywhere.</summary>
  public sealed class PlantLedger
@@ -155,7 +155,8 @@ namespace InfiniteWorld.Core
  /// </summary>
  public static class PlantGrowth
  {
-  public const ulong Hour=1000;private const int Samples=2048;
+  public const ulong Hour=1000;/// <summary>Weather is taken as constant within these parts of a day.</summary>
+  public const ulong Step=250;private const int Samples=2048;
   /// <summary>World hours of extreme heat until a plant is fully damaged, and of growth until it has recovered. Relief: where it is too cold to grow, but not harmful.</summary>
   public const double DamageHours=96,RecoveryHours=48,ReliefHours=96;/// <summary>Heat slows, but does not kill.</summary>
   private const double HeatLimit=.95;
@@ -164,15 +165,12 @@ namespace InfiniteWorld.Core
   {
    doneTick=tick;ulong first=p.Tick;double reached=1;
    ulong ticks=tick>p.Tick?tick-p.Tick:0,from=p.World,span=world>from?world-from:0;p.Last=Damaged(climate.At(world),p.Damage);if(ticks==0){p.World=world;p.Tick=tick;return p.Grown>=target&&p.Last.Factor>0?world:(ulong?)null;}
-   // One value per hour is enough; very long spans use longer steps. Dawn, dusk and lamps going on or off always end a step, so no light is counted
-   // that was not there.
-   int n=(int)Math.Min(Samples,Math.Max(1,(span+Hour/2)/Hour));ulong? done=null;ulong start=from;
-   for(int i=0;i<n&&!done.HasValue;i++)
+   // Steps end at fixed moments of the world, a quarter of an hour apart, so the sum does not depend on how often somebody looks; very long spans use
+   // longer steps. Dawn, dusk and lamps going on or off always end a step, so no light is counted that was not there.
+   ulong unit=Step;while(span/unit>=Samples)unit*=2;ulong? done=null;ulong start=from;bool more=true;
+   while(more)
    {
-    ulong edge=i==n-1?world:from+(ulong)(span*((i+1.0)/n));
-    do
-    {
-     ulong stop=Math.Min(edge,climate.Turn(start));if(stop<=start)stop=edge;double weight=span==0?1.0/n:(stop-start)/(double)span,hours=(stop-start)/(double)Hour,before=span==0?0:(start-from)/(double)span;ulong at=span==0?world:start+(stop-start)/2;var g=climate.At(at);
+     ulong edge=Math.Min(world,(start/unit+1)*unit),stop=Math.Min(edge,climate.Turn(start));if(stop<=start)stop=edge;double weight=span==0?1:(stop-start)/(double)span,hours=(stop-start)/(double)Hour,before=span==0?0:(start-from)/(double)span;ulong at=span==0?world:start+(stop-start)/2;var g=climate.At(at);
      if(!rules.FrostDamage)p.Damage=0;else if(!p.Dead)
      {
       double harm=frost==null?0:frost.PerHour(g.Temperature);if(harm>0)p.Damage=Math.Min(1,p.Damage+hours*harm);else if(g.Source!=LightSource.Game&&g.Scorched)p.Damage=Math.Max(p.Damage,Math.Min(HeatLimit,p.Damage+hours/DamageHours));else if(g.Alive&&p.Damage>0)p.Damage=Math.Max(0,p.Damage-hours/RecoveryHours);else if(p.Damage>0&&!g.Scorched)p.Damage=Math.Max(0,p.Damage-hours/ReliefHours);
@@ -180,8 +178,7 @@ namespace InfiniteWorld.Core
      double f=Damaged(g,p.Damage).Factor;
      if(p.Grown>=target){if(f>0){done=at;reached=before+weight*.5;break;}}
      else{double add=ticks*weight*f;if(add>0&&p.Grown+add>=target){double share=(target-p.Grown)/add;p.Grown=target;reached=before+weight*share;done=from+(ulong)(span*reached);break;}p.Grown+=add;}
-     start=stop;
-    }while(start<edge);
+     start=stop;more=start<world;
    }
    if(done.HasValue)doneTick=first+(ulong)(ticks*reached);p.World=world;p.Tick=tick;p.Last=Damaged(climate.At(world),p.Damage);return done;
   }

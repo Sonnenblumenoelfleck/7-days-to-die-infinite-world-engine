@@ -21,7 +21,7 @@ namespace InfiniteWorld.Bridge.Server
   private static void Asked(FarmFrame q,ClientInfo client)
   {
    var f=Seasons.Farm;var world=GameManager.Instance.World;var ask=Seasons.AskFarm;if(f==null||world==null||ask==null||!q.Question)return;var player=world.GetEntity(client.entityId);if(player==null)return;double dx=player.position.x-q.X,dy=player.position.y-q.Y,dz=player.position.z-q.Z;if(dx*dx+dy*dy+dz*dz>144)return;
-   var a=ask(q.X,q.Y,q.Z);client.SendPackage(NetPackageManager.GetPackage<IweFarmPackage>().Setup(new FarmFrame{X=q.X,Y=q.Y,Z=q.Z,Active=f.Active||f.Surroundings.Active,Answer=a??new FarmAnswer()}));
+   var a=ask(q.X,q.Y,q.Z);client.SendPackage(NetPackageManager.GetPackage<IweFarmPackage>().Setup(new FarmFrame{X=q.X,Y=q.Y,Z=q.Z,Active=f.Active||f.Surroundings.Active,Answer=a??new FarmAnswer{Total=-1}}));
   }
   /// <summary>A player turns a thermostat or a valve. Only within reach, and not in the land of somebody else.</summary>
   private static void Operated(ClimateFrame q,ClientInfo client)

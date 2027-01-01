@@ -39,6 +39,13 @@ namespace InfiniteWorld.Terrain.Experiment
   {
    if(v.isair||v.ischild||v.Block==null)return new NetPart();var i=Of(v.Block);if(!(HeatNetwork.IsAir(i.Device)||HeatNetwork.IsWater(i.Device)||HeatNetwork.Blower(i.Device)))return new NetPart();return new NetPart{Kind=i.Device,Ports=Turned(v.Block,v,i.Ports),Damaged=Piping(i.Device)&&v.damage*2>=v.Block.MaxDamage};
   }
+  private static Dictionary<int,PlantCourse> courses;private static Block[] coursesOf;
+  /// <summary>Stage of a planted plant on its way to ripeness, also for the ripe plant. Null for everything else, wild plants included.</summary>
+  public static PlantCourse Course(Block b)
+  {
+   if(b==null)return null;if(courses==null||!ReferenceEquals(coursesOf,Block.list)){coursesOf=Block.list;var all=new List<CourseStage>();foreach(var x in Block.list){var g=x as BlockPlantGrowing;if(g!=null&&!g.isPlantGrowingRandom&&!g.nextPlant.isair)all.Add(new CourseStage{Block=g.blockID,Next=g.nextPlant.type,Ticks=g.GetTickRate(),Placeable=g.CreativeMode==EnumCreativeMode.Player||g.CreativeMode==EnumCreativeMode.All||Plant(g)!=PlantKind.Free});}courses=PlantCourse.Map(all);}
+   PlantCourse c;return courses.TryGetValue(b.blockID,out c)?c:null;
+  }
   public static FrostRule Frost(int id){var b=id<0||id>=Block.list.Length?null:Block.list[id];return b==null?null:Of(b).Frost;}
   public static LampType Lamp(Block b){return b==null?null:Of(b).Lamp;}
   /// <summary>Side to which a lamp shines: away from the side it is fixed to.</summary>
@@ -111,10 +118,22 @@ namespace InfiniteWorld.Terrain.Experiment
   }
   private static FarmAnswer? Ask(int x,int y,int z)
   {
-   var farm=Seasons.Farm;var world=GameManager.Instance.World;if(farm==null||world==null||!farm.Active&&!farm.Surroundings.Active)return null;var at=new Vector3i(x,y,z);if(world.GetChunkFromWorldPos(at)==null)return null;var v=world.GetBlock(at);if(v.ischild){at=new Vector3i(x+v.parentx,y+v.parenty,z+v.parentz);v=world.GetBlock(at);}
-   var b=v.isair?null:v.Block;var growing=b as BlockPlantGrowing;var a=farm.Ask(at.x,at.y,at.z,v.type,FarmBlocks.Plant(b),growing==null?0:growing.GetTickRate(),world.worldTime);
+   var farm=Seasons.Farm;var world=GameManager.Instance.World;if(farm==null||world==null)return null;var at=new Vector3i(x,y,z);if(world.GetChunkFromWorldPos(at)==null)return null;var v=world.GetBlock(at);if(v.ischild){at=new Vector3i(x+v.parentx,y+v.parenty,z+v.parentz);v=world.GetBlock(at);}
+   var b=v.isair?null:v.Block;var growing=b as BlockPlantGrowing;var course=FarmBlocks.Course(b);if(course==null&&!farm.Active&&!farm.Surroundings.Active)return null;double target=growing==null?0:growing.GetTickRate();var kind=FarmBlocks.Plant(b);var a=farm.Ask(at.x,at.y,at.z,v.type,kind,target,world.worldTime,Now);
+   if(course!=null)
+   {
+    if(growing!=null&&!a.Tracked)a.Grown=Scheduled(world,at,v.type,target);else if(growing!=null&&!farm.Active)a.Grown=farm.Left(at.x,at.y,at.z,v.type,target,Now)??a.Grown;a.Total=course.Total(a.Grown);
+    if(growing!=null&&(!farm.Active||kind==PlantKind.Free))a.Growth=new Growth(1,a.Outside,GrowthCause.None);if(growing!=null&&a.Growth.Source==LightSource.Game&&a.Growth.Factor>0&&!Bright(world,at,growing)){a.Growth.Factor=0;a.Growth.Cause=GrowthCause.Dark;}
+   }
    a.Device=FarmBlocks.Device(b);if(a.Device==CellDevice.Thermostat)a.Target=farm.Surroundings.Target(new PlantSpot(at.x,at.y,at.z));else if(a.Device==CellDevice.Valve)a.DeviceOn=!farm.Surroundings.Shut(new PlantSpot(at.x,at.y,at.z));else if(a.Device==CellDevice.Exchanger)a.DeviceOn=a.Network.HasValue&&a.Network.Value.Fuel>=0||Beside(at);else if(a.Device!=CellDevice.None&&!FarmBlocks.Piping(a.Device)){bool present;a.DeviceOn=new NativeFarmWorld().Running(new RoomDevice{X=at.x,Y=at.y,Z=at.z,Kind=a.Device},out present);}return a;
   }
+  /// <summary>Progress of a plant that the game grows alone: what is left until the moment it has stored for the next stage.</summary>
+  private static double Scheduled(World world,Vector3i at,int block,double target)
+  {
+   WorldBlockTickerEntry e;var t=world.GetWBT();lock(t.lockObject)if(!t.scheduledTicksDict.TryGetValue(WorldBlockTickerEntry.ToHashCode(at,block),out e)||e.blockID!=block||e.worldPos!=at)return 1;ulong now=Now;return target<=0||e.scheduledTime<=now?1:Math.Max(0,1-(e.scheduledTime-now)/target);
+  }
+  /// <summary>The light and space rule of the game for the next stage.</summary>
+  private static bool Bright(World world,Vector3i at,BlockPlantGrowing g){var up=at+Vector3i.up;return world.ChunkCache.GetLight(up,Chunk.LIGHT_TYPE.SUN)>=g.lightLevelGrow&&(g.isPlantGrowingIfAnythingOnTop||world.GetBlock(up).isair);}
   private static bool Beside(Vector3i at){var w=new NativeFarmWorld();bool present;foreach(var q in HeatNetwork.Around(new PlantSpot(at.x,at.y,at.z))){var d=w.Cell(q.X,q.Y,q.Z).Device;if((d==CellDevice.Campfire||d==CellDevice.Forge||d==CellDevice.Generator)&&w.Running(new RoomDevice{X=q.X,Y=q.Y,Z=q.Z,Kind=d},out present))return true;}return false;}
  }
  /// <summary>Loaded blocks, biomes, power and fire of the running world.</summary>
@@ -158,37 +177,65 @@ namespace InfiniteWorld.Terrain.Experiment
  }
 #endif
 #if IWE_TERRAIN_CLIENT
+ public static class FarmViewOptions
+ {
+  private static FarmViewSettings current;private static string path;public static bool SaveFailed{get;private set;}
+  public static FarmViewSettings Current{get{if(current==null){path=System.IO.Path.Combine(GameIO.GetUserGameDataDir(),"IWE","client-farming.ini");current=new FarmViewSettings();try{if(System.IO.File.Exists(path))current=FarmViewSettings.Parse(System.IO.File.ReadAllText(path));}catch(Exception e)when(FaultPolicy.Handleable(e)){GameLog.Info("IWE_FARM_HUD_SETTINGS "+e.GetType().Name);}}return current;}}
+  public static void Apply(bool hint,bool progress){var unused=Current;current=new FarmViewSettings{Hint=hint,Progress=progress};try{System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path));AtomicFile.WriteText(path,current.Text());SaveFailed=false;}catch(Exception e)when(FaultPolicy.Handleable(e)){SaveFailed=true;GameLog.Info("IWE_FARM_HUD_SETTINGS "+e.GetType().Name);}}
+ }
  /// <summary>
  /// Short text below the middle of the screen while the player looks at a planted block or a greenhouse device: season, temperature, growth and
- /// the reason if it does not grow. The server calculates it. Switch: farmHint in IWE/client-farming.ini, or Ctrl+F7.
+ /// the reason if it does not grow. The server calculates it. Switch: options menu, farmHint in IWE/client-farming.ini, or Ctrl+F7. The short
+ /// lines about the progress of a planted plant have their own switch and are off by default.
  /// </summary>
  public sealed class FarmHud:MonoBehaviour
  {
-  private static FarmHud instance;private string path,text;private bool shown=true;private float next,answered;private Vector3i asked;private GUIStyle style;
+  private static FarmHud instance;private string text;private bool broken;private float next,nextAsk,lastAsk,answered;private Vector3i asked;private GUIStyle style;
   public static void Install(){if(instance!=null||!RuntimeGuard.Enabled(GameCapability.Seasons))return;var go=new GameObject("IWE Farming");DontDestroyOnLoad(go);instance=go.AddComponent<FarmHud>();}
-  private void Awake(){path=System.IO.Path.Combine(GameIO.GetUserGameDataDir(),"IWE/client-farming.ini");try{shown=!System.IO.File.Exists(path)||!System.IO.File.ReadAllText(path).Contains("farmHint=0");}catch(Exception e)when(FaultPolicy.Handleable(e)){GameLog.Info("IWE_FARM_HUD_SETTINGS "+e.GetType().Name);}IweFarmPackage.Received=Answer;BodyView.Connect();}
-  private void Toggle(){shown=!shown;text=null;try{System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path));AtomicFile.WriteText(path,"farmHint="+(shown?1:0)+"\n");}catch(Exception e)when(FaultPolicy.Handleable(e)){GameLog.Info("IWE_FARM_HUD_SETTINGS "+e.GetType().Name);}}
+  private void Awake(){IweFarmPackage.Received=Answer;BodyView.Connect();}
+  private void Toggle(){var s=FarmViewOptions.Current;FarmViewOptions.Apply(!s.Hint,s.Progress);text=null;nextAsk=0;}
   private void Update()
   {
    try
    {
-    IweFarmPackage.Pump();BodyView.Update();Operate();if((Input.GetKey(KeyCode.LeftControl)||Input.GetKey(KeyCode.RightControl))&&Input.GetKeyDown(KeyCode.F7))Toggle();float now=Time.realtimeSinceStartup;if(text!=null&&now-answered>3)text=null;if(!shown||now<next)return;next=now+.5f;
-    var world=GameManager.Instance==null?null:GameManager.Instance.World;var player=world==null?null:world.GetPrimaryPlayer();if(player==null||!IweHelloPackage.IsValidated(null)||Seasons.Now(world.worldTime)==null){text=null;return;}
-    var hit=player.HitInfo;if(hit==null||!hit.bHitValid||hit.tag==null||hit.tag.StartsWith("E_",StringComparison.Ordinal)||hit.hit.distanceSq>36){text=null;return;}var at=hit.hit.blockPos;var b=world.GetBlock(at).Block;if(FarmBlocks.Plant(b)==PlantKind.Free&&FarmBlocks.Device(b)==CellDevice.None){text=BodyView.Lamp(FarmBlocks.Lamp(b));answered=now;return;}
-    if(at!=asked){asked=at;text=null;}next=now+1;SingletonMonoBehaviour<ConnectionManager>.Instance.SendToServer(NetPackageManager.GetPackage<IweFarmPackage>().Setup(new FarmFrame{Question=true,X=at.x,Y=at.y,Z=at.z}),false);
+    IweFarmPackage.Pump();BodyView.Update();Operate();if((Input.GetKey(KeyCode.LeftControl)||Input.GetKey(KeyCode.RightControl))&&Input.GetKeyDown(KeyCode.F7))Toggle();float now=Time.realtimeSinceStartup;if(text!=null&&now-answered>3)text=null;if(broken||now<next)return;next=now+.2f;
+    var view=FarmViewOptions.Current;if(!view.Hint&&!view.Progress){text=null;return;}var world=GameManager.Instance==null?null:GameManager.Instance.World;var player=world==null?null:world.GetPrimaryPlayer();if(player==null||!IweHelloPackage.IsValidated(null)){text=null;return;}bool hint=view.Hint&&Seasons.Now(world.worldTime)!=null;
+    var hit=player.HitInfo;if(hit==null||!hit.bHitValid||hit.tag==null||hit.tag.StartsWith("E_",StringComparison.Ordinal)||hit.hit.distanceSq>36){text=null;return;}var at=hit.hit.blockPos;var b=world.GetBlock(at).Block;var course=view.Progress?FarmBlocks.Course(b):null;
+    if(course!=null&&course.Ripe){asked=at;operated=CellDevice.None;text=FarmText.Progress(Name(course),new FarmAnswer{Total=1});answered=now;return;}
+    if(course==null&&(!hint||FarmBlocks.Plant(b)==PlantKind.Free&&FarmBlocks.Device(b)==CellDevice.None)){operated=CellDevice.None;text=hint?BodyView.Lamp(FarmBlocks.Lamp(b)):null;answered=now;return;}
+    // One question a second, and at most three a second while the view wanders over a field.
+    if(at!=asked){asked=at;text=null;nextAsk=0;}if(now<nextAsk||now<lastAsk+.33f)return;lastAsk=now;nextAsk=now+1;SingletonMonoBehaviour<ConnectionManager>.Instance.SendToServer(NetPackageManager.GetPackage<IweFarmPackage>().Setup(new FarmFrame{Question=true,X=at.x,Y=at.y,Z=at.z}),false);
    }
-   catch(Exception e)when(FaultPolicy.Handleable(e)){shown=false;text=null;GameLog.Info("IWE_FARM_HUD_OFF "+e.GetType().Name);}
+   catch(Exception e)when(FaultPolicy.Handleable(e)){broken=true;text=null;GameLog.Info("IWE_FARM_HUD_OFF "+e.GetType().Name);}
   }
+  private static string Name(PlantCourse c){return Block.list[c.Seed].GetLocalizedBlockName();}
   private CellDevice operated;
   /// <summary>Page up and page down turn the thermostat or valve the player looks at. The server decides and answers with the new state.</summary>
   private void Operate()
   {
    if(text==null||operated==CellDevice.None||GameManager.Instance==null||GameManager.Instance.World==null||GUIUtility.keyboardControl!=0)return;int step=Input.GetKeyDown(KeyCode.PageUp)?1:Input.GetKeyDown(KeyCode.PageDown)?-1:0;if(step==0)return;
-   SingletonMonoBehaviour<ConnectionManager>.Instance.SendToServer(NetPackageManager.GetPackage<IweClimatePackage>().Setup(new ClimateFrame{Kind=ClimateFrame.OperateKind,X=asked.x,Y=asked.y,Z=asked.z,Step=step}),false);next=Time.realtimeSinceStartup+.15f;
+   SingletonMonoBehaviour<ConnectionManager>.Instance.SendToServer(NetPackageManager.GetPackage<IweClimatePackage>().Setup(new ClimateFrame{Kind=ClimateFrame.OperateKind,X=asked.x,Y=asked.y,Z=asked.z,Step=step}),false);nextAsk=Time.realtimeSinceStartup+1;
   }
-  private void Answer(FarmFrame f,ClientInfo sender){if(sender!=null||f.X!=asked.x||f.Y!=asked.y||f.Z!=asked.z)return;var world=GameManager.Instance.World;var s=world==null?null:Seasons.Now(world.worldTime);operated=f.Active&&(f.Answer.Device==CellDevice.Thermostat||f.Answer.Device==CellDevice.Valve)?f.Answer.Device:CellDevice.None;text=f.Active&&s!=null?FarmText.Describe(s,f.Answer)+(operated==CellDevice.Thermostat?"\n[Bild auf] wärmer · [Bild ab] kälter":operated==CellDevice.Valve?"\n[Bild auf] öffnen · [Bild ab] schließen":""):null;answered=Time.realtimeSinceStartup;}
-  private void OnGUI(){if(GameManager.Instance==null||GameManager.Instance.World==null||GameManager.Instance.IsPaused())return;if(shown)BodyView.Draw();if(text==null)return;if(style==null)style=new GUIStyle(GUI.skin.box){alignment=TextAnchor.MiddleCenter,wordWrap=true};style.fontSize=Math.Max(12,Screen.height/72);var size=style.CalcSize(new GUIContent(text));GUI.Box(new Rect((Screen.width-size.x-24)/2,Screen.height*.62f,size.x+24,size.y+12),text,style);}
+  private void Answer(FarmFrame f,ClientInfo sender)
+  {
+   if(sender!=null||f.X!=asked.x||f.Y!=asked.y||f.Z!=asked.z)return;var world=GameManager.Instance.World;var s=world==null?null:Seasons.Now(world.worldTime);operated=f.Active&&(f.Answer.Device==CellDevice.Thermostat||f.Answer.Device==CellDevice.Valve)?f.Answer.Device:CellDevice.None;var view=FarmViewOptions.Current;string now=null;
+   var course=world!=null&&view.Progress&&f.Answer.Total>=0?FarmBlocks.Course(world.GetBlock(asked).Block):null;if(course!=null)now=FarmText.Progress(Name(course),f.Answer);
+   if(view.Hint&&f.Active&&s!=null)now=(now==null?"":now+"\n\n")+FarmText.Describe(s,f.Answer)+(operated==CellDevice.Thermostat?"\n[Bild auf] wärmer · [Bild ab] kälter":operated==CellDevice.Valve?"\n[Bild auf] öffnen · [Bild ab] schließen":"");text=now;answered=Time.realtimeSinceStartup;
+  }
+  private void OnGUI(){if(GameManager.Instance==null||GameManager.Instance.World==null||GameManager.Instance.IsPaused())return;if(!broken&&FarmViewOptions.Current.Hint)BodyView.Draw();if(text==null)return;if(style==null)style=new GUIStyle(GUI.skin.box){alignment=TextAnchor.MiddleCenter,wordWrap=true};style.fontSize=Math.Max(12,Screen.height/72);var size=style.CalcSize(new GUIContent(text));GUI.Box(new Rect((Screen.width-size.x-24)/2,Screen.height*.62f,size.x+24,size.y+12),text,style);}
   private void OnDestroy(){if(instance==this)instance=null;}
  }
 #endif
 }
+#if IWE_TERRAIN_CLIENT
+/// <summary>Plants in the options menu: what this player wants to see. Nothing here changes the rules of the server.</summary>
+public sealed class XUiC_IweFarmSettings:XUiController
+{
+ private XUiC_ComboBoxBool progress,hint;private bool loading;
+ public override void Init(){base.Init();progress=Switch("iweFarmProgress");hint=Switch("iweFarmHint");}
+ private XUiC_ComboBoxBool Switch(string id){var c=(XUiC_ComboBoxBool)GetChildById(id);c.OnValueChanged+=(sender,before,now)=>Changed();return c;}
+ public override void OnOpen(){base.OnOpen();loading=true;try{var s=InfiniteWorld.Terrain.Experiment.FarmViewOptions.Current;progress.Value=s.Progress;hint.Value=s.Hint;}finally{loading=false;}IsDirty=true;}
+ private void Changed(){if(loading)return;InfiniteWorld.Terrain.Experiment.FarmViewOptions.Apply(hint.Value,progress.Value);IsDirty=true;}
+ public override bool GetBindingValueInternal(ref string value,string bindingName){if(bindingName=="iweFarmStatus"){value=Localization.Get(InfiniteWorld.Terrain.Experiment.FarmViewOptions.SaveFailed?"iweMapSaveFailed":"iweFarmNote");return true;}return base.GetBindingValueInternal(ref value,bindingName);}
+}
+#endif

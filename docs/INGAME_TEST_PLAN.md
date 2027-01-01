@@ -320,10 +320,13 @@ Ctrl+F6 switches the experiment on. Stay where broad-leaved trees stand near, be
 Background: [climate systems](CLIMATE_SYSTEMS.md). Use a copy of a world. Dashboard: seasons and farming on, then the three climate switches one after the other. God Mode off for items 11 to 15.
 
 1. All three switches off: fires, lamps, plants and the body behave as in the game.
-2. Workbench: all new blocks with name, picture and recipe. Electrician below 25: valve, thermostat, pump, boiler and exchanger are locked; grow light until 45.
+2. Workbench: all new blocks with name, picture and recipe. Electrician below 25: valve, thermostat, pump, boiler and exchanger are locked; grow lights until 25, 45, 65 and 80.
 3. Dark closed house, heater, `ceilingLight01_player` above a potato, generator on, 19 to 25 °C: the hint shows temperature factor 1.25, light 0.25, total 0.3125, growth 31.25 %.
 4. Lamp off; ceiling in between; lamp just out of reach; second lamp: nothing, nothing, nothing, no change.
-5. Grow light: 100 % at 4 blocks or less. Glass roof at noon and at night with a lamp.
+5. Grow lights I to IV, one after the other, 3 blocks above the middle of a field: exactly 3 × 3, 5 × 5, 5 × 5 and 7 × 7 plants show 0.50, 0.75, 1.00 and 0.75, by day and at 01:00. Can they be hung
+   downwards without trouble, and can they be told apart? Generator of the game: only I works. Large generator: 1,500 W with six engines, display of fuel and watts. A world with an old grow light: it still works.
+   Glass roof at noon and at night with a lamp. Night without a lamp: growth 0.
+   Frost: potato and coffee outside in autumn and winter. Both stand after the first frost; a frozen plant says so and can be taken away.
 6. Snow: boiler, pump, valve, pipe through the wall, radiator, thermostat. Turn pipes by hand: does what looks connected count as connected? Hint at every part.
 7. Look at thermostat and valve, Page Up and Page Down. From more than 8 blocks away and in the land claim of another player: nothing happens.
 8. Take one pipe out, hit one below half, repair it; switch the generator off; let the fuel run out.

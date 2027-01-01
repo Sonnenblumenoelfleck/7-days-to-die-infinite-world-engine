@@ -120,5 +120,16 @@
       <ingredient name="resourceMechanicalParts" count="20" />
       <ingredient name="resourceElectricParts" count="20" />
     </recipe>
+    <recipe name="IWE_fuelStill" count="1" craft_area="workbench" tags="learnable,workbenchCrafting">
+      <ingredient name="resourceForgedIron" count="30" />
+      <ingredient name="resourceMechanicalParts" count="15" />
+      <ingredient name="resourceMetalPipe" count="12" />
+      <ingredient name="resourceCobblestones" count="50" />
+      <ingredient name="resourceDuctTape" count="5" />
+    </recipe>
+    <!-- craft_time: seconds of one batch. The numbers of items do not change with skills. -->
+    <recipe name="ammoGasCan" count="2500" craft_time="300" craft_area="IWE_fuelStill" use_ingredient_modifier="false">
+      <ingredient name="foodCropCorn" count="100" />
+    </recipe>
   </append>
 </configs>

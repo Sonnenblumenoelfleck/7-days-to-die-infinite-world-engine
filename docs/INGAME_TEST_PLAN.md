@@ -340,6 +340,20 @@ Background: [climate systems](CLIMATE_SYSTEMS.md). Use a copy of a world. Dashbo
 16. A horde night near heaters and forges: behaviour of zombies as before.
 17. Several greenhouses and houses with circuits: server frame times with the switches off and on.
 
+## 16d. Fuel still
+
+Background: [fuel still](FUEL_STILL.md). Copy of a world, God Mode off.
+
+1. Creative menu and workbench: name, picture, recipe; locked below workstation magazines 46. Place it: looks like a workbench, all four directions.
+2. Open it: crafting list with one recipe, queue, **three module slots**, three fuel slots with switch and time, output. Does every part lie in its place, on 16:9 and ultrawide, with mouse and controller?
+3. 100 corn and 10 wood, start: 2,500 gas after 5 minutes, 6 wood used. Once with the window open all the time, once closed.
+4. Switch off in between; let the fuel run out; cancel a batch (corn comes back); fill the output.
+5. Leave the fire on without work for 10 minutes: no wood used. Is the burning sound all right?
+6. Put items into the module slots, close, open, leave and join, restart the server: still there, no effect. Picking up is refused until they are empty.
+7. Hit it, repair it, destroy it with two batches open: one container with everything, 100 corn per open batch.
+8. Two players at the same still: the second one is refused while the first uses it. Both take gas one after the other.
+9. The normal workbench and the chemistry station are as before.
+
 ## 17. Measurements
 
 RX 7900 XTX: first Vulkan, then OpenGL. Same place, same route, same settings; zombies on, no spectator.

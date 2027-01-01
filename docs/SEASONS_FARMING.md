@@ -5,7 +5,8 @@ Part of [PP22](../M8_PP22_SEASONS.md). Everything here is optional and **off** u
 | Part | Switch | Where it acts | Checked |
 |---|---|---|---|
 | Farming and greenhouses | Dashboard, page "Jahreszeiten", "Anbau" | Server | Real dedicated server V3.4.0 b10, without players |
-| Hint about the plant you look at | Ctrl+F7, `IWE/client-farming.ini` | Client, display only | Texts only; **never seen in the game** |
+| [Progress of the plant you look at](PLANT_PROGRESS.md) | Options, tab "IWE – Pflanzen", off by default | Client, display only | Numbers on the real server; display **never seen in the game** |
+| Hint about the plant you look at | Ctrl+F7 or the same tab, `IWE/client-farming.ini` | Client, display only | Texts only; **never seen in the game** |
 | Autumn colours and bare trees | Ctrl+F6, `IWE/client-seasons.ini`, off by default | Client, display only | Colours, thinning and textures in tests; **never seen in the game** |
 
 Farming acts only while the seasons are on. Off means: every plant goes back to the growth of the game with the progress it has. No plant is ever removed by these rules, not even a frozen one.

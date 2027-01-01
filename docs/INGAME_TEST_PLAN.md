@@ -354,6 +354,21 @@ Background: [fuel still](FUEL_STILL.md). Copy of a world, God Mode off.
 8. Two players at the same still: the second one is refused while the first uses it. Both take gas one after the other.
 9. The normal workbench and the chemistry station are as before.
 
+## 16f. Progress of a plant
+
+Background: [progress of a planted plant](PLANT_PROGRESS.md). Seasons, farming and plant light on.
+
+1. New installation: nothing appears at plants except the diagnosis, as before.
+2. Options, tab "IWE – Pflanzen", from the main menu and in the world: two switches, texts fit, both are kept after a restart of the game.
+3. Progress on, diagnosis off: potato just planted 0 %. Look away: the text is gone at once. Wild plants, grass, farm plot: nothing.
+4. Day, night, night with grow light III, lamp without power, winter: factor and reason fit, the number only rises or stands still.
+5. Second stage starts at 50 %. Ripe: 100 %, and not before.
+6. Note the number, restart the server, join again: same number.
+7. Ctrl+F7 still switches the diagnosis; both at once are readable. Move the view quickly over a big field: no stutter.
+8. Corn and trees: the text appears at the upper part too.
+9. Seasons off: progress still rises, factor 1,00×.
+
+
 ## 17. Measurements
 
 RX 7900 XTX: first Vulkan, then OpenGL. Same place, same route, same settings; zombies on, no spectator.

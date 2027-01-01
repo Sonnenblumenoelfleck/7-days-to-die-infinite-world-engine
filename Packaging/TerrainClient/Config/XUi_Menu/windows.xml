@@ -69,6 +69,21 @@
         <label pos="8,-580" width="1000" height="60" text="{iweStatus}" font_size="22" />
       </rect>
     </rect>
+    <rect name="iweFarmTab" controller="TabSelectorTab" tab_key="iweFarmTitle">
+      <rect name="iweFarmSettings" controller="IweFarmSettings, InfiniteWorld.Terrain.Experiment" width="1200" height="650">
+        <grid pos="8,-20" cols="1" cell_width="1000" cell_height="43" repeat_content="false" arrangement="horizontal">
+          <rect width="1000" height="42">
+            <label pos="0,0" width="485" height="40" text_key="iweFarmProgress" font_size="28" pivot="topleft" />
+            <combobox name="iweFarmProgress" pos="495,0" width="320" height="40" type="ComboBoxBool" value_wrap="false" localization_prefix="xuiComboOnOff" />
+          </rect>
+          <rect width="1000" height="42">
+            <label pos="0,0" width="485" height="40" text_key="iweFarmHint" font_size="28" pivot="topleft" />
+            <combobox name="iweFarmHint" pos="495,0" width="320" height="40" type="ComboBoxBool" value_wrap="false" localization_prefix="xuiComboOnOff" />
+          </rect>
+        </grid>
+        <label pos="8,-130" width="1000" height="120" text="{iweFarmStatus}" font_size="22" />
+      </rect>
+    </rect>
     <rect name="iweMapTab" controller="TabSelectorTab" tab_key="iweMapTitle">
       <rect name="iweMapSettings" controller="IweMinimapSettings, InfiniteWorld.Terrain.Experiment" width="1200" height="650">
         <grid pos="8,-20" cols="1" cell_width="1000" cell_height="43" repeat_content="false" arrangement="horizontal">
@@ -189,6 +204,21 @@
         </button>
         <button name="iweRegenerate" controller="SimpleButton" pos="8,-515" width="460" height="45" style="hover,press" sprite="menu_empty" defaultcolor="40,40,40,255" hovercolor="80,80,80,255" type="sliced" gamepad_selectable="true"><label text_key="iweLodRegenerate" width="460" height="45" font_size="28" justify="center" /></button>
         <label pos="8,-580" width="1000" height="60" text="{iweStatus}" font_size="22" />
+      </rect>
+    </rect>
+    <rect name="iweFarmTab" controller="TabSelectorTab" tab_key="iweFarmTitle">
+      <rect name="iweFarmSettings" controller="IweFarmSettings, InfiniteWorld.Terrain.Experiment" width="1200" height="650">
+        <grid pos="8,-20" cols="1" cell_width="1000" cell_height="43" repeat_content="false" arrangement="horizontal">
+          <rect width="1000" height="42">
+            <label pos="0,0" width="485" height="40" text_key="iweFarmProgress" font_size="28" pivot="topleft" />
+            <combobox name="iweFarmProgress" pos="495,0" width="320" height="40" type="ComboBoxBool" value_wrap="false" localization_prefix="xuiComboOnOff" />
+          </rect>
+          <rect width="1000" height="42">
+            <label pos="0,0" width="485" height="40" text_key="iweFarmHint" font_size="28" pivot="topleft" />
+            <combobox name="iweFarmHint" pos="495,0" width="320" height="40" type="ComboBoxBool" value_wrap="false" localization_prefix="xuiComboOnOff" />
+          </rect>
+        </grid>
+        <label pos="8,-130" width="1000" height="120" text="{iweFarmStatus}" font_size="22" />
       </rect>
     </rect>
     <rect name="iweMapTab" controller="TabSelectorTab" tab_key="iweMapTitle">

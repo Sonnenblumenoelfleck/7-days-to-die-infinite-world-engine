@@ -14,6 +14,25 @@ namespace InfiniteWorld.Core
     case GrowthCause.Dark:return "zu dunkel oder kein Platz darüber";case GrowthCause.Night:return "nachts ohne Lampe wächst nichts";case GrowthCause.LampOnly:return "nur Lampenlicht, mit Sonne oder Pflanzenlampe ginge es schneller";case GrowthCause.Dead:return "erfroren, sie wächst nicht mehr. Schlage sie ab";case GrowthCause.LampOff:return "Lampe ist aus oder ohne Strom";case GrowthCause.HeatDamage:return "erholt sich von Hitzeschaden";default:return "Raum wird geprüft";
    }
   }
+  /// <summary>Few words for the short display. Null: nothing to add.</summary>
+  public static string Brief(Growth g)
+  {
+   switch(g.Cause)
+   {
+    case GrowthCause.None:return g.Source==LightSource.Lamp?"Künstliches Licht":null;case GrowthCause.LampOnly:return "Künstliches Licht";case GrowthCause.Night:return "Kein Licht";case GrowthCause.LampOff:return "Lampe ohne Strom oder aus";case GrowthCause.Dark:return "Nicht genügend Licht";
+    case GrowthCause.Winter:return "Winterruhe";case GrowthCause.Cold:case GrowthCause.Frost:return "Zu kalt";case GrowthCause.Heat:return "Zu heiß";case GrowthCause.Biome:return "Ungeeignetes Biom";case GrowthCause.Leaking:return "Gewächshaus undicht";case GrowthCause.NoRoom:return "Gewächshaus zu groß";
+    case GrowthCause.NoPower:return "Kein Strom";case GrowthCause.NoHeating:return "Zu kalt, keine Heizung";case GrowthCause.NoCooling:return "Zu heiß, keine Kühlung";case GrowthCause.FrostDamage:return "Froststress";case GrowthCause.HeatDamage:return "Hitzestress";case GrowthCause.Dead:return "Erfroren";default:return "Wird geprüft";
+   }
+  }
+  /// <summary>The optional short display for a plant somebody planted. name: as the game calls its seed.</summary>
+  public static string Progress(string name,FarmAnswer a)
+  {
+   var b=new StringBuilder(Plain(name)).Append("\nWachstumsfortschritt: ").Append(PlantCourse.Percent(a.Total)).Append(" %");if(a.Total>=1)return b.Append("\nPflanzenstatus: reif").ToString();
+   var g=a.Growth;string why=Brief(g);b.Append("\nWachstumsfaktor: ").Append(g.Factor.ToString("0.00",CultureInfo.GetCultureInfo("de-DE"))).Append('×');if(why!=null)b.Append(" (").Append(why).Append(')');
+   if(a.Damage>=1||g.Cause==GrowthCause.Dead)b.Append("\nPflanzenstatus: erfroren – Pflanze ist tot");else if(g.Cause==GrowthCause.Frost||g.Factor<=0&&g.Temperature<0&&g.Cause!=GrowthCause.Waiting&&g.Source!=LightSource.Game||a.Damage>.05)b.Append("\nPflanzenstatus: ").Append(g.Scorched?"Hitzestress":"Froststress").Append(" – Pflanze lebt");return b.ToString();
+  }
+  /// <summary>"Kartoffel (Saat)" is the seed, "Kartoffel" the plant.</summary>
+  public static string Plain(string name){name=(name??"").Trim();int i=name.LastIndexOf(" (",StringComparison.Ordinal);return i>0&&name.EndsWith(")",StringComparison.Ordinal)?name.Substring(0,i):name;}
   private static string Degrees(double t){return Math.Round(t).ToString("0",CultureInfo.InvariantCulture).Replace("-0","0").Replace("-","−")+" °C";}
   private static string Percent(double v){return Math.Round(v*100).ToString("0",CultureInfo.InvariantCulture)+" %";}
   public static string Room(FarmAnswer a)

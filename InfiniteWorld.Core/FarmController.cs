@@ -48,7 +48,7 @@ namespace InfiniteWorld.Core
   private static double Real(BinaryReader r){float f=r.ReadSingle();if(float.IsNaN(f)||f<-1000||f>1000)throw new InvalidDataException("Farm message");return f;}
   public static FarmFrame Read(BinaryReader r)
   {
-   byte kind=r.ReadByte();if(kind!=1&&kind!=2)throw new InvalidDataException("Farm message");var f=new FarmFrame{Question=kind==1,X=r.ReadInt32(),Y=r.ReadInt32(),Z=r.ReadInt32()};if(f.Question)return f;byte active=r.ReadByte(),plant=r.ReadByte(),cause=r.ReadByte();if(active>1||plant>(byte)PlantKind.Cold||cause>(byte)GrowthCause.HeatDamage)throw new InvalidDataException("Farm message");f.Active=active==1;
+   byte kind=r.ReadByte();if(kind!=1&&kind!=2)throw new InvalidDataException("Farm message");var f=new FarmFrame{Question=kind==1,X=r.ReadInt32(),Y=r.ReadInt32(),Z=r.ReadInt32()};if(f.Question)return f;byte active=r.ReadByte(),plant=r.ReadByte(),cause=r.ReadByte();if(active>1||plant>(byte)PlantKind.Cold||cause>(byte)GrowthCause.LampOff)throw new InvalidDataException("Farm message");f.Active=active==1;
    var a=new FarmAnswer{Kind=(PlantKind)plant};double factor=Real(r),temperature=Real(r);a.Growth=new Growth(factor,temperature,(GrowthCause)cause);a.Grown=Real(r);a.Damage=Real(r);a.Outside=Real(r);a.Inside=Real(r);byte room=r.ReadByte();if(room>(byte)RoomState.Unloaded+1)throw new InvalidDataException("Farm message");if(room>0)a.Room=(RoomState)(room-1);a.Cells=r.ReadInt32();a.Openings=r.ReadUInt16();int x=r.ReadInt32(),y=r.ReadByte(),z=r.ReadInt32();if(a.Openings>0)a.Opening=new PlantSpot(x,y,z);
    a.Power=new RoomPower{Heaters=r.ReadByte(),HeatersOn=r.ReadByte(),Coolers=r.ReadByte(),CoolersOn=r.ReadByte(),Fans=r.ReadByte(),FansOn=r.ReadByte(),Fire=r.ReadUInt16()};
    a.Growth.Warm=Real(r);a.Growth.Light=Real(r);a.Growth.Water=Real(r);byte source=r.ReadByte();if(source>(byte)LightSource.NotNeeded)throw new InvalidDataException("Farm message");a.Growth.Source=(LightSource)source;a.Growth.Scorched=Bit(r);a.Power.NetHeat=r.ReadUInt16();a.Power.NetCool=r.ReadUInt16();a.Power.NetAir=r.ReadUInt16();a.Power.Target=Real(r);a.Power.Radiators=r.ReadByte();a.Power.Outlets=r.ReadByte();
@@ -65,7 +65,8 @@ namespace InfiniteWorld.Core
   public const ulong Look=2400,Soon=40;public const int CellsPerStep=ClimateController.CellsPerStep;
   /// <summary>Rooms, lamps and networks, shared with everything else that needs a climate.</summary>
   public readonly ClimateController Surroundings;/// <summary>Water for a place, 0 to 1. There is no irrigation yet, so it is 1 everywhere; the formula and the display already use it.</summary>
-  public Func<int,int,int,double> Water=(x,y,z)=>1;
+  public Func<int,int,int,double> Water=(x,y,z)=>1;/// <summary>What the block with this number endures. Null: the rule of its kind.</summary>
+  public Func<int,FrostRule> Hardiness;private FrostRule Endures(int block,PlantKind kind){return Hardiness==null?FrostRule.Of(null,kind):Hardiness(block)??FrostRule.Of(null,kind);}
   private readonly IFarmStore store;private readonly Action<string,Exception> report;private readonly Func<SeasonRecord> season;private IFarmWorld world;private PlantLedger ledger=new PlantLedger();private bool dirty;
   private readonly Dictionary<PlantSpot,KeyValuePair<ulong,ulong>> reached=new Dictionary<PlantSpot,KeyValuePair<ulong,ulong>>();private readonly Dictionary<MeanKey,Growth> cache=new Dictionary<MeanKey,Growth>();private long cacheRevision=-1;
   public FarmRules Rules{get;private set;}public string Problem{get;private set;}public bool Faulted{get;private set;}public int Plants{get{return ledger.Count;}}public IList<Greenhouse> Rooms{get{return Surroundings.Rooms;}}public IEnumerable<Plant> Ledger{get{return ledger.Plants;}}public long Surveys{get{return Surroundings.Surveys;}}public long SurveyedCells{get{return Surroundings.SurveyedCells;}}public long Looks{get;private set;}public long Stages{get;private set;}
@@ -113,8 +114,8 @@ namespace InfiniteWorld.Core
     p=new Plant{X=x,Y=y,Z=z,Block=block,Grown=target,Tick=tick-Math.Min(tick,late),World=worldTime};if(ledger.Put(p)==null)return true;
    }
    dirty=true;var climate=Climate(p,kind);if(!climate.Ready){p.Last=new Growth(0,0,GrowthCause.Waiting);delay=Soon+Spread(x,y,z)%20;return false;}
-   ulong doneTick;var done=PlantGrowth.Advance(p,target,Rules,climate,tick,worldTime,out doneTick);if(done.HasValue){Stages++;reached[new PlantSpot(x,y,z)]=new KeyValuePair<ulong,ulong>(doneTick,done.Value);return true;}
-   double left=target-p.Grown;delay=(p.Last.Factor<=0&&(p.Last.Cause==GrowthCause.Biome||p.Last.Cause==GrowthCause.Winter)?Look*4:Look)+Spread(x,y,z);if(p.Last.Factor>0&&left>0)delay=Math.Max(1,Math.Min(delay,(ulong)Math.Ceiling(left/p.Last.Factor)));return false;
+   ulong doneTick;var done=PlantGrowth.Advance(p,target,Rules,climate,tick,worldTime,out doneTick,Endures(block,kind));if(done.HasValue){Stages++;reached[new PlantSpot(x,y,z)]=new KeyValuePair<ulong,ulong>(doneTick,done.Value);return true;}
+   double left=target-p.Grown;delay=(p.Last.Factor<=0&&(p.Last.Cause==GrowthCause.Biome||p.Last.Cause==GrowthCause.Winter||p.Last.Cause==GrowthCause.Dead)?Look*4:Look)+Spread(x,y,z);if(p.Last.Factor>0&&left>0)delay=Math.Max(1,Math.Min(delay,(ulong)Math.Ceiling(left/p.Last.Factor)));return false;
   }
   /// <summary>After the game had its chance to grow the plant. block: what stands there now.</summary>
   public void Done(int x,int y,int z,int block,int before)
@@ -130,6 +131,7 @@ namespace InfiniteWorld.Core
   {
    public FarmController Farm;public SeasonRecord Season;public PlantKind Kind;public SeasonBiome Biome;public double Altitude;public bool Covered;public Greenhouse House;public int X,Y,Z;public bool Ready{get;set;}public ClimateController.Lit Light;public bool Formula;public double Water;public PlantSpot? Lamp;
    public Growth At(ulong w){var g=Temperate(w);return Formula?Lighted(g,w):g;}
+   public ulong Turn(ulong w){return Formula&&Light!=null?Math.Min(GrowthFormula.NextTurn(w,Farm.Surroundings.Dawn,Farm.Surroundings.Dusk),Light.Switched(w)):ulong.MaxValue;}
    private Growth Temperate(ulong w)
    {
     var s=FarmClimate.At(Season,w);if(House!=null&&House.Room.Usable){var g=FarmClimate.Inside(Farm.Rules,Kind,House.At(s,w,X,Y,Z),Formula);g.Cause=House.Explain(g);return g;}var key=new MeanKey{Kind=Kind,Biome=Biome,Altitude=(int)Math.Floor(Altitude/16),Hour=w/250,Covered=Covered,Formula=Formula};Growth r;if(Farm.cache.TryGetValue(key,out r))return r;
@@ -140,7 +142,7 @@ namespace InfiniteWorld.Core
    private Growth Lighted(Growth g,ulong w)
    {
     g.Warm=GrowthFormula.Temperature(Kind,g.Temperature);g.Scorched=g.Temperature>GrowthFormula.Scorching(Kind);g.Water=Water;if(!GrowthFormula.NeedsLight(Kind)){g.Light=1;g.Source=LightSource.NotNeeded;}else{PlantSpot? lamp;g.Light=Light.At(w,Farm.Surroundings.Dawn,Farm.Surroundings.Dusk,out g.Source,out lamp);Lamp=lamp;}
-    bool grows=g.Factor>0;g.Factor*=g.Light*g.Water;if(grows&&g.Factor<=0)g.Cause=g.Light<=0&&Light!=null&&GrowthFormula.Sky(Light.Sky)>0?GrowthCause.Night:GrowthCause.Dark;else if(grows&&g.Cause==GrowthCause.None&&g.Source==LightSource.Lamp&&g.Light<.95)g.Cause=GrowthCause.LampOnly;return g;
+    bool grows=g.Factor>0;g.Factor*=g.Light*g.Water;if(grows&&g.Factor<=0)g.Cause=g.Light<=0&&Light!=null&&Light.Lamps.Length>0?GrowthCause.LampOff:g.Light<=0&&Light!=null&&GrowthFormula.Sky(Light.Sky)>0?GrowthCause.Night:GrowthCause.Dark;else if(grows&&g.Cause==GrowthCause.None&&g.Source==LightSource.Lamp&&g.Light<.95)g.Cause=GrowthCause.LampOnly;return g;
    }
   }
   private struct MeanKey:IEquatable<MeanKey>{public PlantKind Kind;public SeasonBiome Biome;public int Altitude;public ulong Hour;public bool Covered,Formula;public bool Equals(MeanKey o){return Formula==o.Formula&&Kind==o.Kind&&Biome==o.Biome&&Altitude==o.Altitude&&Hour==o.Hour&&Covered==o.Covered;}public override bool Equals(object o){return o is MeanKey&&Equals((MeanKey)o);}public override int GetHashCode(){return (int)(Hour*31+(ulong)Biome*7+(ulong)Kind)*397^Altitude^(Covered?1<<20:0)^(Formula?1<<21:0);}}
@@ -159,7 +161,7 @@ namespace InfiniteWorld.Core
    var s=season();var a=new FarmAnswer{Kind=kind};SeasonBiome b;if(!Surroundings.Active||!world.Biome(x,z,out b))return a;a.Network=Surroundings.Network(x,y,z);a.Outside=FarmClimate.Outside(s,b,y,worldTime);var g=Surroundings.RoomAt(x,y,z);if(g==null&&world.Top(x,z)>y+1)Surroundings.Want(x,y,z);
    if(g!=null){g.LastUsed=s.WorldTime;a.Room=g.Room.State;a.RoomId=g.Id;a.Cells=g.Room.Cells;a.Openings=g.Room.Openings;a.Opening=g.Room.Opening;a.Power=g.Power;a.Calling=g.Calling;a.Inside=g.Room.Usable?g.At(s,worldTime,x,y,z):a.Outside;}
    var p=ledger.Find(x,y,z);if(p!=null&&p.Block==block){a.Damage=p.Damage;a.Grown=target<=0?0:Math.Min(1,p.Grown/target);}if(kind==PlantKind.Free||!Active)return a;var c=Climate(p??new Plant{X=x,Y=y,Z=z,Block=block,World=worldTime},kind);a.Growth=c.Ready?PlantGrowth.Damaged(c.At(worldTime),a.Damage):new Growth(0,a.Outside,GrowthCause.Waiting);a.Lamp=c.Lamp;
-   if(p!=null&&p.Last.Cause==GrowthCause.Dark&&p.Block==block&&p.Grown>=target&&a.Growth.Factor>0)a.Growth.Cause=GrowthCause.Dark;if(a.Growth.Cause==GrowthCause.Biome&&g!=null)a.Growth.Cause=g.Room.State==RoomState.TooLarge?GrowthCause.NoRoom:GrowthCause.Leaking;return a;
+   if(p!=null&&p.Last.Cause==GrowthCause.Dark&&p.Block==block&&p.Grown>=target&&a.Growth.Factor>0)a.Growth.Cause=GrowthCause.Dark;if(p!=null&&p.Dead&&p.Block==block&&Rules.FrostDamage){a.Growth.Cause=GrowthCause.Dead;a.Growth.Factor=0;}if(a.Growth.Cause==GrowthCause.Biome&&g!=null)a.Growth.Cause=g.Room.State==RoomState.TooLarge?GrowthCause.NoRoom:GrowthCause.Leaking;return a;
   }
   /// <summary>Progress as bytes for the disk, or null if nothing changed. Writing may happen on another thread.</summary>
   public byte[] TakeChanges(){if(!dirty)return null;dirty=false;return ledger.Snapshot();}

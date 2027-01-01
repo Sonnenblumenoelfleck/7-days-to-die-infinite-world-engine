@@ -7,12 +7,12 @@ namespace InfiniteWorld.Terrain.Experiment
  /// </summary>
  public static class FarmBlocks
  {
-  private sealed class Info{public PlantKind Plant;public CellHull Hull;public CellDevice Device;public bool Door,Ground;public LampType Lamp;public byte Ports;}
+  private sealed class Info{public PlantKind Plant;public CellHull Hull;public CellDevice Device;public bool Door,Ground;public LampType Lamp;public byte Ports;public FrostRule Frost;}
   private static Info[] known;private static Block[] source;
   private static Info Of(Block b)
   {
    var list=Block.list;if(!ReferenceEquals(source,list)||known==null||known.Length!=list.Length){source=list;known=new Info[list.Length];}int id=b.blockID;if(id<0||id>=known.Length)return new Info();var i=known[id];if(i!=null)return i;i=new Info();string name=b.GetBlockName()??"",tag;var values=b.Properties==null?null:b.Properties.Values;
-   var growing=b as BlockPlantGrowing;if(growing!=null&&!growing.isPlantGrowingRandom&&!growing.nextPlant.isair){tag=null;if(values!=null)values.TryGetValue("IWE_Plant",out tag);i.Plant=FarmClimate.Kind(name,tag);}
+   var growing=b as BlockPlantGrowing;if(growing!=null&&!growing.isPlantGrowingRandom&&!growing.nextPlant.isair){tag=null;if(values!=null)values.TryGetValue("IWE_Plant",out tag);i.Plant=FarmClimate.Kind(name,tag);tag=null;if(values!=null)values.TryGetValue("IWE_Frost",out tag);i.Frost=FrostRule.Of(name,i.Plant,tag);}
    CellDevice device;if(values!=null&&values.TryGetValue("IWE_Climate",out tag)&&Enum.TryParse(tag,true,out device)&&Enum.IsDefined(typeof(CellDevice),device))i.Device=device;else if(b is BlockGenerator)i.Device=CellDevice.Generator;else if(b is BlockForge)i.Device=CellDevice.Forge;else if(b is BlockCampfire)i.Device=CellDevice.Campfire;
    if(b is BlockPoweredLight){tag=null;if(values!=null)values.TryGetValue("IWE_Light",out tag);i.Lamp=LampType.Of(name,tag);}i.Ports=Touches(b,i.Device);
    var composite=b as BlockCompositeTileEntity;i.Door=composite!=null&&composite.CompositeData!=null&&composite.CompositeData.HasFeature<TEFeatureDoor>()||b is BlockPoweredDoor;i.Ground=b.shape!=null&&b.shape.IsTerrain();
@@ -39,6 +39,7 @@ namespace InfiniteWorld.Terrain.Experiment
   {
    if(v.isair||v.ischild||v.Block==null)return new NetPart();var i=Of(v.Block);if(!(HeatNetwork.IsAir(i.Device)||HeatNetwork.IsWater(i.Device)||HeatNetwork.Blower(i.Device)))return new NetPart();return new NetPart{Kind=i.Device,Ports=Turned(v.Block,v,i.Ports),Damaged=Piping(i.Device)&&v.damage*2>=v.Block.MaxDamage};
   }
+  public static FrostRule Frost(int id){var b=id<0||id>=Block.list.Length?null:Block.list[id];return b==null?null:Of(b).Frost;}
   public static LampType Lamp(Block b){return b==null?null:Of(b).Lamp;}
   /// <summary>Side to which a lamp shines: away from the side it is fixed to.</summary>
   public static byte Direction(BlockValue v){var d=Rotation(v)*-BlockFaceFlags.OffsetForFace(v.Block.HandleFace);for(int t=0;t<6;t++)if(Vector3.Dot(d,BlockFaceFlags.OffsetForFace((BlockFace)t))>.7f)return (byte)t;return 1;}
@@ -71,7 +72,7 @@ namespace InfiniteWorld.Terrain.Experiment
    var schedule=typeof(BlockPlantGrowing).GetMethod("addScheduledTick",all,null,new[]{typeof(WorldBase),typeof(Vector3i)},null);var grow=typeof(BlockPlantGrowing).GetMethod("UpdateTick",all,null,new[]{typeof(WorldBase),typeof(Vector3i),typeof(BlockValue),typeof(bool),typeof(ulong),typeof(GameRandom)},null);var change=typeof(GameManager).GetMethod("ChangeBlocks",new[]{typeof(PlatformUserIdentifierAbs),typeof(List<BlockChangeInfo>)});
    foreach(var m in new[]{schedule,grow,change})RuntimeGuard.RequirePatchTarget(m);var here=typeof(NativeFarming);
    harmony.Patch(schedule,prefix:new HarmonyMethod(here.GetMethod("Scheduling")));harmony.Patch(grow,prefix:new HarmonyMethod(here.GetMethod("Growing")),postfix:new HarmonyMethod(here.GetMethod("Grown")),finalizer:new HarmonyMethod(here.GetMethod("Ended")));harmony.Patch(change,postfix:new HarmonyMethod(here.GetMethod("Changed")));
-   Seasons.ConnectFarm=f=>{var w=GameManager.Instance.World;if(w!=null&&w.DuskHour>w.DawnHour){f.Surroundings.Dawn=w.DawnHour;f.Surroundings.Dusk=w.DuskHour;}f.Attach(new NativeFarmWorld());};Seasons.Bodies=NativeBodies.Update;Seasons.AskFarm=Ask;Installed=true;GameLog.Info("IWE_FARMING_ARMED growth=true greenhouses=true light=true networks=true bodies=true");
+   Seasons.ConnectFarm=f=>{var w=GameManager.Instance.World;if(w!=null&&w.DuskHour>w.DawnHour){f.Surroundings.Dawn=w.DawnHour;f.Surroundings.Dusk=w.DuskHour;}f.Hardiness=FarmBlocks.Frost;f.Attach(new NativeFarmWorld());};Seasons.Bodies=NativeBodies.Update;Seasons.AskFarm=Ask;Installed=true;GameLog.Info("IWE_FARMING_ARMED growth=true greenhouses=true light=true networks=true bodies=true");
   }
   private static World Server(WorldBase w){var world=w as World;return world==null||world.IsRemote()||GameManager.Instance.IsEditMode()?null:world;}
   private static ulong Now{get{return GameTimer.Instance.ticks;}}

@@ -19,7 +19,7 @@ world seed and settings.
 
 ## Current state of development
 
-As of 1 January 2027, branch `natural-worldgen-lod-stability`. This is newer than the last package, Preview 15.
+As of 1 January 2027, branch `integration/farming-4`, which joins four [separate feature branches](docs/FARMING_4.md) on top of `natural-worldgen-lod-stability`. This is newer than the last package, Preview 15.
 
 | Area | State | Seen in the game client? |
 |---|---|---|
@@ -34,6 +34,8 @@ As of 1 January 2027, branch `natural-worldgen-lod-stability`. This is newer tha
 | [Progress of a plant](docs/PLANT_PROGRESS.md) | New, off by default, in the options. Looking at a planted plant shows its real progress from seed to ripe, its growth factor and the reason if it stands still. Numbers checked on the real server. | Not yet |
 | [Seeds of destroyed plants](docs/SEED_RETURN.md) | A growing plant that a player destroys gives back exactly the seed it came from, decided by the server, never twice. Ripe harvests are unchanged. All 31 stages checked on the real server. | Not yet |
 | [Seasonal trees](docs/SEASONS_FARMING.md#seasonal-trees-experiment) | New experiment, off by default: autumn colours and bare oaks, the same at every distance. Only calculated and tested without a picture. No snow cover. | Not yet |
+
+Keep a copy of your world: once a new lamp, the large generator or the fuel still stands in it, [older builds cannot open it](docs/FARMING_4.md#before-you-open-a-world).
 
 What a player still has to check is listed in the [in-game test plan](docs/INGAME_TEST_PLAN.md).
 

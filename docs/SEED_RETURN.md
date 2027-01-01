@@ -43,6 +43,7 @@ On the real server, with the function that receives the changes of players:
 | Each of the 31 stages destroyed once | 1 seed of its own kind, can be planted again |
 | One corn: twice in one message, then by a second player, then again | 1 seed |
 | 25 potatoes in one message | 25 seeds |
+| Corn killed by frost | 1 seed; the next plant at the same place starts at 0 % without stress |
 | Player who was not told, server, ripe plant, wild mushroom, stone, next stage | none from the server |
 | List the client would use | growing: no seed; ripe: unchanged |
 

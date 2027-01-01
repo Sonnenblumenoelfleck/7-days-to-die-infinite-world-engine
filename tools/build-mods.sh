@@ -62,6 +62,7 @@ XML
     fi
     # Greenhouse devices, their recipes and texts: the same files on both sides.
     mkdir -p "$package/Config"; cp Packaging/Shared/Config/{blocks.xml,recipes.xml,progression.xml,buffs.xml,Localization.csv} "$package/Config/"
+    mkdir -p "$package/Config/XUi_InGame"; cp Packaging/Shared/Config/XUi_InGame/{xui.xml,windows.xml} "$package/Config/XUi_InGame/"
     if [[ "${IWE_RELEASE_BUILD:-0}" == 1 ]]; then python3 tools/release_policy.py "$package"; fi
     python3 tools/package-profile.py write "$role" "$install_dir" "$package"
     # The contract describes the reviewed game this package was built from, so that later game versions can be compared with it.

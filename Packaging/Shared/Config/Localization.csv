@@ -45,3 +45,6 @@ IWE_buffHypothermiaTooltip,buffs,Buff,,,,"You are hypothermic. Find a warm place
 IWE_buffHeatstrokeName,buffs,Buff,,,,"Heatstroke",,"Hitzschlag"
 IWE_buffHeatstrokeDesc,buffs,Buff,,,,"You were extremely hot for too long. Stamina returns slower and you move slower; if it lasts, you lose health. Shade, a cooled room, water and lighter armour help.",,"Du warst zu lange extremer Hitze ausgesetzt. Ausdauer kehrt langsamer zurück und du bewegst dich langsamer; hält es an, verlierst du Gesundheit. Ein gekühlter Raum, Wasser und leichtere Rüstung helfen."
 IWE_buffHeatstrokeTooltip,buffs,Buff,,,,"You are overheating. Find a cool place.",,"Du überhitzt. Suche einen kühlen Ort."
+IWE_fuelStill,blocks,Workstation,,,,"Fuel Still",,"Benzindestille"
+IWE_fuelStillDesc,blocks,Workstation,,,,"Makes gas from corn: 100 corn give 2,500 gas in five minutes. Needs a fire, for example with wood. The fire uses fuel only while there is work and room for the gas. The three module slots have no effect yet.",,"Macht Benzin aus Mais: 100 Mais ergeben 2.500 Benzin in fünf Minuten. Braucht ein Feuer, zum Beispiel mit Holz. Das Feuer verbraucht nur Brennstoff, solange es Arbeit und Platz für das Benzin gibt. Die drei Modulplätze haben noch keine Wirkung."
+IWE_stillModules,UI,XUI,,,,"Modules",,"Module"

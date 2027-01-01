@@ -4,4 +4,8 @@
     <passive_effect name="RecipeTagUnlocked" operation="base_set" level="25,100" value="1" tags="IWE_heatValve,IWE_thermostat,IWE_heatPump,IWE_heatBoiler,IWE_heatExchanger" />
     <passive_effect name="RecipeTagUnlocked" operation="base_set" level="45,100" value="1" tags="IWE_growLight" />
   </append>
+  <!-- Fuel still: shortly before the chemistry station. -->
+  <append xpath="/progression/crafting_skills/crafting_skill[@name='craftingWorkstations']/effect_group">
+    <passive_effect name="RecipeTagUnlocked" operation="base_set" level="46,100" value="1" tags="IWE_fuelStill" />
+  </append>
 </configs>

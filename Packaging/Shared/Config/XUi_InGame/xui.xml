@@ -1,0 +1,14 @@
+<configs>
+  <!-- Window of the fuel still: parts of the campfire, with three module slots in place of the tools. -->
+  <append xpath="/xui">
+    <window_group name="workstation_iweFuelStill" controller="XUiC_WorkstationWindowGroup" open_backpack_on_open="true" close_compass_on_open="true" defaultselected="bp.content">
+      <window name="windowCraftingList"/>
+      <window name="craftingInfoPanel"/>
+      <window name="windowCraftingQueue"/>
+      <window name="windowIweStillModules"/>
+      <window name="windowFuel"/>
+      <window name="windowOutput"/>
+      <window name="windowNonPagingHeader"/>
+    </window_group>
+  </append>
+</configs>

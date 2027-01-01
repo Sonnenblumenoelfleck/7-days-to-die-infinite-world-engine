@@ -328,5 +328,20 @@
       <property name="SortOrder1" value="B155" />
       <property name="SortOrder2" value="0928" />
     </block>
+    <!-- Fuel still: looks like the workbench, works like a campfire. 100 corn give 2,500 fuel, see docs/FUEL_STILL.md. -->
+    <block name="IWE_fuelStill">
+      <property name="Extends" value="workbench" />
+      <property class="Workstation">
+        <property name="Modules" value="tools,output,fuel" />
+        <property name="CraftingAreaRecipes" value="IWE_fuelStill" />
+      </property>
+      <property name="WorkstationWindow" value="workstation_iweFuelStill" />
+      <property name="CreativeMode" value="Player" />
+      <property name="DescriptionKey" value="IWE_fuelStillDesc" />
+      <property name="WorkstationIcon" value="ui_game_symbol_gas" />
+      <property name="CustomIcon" value="workbench" />
+      <property name="CustomIconTint" value="E0B040" />
+      <property name="SortOrder2" value="0301" />
+    </block>
   </append>
 </configs>

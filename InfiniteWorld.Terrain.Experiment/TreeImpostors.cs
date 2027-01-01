@@ -23,7 +23,7 @@ namespace InfiniteWorld.Terrain.Experiment
     if(building==null)
     {
      bool captured=false;while(next<LodSpecies.All.Length&&!captured){var clock=System.Diagnostics.Stopwatch.StartNew();try{Collect(next,ref captured);}catch(Exception error){reason=LodSpecies.All[next].BlockName+": "+error.Message;}next++;captureMs+=clock.Elapsed.TotalMilliseconds;longestMs=Math.Max(longestMs,clock.Elapsed.TotalMilliseconds);}
-     if(next<LodSpecies.All.Length)return false;if(sources.Count==0)return Finish("no pictures, simple crowns remain");var token=cancel.Token;building=Task.Run(()=>LodImpostorSheet.Build(sources,models,scales,token),token);return false;
+     if(next<LodSpecies.All.Length)return false;if(sources.Count==0)return Finish("no pictures, simple crowns remain");var token=cancel.Token;building=LodWorkers.Shared.Run(()=>LodImpostorSheet.Build(sources,models,scales,token),token);return false;
     }
     if(!building.IsCompleted)return false;if(building.IsFaulted||building.IsCanceled||building.Result==null){if(building.IsFaulted)reason=building.Exception.GetBaseException().Message;return Finish("sheet unavailable, simple crowns remain");}
     var sheet=building.Result;var material=CreateMaterial(sheet);if(material==null)return Finish("cutout shader unavailable, simple crowns remain");

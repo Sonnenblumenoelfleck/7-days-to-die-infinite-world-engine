@@ -11,6 +11,8 @@ namespace InfiniteWorld.Core
  public sealed class BackgroundWriter
  {
   private readonly object gate=new object();private readonly Queue<Action> waiting=new Queue<Action>();private readonly int limit;private bool running;private long dropped,failed,written;
+  /// <summary>Who runs the writing, null for the pool of the runtime. Has to run everything it takes.</summary>
+  public static volatile Action<Action> Runner;
   public BackgroundWriter(int limit){if(limit<1)throw new ArgumentOutOfRangeException("limit");this.limit=limit;}
   public int Pending{get{lock(gate)return waiting.Count+(running?1:0);}}
   public long Dropped{get{lock(gate)return dropped;}}
@@ -19,7 +21,7 @@ namespace InfiniteWorld.Core
   public bool Offer(Action write)
   {
    if(write==null)throw new ArgumentNullException("write");lock(gate){if(waiting.Count>=limit){dropped++;return false;}waiting.Enqueue(write);if(running)return true;running=true;}
-   Task.Run((Action)Run);return true;
+   var runner=Runner;if(runner!=null)runner(Run);else Task.Run((Action)Run);return true;
   }
   private void Run()
   {

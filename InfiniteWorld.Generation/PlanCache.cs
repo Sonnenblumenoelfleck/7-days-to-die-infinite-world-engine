@@ -10,6 +10,8 @@ namespace InfiniteWorld.Generation
  {
   private static volatile int threads=Math.Max(1,Environment.ProcessorCount/2);
   public static int Threads{get{return threads;}set{threads=Math.Max(1,Math.Min(Environment.ProcessorCount,value));}}
+  /// <summary>Who runs the helpers, null for the pool of the runtime. May run a helper late or not at all; For never waits for one that has not started.</summary>
+  public static volatile Action<Action> Helper;
   /// <summary>
   /// Runs body for 0..count-1 on the calling thread and up to workers-1 pool threads. Unlike Parallel.For it never waits for a helper that has not
   /// started: planners call this while others wait for their result, and if those others are all threads of the pool, no helper can ever start.
@@ -17,7 +19,7 @@ namespace InfiniteWorld.Generation
   public static void For(int count,int workers,Action<int> body)
   {
    if(body==null)throw new ArgumentNullException("body");if(count<=0)return;workers=Math.Min(workers,count);if(workers<2){for(int i=0;i<count;i++)body(i);return;}
-   var run=new Shared(count,body);for(int i=1;i<workers;i++)ThreadPool.QueueUserWorkItem(_=>run.Work());run.Work();run.Finish();
+   var run=new Shared(count,body);var helper=Helper;for(int i=1;i<workers;i++)if(helper!=null)helper(run.Work);else ThreadPool.QueueUserWorkItem(_=>run.Work());run.Work();run.Finish();
   }
   private sealed class Shared
   {

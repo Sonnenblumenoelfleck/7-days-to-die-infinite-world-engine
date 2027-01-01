@@ -8,7 +8,8 @@ namespace InfiniteWorld.Bridge
   /// <summary>Seasonal farming of this server, or null on a client. It acts only while the seasons are active and its rules are switched on.</summary>
   public static FarmController Farm;
   /// <summary>Set by the part that knows blocks and plants of the game: connects a controller with the world, and answers for one block.</summary>
-  public static Action<FarmController> ConnectFarm;public static Func<int,int,int,FarmAnswer?> AskFarm;
+  public static Action<FarmController> ConnectFarm;public static Func<int,int,int,FarmAnswer?> AskFarm;/// <summary>Set by the same part: calculates the body temperature of all players and sends it to them.</summary>
+  public static Action<ClimateController,ulong> Bodies;
   /// <summary>True while the world starts or ends. Overdue plants wait then, because nobody knows the rules yet.</summary>
   public static bool FarmPending=true;
   public static SeasonRecord Now(ulong worldTime){var s=Server;return s!=null?(s.Active?s.Record:null):Client.At(worldTime);}

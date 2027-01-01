@@ -69,8 +69,8 @@ namespace InfiniteWorld.Bridge.Client
             try{observer.Sample(GameManager.Instance.World);}catch(Exception ex){log.Error("CLIENT_OBSERVATION_FAILED",ex);}
         }
         private void WorldEnding(ref ModEvents.SWorldShuttingDownData data)
-        {observer=null;IweSeasonPackage.Clear();IweFarmPackage.Clear();IweHelloPackage.ClearReceipts();GameLog.Info("CLIENT_WORLD_END");}
+        {observer=null;IweSeasonPackage.Clear();IweFarmPackage.Clear();IweClimatePackage.Clear();IweHelloPackage.ClearReceipts();GameLog.Info("CLIENT_WORLD_END");}
         private void Shutdown(ref ModEvents.SGameShutdownData data)
-        {observer=null;enabled=false;IweSeasonPackage.Clear();IweFarmPackage.Clear();IweHelloPackage.ClearReceipts();IweHelloPackage.Received=null;GameLog.Info("CLIENT_SHUTDOWN_COMPLETE");}
+        {observer=null;enabled=false;IweSeasonPackage.Clear();IweFarmPackage.Clear();IweClimatePackage.Clear();IweHelloPackage.ClearReceipts();IweHelloPackage.Received=null;GameLog.Info("CLIENT_SHUTDOWN_COMPLETE");}
     }
 }

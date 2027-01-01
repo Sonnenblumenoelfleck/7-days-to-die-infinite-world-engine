@@ -28,7 +28,9 @@ namespace InfiniteWorld.Terrain.Experiment
  public static class NativeWeather
  {
   // Order of the values in WeatherManager.BiomeWeather. Temperature in degrees Fahrenheit, the others in percent.
-  private const int Temperature=0,Precipitation=1,Fog=4;
+  private const int Temperature=0,Precipitation=1,Wind=3,Fog=4;private static readonly double[] rain=new double[5],wind=new double[5];
+  /// <summary>Weather of a biome at this moment, 0 to 1. Without active seasons nobody asks.</summary>
+  public static double RainAt(SeasonBiome b){return rain[(int)b];}public static double WindAt(SeasonBiome b){return wind[(int)b];}
   public static bool Installed{get;private set;}
   public static void Install(Harmony harmony)
   {
@@ -52,7 +54,7 @@ namespace InfiniteWorld.Terrain.Experiment
     // The console command of the game has priority over the seasons.
     if(WeatherManager.forceTemperature<=WeatherManager.cForceTempDefault)values[Temperature]=(float)(SeasonClimate.Temperature(c.Record,new SeasonPlace(biome,60,world.worldTime%24000/1000.0),SeasonClimate.Annual(biome,(values[Temperature]-32)/1.8))*1.8+32);
     // Storms are announced events of the game and keep their strength.
-    if(__instance.stormState!=0)return;values[Precipitation]=Percent(values[Precipitation]*SeasonClimate.Precipitation(c.Record,biome));values[Fog]=Percent(values[Fog]*SeasonClimate.Fog(c.Record,biome));
+    if(__instance.stormState==0){values[Precipitation]=Percent(values[Precipitation]*SeasonClimate.Precipitation(c.Record,biome));values[Fog]=Percent(values[Fog]*SeasonClimate.Fog(c.Record,biome));}rain[(int)biome]=Math.Max(0,Math.Min(1,values[Precipitation]/100));wind[(int)biome]=Math.Max(0,Math.Min(1,values[Wind]/100));
    }
    catch(Exception e)when(FaultPolicy.Handleable(e)){c.Fault("weather",e);}
   }

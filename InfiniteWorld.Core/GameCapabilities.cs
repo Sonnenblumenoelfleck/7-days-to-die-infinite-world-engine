@@ -46,7 +46,7 @@ namespace InfiniteWorld.Core
     case GameCapability.WorldMap:return "map window outside the finite world";
     case GameCapability.Minimap:return "round map in the HUD";
     case GameCapability.Gameplay:return "hordes, animals, vehicles and water outside the finite world";
-    case GameCapability.Seasons:return "optional seasons: temperature, weather, animal activity and farming";
+    case GameCapability.Seasons:return "optional seasons: temperature, weather, animal activity, farming, heating and body temperature";
     case GameCapability.PoiMenu:return "list and teleport entry of IWE places";
     case GameCapability.Fullscreen:return "Linux window mode";
     case GameCapability.ServerAdministration:return "dashboard bridge";
@@ -70,7 +70,7 @@ namespace InfiniteWorld.Core
    add(GameCapability.WorldMap,"InfiniteMapAdapter VanillaTerrainMap");
    add(GameCapability.Minimap,"HudMinimap NativeMapSymbols MinimapOptions XUiC_IweMinimapSettings");
    add(GameCapability.Gameplay,"NativeGameplay");
-   add(GameCapability.Seasons,"Seasons IweSeasonPackage IweFarmPackage SeasonServer NativeSeasons NativeWeather NativeFarming NativeFarmWorld FarmBlocks SeasonView SeasonFoliage FarmHud");
+   add(GameCapability.Seasons,"Seasons IweSeasonPackage IweFarmPackage IweClimatePackage SeasonServer NativeSeasons NativeWeather NativeFarming NativeFarmWorld FarmBlocks NativeBodies BodyView SeasonView SeasonFoliage FarmHud");
    add(GameCapability.Fullscreen,"LinuxFullscreenCoordinator");
    add(GameCapability.ServerAdministration,"GameAdmin");
    add(GameCapability.Diagnostics,"IweDebugHud IweDebugHudMod DamageDiagnostics PlayerPositionDiagnostics BoundaryDiagnostics TerrainMod LodUiProbe");

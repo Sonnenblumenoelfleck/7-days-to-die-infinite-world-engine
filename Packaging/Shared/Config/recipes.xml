@@ -16,5 +16,80 @@
       <ingredient name="resourceElectricParts" count="3" />
       <ingredient name="resourceMechanicalParts" count="2" />
     </recipe>
+    <recipe name="IWE_heatPipe" count="2" craft_area="workbench" tags="workbenchCrafting">
+      <ingredient name="resourceMetalPipe" count="2" />
+    </recipe>
+    <recipe name="IWE_heatPipeCorner" count="1" craft_area="workbench" tags="workbenchCrafting">
+      <ingredient name="resourceMetalPipe" count="1" />
+    </recipe>
+    <recipe name="IWE_heatPipeJoint" count="1" craft_area="workbench" tags="workbenchCrafting">
+      <ingredient name="resourceMetalPipe" count="2" />
+    </recipe>
+    <recipe name="IWE_heatPipeCap" count="1" craft_area="workbench" tags="workbenchCrafting">
+      <ingredient name="resourceMetalPipe" count="1" />
+    </recipe>
+    <recipe name="IWE_heatPipeInsulated" count="2" craft_area="workbench" tags="workbenchCrafting">
+      <ingredient name="resourceMetalPipe" count="2" />
+      <ingredient name="resourceCloth" count="2" />
+      <ingredient name="resourceScrapPolymers" count="2" />
+    </recipe>
+    <recipe name="IWE_heatPipeInsulatedCorner" count="1" craft_area="workbench" tags="workbenchCrafting">
+      <ingredient name="resourceMetalPipe" count="1" />
+      <ingredient name="resourceCloth" count="1" />
+      <ingredient name="resourceScrapPolymers" count="1" />
+    </recipe>
+    <recipe name="IWE_heatPipeInsulatedJoint" count="1" craft_area="workbench" tags="workbenchCrafting">
+      <ingredient name="resourceMetalPipe" count="2" />
+      <ingredient name="resourceCloth" count="1" />
+      <ingredient name="resourceScrapPolymers" count="1" />
+    </recipe>
+    <recipe name="IWE_heatPipeInsulatedCap" count="1" craft_area="workbench" tags="workbenchCrafting">
+      <ingredient name="resourceMetalPipe" count="1" />
+      <ingredient name="resourceCloth" count="1" />
+      <ingredient name="resourceScrapPolymers" count="1" />
+    </recipe>
+    <recipe name="IWE_heatRadiator" count="1" craft_area="workbench" tags="workbenchCrafting">
+      <ingredient name="resourceForgedIron" count="4" />
+      <ingredient name="resourceMetalPipe" count="2" />
+      <ingredient name="resourceRadiator" count="1" />
+    </recipe>
+    <recipe name="IWE_heatValve" count="1" craft_area="workbench" tags="workbenchCrafting,learnable">
+      <ingredient name="resourceForgedIron" count="2" />
+      <ingredient name="resourceMetalPipe" count="2" />
+      <ingredient name="resourceMechanicalParts" count="1" />
+    </recipe>
+    <recipe name="IWE_thermostat" count="1" craft_area="workbench" tags="workbenchCrafting,learnable">
+      <ingredient name="resourceElectricParts" count="2" />
+      <ingredient name="resourceScrapPolymers" count="2" />
+    </recipe>
+    <recipe name="IWE_heatPump" count="1" craft_area="workbench" tags="workbenchCrafting,learnable">
+      <ingredient name="resourceForgedIron" count="4" />
+      <ingredient name="resourceMetalPipe" count="2" />
+      <ingredient name="resourceMechanicalParts" count="4" />
+      <ingredient name="resourceElectricParts" count="3" />
+    </recipe>
+    <recipe name="IWE_heatBoiler" count="1" craft_area="workbench" tags="workbenchCrafting,learnable">
+      <ingredient name="resourceForgedIron" count="10" />
+      <ingredient name="resourceMetalPipe" count="4" />
+      <ingredient name="resourceElectricParts" count="8" />
+      <ingredient name="resourceRadiator" count="1" />
+    </recipe>
+    <recipe name="IWE_heatExchanger" count="1" craft_area="workbench" tags="workbenchCrafting,learnable">
+      <ingredient name="resourceForgedIron" count="6" />
+      <ingredient name="resourceMetalPipe" count="4" />
+      <ingredient name="resourceRadiator" count="1" />
+    </recipe>
+    <recipe name="IWE_airDuct" count="2" craft_area="workbench" tags="workbenchCrafting">
+      <ingredient name="resourceForgedIron" count="1" />
+    </recipe>
+    <recipe name="IWE_airOutlet" count="1" craft_area="workbench" tags="workbenchCrafting">
+      <ingredient name="resourceForgedIron" count="1" />
+      <ingredient name="resourceMetalPipe" count="1" />
+    </recipe>
+    <recipe name="IWE_growLight" count="1" craft_area="workbench" tags="workbenchCrafting,learnable">
+      <ingredient name="resourceForgedIron" count="4" />
+      <ingredient name="resourceElectricParts" count="10" />
+      <ingredient name="resourceHeadlight" count="2" />
+    </recipe>
   </append>
 </configs>

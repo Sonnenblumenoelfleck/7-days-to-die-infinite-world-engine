@@ -47,5 +47,286 @@
       <property name="SellableToTrader" value="false" />
       <property name="SortOrder2" value="0903" />
     </block>
+    <!-- Heating circuits, air ducts, thermostat and grow light: models of the game, see docs/CLIMATE_SYSTEMS.md. They act only while the climate rules are on. -->
+    <block name="IWE_heatPipe">
+      <property name="Extends" value="metalPipeStraight" param1="UnlockedBy,TraderStageTemplate,CustomIcon,DescriptionKey,Tags,ImposterExchange" />
+      <property name="CreativeMode" value="Player" />
+      <property name="IWE_Climate" value="Pipe" />
+      <property name="CustomIcon" value="metalPipeStraight" />
+      <property name="DescriptionKey" value="IWE_heatPipeDesc" />
+      <property name="Material" value="Mmetal" />
+      <property name="MaxDamage" value="300" />
+      <property name="EconomicValue" value="20" />
+      <property name="SellableToTrader" value="false" />
+      <property name="Group" value="Science,TCScience" />
+      <property name="FilterTags" value="MC_playerBlocks,SC_electrical" />
+      <property name="SortOrder1" value="B155" />
+      <property name="SortOrder2" value="0910" />
+    </block>
+    <block name="IWE_heatPipeCorner">
+      <property name="Extends" value="metalPipeCorner" param1="UnlockedBy,TraderStageTemplate,CustomIcon,DescriptionKey,Tags,ImposterExchange" />
+      <property name="CreativeMode" value="Player" />
+      <property name="IWE_Climate" value="Pipe" />
+      <property name="CustomIcon" value="metalPipeCorner" />
+      <property name="DescriptionKey" value="IWE_heatPipeCornerDesc" />
+      <property name="Material" value="Mmetal" />
+      <property name="MaxDamage" value="300" />
+      <property name="EconomicValue" value="20" />
+      <property name="SellableToTrader" value="false" />
+      <property name="Group" value="Science,TCScience" />
+      <property name="FilterTags" value="MC_playerBlocks,SC_electrical" />
+      <property name="SortOrder1" value="B155" />
+      <property name="SortOrder2" value="0911" />
+    </block>
+    <block name="IWE_heatPipeJoint">
+      <property name="Extends" value="metalPipeJoint" param1="UnlockedBy,TraderStageTemplate,CustomIcon,DescriptionKey,Tags,ImposterExchange" />
+      <property name="CreativeMode" value="Player" />
+      <property name="IWE_Climate" value="Pipe" />
+      <property name="CustomIcon" value="metalPipeJoint" />
+      <property name="DescriptionKey" value="IWE_heatPipeJointDesc" />
+      <property name="Material" value="Mmetal" />
+      <property name="MaxDamage" value="300" />
+      <property name="EconomicValue" value="20" />
+      <property name="SellableToTrader" value="false" />
+      <property name="Group" value="Science,TCScience" />
+      <property name="FilterTags" value="MC_playerBlocks,SC_electrical" />
+      <property name="SortOrder1" value="B155" />
+      <property name="SortOrder2" value="0912" />
+    </block>
+    <block name="IWE_heatPipeCap">
+      <property name="Extends" value="metalPipeCap" param1="UnlockedBy,TraderStageTemplate,CustomIcon,DescriptionKey,Tags,ImposterExchange" />
+      <property name="CreativeMode" value="Player" />
+      <property name="IWE_Climate" value="Pipe" />
+      <property name="CustomIcon" value="metalPipeCap" />
+      <property name="DescriptionKey" value="IWE_heatPipeCapDesc" />
+      <property name="Material" value="Mmetal" />
+      <property name="MaxDamage" value="300" />
+      <property name="EconomicValue" value="20" />
+      <property name="SellableToTrader" value="false" />
+      <property name="Group" value="Science,TCScience" />
+      <property name="FilterTags" value="MC_playerBlocks,SC_electrical" />
+      <property name="SortOrder1" value="B155" />
+      <property name="SortOrder2" value="0913" />
+    </block>
+    <block name="IWE_heatPipeInsulated">
+      <property name="Extends" value="metalPipeStraight" param1="UnlockedBy,TraderStageTemplate,CustomIcon,DescriptionKey,Tags,ImposterExchange" />
+      <property name="CreativeMode" value="Player" />
+      <property name="IWE_Climate" value="InsulatedPipe" />
+      <property name="CustomIcon" value="metalPipeStraight" />
+      <property name="CustomIconTint" value="e0c890" />
+      <property name="Texture" value="314" />
+      <property name="DescriptionKey" value="IWE_heatPipeInsulatedDesc" />
+      <property name="Material" value="Mmetal" />
+      <property name="MaxDamage" value="300" />
+      <property name="EconomicValue" value="20" />
+      <property name="SellableToTrader" value="false" />
+      <property name="Group" value="Science,TCScience" />
+      <property name="FilterTags" value="MC_playerBlocks,SC_electrical" />
+      <property name="SortOrder1" value="B155" />
+      <property name="SortOrder2" value="0914" />
+    </block>
+    <block name="IWE_heatPipeInsulatedCorner">
+      <property name="Extends" value="metalPipeCorner" param1="UnlockedBy,TraderStageTemplate,CustomIcon,DescriptionKey,Tags,ImposterExchange" />
+      <property name="CreativeMode" value="Player" />
+      <property name="IWE_Climate" value="InsulatedPipe" />
+      <property name="CustomIcon" value="metalPipeCorner" />
+      <property name="CustomIconTint" value="e0c890" />
+      <property name="Texture" value="314" />
+      <property name="DescriptionKey" value="IWE_heatPipeInsulatedCornerDesc" />
+      <property name="Material" value="Mmetal" />
+      <property name="MaxDamage" value="300" />
+      <property name="EconomicValue" value="20" />
+      <property name="SellableToTrader" value="false" />
+      <property name="Group" value="Science,TCScience" />
+      <property name="FilterTags" value="MC_playerBlocks,SC_electrical" />
+      <property name="SortOrder1" value="B155" />
+      <property name="SortOrder2" value="0915" />
+    </block>
+    <block name="IWE_heatPipeInsulatedJoint">
+      <property name="Extends" value="metalPipeJoint" param1="UnlockedBy,TraderStageTemplate,CustomIcon,DescriptionKey,Tags,ImposterExchange" />
+      <property name="CreativeMode" value="Player" />
+      <property name="IWE_Climate" value="InsulatedPipe" />
+      <property name="CustomIcon" value="metalPipeJoint" />
+      <property name="CustomIconTint" value="e0c890" />
+      <property name="Texture" value="314" />
+      <property name="DescriptionKey" value="IWE_heatPipeInsulatedJointDesc" />
+      <property name="Material" value="Mmetal" />
+      <property name="MaxDamage" value="300" />
+      <property name="EconomicValue" value="20" />
+      <property name="SellableToTrader" value="false" />
+      <property name="Group" value="Science,TCScience" />
+      <property name="FilterTags" value="MC_playerBlocks,SC_electrical" />
+      <property name="SortOrder1" value="B155" />
+      <property name="SortOrder2" value="0916" />
+    </block>
+    <block name="IWE_heatPipeInsulatedCap">
+      <property name="Extends" value="metalPipeCap" param1="UnlockedBy,TraderStageTemplate,CustomIcon,DescriptionKey,Tags,ImposterExchange" />
+      <property name="CreativeMode" value="Player" />
+      <property name="IWE_Climate" value="InsulatedPipe" />
+      <property name="CustomIcon" value="metalPipeCap" />
+      <property name="CustomIconTint" value="e0c890" />
+      <property name="Texture" value="314" />
+      <property name="DescriptionKey" value="IWE_heatPipeInsulatedCapDesc" />
+      <property name="Material" value="Mmetal" />
+      <property name="MaxDamage" value="300" />
+      <property name="EconomicValue" value="20" />
+      <property name="SellableToTrader" value="false" />
+      <property name="Group" value="Science,TCScience" />
+      <property name="FilterTags" value="MC_playerBlocks,SC_electrical" />
+      <property name="SortOrder1" value="B155" />
+      <property name="SortOrder2" value="0917" />
+    </block>
+    <block name="IWE_heatRadiator">
+      <property name="Extends" value="radiatorHouse01Player" param1="UnlockedBy,TraderStageTemplate,CustomIcon,DescriptionKey,Tags,ImposterExchange" />
+      <property name="CreativeMode" value="Player" />
+      <property name="IWE_Climate" value="Radiator" />
+      <property name="CustomIcon" value="radiatorHouse01" />
+      <property name="DescriptionKey" value="IWE_heatRadiatorDesc" />
+      <property name="Material" value="Mmetal" />
+      <property name="MaxDamage" value="300" />
+      <property name="EconomicValue" value="100" />
+      <property name="SellableToTrader" value="false" />
+      <property name="Group" value="Science,TCScience" />
+      <property name="FilterTags" value="MC_playerBlocks,SC_electrical" />
+      <property name="SortOrder1" value="B155" />
+      <property name="SortOrder2" value="0920" />
+    </block>
+    <block name="IWE_heatValve">
+      <property name="Extends" value="metalPipeValve" param1="UnlockedBy,TraderStageTemplate,CustomIcon,DescriptionKey,Tags,ImposterExchange" />
+      <property name="CreativeMode" value="Player" />
+      <property name="IWE_Climate" value="Valve" />
+      <property name="UnlockedBy" value="craftingElectrician" />
+      <property name="CustomIcon" value="metalPipeValve" />
+      <property name="DescriptionKey" value="IWE_heatValveDesc" />
+      <property name="Material" value="Mmetal" />
+      <property name="MaxDamage" value="300" />
+      <property name="EconomicValue" value="100" />
+      <property name="SellableToTrader" value="false" />
+      <property name="Group" value="Science,TCScience" />
+      <property name="FilterTags" value="MC_playerBlocks,SC_electrical" />
+      <property name="SortOrder1" value="B155" />
+      <property name="SortOrder2" value="0921" />
+    </block>
+    <block name="IWE_thermostat">
+      <property name="Extends" value="electricwirerelay" param1="UnlockedBy,TraderStageTemplate,CustomIcon,DescriptionKey,Class,RequiredPower,DisplayType,TakeDelay,Tags,ImposterExchange" />
+      <property name="CreativeMode" value="Player" />
+      <property name="IWE_Climate" value="Thermostat" />
+      <property name="UnlockedBy" value="craftingElectrician" />
+      <property name="CustomIcon" value="screenKeyPad_01" />
+      <property name="DescriptionKey" value="IWE_thermostatDesc" />
+      <property name="Material" value="Mmetal" />
+      <property name="MaxDamage" value="300" />
+      <property name="Model" value="@:Entities/Industrial/screenKeyPad_01Prefab.prefab" />
+      <property name="EconomicValue" value="100" />
+      <property name="SellableToTrader" value="false" />
+      <property name="Group" value="Science,TCScience" />
+      <property name="FilterTags" value="MC_playerBlocks,SC_electrical" />
+      <property name="SortOrder1" value="B155" />
+      <property name="SortOrder2" value="0922" />
+    </block>
+    <block name="IWE_heatPump">
+      <property name="Extends" value="electricwirerelay" param1="UnlockedBy,TraderStageTemplate,CustomIcon,DescriptionKey,Tags,ImposterExchange" />
+      <property name="CreativeMode" value="Player" />
+      <property name="IWE_Climate" value="Pump" />
+      <property name="UnlockedBy" value="craftingElectrician" />
+      <property name="CustomIcon" value="utilityGasMeter01" />
+      <property name="CustomIconTint" value="a0c0ff" />
+      <property name="DescriptionKey" value="IWE_heatPumpDesc" />
+      <property name="Material" value="Mmetal" />
+      <property name="MaxDamage" value="300" />
+      <property name="RequiredPower" value="5" />
+      <property name="Model" value="@:Entities/Industrial/utilityGasMeter_01Prefab.prefab" />
+      <property name="EconomicValue" value="100" />
+      <property name="SellableToTrader" value="false" />
+      <property name="Group" value="Science,TCScience" />
+      <property name="FilterTags" value="MC_playerBlocks,SC_electrical" />
+      <property name="SortOrder1" value="B155" />
+      <property name="SortOrder2" value="0923" />
+    </block>
+    <block name="IWE_heatBoiler">
+      <property name="Extends" value="electricwirerelay" param1="UnlockedBy,TraderStageTemplate,CustomIcon,DescriptionKey,Tags,ImposterExchange" />
+      <property name="CreativeMode" value="Player" />
+      <property name="IWE_Climate" value="Boiler" />
+      <property name="UnlockedBy" value="craftingElectrician" />
+      <property name="CustomIcon" value="waterHeaterWhite" />
+      <property name="CustomIconTint" value="ffb080" />
+      <property name="DescriptionKey" value="IWE_heatBoilerDesc" />
+      <property name="Material" value="Mmetal" />
+      <property name="MaxDamage" value="300" />
+      <property name="RequiredPower" value="30" />
+      <property name="Model" value="@:Entities/Appliances/heaterHotWaterPrefab.prefab" />
+      <property name="MultiBlockDim" value="1,2,1" />
+      <property name="Place" value="TowardsPlacerInverted" />
+      <property name="EconomicValue" value="100" />
+      <property name="SellableToTrader" value="false" />
+      <property name="Group" value="Science,TCScience" />
+      <property name="FilterTags" value="MC_playerBlocks,SC_electrical" />
+      <property name="SortOrder1" value="B155" />
+      <property name="SortOrder2" value="0924" />
+    </block>
+    <block name="IWE_heatExchanger">
+      <property name="Extends" value="controlPanelBase01" param1="UnlockedBy,TraderStageTemplate,CustomIcon,DescriptionKey,Tags,ImposterExchange" />
+      <property name="CreativeMode" value="Player" />
+      <property name="IWE_Climate" value="Exchanger" />
+      <property name="UnlockedBy" value="craftingElectrician" />
+      <property name="CustomIcon" value="controlPanelBase01" />
+      <property name="CustomIconTint" value="ff9060" />
+      <property name="DescriptionKey" value="IWE_heatExchangerDesc" />
+      <property name="Material" value="Mmetal" />
+      <property name="MaxDamage" value="300" />
+      <property name="EconomicValue" value="100" />
+      <property name="SellableToTrader" value="false" />
+      <property name="Group" value="Science,TCScience" />
+      <property name="FilterTags" value="MC_playerBlocks,SC_electrical" />
+      <property name="SortOrder1" value="B155" />
+      <property name="SortOrder2" value="0925" />
+    </block>
+    <block name="IWE_airDuct">
+      <property name="Extends" value="corrugatedMetalAirDuct4Sides" param1="UnlockedBy,TraderStageTemplate,CustomIcon,DescriptionKey,Tags,ImposterExchange" />
+      <property name="CreativeMode" value="Player" />
+      <property name="IWE_Climate" value="Duct" />
+      <property name="CustomIcon" value="corrugatedMetalAirDuct4Sides" />
+      <property name="DescriptionKey" value="IWE_airDuctDesc" />
+      <property name="Material" value="Mmetal" />
+      <property name="MaxDamage" value="300" />
+      <property name="EconomicValue" value="20" />
+      <property name="SellableToTrader" value="false" />
+      <property name="Group" value="Science,TCScience" />
+      <property name="FilterTags" value="MC_playerBlocks,SC_electrical" />
+      <property name="SortOrder1" value="B155" />
+      <property name="SortOrder2" value="0926" />
+    </block>
+    <block name="IWE_airOutlet">
+      <property name="Extends" value="heatVentIndustrial" param1="UnlockedBy,TraderStageTemplate,CustomIcon,DescriptionKey,Tags,ImposterExchange" />
+      <property name="CreativeMode" value="Player" />
+      <property name="IWE_Climate" value="Outlet" />
+      <property name="CustomIcon" value="heatVentIndustrial" />
+      <property name="DescriptionKey" value="IWE_airOutletDesc" />
+      <property name="Material" value="Mmetal" />
+      <property name="MaxDamage" value="300" />
+      <property name="WaterFlow" value="permitted" />
+      <property name="EconomicValue" value="100" />
+      <property name="SellableToTrader" value="false" />
+      <property name="Group" value="Science,TCScience" />
+      <property name="FilterTags" value="MC_playerBlocks,SC_electrical" />
+      <property name="SortOrder1" value="B155" />
+      <property name="SortOrder2" value="0927" />
+    </block>
+    <block name="IWE_growLight">
+      <property name="Extends" value="industrialLight02_player" param1="UnlockedBy,TraderStageTemplate,CustomIcon,DescriptionKey,Tags,ImposterExchange" />
+      <property name="CreativeMode" value="Player" />
+      <property name="UnlockedBy" value="craftingElectrician" />
+      <property name="CustomIcon" value="lightIndustrial" />
+      <property name="CustomIconTint" value="d080ff" />
+      <property name="DescriptionKey" value="IWE_growLightDesc" />
+      <property name="RequiredPower" value="25" />
+      <property name="TintColor" value="d080ff" />
+      <property name="EconomicValue" value="100" />
+      <property name="SellableToTrader" value="false" />
+      <property name="Group" value="Science,TCScience" />
+      <property name="FilterTags" value="MC_playerBlocks,SC_electrical" />
+      <property name="SortOrder1" value="B155" />
+      <property name="SortOrder2" value="0928" />
+    </block>
   </append>
 </configs>

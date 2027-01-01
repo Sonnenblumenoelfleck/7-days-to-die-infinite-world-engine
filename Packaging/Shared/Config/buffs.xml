@@ -1,0 +1,47 @@
+<configs>
+  <!-- Long extreme cold or heat, on top of the buffs of the game for cold and heat. The client keeps the two values; without IWE survival they stay 0. -->
+  <append xpath="/buffs">
+    <buff name="IWE_buffHypothermia" name_key="IWE_buffHypothermiaName" description_key="IWE_buffHypothermiaDesc" tooltip_key="IWE_buffHypothermiaTooltip" icon="ui_game_symbol_cold" icon_color="0,120,255" icon_blink="true">
+      <damage_type value="cold" />
+      <stack_type value="ignore" />
+      <update_rate value="6" />
+      <effect_group>
+        <passive_effect name="StaminaChangeOT" operation="perc_subtract" value=".3" />
+        <passive_effect name="WalkSpeed,RunSpeed" operation="perc_subtract" value=".1" />
+        <triggered_effect trigger="onSelfBuffUpdate" action="ModifyStats" stat="Health" operation="subtract" value="1">
+          <requirement name="CVarCompare" cvar=".iweCold" operation="GTE" value="1" />
+          <requirement name="!HasBuff" buff="god" />
+        </triggered_effect>
+        <triggered_effect trigger="onSelfBuffUpdate" action="RemoveBuff" buff="IWE_buffHypothermia">
+          <requirement name="CVarCompare" cvar=".iweCold" operation="LT" value=".4" />
+        </triggered_effect>
+      </effect_group>
+    </buff>
+    <buff name="IWE_buffHeatstroke" name_key="IWE_buffHeatstrokeName" description_key="IWE_buffHeatstrokeDesc" tooltip_key="IWE_buffHeatstrokeTooltip" icon="ui_game_symbol_hot" icon_color="255,60,0" icon_blink="true">
+      <damage_type value="heat" />
+      <stack_type value="ignore" />
+      <update_rate value="6" />
+      <effect_group>
+        <passive_effect name="StaminaChangeOT" operation="perc_subtract" value=".3" />
+        <passive_effect name="WalkSpeed,RunSpeed" operation="perc_subtract" value=".1" />
+        <triggered_effect trigger="onSelfBuffUpdate" action="ModifyStats" stat="Health" operation="subtract" value="1">
+          <requirement name="CVarCompare" cvar=".iweHeat" operation="GTE" value="1" />
+          <requirement name="!HasBuff" buff="god" />
+        </triggered_effect>
+        <triggered_effect trigger="onSelfBuffUpdate" action="RemoveBuff" buff="IWE_buffHeatstroke">
+          <requirement name="CVarCompare" cvar=".iweHeat" operation="LT" value=".4" />
+        </triggered_effect>
+      </effect_group>
+    </buff>
+  </append>
+  <append xpath="/buffs/buff[@name='buffStatusCheck01']/effect_group[1]">
+    <triggered_effect trigger="onSelfBuffUpdate" action="AddBuff" buff="IWE_buffHypothermia">
+      <requirement name="!HasBuff" buff="god" />
+      <requirement name="CVarCompare" cvar=".iweCold" operation="GTE" value=".5" />
+    </triggered_effect>
+    <triggered_effect trigger="onSelfBuffUpdate" action="AddBuff" buff="IWE_buffHeatstroke">
+      <requirement name="!HasBuff" buff="god" />
+      <requirement name="CVarCompare" cvar=".iweHeat" operation="GTE" value=".5" />
+    </triggered_effect>
+  </append>
+</configs>

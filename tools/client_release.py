@@ -35,7 +35,8 @@ ALLOWED |= {TERRAIN+name for name in RESOURCE_FILES}
 COMPATIBILITY_FILES = {CORE+'IWE.GameContract',TERRAIN+'IWE.GameContract','Tools/IWE.Compatibility.exe','Tools/game_compatibility.py'}
 ALLOWED |= COMPATIBILITY_FILES
 
-FARMING_FILES = {CORE+'Config/'+name for name in ('blocks.xml','recipes.xml','Localization.csv')}
+CLIMATE_FILES = {CORE+'Config/'+name for name in ('progression.xml','buffs.xml')}
+FARMING_FILES = {CORE+'Config/'+name for name in ('blocks.xml','recipes.xml','progression.xml','buffs.xml','Localization.csv')}
 ALLOWED |= FARMING_FILES
 
 def digest(raw): return hashlib.sha256(raw).hexdigest()
@@ -49,6 +50,8 @@ def validate(path):
         allowed=ALLOWED if current else ALLOWED-COMPATIBILITY_FILES
         # Releases made before the greenhouse devices have no configuration in the core module.
         if 'RELEASE.json' not in names or 'farming' not in json.loads(archive.read('RELEASE.json')):allowed=allowed-FARMING_FILES
+        # Releases made before the heating networks have no unlocks and buffs.
+        elif json.loads(archive.read('RELEASE.json'))['farming']<2:allowed=allowed-CLIMATE_FILES
         if set(names)!=allowed:
             raise ValueError('Release file allowlist mismatch: '+str(set(names)^allowed))
         files={name:archive.read(name) for name in names}
@@ -133,7 +136,7 @@ def build(args):
       protocol_version=int(re.search(r'CurrentProtocolVersion = (\d+)',contract)[1]),
       generator='advanced-materials-v1/coherent-v2; public world profile required',lod_renderer='quadtree-static-objects-v2',
       preview='Playable Preview 13',vulkan_backend='amdvlk-2024.Q4.2-private-install',feature_generator=re.search(r'public const string Version="([^"]+)"',(source/'InfiniteWorld.Generation/PlayableWorldPlanning.cs').read_text())[1],
-      farming=1,client_profile=profile,compatibility=dict(reference='3.4.0 b10',adapter_version=int(re.search(r'AdapterVersion=(\d+)',(source/'InfiniteWorld.Core/GameCapabilities.cs').read_text())[1]),contract=json.loads((stage/CORE/'IWE.Package.json').read_text())['contract'],other_versions='decided at start by comparing interfaces; not tested in the game'),network_tested=False,vulkan_ui_tested=False)
+      farming=2,client_profile=profile,compatibility=dict(reference='3.4.0 b10',adapter_version=int(re.search(r'AdapterVersion=(\d+)',(source/'InfiniteWorld.Core/GameCapabilities.cs').read_text())[1]),contract=json.loads((stage/CORE/'IWE.Package.json').read_text())['contract'],other_versions='decided at start by comparing interfaces; not tested in the game'),network_tested=False,vulkan_ui_tested=False)
     (stage/'RELEASE.json').write_text(json.dumps(metadata,indent=2)+'\n')
     shutil.copy2(ROOT/'CLIENT_INSTALLATION.md',stage/'INSTALLATION.md')
     shutil.copy2(ROOT/'Packaging/ClientRelease/launch-iwe-client.py',stage/'launch-iwe-client.py')

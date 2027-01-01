@@ -354,6 +354,17 @@ Background: [fuel still](FUEL_STILL.md). Copy of a world, God Mode off.
 8. Two players at the same still: the second one is refused while the first uses it. Both take gas one after the other.
 9. The normal workbench and the chemistry station are as before.
 
+## 16e. Seeds of destroyed plants
+
+Background: [seeds](SEED_RETURN.md). Dedicated server, two players, God Mode off. Count the seeds before and after.
+
+1. Destroy potato, corn, mushroom and an oak sapling in each growing stage, with fist, hoe and axe: one seed each, on the ground at the plant, nothing in the backpack at the same time.
+2. Two players strike the same plant together, ten times: ten seeds in all.
+3. Ripe plants: harvest as in a world without IWE, no seed on the ground from the server.
+4. Destroy a plant right after joining, and after leaving and joining again: one seed.
+5. Dig away the farm plot, throw a pipe bomb, let a zombie run through: no seed.
+6. The same plants in a single-player world: one seed each, in the backpack.
+
 ## 16f. Progress of a plant
 
 Background: [progress of a planted plant](PLANT_PROGRESS.md). Seasons, farming and plant light on.
@@ -367,7 +378,6 @@ Background: [progress of a planted plant](PLANT_PROGRESS.md). Seasons, farming a
 7. Ctrl+F7 still switches the diagnosis; both at once are readable. Move the view quickly over a big field: no stutter.
 8. Corn and trees: the text appears at the upper part too.
 9. Seasons off: progress still rises, factor 1,00×.
-
 
 ## 17. Measurements
 

@@ -40,6 +40,7 @@ Needed: the dedicated server (default `~/7dtd-development/server-b10`), Mono wit
 | `grow-progress` | [Progress of a plant](PLANT_PROGRESS.md): seed to ripe over nights, lamp, power failure, winter, rules off, restart |
 | `grow-light`, `grow-frost` | [Four grow lights](CLIMATE_SYSTEMS.md#lamps): lit places, watts, growth in the night; [frost](SEASONS_FARMING.md#cold-and-frost) on real crops, over a restart |
 | `still` | [Fuel still](FUEL_STILL.md#tests): fire, work, full output, modules, destruction, 47 stations, restart |
+| `seeds` | [Seeds of destroyed plants](SEED_RETURN.md#tests): all stages, double strikes, 25 at once, cases without a seed |
 | `climate-light`, `climate-heat`, `climate-body`, `climate-shapes` | [Lamps, heating circuits, ducts, fires and body temperature](CLIMATE_SYSTEMS.md#tests) with real blocks, electricity and fuel; the ports of the pipe models. The probe drives clock and generators |
 | `foliage` | Materials, textures and models of the trees as the installed game has them |
 | `equipment` | Classic equipment: items, slots, protection, recipes. Without the option: unchanged game |
@@ -87,9 +88,9 @@ The second start of the full list was cut off by the time limit of the run after
 
 | Test | Result |
 |---|---|
-| `grow-light`, `grow-frost`, two starts | PASS |
 | `still`, two starts | PASS |
 | `grow-light`, `grow-frost`, `grow-progress`, two starts | PASS |
+| `seeds` | PASS |
 | `climate-light`, `climate-heat`, `climate-body`, two starts | PASS, values in [climate systems](CLIMATE_SYSTEMS.md#tests) |
 | Unlocks, buffs, recipes and blocks as the game loaded them | present |
 | Dashboard with the real server, climate switches over the bridge | PASS |

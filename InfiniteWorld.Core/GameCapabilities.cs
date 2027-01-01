@@ -6,7 +6,7 @@ namespace InfiniteWorld.Core
  public enum GameCapability
  {
   ModRuntime,NetworkSync,TerrainGeneration,WorldCoordinates,ChunkAccess,PrefabPlacement,
-  DistantView,ViewDistance,TerrainRendering,WorldMap,Minimap,PoiMenu,Gameplay,Seasons,FuelStill,Fullscreen,ServerAdministration,Diagnostics
+  DistantView,ViewDistance,TerrainRendering,WorldMap,Minimap,PoiMenu,Gameplay,Seasons,FuelStill,SeedReturn,Fullscreen,ServerAdministration,Diagnostics
  }
  /// <summary>One native method IWE attaches to. Strict: IWE relies on what the original body does, or replaces it, so changed code
  /// needs a review. Otherwise only the call, its arguments and its result matter.</summary>
@@ -48,6 +48,7 @@ namespace InfiniteWorld.Core
     case GameCapability.Gameplay:return "hordes, animals, vehicles and water outside the finite world";
     case GameCapability.Seasons:return "optional seasons: temperature, weather, animal activity, farming, heating and body temperature";
     case GameCapability.FuelStill:return "fire, work and contents of the fuel still";
+    case GameCapability.SeedReturn:return "seed of a growing plant that a player destroys";
     case GameCapability.PoiMenu:return "list and teleport entry of IWE places";
     case GameCapability.Fullscreen:return "Linux window mode";
     case GameCapability.ServerAdministration:return "dashboard bridge";
@@ -73,6 +74,7 @@ namespace InfiniteWorld.Core
    add(GameCapability.Gameplay,"NativeGameplay");
    add(GameCapability.Seasons,"Seasons IweSeasonPackage IweFarmPackage IweClimatePackage SeasonServer NativeSeasons NativeWeather NativeFarming NativeFarmWorld FarmBlocks NativeBodies BodyView SeasonView SeasonFoliage FarmHud FarmViewOptions XUiC_IweFarmSettings");
    add(GameCapability.FuelStill,"NativeStill");
+   add(GameCapability.SeedReturn,"SeedOffice IweSeedPackage NativeSeeds");
    add(GameCapability.Fullscreen,"LinuxFullscreenCoordinator");
    add(GameCapability.ServerAdministration,"GameAdmin");
    add(GameCapability.Diagnostics,"IweDebugHud IweDebugHudMod DamageDiagnostics PlayerPositionDiagnostics BoundaryDiagnostics TerrainMod LodUiProbe");
@@ -135,6 +137,7 @@ namespace InfiniteWorld.Core
    N(GameCapability.FuelStill,"both","System.Boolean TileEntityWorkstation::HandleFuel(World,System.Single)"),
    N(GameCapability.FuelStill,"both","System.Void TileEntityWorkstation::HandleRecipeQueue(System.Single)"),
    N(GameCapability.FuelStill,"both","System.Void TileEntityWorkstation::ReplacedBy(BlockValue,BlockValue,TileEntity)"),
+   N(GameCapability.SeedReturn,"client","System.Void GameUtils::HarvestOnAttack(ItemActionData,System.Collections.Generic.Dictionary`2<System.String,ItemActionAttack/Bonuses>)"),
    P(GameCapability.WorldMap,true,"client","System.Void XUiC_MapArea::PositionMapAt(UnityEngine.Vector3)"),
    P(GameCapability.WorldMap,true,"client","System.Void XUiC_MapArea::DragMap(UnityEngine.Vector2)"),
    P(GameCapability.WorldMap,true,"client","System.Void XUiC_MapArea::updateFullMap()"),

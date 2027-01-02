@@ -96,9 +96,9 @@ namespace InfiniteWorld.Core
   /// <summary>Does the plant grow under the open sky of this biome?</summary>
   public static bool AtHome(PlantProfile plant,SeasonBiome b){return plant.Grows(b);}
   /// <summary>State of the seasons at an earlier or later world time, if they ran all the time.</summary>
-  public static SeasonRecord At(SeasonRecord now,ulong world){if(now==null||world==now.WorldTime)return now;long d=world>now.WorldTime?(long)(world-now.WorldTime):-(long)(now.WorldTime-world),p=(now.Position+d)%now.CycleTicks;return new SeasonRecord(now.Enabled,now.CycleDays,p<0?p+now.CycleTicks:p,world,now.Revision);}
-  /// <summary>Usual temperature outside at this place and time, in degrees Celsius.</summary>
-  public static double Outside(SeasonRecord s,SeasonBiome b,double altitude,ulong world){double hour=world%24000/1000.0,normal=native[(int)b]-4.2*(1-SeasonClimate.Sun(hour));return s==null?normal:SeasonClimate.Temperature(s,new SeasonPlace(b,altitude,hour),SeasonClimate.Annual(b,normal));}
+  public static SeasonRecord At(SeasonRecord now,ulong world){if(now==null||world==now.WorldTime)return now;long d=world>now.WorldTime?(long)(world-now.WorldTime):-(long)(now.WorldTime-world),p=(now.Position+d)%now.CycleTicks;return new SeasonRecord(now.Enabled,now.CycleDays,p<0?p+now.CycleTicks:p,world,now.Revision){Weather=now.Weather};}
+  /// <summary>Temperature outside at this place and time with season and extreme weather, in degrees Celsius.</summary>
+  public static double Outside(SeasonRecord s,SeasonBiome b,double altitude,ulong world){double hour=world%24000/1000.0,normal=native[(int)b]-4.2*(1-SeasonClimate.Sun(hour));if(s==null)return normal;double t=SeasonClimate.Temperature(s,new SeasonPlace(b,altitude,hour),SeasonClimate.Annual(b,normal));return s.Weather==null?t:s.Weather.Sky(b,world).Temperature(t);}
   private static GrowthCause Judge(PlantProfile plant,double t){return t<0?GrowthCause.Frost:t<plant.Range[1]?GrowthCause.Cold:t>plant.Range[2]?GrowthCause.Heat:GrowthCause.None;}
   /// <summary>
   /// A plant outside. temperature: outside temperature at the place. covered: below a roof or the ground without being in a greenhouse; only

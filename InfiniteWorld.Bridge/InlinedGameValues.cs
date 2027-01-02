@@ -13,6 +13,7 @@ namespace InfiniteWorld.Bridge
             Preference(GameCapability.ModRuntime,"GameName",EnumGamePrefs.GameName),
             Preference(GameCapability.ServerAdministration,"ServerName",EnumGamePrefs.ServerName),
             Preference(GameCapability.ServerAdministration,"ServerMaxPlayerCount",EnumGamePrefs.ServerMaxPlayerCount),
+            Preference(GameCapability.Seasons,"DayNightLength",EnumGamePrefs.DayNightLength),
             Preference(GameCapability.DistantView,"OptionsGfxViewDistance",EnumGamePrefs.OptionsGfxViewDistance),
             Preference(GameCapability.DistantView,"ServerMaxAllowedViewDistance",EnumGamePrefs.ServerMaxAllowedViewDistance)
         };

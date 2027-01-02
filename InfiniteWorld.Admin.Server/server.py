@@ -15,7 +15,7 @@ class Server(socketserver.ThreadingMixIn,http.server.HTTPServer):
   try:request.settimeout(5);super().process_request_thread(request,address)
   finally:self.slots.release()
 # Nothing else in the folder is served.
-FILES={'/':'index.html'}|{'/'+name:name for name in ('dom.js','app.js','worlds.js','seasons.js','rules.js','moon.js','water.js','equipment.js','style.css')}
+FILES={'/':'index.html'}|{'/'+name:name for name in ('dom.js','app.js','worlds.js','seasons.js','rules.js','moon.js','water.js','weather.js','equipment.js','style.css')}
 class Handler(http.server.BaseHTTPRequestHandler):
  server_version='IWE';sys_version=''
  def log_message(self,*args):pass

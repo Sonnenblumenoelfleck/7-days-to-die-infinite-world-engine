@@ -397,6 +397,19 @@ Switch on seasons, seasonal farming and "Regen und Bewässerung".
 6. Leave, save, restart, come back: level of the tanks and plants unchanged.
 7. Two players at one valve and one tank: both see the same.
 
+## 16i. Extreme weather
+
+Switch on the seasons. Page "Extremwetter", button "Jetzt starten"; each event for 6 hours of the game.
+
+1. All nine: does the sky, rain, snow, fog, wind and sound fit, does it grow and fade without a jump? Note what the game does not show, for example dust without a storm of the game.
+2. Dense fog: turn the view slowly. A tree or house must not appear or vanish only because it moves from the middle to the edge. Look at water, distant trees and buildings, near and far.
+3. Cross the border between two biomes while only one has an event.
+4. Two players in one biome see the same. A third joins in the middle and sees it too.
+5. Cold snap and blizzard without winter clothes: cold comes slowly and a fire or house helps.
+6. Dust storm with the box for the storm of the game: warning first, damage only outside, none under a roof. Without the box: no damage.
+7. Blood moon evening during a fog: the red sky of the game stays.
+8. Frame rate with and without blizzard and fog, normal player, zombies, all graphics on.
+
 ## 17. Measurements
 
 RX 7900 XTX: first Vulkan, then OpenGL. Same place, same route, same settings; zombies on, no spectator.

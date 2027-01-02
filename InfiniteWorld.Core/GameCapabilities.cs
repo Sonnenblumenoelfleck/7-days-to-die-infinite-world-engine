@@ -73,7 +73,7 @@ namespace InfiniteWorld.Core
    add(GameCapability.WorldMap,"InfiniteMapAdapter VanillaTerrainMap");
    add(GameCapability.Minimap,"HudMinimap NativeMapSymbols MinimapOptions XUiC_IweMinimapSettings");
    add(GameCapability.Gameplay,"NativeGameplay");
-   add(GameCapability.Seasons,"Seasons IweSeasonPackage IweFarmPackage IweClimatePackage SeasonServer NativeSeasons NativeWeather NativeFarming NativeFarmWorld FarmBlocks NativeBodies BodyView SeasonView SeasonFoliage FarmHud FarmViewOptions XUiC_IweFarmSettings");
+   add(GameCapability.Seasons,"Seasons IweSeasonPackage IweFarmPackage IweClimatePackage SeasonServer WeatherServer NativeSeasons NativeWeather NativeFarming NativeFarmWorld FarmBlocks NativeBodies BodyView SeasonView SeasonFoliage FarmHud FarmViewOptions XUiC_IweFarmSettings");
    add(GameCapability.FuelStill,"NativeStill");
    add(GameCapability.SeedReturn,"SeedOffice IweSeedPackage NativeSeeds");
    add(GameCapability.BloodMoon,"Moon MoonServer NativeMoon");

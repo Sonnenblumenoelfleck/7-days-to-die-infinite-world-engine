@@ -28,16 +28,16 @@ namespace InfiniteWorld.Terrain.Experiment
  public static class NativeWeather
  {
   // Order of the values in WeatherManager.BiomeWeather. Temperature in degrees Fahrenheit, the others in percent.
-  private const int Temperature=0,Precipitation=1,Wind=3,Fog=4;private static readonly double[] rain=new double[5],wind=new double[5],liquid=new double[5];
+  private const int Temperature=0,Precipitation=1,Clouds=2,Wind=3,Fog=4;private static readonly double[] rain=new double[5],wind=new double[5],liquid=new double[5];
   /// <summary>Weather of a biome at this moment, 0 to 1. Without active seasons nobody asks.</summary>
   public static double RainAt(SeasonBiome b){return rain[(int)b];}/// <summary>The same without snow: below the freezing point of the game nothing waters a field.</summary>
   public static double LiquidAt(SeasonBiome b){return liquid[(int)b];}public static double WindAt(SeasonBiome b){return wind[(int)b];}
   public static bool Installed{get;private set;}
   public static void Install(Harmony harmony)
   {
-   Installed=false;if(!RuntimeGuard.Enabled(GameCapability.Seasons)||!AdvancedWorldAdapter.Enabled)return;
+   Installed=false;Seasons.BiomeOf=null;if(!RuntimeGuard.Enabled(GameCapability.Seasons)||!AdvancedWorldAdapter.Enabled)return;
    var target=typeof(WeatherManager.BiomeWeather).GetMethod("FrameUpdate",BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic,null,new[]{typeof(bool)},null);RuntimeGuard.RequirePatchTarget(target);
-   harmony.Patch(target,postfix:new HarmonyMethod(typeof(NativeWeather).GetMethod("Calculated")));Installed=true;GameLog.Info("IWE_SEASONS_WEATHER_ARMED temperature=true precipitation=true fog=true snowCover=unavailable");
+   harmony.Patch(target,postfix:new HarmonyMethod(typeof(NativeWeather).GetMethod("Calculated")));Installed=true;Seasons.BiomeOf=Biome;GameLog.Info("IWE_SEASONS_WEATHER_ARMED temperature=true precipitation=true fog=true snowCover=unavailable");
    // Weather and farming stand alone: if one does not fit the game, the other goes on.
    try{NativeFarming.Install(harmony);}catch(Exception e)when(FaultPolicy.Handleable(e)){new GameLog().Error("IWE_FARMING_UNAVAILABLE",e);}
   }
@@ -55,9 +55,15 @@ namespace InfiniteWorld.Terrain.Experiment
     // The console command of the game has priority over the seasons.
     if(WeatherManager.forceTemperature<=WeatherManager.cForceTempDefault)values[Temperature]=(float)(SeasonClimate.Temperature(c.Record,new SeasonPlace(biome,60,world.worldTime%24000/1000.0),SeasonClimate.Annual(biome,(values[Temperature]-32)/1.8))*1.8+32);
     // Storms are announced events of the game and keep their strength.
-    if(__instance.stormState==0){values[Precipitation]=Percent(values[Precipitation]*SeasonClimate.Precipitation(c.Record,biome));values[Fog]=Percent(values[Fog]*SeasonClimate.Fog(c.Record,biome));}rain[(int)biome]=Math.Max(0,Math.Min(1,values[Precipitation]/100));liquid[(int)biome]=values[Temperature]>32?rain[(int)biome]:0;wind[(int)biome]=Math.Max(0,Math.Min(1,values[Wind]/100));
+    if(__instance.stormState==0){values[Precipitation]=Percent(values[Precipitation]*SeasonClimate.Precipitation(c.Record,biome));values[Fog]=Percent(values[Fog]*SeasonClimate.Fog(c.Record,biome));}if(Seasons.Weather!=null)Extreme(Seasons.Weather.Sky(biome,world.worldTime),values,__instance.stormState!=0);rain[(int)biome]=Math.Max(0,Math.Min(1,values[Precipitation]/100));liquid[(int)biome]=values[Temperature]>32?rain[(int)biome]:0;wind[(int)biome]=Math.Max(0,Math.Min(1,values[Wind]/100));
    }
    catch(Exception e)when(FaultPolicy.Handleable(e)){c.Fault("weather",e);}
+  }
+  /// <summary>An event takes the values of the season as its base. During a blood moon or a storm of the game only the temperature acts, because both have a sky of their own.</summary>
+  private static void Extreme(ExtremeSky e,float[] values,bool storm)
+  {
+   if(!e.Any)return;if(WeatherManager.forceTemperature<=WeatherManager.cForceTempDefault)values[Temperature]=(float)(e.Temperature((values[Temperature]-32)/1.8)*1.8+32);if(storm||SkyManager.IsBloodMoonVisible())return;
+   values[Precipitation]=Percent(e.Precipitation(values[Precipitation]));values[Fog]=Percent(e.Haze(values[Fog]));values[Wind]=Percent(e.Breeze(values[Wind]));if(e.Rain>values[Clouds]&&e.RainShare>0)values[Clouds]=Percent(values[Clouds]+(e.Rain-values[Clouds])*e.RainShare);
   }
   private static float Percent(double v){return (float)Math.Max(0,Math.Min(100,v));}
  }

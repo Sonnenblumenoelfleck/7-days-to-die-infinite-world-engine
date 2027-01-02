@@ -59,6 +59,7 @@ const pages=[
  {id:'welten',title:'Welten',group:'Welt',mount:root=>IweWorlds.mountList(root)},
  {id:'weltgenerierung',title:'Weltgenerierung',group:'Welt',mount:root=>IweWorlds.mountGenerator(root)},
  {id:'bewaesserung',title:'Regen und Bewässerung',group:'Welt',needs:['status'],mount(root){IweWater.mount(root);},update(){IweWater.show(status);}},
+ {id:'extremwetter',title:'Extremwetter',group:'Welt',needs:['status'],mount(root){IweWeather.mount(root);},update(){IweWeather.show(status);}},
  {id:'blutmond',title:'Blutmondnacht',group:'Welt',needs:['status'],mount(root){IweMoon.mount(root);},update(){IweMoon.show(status);}},
  {id:'ausruestung',title:'Ausrüstungssystem',group:'Welt',mount:root=>IweEquipment.mountMode(root)},
  {id:'backups',title:'Backups und Migrationen',group:'Welt',mount:root=>IweEquipment.mountBackups(root)},

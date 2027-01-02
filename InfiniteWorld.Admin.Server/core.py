@@ -76,6 +76,8 @@ def validate_snapshot(s):
  if farming is not None and not farming_valid(farming):raise ValueError('Invalid farming record.')
  climate=s.get('climate')
  if climate is not None and not climate_valid(climate):raise ValueError('Invalid climate record.')
+ weather=s.get('weather')
+ if weather is not None and not weather_valid(weather):raise ValueError('Invalid weather record.')
  moon=s.get('moon')
  if moon is not None and not moon_valid(moon):raise ValueError('Invalid blood moon record.')
  water=s.get('water')
@@ -88,6 +90,24 @@ FARM_FIELDS=('farmEnabled','farmForestOnly','farmWinterRest','farmFrostDamage','
 CLIMATE_FIELDS=('climateLight','climateNetworks','climateSurvival','climateRevision')
 SEASON_STATES=('NotStarted','Off','Active','Faulted','Stopped')
 WATER_FIELDS=('waterEnabled','waterDrought','waterUse','waterRain','waterRevision')
+WEATHER_EVENTS=('ColdSnap','Heatwave','Drought','HeavyRain','Blizzard','Thunderstorm','DenseFog','DustStorm','ToxicStorm')
+WEATHER_LIMITS={'every':(1,1000),'shortest':(1,720),'longest':(1,720),'pause':(1,24000),'intensity':(25,150),'seasons':(1,15),'biomes':(1,31),'temperature':(-25,25),'rain':(-1,100),'fog':(-1,60),'wind':(-1,100)}
+WEATHER_TEXT={'every':'Die Häufigkeit muss 1 bis 1000 Tage sein.','shortest':'Die Dauer muss 1 bis 720 Stunden sein.','longest':'Die Dauer muss 1 bis 720 Stunden sein.','pause':'Die Pause muss 1 bis 24000 Stunden sein.','intensity':'Die Stärke muss 25 bis 150 Prozent sein.','seasons':'Mindestens eine Jahreszeit wählen.','biomes':'Mindestens ein Biom wählen.','temperature':'Die Temperaturänderung muss -25 bis 25 Grad sein.','rain':'Der Niederschlag muss 0 bis 100 Prozent sein.','fog':'Der Nebel muss 0 bis 60 Prozent sein.','wind':'Der Wind muss 0 bis 100 Prozent sein.'}
+WEATHER_RULE=('enabled',*WEATHER_LIMITS,'storm')
+def weather_name(k):return 'weather'+k[0].upper()+k[1:]
+WEATHER_SETTINGS=tuple(weather_name(k) for k in (*WEATHER_RULE,'revision'))
+WEATHER_FIELDS=('weatherEvent','weatherHours',*WEATHER_SETTINGS)
+WEATHER_ACTIONS={'weather_configure':{'weatherEvent',*WEATHER_SETTINGS},'weather_start':{'weatherEvent','weatherHours'},'weather_end':{'weatherEvent'}}
+def weather_problem(v):
+ if any(type(v.get(k)) is not bool for k in ('enabled','storm')):return 'Ungültige Schalter für das Wetterereignis.'
+ for k,(low,high) in WEATHER_LIMITS.items():
+  if type(v.get(k)) is not int or not low<=v[k]<=high:return WEATHER_TEXT[k]
+ return 'Die kürzeste Dauer ist länger als die längste.' if v['shortest']>v['longest'] else None
+def weather_valid(v):
+ whole=lambda r,*names:all(type(r.get(n)) is int and r[n]>=0 for n in names)
+ span=lambda r:type(r) is dict and r.get('id') in WEATHER_EVENTS and isinstance(r.get('name'),str) and whole(r,'biomes','begin','end') and 1<=r['biomes']<=31 and real(r.get('strength'),0,1) and all(type(r.get(k)) is bool for k in ('admin','cut'))
+ row=lambda r:type(r) is dict and r.get('id') in WEATHER_EVENTS and all(isinstance(r.get(k),str) for k in ('name','effect')) and all(type(r.get(k)) is bool for k in ('stormPossible','wide')) and whole(r,'next') and (r.get('waiting') is None or isinstance(r['waiting'],str)) and weather_problem(r) is None
+ return type(v) is dict and type(v.get('active')) is bool and whole(v,'now','revision') and (v.get('problem') is None or isinstance(v['problem'],str)) and type(v.get('events')) is list and tuple(r.get('id') if type(r) is dict else None for r in v['events'])==WEATHER_EVENTS and all(map(row,v['events'])) and all(type(v.get(k)) is list and len(v[k])<=n and all(map(span,v[k])) for k,n in (('running',9),('past',30)))
 MOON_FIELDS=('moonMode','moonInterval','moonMinimum','moonMaximum','moonBreak','moonRevision')
 MOON_MODES=('Game','Off','Fixed','Random')
 def moon_problem(mode,interval,minimum,maximum,pause):
@@ -305,10 +325,10 @@ class Bridge:
  def log_rows(self):
   with self.lock:return list(self.logs)
  def submit(self,request):
-  allowed={'action','target','entityId','permissionLevel','confirmed','acknowledgeLastAdmin','seasonsEnabled','seasonDays','seasonRevision',*FARM_FIELDS,*CLIMATE_FIELDS,*MOON_FIELDS,*WATER_FIELDS}
+  allowed={'action','target','entityId','permissionLevel','confirmed','acknowledgeLastAdmin','seasonsEnabled','seasonDays','seasonRevision',*FARM_FIELDS,*CLIMATE_FIELDS,*MOON_FIELDS,*WATER_FIELDS,*WEATHER_FIELDS}
   if type(request) is not dict or set(request)-allowed:raise Problem(400,'Unbekannte Aktionsfelder.')
   action=request.get('action');target=request.get('target')
-  if action not in ('set_permission','kick','recover_quarantine','season_configure','season_reset','season_resync','farm_configure','climate_configure','moon_configure','water_configure'):raise Problem(400,'Diese Aktion wird noch nicht unterstützt.')
+  if action not in ('set_permission','kick','recover_quarantine','season_configure','season_reset','season_resync','farm_configure','climate_configure','moon_configure','water_configure',*WEATHER_ACTIONS):raise Problem(400,'Diese Aktion wird noch nicht unterstützt.')
   if action=='recover_quarantine' and (target!='IWE_quarantine' or request.get('entityId') is not None):raise Problem(400,'Ungültiges Ziel für die Quarantäne-Freigabe.')
   season={k:request[k] for k in ('seasonsEnabled','seasonDays','seasonRevision') if request.get(k) is not None};expected={'season_configure':{'seasonsEnabled','seasonDays','seasonRevision'},'season_reset':{'seasonRevision'},'season_resync':{'seasonRevision'}}.get(action,set())
   if set(season)!=expected:raise Problem(400,'Unpassende Jahreszeiten-Felder.')
@@ -327,6 +347,15 @@ class Bridge:
    if target!='IWE_water' or request.get('entityId') is not None or any(type(water[k]) is not bool for k in WATER_FIELDS[:2]) or type(water['waterRevision']) is not int or water['waterRevision']<0:raise Problem(400,'Ungültige Bewässerungsregeln.')
    if type(water['waterUse']) is not int or not 10<=water['waterUse']<=500:raise Problem(400,'Der Wasserverbrauch muss 10 bis 500 Prozent sein.')
    if not real(water['waterRain'],.1,50):raise Problem(400,'Die wirksame Regenmenge muss 0,1 bis 50 mm sein.')
+  weather={k:request[k] for k in WEATHER_FIELDS if request.get(k) is not None}
+  if set(weather)!=WEATHER_ACTIONS.get(action,set()):raise Problem(400,'Unpassende Wetter-Felder.')
+  if weather:
+   if target!='IWE_weather' or request.get('entityId') is not None or weather['weatherEvent'] not in WEATHER_EVENTS:raise Problem(400,'Unbekanntes Wetterereignis.')
+   if action=='weather_start' and (type(weather['weatherHours']) is not int or not 0<=weather['weatherHours']<=720):raise Problem(400,'Die Dauer muss 1 bis 720 Stunden sein, oder 0 für eine zufällige.')
+   if action=='weather_configure':
+    wrong=weather_problem({k:weather[weather_name(k)] for k in WEATHER_RULE})
+    if wrong:raise Problem(400,wrong)
+    if type(weather['weatherRevision']) is not int or weather['weatherRevision']<0:raise Problem(400,'Ungültiger Stand des Wetterplans.')
   moon={k:request[k] for k in MOON_FIELDS if request.get(k) is not None}
   if set(moon)!=(set(MOON_FIELDS) if action=='moon_configure' else set()):raise Problem(400,'Unpassende Blutmond-Felder.')
   if moon:
@@ -352,12 +381,14 @@ class Bridge:
    if climate and self.data['climate']['revision']!=climate['climateRevision']:raise Problem(409,'Die Klimaregeln wurden inzwischen geändert. Anzeige prüfen und erneut speichern.')
    if water and not self.data.get('water'):raise Problem(409,'Der laufende Server hat keine Bewässerung.')
    if water and self.data['water']['revision']!=water['waterRevision']:raise Problem(409,'Die Anbauregeln wurden inzwischen geändert. Anzeige prüfen und erneut speichern.')
+   if weather and not self.data.get('weather'):raise Problem(409,'Der laufende Server hat kein Extremwetter.')
+   if action=='weather_configure' and self.data['weather']['revision']!=weather['weatherRevision']:raise Problem(409,'Der Wetterplan wurde inzwischen geändert. Anzeige prüfen und erneut speichern.')
    if moon and not self.data.get('moon'):raise Problem(409,'Der laufende Server hat keinen Blutmond-Planer.')
    if moon and self.data['moon']['revision']!=moon['moonRevision']:raise Problem(409,'Der Blutmond-Plan wurde inzwischen geändert. Anzeige prüfen und erneut speichern.')
    if entity is not None and not any(p['entityId']==entity and target in (p.get('platformId'),p.get('crossplatformId')) and p.get('connected') for p in self.data['players']):raise Problem(409,'Spieler ist nicht mehr verbunden. Liste aktualisieren.')
    self._prune_commands()
    if sum(c['result'] is None for c in self.commands.values())>=32:raise Problem(429,'Befehlswarteschlange ist voll.')
-   ident=uuid.uuid4().hex;stamp=now_ms();command={'id':ident,'instance':self.data['instance'],'issuedUtcMs':stamp,'expiresUtcMs':stamp+15000,'actor':'admin','action':action,'target':target,'entityId':entity,'permissionLevel':level,'confirmed':True,'acknowledgeLastAdmin':request.get('acknowledgeLastAdmin',False)}|season|farm|climate|water|moon
+   ident=uuid.uuid4().hex;stamp=now_ms();command={'id':ident,'instance':self.data['instance'],'issuedUtcMs':stamp,'expiresUtcMs':stamp+15000,'actor':'admin','action':action,'target':target,'entityId':entity,'permissionLevel':level,'confirmed':True,'acknowledgeLastAdmin':request.get('acknowledgeLastAdmin',False)}|season|farm|climate|water|weather|moon
    self.audit.add(action,'queued',target,ident)
    atomic_write(self.root/('request-'+ident+'.json'),sign(command,self.key));self.commands[ident]={'command':command,'result':None}
    return {'id':ident,'status':'queued'}

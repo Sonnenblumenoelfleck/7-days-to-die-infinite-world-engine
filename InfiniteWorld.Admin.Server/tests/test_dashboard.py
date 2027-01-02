@@ -90,6 +90,24 @@ class TestDashboard(unittest.TestCase):
   with self.assertRaises(Problem):self.bridge.submit(missing)
   for bad in (good|{'lamps':-1},good|{'light':0},good|{'circuits':[circuit|{'x':1.5}]},good|{'circuits':[circuit]*65},good|{'bodies':[body|{'cold':2}]},good|{'bodies':[body|{'name':None}]},good|{'bodies':None},[]):
    with self.subTest(str(bad)[:60]):self.s['climate']=bad;self.write();self.assertFalse(self.bridge.online())
+ def test_weather(self):
+  names=('ColdSnap','Heatwave','Drought','HeavyRain','Blizzard','Thunderstorm','DenseFog','DustStorm','ToxicStorm');rule={'enabled':True,'every':14,'shortest':12,'longest':48,'pause':72,'intensity':100,'seasons':13,'biomes':29,'temperature':-12,'rain':-1,'fog':-1,'wind':-1,'storm':False}
+  full={'weather'+k[0].upper()+k[1:]:v for k,v in rule.items()};base={'action':'weather_configure','target':'IWE_weather','weatherEvent':'ColdSnap','weatherRevision':4,'confirmed':True}|full
+  with self.assertRaises(Problem):self.bridge.submit(base)
+  span={'id':'DenseFog','name':'Dichter Nebel','biomes':1,'begin':5,'end':9000,'strength':.5,'admin':True,'cut':False};good={'active':True,'now':100,'revision':4,'problem':None,'events':[{'id':n,'name':n,'effect':'x','stormPossible':False,'wide':True,'next':0,'waiting':None}|rule for n in names],'running':[span],'past':[span]};self.s['weather']=good;self.write();self.assertEqual(self.bridge.status()['data']['weather'],good)
+  sent=lambda r:verify(private_read(self.root/('request-'+r['id']+'.json')),self.key)
+  got=sent(self.bridge.submit(base));self.assertEqual({k:got[k] for k in full},full)
+  start={'action':'weather_start','target':'IWE_weather','weatherEvent':'Blizzard','weatherHours':0,'confirmed':True};end={'action':'weather_end','target':'IWE_weather','weatherEvent':'Blizzard','confirmed':True}
+  for bad in ({'weatherEvent':'Storm'},{'weatherEvent':None},{'weatherEvent':['ColdSnap']},{'weatherEvery':0},{'weatherEvery':1001},{'weatherEvery':True},{'weatherShortest':49},{'weatherLongest':721},{'weatherPause':0},{'weatherIntensity':24},{'weatherIntensity':151},{'weatherSeasons':0},{'weatherSeasons':16},{'weatherBiomes':0},{'weatherBiomes':32},{'weatherTemperature':-26},{'weatherTemperature':1.5},{'weatherRain':101},{'weatherFog':61},{'weatherWind':-2},{'weatherEnabled':1},{'weatherStorm':'ja'},{'weatherRevision':3},{'weatherRevision':-1},{'target':'IWE_moon'},{'confirmed':False},{'entityId':1},{'weatherHours':3},{'action':'weather_start'},{'action':'moon_configure'},{'command':'weather rain 1'}):
+   with self.subTest(str(bad)),self.assertRaises(Problem):self.bridge.submit(base|bad)
+  for body in (start|{'weatherHours':-1},start|{'weatherHours':721},start|{'weatherHours':'2'},start|{'weatherRevision':4},start|{'confirmed':False},end|{'weatherHours':1},end|{'weatherEvent':'x; shutdown'}):
+   with self.subTest(str(body)),self.assertRaises(Problem):self.bridge.submit(body)
+  for bad in (good|{'events':good['events'][:8]},good|{'running':[span]*10},good|{'past':[span|{'biomes':0}]},good|{'running':[span|{'strength':2}]},good|{'revision':None},good|{'events':[good['events'][0]|{'fog':70}]+good['events'][1:]},good|{'events':['x']*9},[]):
+   with self.subTest(str(bad)[:60]):self.s['weather']=bad;self.write();self.assertFalse(self.bridge.online())
+ def test_weather_start(self):
+  rule={'enabled':False,'every':14,'shortest':12,'longest':48,'pause':72,'intensity':100,'seasons':13,'biomes':29,'temperature':0,'rain':0,'fog':0,'wind':0,'storm':False};from core import WEATHER_EVENTS
+  self.s['weather']={'active':True,'now':1,'revision':0,'problem':None,'events':[{'id':n,'name':n,'effect':'x','stormPossible':False,'wide':True,'next':0,'waiting':None}|rule for n in WEATHER_EVENTS],'running':[],'past':[]};self.write()
+  r=self.bridge.submit({'action':'weather_start','target':'IWE_weather','weatherEvent':'Blizzard','weatherHours':6,'confirmed':True});sent=verify(private_read(self.root/('request-'+r['id']+'.json')),self.key);self.assertEqual((sent['action'],sent['weatherEvent'],sent['weatherHours'],sent['actor']),('weather_start','Blizzard',6,'admin'))
  def test_water(self):
   base={'action':'water_configure','target':'IWE_water','waterEnabled':True,'waterDrought':False,'waterUse':150,'waterRain':2.5,'waterRevision':4,'confirmed':True}
   with self.assertRaises(Problem):self.bridge.submit(base)

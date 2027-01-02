@@ -56,6 +56,7 @@ namespace InfiniteWorld.Admin.Core
         [DataMember(Name="farming",EmitDefaultValue=false)] public FarmStatus Farming;
         [DataMember(Name="climate",EmitDefaultValue=false)] public ClimateStatus Climate;
         [DataMember(Name="moon",EmitDefaultValue=false)] public MoonStatus Moon;
+        [DataMember(Name="weather",EmitDefaultValue=false)] public WeatherStatus Weather;
         [DataMember(Name="water",EmitDefaultValue=false)] public WaterStatus Water;
         [DataMember(Name="logs")] public LogEntry[] Logs;
     }
@@ -97,6 +98,53 @@ namespace InfiniteWorld.Admin.Core
         [DataMember(Name="best")] public string Best;
         [DataMember(Name="frost")] public double Frost;
         [DataMember(Name="water")] public double Water;
+    }
+    /// <summary>Extreme weather: settings of every event, what runs, and what has been. Times are world time, 24000 for a day.</summary>
+    [DataContract] public sealed class WeatherStatus
+    {
+        [DataMember(Name="active")] public bool Active;
+        [DataMember(Name="now")] public long Now;
+        [DataMember(Name="revision")] public long Revision;
+        [DataMember(Name="problem")] public string Problem;
+        [DataMember(Name="events")] public WeatherEventRow[] Events;
+        [DataMember(Name="running")] public WeatherSpan[] Running;
+        [DataMember(Name="past")] public WeatherSpan[] Past;
+    }
+    [DataContract] public sealed class WeatherEventRow
+    {
+        [DataMember(Name="id")] public string Id;
+        [DataMember(Name="name")] public string Name;
+        [DataMember(Name="effect")] public string Effect;
+        [DataMember(Name="enabled")] public bool Enabled;
+        [DataMember(Name="every")] public int Every;
+        [DataMember(Name="shortest")] public int Shortest;
+        [DataMember(Name="longest")] public int Longest;
+        [DataMember(Name="pause")] public int Pause;
+        [DataMember(Name="intensity")] public int Intensity;
+        [DataMember(Name="seasons")] public int Seasons;
+        [DataMember(Name="biomes")] public int Biomes;
+        [DataMember(Name="temperature")] public int Temperature;
+        [DataMember(Name="rain")] public int Rain;
+        [DataMember(Name="fog")] public int Fog;
+        [DataMember(Name="wind")] public int Wind;
+        [DataMember(Name="storm")] public bool Storm;
+        /// <summary>A storm of the game belongs to it. Wide: comes to all its biomes at once.</summary>
+        [DataMember(Name="stormPossible")] public bool StormPossible;
+        [DataMember(Name="wide")] public bool Wide;
+        /// <summary>World time of the next one, 0 if none is planned, and what it waits for.</summary>
+        [DataMember(Name="next")] public long Next;
+        [DataMember(Name="waiting")] public string Waiting;
+    }
+    [DataContract] public sealed class WeatherSpan
+    {
+        [DataMember(Name="id")] public string Id;
+        [DataMember(Name="name")] public string Name;
+        [DataMember(Name="biomes")] public int Biomes;
+        [DataMember(Name="begin")] public long Begin;
+        [DataMember(Name="end")] public long End;
+        [DataMember(Name="strength")] public double Strength;
+        [DataMember(Name="admin")] public bool Admin;
+        [DataMember(Name="cut")] public bool Cut;
     }
     /// <summary>Plan of the blood moon and what the game makes of it. Missing if the server does not have the module.</summary>
     [DataContract] public sealed class MoonStatus
@@ -352,6 +400,22 @@ namespace InfiniteWorld.Admin.Core
         [DataMember(Name="waterUse",EmitDefaultValue=false)] public int? WaterUse;
         [DataMember(Name="waterRain",EmitDefaultValue=false)] public double? WaterRain;
         [DataMember(Name="waterRevision",EmitDefaultValue=false)] public long? WaterRevision;
+        [DataMember(Name="weatherEvent",EmitDefaultValue=false)] public string WeatherEvent;
+        [DataMember(Name="weatherEnabled",EmitDefaultValue=false)] public bool? WeatherEnabled;
+        [DataMember(Name="weatherEvery",EmitDefaultValue=false)] public int? WeatherEvery;
+        [DataMember(Name="weatherShortest",EmitDefaultValue=false)] public int? WeatherShortest;
+        [DataMember(Name="weatherLongest",EmitDefaultValue=false)] public int? WeatherLongest;
+        [DataMember(Name="weatherPause",EmitDefaultValue=false)] public int? WeatherPause;
+        [DataMember(Name="weatherIntensity",EmitDefaultValue=false)] public int? WeatherIntensity;
+        [DataMember(Name="weatherSeasons",EmitDefaultValue=false)] public int? WeatherSeasons;
+        [DataMember(Name="weatherBiomes",EmitDefaultValue=false)] public int? WeatherBiomes;
+        [DataMember(Name="weatherTemperature",EmitDefaultValue=false)] public int? WeatherTemperature;
+        [DataMember(Name="weatherRain",EmitDefaultValue=false)] public int? WeatherRain;
+        [DataMember(Name="weatherFog",EmitDefaultValue=false)] public int? WeatherFog;
+        [DataMember(Name="weatherWind",EmitDefaultValue=false)] public int? WeatherWind;
+        [DataMember(Name="weatherStorm",EmitDefaultValue=false)] public bool? WeatherStorm;
+        [DataMember(Name="weatherHours",EmitDefaultValue=false)] public int? WeatherHours;
+        [DataMember(Name="weatherRevision",EmitDefaultValue=false)] public long? WeatherRevision;
         [DataMember(Name="moonMode",EmitDefaultValue=false)] public string MoonMode;
         [DataMember(Name="moonInterval",EmitDefaultValue=false)] public int? MoonInterval;
         [DataMember(Name="moonMinimum",EmitDefaultValue=false)] public int? MoonMinimum;

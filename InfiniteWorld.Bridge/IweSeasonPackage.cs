@@ -10,6 +10,9 @@ namespace InfiniteWorld.Bridge
   /// <summary>Set by the part that knows blocks and plants of the game: connects a controller with the world, and answers for one block.</summary>
   public static Action<FarmController> ConnectFarm;public static Func<int,int,int,FarmAnswer?> AskFarm;/// <summary>Set by the same part: calculates the body temperature of all players and sends it to them.</summary>
   public static Action<ClimateController,ulong> Bodies;
+  /// <summary>Extreme weather of this server, or null on a client, which gets it as weather of the game.</summary>
+  public static ExtremeWeather Weather;public delegate bool BiomeReader(BiomeDefinition.BiomeType type,out SeasonBiome biome);/// <summary>Set by the part that changes the weather of the game. Without it there is no extreme weather.</summary>
+  public static BiomeReader BiomeOf;
   /// <summary>True while the world starts or ends. Overdue plants wait then, because nobody knows the rules yet.</summary>
   public static bool FarmPending=true;
   public static SeasonRecord Now(ulong worldTime){var s=Server;return s!=null?(s.Active?s.Record:null):Client.At(worldTime);}

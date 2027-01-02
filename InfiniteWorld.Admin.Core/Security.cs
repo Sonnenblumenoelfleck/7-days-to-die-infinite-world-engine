@@ -68,6 +68,7 @@ namespace InfiniteWorld.Admin.Core
     }
     public static class AdminPolicy
     {
+        private static readonly string[] WeatherEvents={"ColdSnap","Heatwave","Drought","HeavyRain","Blizzard","Thunderstorm","DenseFog","DustStorm","ToxicStorm"};
         public static void Validate(Command c,string instance,long now)
         {
             if(c==null || !Regex.IsMatch(c.Id??"","^[0-9a-f]{32}$") || c.Instance!=instance || c.IssuedUtcMs>now+2000 || c.IssuedUtcMs<now-30000 || c.ExpiresUtcMs<now || c.ExpiresUtcMs>c.IssuedUtcMs+30000)throw new UnauthorizedAccessException("Invalid, expired or stale-instance command.");
@@ -85,6 +86,12 @@ namespace InfiniteWorld.Admin.Core
             {if(c.Target!="IWE_climate"||!c.ClimateLight.HasValue||!c.ClimateNetworks.HasValue||!c.ClimateSurvival.HasValue||!c.ClimateRevision.HasValue||c.ClimateRevision<0)throw new ArgumentException("Invalid climate settings.");}
             else if(c.Action=="water_configure")
             {if(c.Target!="IWE_water"||!c.WaterEnabled.HasValue||!c.WaterDrought.HasValue||!c.WaterUse.HasValue||c.WaterUse<10||c.WaterUse>500||!c.WaterRain.HasValue||!(c.WaterRain>=.1&&c.WaterRain<=50)||!c.WaterRevision.HasValue||c.WaterRevision<0)throw new ArgumentException("Invalid irrigation settings.");}
+            else if(c.Action=="weather_configure"||c.Action=="weather_start"||c.Action=="weather_end")
+            {
+                if(c.Target!="IWE_weather"||System.Array.IndexOf(WeatherEvents,c.WeatherEvent)<0)throw new ArgumentException("Invalid weather event.");
+                if(c.Action=="weather_configure"&&(!c.WeatherEnabled.HasValue||!c.WeatherEvery.HasValue||c.WeatherEvery<1||c.WeatherEvery>1000||!c.WeatherShortest.HasValue||c.WeatherShortest<1||c.WeatherShortest>720||!c.WeatherLongest.HasValue||c.WeatherLongest<1||c.WeatherLongest>720||!c.WeatherPause.HasValue||c.WeatherPause<1||c.WeatherPause>24000||!c.WeatherIntensity.HasValue||c.WeatherIntensity<25||c.WeatherIntensity>150||!c.WeatherSeasons.HasValue||c.WeatherSeasons<1||c.WeatherSeasons>15||!c.WeatherBiomes.HasValue||c.WeatherBiomes<1||c.WeatherBiomes>31||!c.WeatherTemperature.HasValue||c.WeatherTemperature<-25||c.WeatherTemperature>25||!c.WeatherRain.HasValue||c.WeatherRain<-1||c.WeatherRain>100||!c.WeatherFog.HasValue||c.WeatherFog<-1||c.WeatherFog>60||!c.WeatherWind.HasValue||c.WeatherWind<-1||c.WeatherWind>100||!c.WeatherStorm.HasValue||c.WeatherShortest>c.WeatherLongest||!c.WeatherRevision.HasValue||c.WeatherRevision<0))throw new ArgumentException("Invalid weather settings.");
+                if(c.Action=="weather_start"&&(!c.WeatherHours.HasValue||c.WeatherHours<0||c.WeatherHours>720))throw new ArgumentException("Invalid length of the weather event.");
+            }
             else if(c.Action=="moon_configure")
             {if(c.Target!="IWE_moon"||c.MoonMode!="Game"&&c.MoonMode!="Off"&&c.MoonMode!="Fixed"&&c.MoonMode!="Random"||!c.MoonInterval.HasValue||c.MoonInterval<1||c.MoonInterval>10000||!c.MoonMinimum.HasValue||c.MoonMinimum<1||!c.MoonMaximum.HasValue||c.MoonMaximum>10000||c.MoonMinimum>c.MoonMaximum||!c.MoonBreak.HasValue||c.MoonBreak<0||c.MoonBreak+1>c.MoonMaximum||!c.MoonRevision.HasValue||c.MoonRevision<0)throw new ArgumentException("Invalid blood moon settings.");}
             else if(c.Action!="recover_quarantine")throw new ArgumentException("Unsupported administrator action.");

@@ -10,4 +10,5 @@ if [ $# -gt 0 ]; then exec timeout 300 mono "$build/IrrigationTests.exe" "$@"; f
 # The measurements come last and alone, so that the others do not disturb them.
 printf '%s\n' curve weather roofs species sprinklers pipes tanks sources storage | xargs -P "${IWE_TEST_JOBS:-4}" -I{} timeout 300 mono "$build/IrrigationTests.exe" {}
 timeout 300 mono "$build/IrrigationTests.exe" cost
+timeout 300 mono "$build/IrrigationTests.exe" everything
 echo "PASS irrigation, all parts"

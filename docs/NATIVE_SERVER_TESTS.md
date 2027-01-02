@@ -40,6 +40,7 @@ Needed: the dedicated server (default `~/7dtd-development/server-b10`), Mono wit
 | `grow-progress` | [Progress of a plant](PLANT_PROGRESS.md): seed to ripe over nights, lamp, power failure, winter, rules off, restart |
 | `grow-light`, `grow-frost` | [Four grow lights](CLIMATE_SYSTEMS.md#lamps): lit places, watts, growth in the night; [frost](SEASONS_FARMING.md#cold-and-frost) on real crops, over a restart |
 | `water` | [Rain and irrigation](IRRIGATION.md): real rain, the days after it, collector, tanks, pump with electricity, valve, cut and damaged pipes, glass roof, intake in a river, restart |
+| `extreme` | [Extreme weather](EXTREME_WEATHER.md): all nine events in the weather of the game, their end, plants, conflicts, drought against the rain of the game, a storm of the game inside an event, restart, one year of the plan |
 | `moon` | [Blood moon plan](BLOOD_MOON.md): every mode over many nights, a change during a blood moon, restart in the middle of one |
 | `still` | [Fuel still](FUEL_STILL.md#tests): fire, work, full output, modules, destruction, 47 stations, restart |
 | `seeds` | [Seeds of destroyed plants](SEED_RETURN.md#tests): all stages, double strikes, 25 at once, cases without a seed |

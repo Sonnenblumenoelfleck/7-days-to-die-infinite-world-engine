@@ -53,3 +53,20 @@ r=send(**plan(start,moonMode='Random',moonMinimum=4,moonMaximum=10,moonBreak=3))
 seen=wait(lambda:moon() if moon()['revision']==start['revision']+1 else None,'new plan not shown');assert seen['managed'] and (seen['waiting'] or seen['day']<=seen['next']<=seen['day']+10) and all(4<=b-a<=10 for a,b in zip(seen['forecast'],seen['forecast'][1:])),seen
 r=send(**plan(start));assert r.get('success'),r;wait(lambda:moon()['mode']==start['mode'],'plan not put back')
 print('PASS blood moon plan over the bridge: random plan shown with its calendar',seen['forecast'][:5],'and put back')
+def weather():return bridge.data.get('weather') or {}
+def event(name):return next(e for e in weather()['events'] if e['id']==name)
+def setting(name,**change):
+ e=event(name)|change;return {'action':'weather_configure','target':'IWE_weather','weatherEvent':name,'weatherRevision':weather()['revision']}|{weather_name(k):e[k] for k in WEATHER_RULE}
+assert weather() and len(weather()['events'])==9,weather();first=weather()['revision'];old=event('Heatwave')
+r=send(**setting('Heatwave',enabled=True,shortest=30,longest=40,temperature=14));assert r.get('success'),r
+seen=wait(lambda:event('Heatwave') if weather()['revision']==first+1 else None,'new weather settings not shown');assert seen['enabled'] and seen['temperature']==14 and (seen['next']>0 or not weather()['active']),seen
+r=send(**setting('Heatwave',**{k:old[k] for k in WEATHER_RULE}));assert r.get('success'),r;wait(lambda:weather()['revision']==first+2 and event('Heatwave')['temperature']==old['temperature'],'weather settings not put back')
+if weather()['active'] and not weather()['running']:
+ r=send(action='weather_start',target='IWE_weather',weatherEvent='DenseFog',weatherHours=5)
+ if r.get('success'):
+  run=wait(lambda:weather()['running'],'started event not shown');assert run[0]['id']=='DenseFog' and run[0]['end']-run[0]['begin']==5000 and run[0]['admin'],run
+  again=send(action='weather_start',target='IWE_weather',weatherEvent='DenseFog',weatherHours=5);assert not again.get('success'),again
+  r=send(action='weather_end',target='IWE_weather',weatherEvent='DenseFog');assert r.get('success'),r;wait(lambda:not weather()['running'],'ended event still runs',60)
+  print('PASS extreme weather over the bridge: settings changed and put back, fog started, refused twice, ended:',r['message'])
+ else:print('PASS extreme weather over the bridge: settings changed and put back; start refused with the reason:',r.get('message'))
+else:print('PASS extreme weather over the bridge: settings changed and put back; no start, because something else runs or the seasons are off')

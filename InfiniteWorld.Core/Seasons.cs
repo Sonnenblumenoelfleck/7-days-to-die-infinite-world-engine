@@ -10,7 +10,8 @@ namespace InfiniteWorld.Core
  public sealed class SeasonRecord
  {
   public const int DayTicks=24000,MinimumDays=4,MaximumDays=1000,DefaultDays=28;private const string Header="IWE-SEASONS-1";
-  public readonly bool Enabled;public readonly int CycleDays;public readonly long Position,Revision;public readonly ulong WorldTime;
+  public readonly bool Enabled;public readonly int CycleDays;public readonly long Position,Revision;public readonly ulong WorldTime;/// <summary>Extreme weather of this server, or null. Not stored here; it only goes along so that every question about the climate gets the same answer.</summary>
+  public ExtremeWeather Weather;
   public long CycleTicks{get{return (long)CycleDays*DayTicks;}}
   public SeasonRecord(bool enabled=false,int cycleDays=DefaultDays,long position=0,ulong worldTime=0,long revision=0)
   {
@@ -84,7 +85,8 @@ namespace InfiniteWorld.Core
   /// <summary>Raised after every change that clients have to know. One subscription per user; Shutdown releases all.</summary>
   public event Action<SeasonRecord> Changed;public int Subscribers{get{return Changed==null?0:Changed.GetInvocationList().Length;}}
   public SeasonController(ISeasonStore store,Action<string,Exception> report){this.store=store??throw new ArgumentNullException("store");this.report=report??((s,e)=>{});current=new SeasonRecord();}
-  public SeasonRecord Record{get{return current;}}public bool Active{get{return State==SeasonModuleState.Active;}}
+  /// <summary>Set once the events are running; part of every record from then on.</summary>
+  public ExtremeWeather Weather;public SeasonRecord Record{get{current.Weather=Weather;return current;}}public bool Active{get{return State==SeasonModuleState.Active;}}
   public void Start(ulong worldTime)
   {
    if(State!=SeasonModuleState.NotStarted)throw new InvalidOperationException("Seasons have been started already");

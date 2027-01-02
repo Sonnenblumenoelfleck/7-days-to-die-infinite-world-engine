@@ -8,9 +8,9 @@ namespace InfiniteWorld.Core
  public static class WorldFeatures
  {
   /// <summary>Kinds of data and the newest version this build reads. Also read from the finished assembly by the launcher, so it stays one plain text.</summary>
-  public const string Formats="IWE-DATA;seasons=1;farming=2;plants=3;water=1;climate=1;rooms=1;bloodmoon=1;";
+  public const string Formats="IWE-DATA;seasons=1;farming=2;plants=3;water=1;climate=1;rooms=1;bloodmoon=1;weather=1;";
   public const string FileName="features.txt";private const string Header="IWE-FEATURES-1";
-  private static readonly string[,] files={{"seasons","seasons.txt"},{"farming","farming.txt"},{"plants","farming-plants.bin"},{"water","farming-water.bin"},{"climate","climate.txt"},{"rooms","climate-state.bin"},{"bloodmoon","bloodmoon.txt"}};
+  private static readonly string[,] files={{"seasons","seasons.txt"},{"farming","farming.txt"},{"plants","farming-plants.bin"},{"water","farming-water.bin"},{"climate","climate.txt"},{"rooms","climate-state.bin"},{"bloodmoon","bloodmoon.txt"},{"weather","weather.txt"}};
   public static Dictionary<string,int> Known(string formats=Formats){return formats.Split(';').Skip(1).Where(p=>p.Length>0).Select(p=>p.Split('=')).ToDictionary(p=>p[0],p=>int.Parse(p[1],CultureInfo.InvariantCulture),StringComparer.Ordinal);}
   /// <summary>Null if the list is absent or everything in it can be read. Otherwise the reason, for an operator.</summary>
   public static string Problem(string folder,string formats=Formats)

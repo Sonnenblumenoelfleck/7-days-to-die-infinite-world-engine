@@ -90,6 +90,20 @@ class TestDashboard(unittest.TestCase):
   with self.assertRaises(Problem):self.bridge.submit(missing)
   for bad in (good|{'lamps':-1},good|{'light':0},good|{'circuits':[circuit|{'x':1.5}]},good|{'circuits':[circuit]*65},good|{'bodies':[body|{'cold':2}]},good|{'bodies':[body|{'name':None}]},good|{'bodies':None},[]):
    with self.subTest(str(bad)[:60]):self.s['climate']=bad;self.write();self.assertFalse(self.bridge.online())
+ def test_blood_moon(self):
+  base={'action':'moon_configure','target':'IWE_moon','moonMode':'Random','moonInterval':7,'moonMinimum':4,'moonMaximum':10,'moonBreak':3,'moonRevision':2,'confirmed':True}
+  with self.assertRaises(Problem):self.bridge.submit(base)
+  good={'mode':'Game','interval':7,'minimum':4,'maximum':10,'break':3,'revision':2,'managed':False,'waiting':False,'active':False,'day':12,'hour':9,'next':14,'held':7,'warning':8,'dusk':22,'dawn':4,'enemies':8,'explanation':'Text','forecast':[],'problem':None};self.s['moon']=good;self.write();self.assertEqual(self.bridge.status()['data']['moon'],good)
+  r=self.bridge.submit(base);sent=verify(private_read(self.root/('request-'+r['id']+'.json')),self.key);self.assertEqual(tuple(sent[k] for k in ('moonMode','moonInterval','moonMinimum','moonMaximum','moonBreak','moonRevision')),('Random',7,4,10,3,2))
+  self.bridge.submit(base|{'moonBreak':9});self.bridge.submit(base|{'moonMinimum':10,'moonBreak':0})
+  for bad in ({'moonMode':'Sometimes'},{'moonInterval':0},{'moonInterval':7.5},{'moonInterval':True},{'moonMinimum':0},{'moonMinimum':11},{'moonMaximum':10001},{'moonBreak':10},{'moonBreak':-1},{'moonRevision':1},{'moonRevision':-1},{'target':'IWE_seasons'},{'confirmed':False},{'entityId':4},{'action':'kick'},{'action':'season_reset'},{'farmSpeed':100},{'moonCommand':'bloodmoon'}):
+   with self.subTest(str(bad)),self.assertRaises(Problem):self.bridge.submit(base|bad)
+  with self.assertRaises(Problem) as wrong:self.bridge.submit(base|{'moonMinimum':1,'moonMaximum':3})
+  self.assertIn('mindestens 4 Tage Abstand',str(wrong.exception))
+  missing=dict(base);del missing['moonBreak']
+  with self.assertRaises(Problem):self.bridge.submit(missing)
+  for bad in (good|{'next':-1},good|{'mode':'x'},good|{'break':10},good|{'forecast':[0]},good|{'forecast':list(range(1,15))},good|{'managed':1},good|{'warning':30},[]):
+   with self.subTest(str(bad)[:60]):self.s['moon']=bad;self.write();self.assertFalse(self.bridge.online())
  def test_seasons(self):
   base={'action':'season_configure','target':'IWE_seasons','seasonsEnabled':True,'seasonDays':28,'seasonRevision':3,'confirmed':True}
   with self.assertRaises(Problem):self.bridge.submit(base)

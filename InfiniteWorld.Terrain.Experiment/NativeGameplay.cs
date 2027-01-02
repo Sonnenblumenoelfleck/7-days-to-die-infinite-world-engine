@@ -13,6 +13,9 @@ namespace InfiniteWorld.Terrain.Experiment
   {
    try{NativeStill.Install(harmony);}catch(Exception e)when(FaultPolicy.Handleable(e)){new GameLog().Error("IWE_FUEL_STILL_UNAVAILABLE",e);}
    try{NativeSeeds.Install(harmony);}catch(Exception e)when(FaultPolicy.Handleable(e)){new GameLog().Error("IWE_SEEDS_UNAVAILABLE",e);}
+#if IWE_TERRAIN_SERVER
+   try{NativeMoon.Install(harmony);}catch(Exception e)when(FaultPolicy.Handleable(e)){new GameLog().Error("IWE_BLOODMOON_UNAVAILABLE",e);}
+#endif
    Installed=false;if(!RuntimeGuard.Enabled(GameCapability.Gameplay)||!InfiniteNativeWorldAdapter.Enabled||!AdvancedWorldAdapter.Enabled)return;
    const BindingFlags all=BindingFlags.Instance|BindingFlags.Static|BindingFlags.Public|BindingFlags.NonPublic;var extent=typeof(World).GetMethod("GetWorldExtent",all,null,new[]{typeof(Vector3i).MakeByRefType(),typeof(Vector3i).MakeByRefType()},null);
    var game=typeof(World).Assembly;var asks=new[]{typeof(World).GetMethod("AdjustBoundsForPlayers",all,null,new[]{typeof(Vector3).MakeByRefType(),typeof(float)},null),Method(game,"AIDirectorHordeComponent","FindOnGroundPos",typeof(Vector3).MakeByRefType()),Method(game,"EntityVehicle","CheckPosition"),Method(game,"WaterSimulationNative","IsChunkInWorldBounds",typeof(Chunk))};

@@ -76,6 +76,8 @@ def validate_snapshot(s):
  if farming is not None and not farming_valid(farming):raise ValueError('Invalid farming record.')
  climate=s.get('climate')
  if climate is not None and not climate_valid(climate):raise ValueError('Invalid climate record.')
+ moon=s.get('moon')
+ if moon is not None and not moon_valid(moon):raise ValueError('Invalid blood moon record.')
  for row in s['logs']:
   if not isinstance(row.get('id'),str) or type(row.get('utcMs')) is not int or not isinstance(row.get('message'),str):raise ValueError('Invalid log record.')
  return s
@@ -83,6 +85,19 @@ def validate_snapshot(s):
 FARM_FIELDS=('farmEnabled','farmForestOnly','farmWinterRest','farmFrostDamage','farmSpeed','farmRevision')
 CLIMATE_FIELDS=('climateLight','climateNetworks','climateSurvival','climateRevision')
 SEASON_STATES=('NotStarted','Off','Active','Faulted','Stopped')
+MOON_FIELDS=('moonMode','moonInterval','moonMinimum','moonMaximum','moonBreak','moonRevision')
+MOON_MODES=('Game','Off','Fixed','Random')
+def moon_problem(mode,interval,minimum,maximum,pause):
+ if mode not in MOON_MODES:return 'Unbekannter Modus.'
+ if any(type(n) is not int for n in (interval,minimum,maximum,pause)):return 'Nur ganze Zahlen sind möglich.'
+ if not 1<=interval<=10000:return 'Der feste Abstand muss 1 bis 10000 Tage sein.'
+ if not (1<=minimum<=10000 and 1<=maximum<=10000):return 'Der kleinste und der größte Abstand müssen 1 bis 10000 Tage sein.'
+ if not 0<=pause<=9999:return 'Die Mindestpause muss 0 bis 9999 Nächte sein.'
+ if minimum>maximum:return f'Der kleinste Abstand ({minimum}) ist größer als der größte ({maximum}).'
+ if pause+1>maximum:return f'Kein Tag ist möglich: {pause} Nächte Pause verlangen mindestens {pause+1} Tage Abstand, der größte Abstand ist aber {maximum}.'
+ return None
+def moon_valid(v):
+ return type(v) is dict and moon_problem(v.get('mode'),v.get('interval'),v.get('minimum'),v.get('maximum'),v.get('break')) is None and all(type(v.get(k)) is bool for k in ('managed','waiting','active')) and all(type(v.get(k)) is int and v[k]>=0 for k in ('revision','day','hour','next','held','dusk','dawn','enemies')) and type(v.get('warning')) is int and -1<=v['warning']<=24 and isinstance(v.get('explanation'),str) and type(v.get('forecast')) is list and len(v['forecast'])<=12 and all(type(d) is int and d>0 for d in v['forecast']) and (v.get('problem') is None or isinstance(v['problem'],str))
 def seasons_valid(v):
  return type(v) is dict and v.get('state') in SEASON_STATES and type(v.get('enabled')) is bool and v['enabled']==(v['state']=='Active') and v.get('season') in ('Spring','Summer','Autumn','Winter') and type(v.get('cycleDays')) is int and 4<=v['cycleDays']<=1000 and type(v.get('revision')) is int and v['revision']>=0 and type(v.get('dayOfCycle')) is int and all(type(v.get(k)) in (int,float) and 0<=v[k]<=1 for k in ('progress','seasonProgress')) and (v.get('problem') is None or isinstance(v['problem'],str))
 def farming_valid(v):
@@ -283,10 +298,10 @@ class Bridge:
  def log_rows(self):
   with self.lock:return list(self.logs)
  def submit(self,request):
-  allowed={'action','target','entityId','permissionLevel','confirmed','acknowledgeLastAdmin','seasonsEnabled','seasonDays','seasonRevision',*FARM_FIELDS,*CLIMATE_FIELDS}
+  allowed={'action','target','entityId','permissionLevel','confirmed','acknowledgeLastAdmin','seasonsEnabled','seasonDays','seasonRevision',*FARM_FIELDS,*CLIMATE_FIELDS,*MOON_FIELDS}
   if type(request) is not dict or set(request)-allowed:raise Problem(400,'Unbekannte Aktionsfelder.')
   action=request.get('action');target=request.get('target')
-  if action not in ('set_permission','kick','recover_quarantine','season_configure','season_reset','season_resync','farm_configure','climate_configure'):raise Problem(400,'Diese Aktion wird noch nicht unterstützt.')
+  if action not in ('set_permission','kick','recover_quarantine','season_configure','season_reset','season_resync','farm_configure','climate_configure','moon_configure'):raise Problem(400,'Diese Aktion wird noch nicht unterstützt.')
   if action=='recover_quarantine' and (target!='IWE_quarantine' or request.get('entityId') is not None):raise Problem(400,'Ungültiges Ziel für die Quarantäne-Freigabe.')
   season={k:request[k] for k in ('seasonsEnabled','seasonDays','seasonRevision') if request.get(k) is not None};expected={'season_configure':{'seasonsEnabled','seasonDays','seasonRevision'},'season_reset':{'seasonRevision'},'season_resync':{'seasonRevision'}}.get(action,set())
   if set(season)!=expected:raise Problem(400,'Unpassende Jahreszeiten-Felder.')
@@ -299,6 +314,12 @@ class Bridge:
   climate={k:request[k] for k in CLIMATE_FIELDS if request.get(k) is not None}
   if set(climate)!=(set(CLIMATE_FIELDS) if action=='climate_configure' else set()):raise Problem(400,'Unpassende Klima-Felder.')
   if climate and (target!='IWE_climate' or request.get('entityId') is not None or any(type(climate[k]) is not bool for k in CLIMATE_FIELDS[:3]) or type(climate['climateRevision']) is not int or climate['climateRevision']<0):raise Problem(400,'Ungültige Klimaregeln.')
+  moon={k:request[k] for k in MOON_FIELDS if request.get(k) is not None}
+  if set(moon)!=(set(MOON_FIELDS) if action=='moon_configure' else set()):raise Problem(400,'Unpassende Blutmond-Felder.')
+  if moon:
+   if target!='IWE_moon' or request.get('entityId') is not None or type(moon['moonRevision']) is not int or moon['moonRevision']<0:raise Problem(400,'Ungültiges Ziel für den Blutmond-Plan.')
+   wrong=moon_problem(*(moon[k] for k in MOON_FIELDS[:5]))
+   if wrong:raise Problem(400,wrong)
   if not isinstance(target,str) or not PLATFORM.fullmatch(target):raise Problem(400,'Ungültige kanonische Plattform-ID.')
   entity=request.get('entityId')
   if entity is not None and (type(entity) is not int or not 0<=entity<=2147483647):raise Problem(400,'Ungültige Entity-ID.')
@@ -316,10 +337,12 @@ class Bridge:
    if farm and self.data['farming']['revision']!=farm['farmRevision']:raise Problem(409,'Die Anbauregeln wurden inzwischen geändert. Anzeige prüfen und erneut speichern.')
    if climate and not (self.data.get('climate') or {}).get('connected'):raise Problem(409,'Der laufende Server hat kein Raumklima.')
    if climate and self.data['climate']['revision']!=climate['climateRevision']:raise Problem(409,'Die Klimaregeln wurden inzwischen geändert. Anzeige prüfen und erneut speichern.')
+   if moon and not self.data.get('moon'):raise Problem(409,'Der laufende Server hat keinen Blutmond-Planer.')
+   if moon and self.data['moon']['revision']!=moon['moonRevision']:raise Problem(409,'Der Blutmond-Plan wurde inzwischen geändert. Anzeige prüfen und erneut speichern.')
    if entity is not None and not any(p['entityId']==entity and target in (p.get('platformId'),p.get('crossplatformId')) and p.get('connected') for p in self.data['players']):raise Problem(409,'Spieler ist nicht mehr verbunden. Liste aktualisieren.')
    self._prune_commands()
    if sum(c['result'] is None for c in self.commands.values())>=32:raise Problem(429,'Befehlswarteschlange ist voll.')
-   ident=uuid.uuid4().hex;stamp=now_ms();command={'id':ident,'instance':self.data['instance'],'issuedUtcMs':stamp,'expiresUtcMs':stamp+15000,'actor':'admin','action':action,'target':target,'entityId':entity,'permissionLevel':level,'confirmed':True,'acknowledgeLastAdmin':request.get('acknowledgeLastAdmin',False)}|season|farm|climate
+   ident=uuid.uuid4().hex;stamp=now_ms();command={'id':ident,'instance':self.data['instance'],'issuedUtcMs':stamp,'expiresUtcMs':stamp+15000,'actor':'admin','action':action,'target':target,'entityId':entity,'permissionLevel':level,'confirmed':True,'acknowledgeLastAdmin':request.get('acknowledgeLastAdmin',False)}|season|farm|climate|moon
    self.audit.add(action,'queued',target,ident)
    atomic_write(self.root/('request-'+ident+'.json'),sign(command,self.key));self.commands[ident]={'command':command,'result':None}
    return {'id':ident,'status':'queued'}

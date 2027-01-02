@@ -55,7 +55,36 @@ namespace InfiniteWorld.Admin.Core
         [DataMember(Name="seasons",EmitDefaultValue=false)] public SeasonStatus Seasons;
         [DataMember(Name="farming",EmitDefaultValue=false)] public FarmStatus Farming;
         [DataMember(Name="climate",EmitDefaultValue=false)] public ClimateStatus Climate;
+        [DataMember(Name="moon",EmitDefaultValue=false)] public MoonStatus Moon;
         [DataMember(Name="logs")] public LogEntry[] Logs;
+    }
+    /// <summary>Plan of the blood moon and what the game makes of it. Missing if the server does not have the module.</summary>
+    [DataContract] public sealed class MoonStatus
+    {
+        [DataMember(Name="mode")] public string Mode;
+        [DataMember(Name="interval")] public int Interval;
+        [DataMember(Name="minimum")] public int Minimum;
+        [DataMember(Name="maximum")] public int Maximum;
+        [DataMember(Name="break")] public int Break;
+        [DataMember(Name="revision")] public long Revision;
+        /// <summary>False after damaged settings; the game then plans alone.</summary>
+        [DataMember(Name="managed")] public bool Managed;
+        /// <summary>New rules wait for the end of the blood moon that is taking place.</summary>
+        [DataMember(Name="waiting")] public bool Waiting;
+        [DataMember(Name="active")] public bool Active;
+        [DataMember(Name="day")] public int Day;
+        [DataMember(Name="hour")] public int Hour;
+        /// <summary>0: none.</summary>
+        [DataMember(Name="next")] public int Next;
+        [DataMember(Name="held")] public int Held;
+        /// <summary>Hour of the warning on the day itself, below 0 without one.</summary>
+        [DataMember(Name="warning")] public int Warning;
+        [DataMember(Name="dusk")] public int Dusk;
+        [DataMember(Name="dawn")] public int Dawn;
+        [DataMember(Name="enemies")] public int Enemies;
+        [DataMember(Name="explanation")] public string Explanation;
+        [DataMember(Name="forecast")] public int[] Forecast;
+        [DataMember(Name="problem")] public string Problem;
     }
     /// <summary>Optional seasons as the server runs them. Missing if the server does not have the module.</summary>
     [DataContract] public sealed class SeasonStatus
@@ -278,6 +307,12 @@ namespace InfiniteWorld.Admin.Core
         [DataMember(Name="climateNetworks",EmitDefaultValue=false)] public bool? ClimateNetworks;
         [DataMember(Name="climateSurvival",EmitDefaultValue=false)] public bool? ClimateSurvival;
         [DataMember(Name="climateRevision",EmitDefaultValue=false)] public long? ClimateRevision;
+        [DataMember(Name="moonMode",EmitDefaultValue=false)] public string MoonMode;
+        [DataMember(Name="moonInterval",EmitDefaultValue=false)] public int? MoonInterval;
+        [DataMember(Name="moonMinimum",EmitDefaultValue=false)] public int? MoonMinimum;
+        [DataMember(Name="moonMaximum",EmitDefaultValue=false)] public int? MoonMaximum;
+        [DataMember(Name="moonBreak",EmitDefaultValue=false)] public int? MoonBreak;
+        [DataMember(Name="moonRevision",EmitDefaultValue=false)] public long? MoonRevision;
         [DataMember(Name="confirmed")] public bool Confirmed;
         [DataMember(Name="acknowledgeLastAdmin")] public bool AcknowledgeLastAdmin;
     }

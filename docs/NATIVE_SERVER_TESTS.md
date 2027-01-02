@@ -55,6 +55,9 @@ Needed: the dedicated server (default `~/7dtd-development/server-b10`), Mono wit
 | `performance-client-scaling`, `-spikes`, `-profile`, `-control`, `-fast`, `-ways`, `-life` | Only on request: the same with a watcher for the memory of Mono (`gcwatch.c`, needs gcc): 1 to 6 workers, own threads against the pool of the runtime, where workers spend their time, no workers at all, 22 to 60 m/s with and without look-ahead, turns, thirteen stays. Run them alone, other work falsifies the times |
 | `load` | Many far jumps with saving; chunks per second, waiting times, memory |
 
+`moon`, `water` and `extreme` each leave something running for their check after the restart. Run each of them alone with `--cycles 2`; other probes move the clock by
+months and would end it.
+
 ## What stands in for a player
 
 - A chunk observer of the game makes it load chunks. It is no player: the player list stays empty.
@@ -101,6 +104,25 @@ The second start of the full list was cut off by the time limit of the run after
 | Mesh hashes industrial, stairs, forest; 32 landscape digests | unchanged |
 
 Found by these runs and corrected: pipes and ducts carried nothing and a free run would have fallen; a thermostat missed its moment after long pauses of the server.
+
+## Farming 5.0, 2 January 2027
+
+World of Farming 4.0 with its blocks, opened with the new build; its plants and blocks were still there.
+
+| Test | Result |
+|---|---|
+| `water`, two starts | PASS. Rain 4.5 mm an hour; 1 / 0.75 / 0.5 / 0.25 after 2.9 / 3.1 / 4.1 / 5.1 days; tank 200 litres before and after the restart |
+| `extreme`, three starts | PASS. All nine events at the planned values; after the restart the same events went on; 19 events in one year of 28 days with everything switched on |
+| `moon`, two starts | PASS |
+| `streaming`, `storage`, `features`, `traders`, `gameplay`, `seasons`, `meshes`, `mesh-files`, `still`, `seeds`, `grow-*`, `farm-many`, `climate-heat`, `climate-body`, `climate-shapes`, two starts | PASS |
+| `farm-biomes`, `farm-year`, `farm-house`, `climate-light`, two starts | PASS, run again after a correction of the probes, see below |
+| Mesh hashes industrial, stairs, forest; 32 landscape digests | unchanged |
+| Dashboard with the real server: farming, climate, irrigation, blood moon, extreme weather | PASS |
+| A world with data of a newer build, three cases | refused, save unchanged byte for byte |
+
+In the first full run probes disturbed each other: in the second start the older ones ran in the cold snap and drought rules the new ones had left for their own check.
+They now clear that away. `farm-year` still expected corn to live through a winter in the open; since the [frost rules](SEASONS_FARMING.md#cold-and-frost) it dies, which
+had not been noticed with Farming 4.0. The probe now checks that the corn is dead and a potato beside it goes on growing.
 
 If the game thread stands still for more than three seconds, the stacks of all threads are written to `logs/*-probe.jsonl.stacks` of the test world.
 

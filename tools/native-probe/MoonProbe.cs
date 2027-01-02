@@ -18,6 +18,8 @@ public sealed partial class NativeServerProbe
    yield return Until(()=>c.isBloodMoon,"the blood moon goes on after the restart");Require(c.bmDay==r.Held,"another night runs");World.SetTimeJump(Clock(r.Held+1,5));yield return Until(()=>!c.isBloodMoon&&Same()&&c.bmDay>r.Held,"end after the restart");int gap=c.bmDay-r.Held;Require(gap>=4&&gap<=10,"distance after the restart "+gap);data["afterRestart"]="ended, next "+c.bmDay+" (+"+gap+")";
    Plan(new MoonRules());World.SetTimeJump(Clock(Moon.Day(World)+1,9));yield break;
   }
+  // An earlier run that was broken off may have left its plan. Given back to the game, the world has to behave like one that never had any.
+  if(Moon.Plan.Managed){Plan(new MoonRules());World.SetTimeJump(Clock(Moon.Day(World)+1,9));yield return .5;data["takenBack"]=true;}
   ulong began=World.worldTime;int today=Moon.Day(World);data["game"]="day "+today+", native next "+c.bmDay+", frequency "+AIDirectorBloodMoonComponent.BloodMoonFrequency+"+"+AIDirectorBloodMoonComponent.BloodMoonRange+", warning "+World.BloodMoonWarningHour+", "+c.duskHour+"-"+c.dawnHour+", enemies "+AIDirectorBloodMoonComponent.BloodMoonEnemyCount;
   Require(!Moon.Plan.Managed,"a world without a plan must belong to the game");int vanilla=c.bmDay;yield return .3;Require(c.bmDay==vanilla,"IWE changed the day without a plan");
   // Fixed distance: the game adopts the day; evening and morning are its own.

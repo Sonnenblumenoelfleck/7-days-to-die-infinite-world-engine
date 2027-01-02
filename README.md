@@ -19,7 +19,7 @@ world seed and settings.
 
 ## Current state of development
 
-As of 1 January 2027, branch `integration/farming-4`, which joins four [separate feature branches](docs/FARMING_4.md) on top of `natural-worldgen-lod-stability`. This is newer than the last package, Preview 15.
+As of 2 January 2027, branch `integration/farming-5`, which adds four [feature branches](docs/FARMING_5.md) to [Farming 4.0](docs/FARMING_4.md), on top of `natural-worldgen-lod-stability`. This is newer than the last package, Preview 15.
 
 | Area | State | Seen in the game client? |
 |---|---|---|
@@ -33,9 +33,13 @@ As of 1 January 2027, branch `integration/farming-4`, which joins four [separate
 | [Fuel still](docs/FUEL_STILL.md) | New station: 100 corn give 2,500 gas in five minutes, with a fire that burns only for work, and three module slots without effect so far. Work, storage, destruction and restart checked on the real server. | Not yet, the window neither |
 | [Progress of a plant](docs/PLANT_PROGRESS.md) | New, off by default, in the options. Looking at a planted plant shows its real progress from seed to ripe, its growth factor and the reason if it stands still. Numbers checked on the real server. | Not yet |
 | [Seeds of destroyed plants](docs/SEED_RETURN.md) | A growing plant that a player destroys gives back exactly the seed it came from, decided by the server, never twice. Ripe harvests are unchanged. All 31 stages checked on the real server. | Not yet |
+| [Rain and irrigation](docs/IRRIGATION.md) | New, off by default. Three days without rain slow crops down to 75, then 50 and 25 %. Roofs keep rain away; pipes, pump, tanks, collector, intake and sprinklers water instead. Species table with a cactus of its own; yucca no longer grows in the open desert. Checked on the real server over a restart. | Not yet, models and texts neither |
+| [Extreme weather](docs/EXTREME_WEATHER.md) | New, off by default: cold snap, heatwave, drought, heavy rain, blizzard, thunderstorm, fog, dust and toxic storm, with settings for each in the dashboard. They change the weather of the game itself and act on plants, rooms and body temperature. No storm damage of its own. Checked on the real server. | Not yet |
+| [Blood moon plan](docs/BLOOD_MOON.md) | New: none, a fixed distance, or a random one with a shortest break; otherwise the plan of the game. The night itself stays that of the game. | Not yet |
+| [Protection against worlds of a newer build](docs/WORLD_COMPATIBILITY.md) | New: a world with blocks or data this build does not know is refused before anything is opened or written. Builds before this one cannot be protected. | Server only |
 | [Seasonal trees](docs/SEASONS_FARMING.md#seasonal-trees-experiment) | New experiment, off by default: autumn colours and bare oaks, the same at every distance. Only calculated and tested without a picture. No snow cover. | Not yet |
 
-Keep a copy of your world: once a new lamp, the large generator or the fuel still stands in it, [older builds cannot open it](docs/FARMING_4.md#before-you-open-a-world).
+Keep a copy of your world: once one of the new blocks stands in it or new data is stored, [older builds cannot open it](docs/FARMING_5.md#before-you-open-a-world).
 
 What a player still has to check is listed in the [in-game test plan](docs/INGAME_TEST_PLAN.md).
 

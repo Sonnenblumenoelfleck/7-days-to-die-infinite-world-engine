@@ -18,7 +18,7 @@ Farming acts only while the seasons are on. Off means: every plant goes back to 
 |---|---|---|
 | Crops (corn, potato, cotton, coffee, hop, ...) | Forest, not in winter | 4 / 13 to 32 / 42 °C |
 | Mushrooms | Burnt forest, wasteland and forest; in cellars in every biome | 1 / 9 to 26 / 38 °C |
-| Cactus, aloe | Desert, not in winter | 7 / 18 to 44 / 54 °C |
+| Cactus, aloe | Desert and forest, not in winter | 7 / 18 to 44 / 54 °C |
 | Yucca | Forest, not in winter; no longer in the desert |
 | Snowberry | Forest | -10 / -3 to 16 / 28 °C |
 | Planted trees | Everywhere, by temperature | 2 / 10 to 36 / 48 °C |

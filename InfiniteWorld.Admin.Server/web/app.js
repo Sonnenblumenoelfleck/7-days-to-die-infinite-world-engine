@@ -58,6 +58,7 @@ const pages=[
    panel('admins','Direkte Admin-Einträge',el('p','Höchstens 2048. Bann, Entbannen und Teleportation sind nicht angebunden; dafür die Serverkonsole verwenden.','muted'),table('admins',['Name','Plattform-ID','Level','Aktion'],admins.map(a=>({...a,key:String(a.platformId)})),a=>[a.name,a.platformId,a.directLevel,button('Level ändern',()=>permission({name:a.name,platformId:a.platformId}),off)]))];}},
  {id:'welten',title:'Welten',group:'Welt',mount:root=>IweWorlds.mountList(root)},
  {id:'weltgenerierung',title:'Weltgenerierung',group:'Welt',mount:root=>IweWorlds.mountGenerator(root)},
+ {id:'bewaesserung',title:'Regen und Bewässerung',group:'Welt',needs:['status'],mount(root){IweWater.mount(root);},update(){IweWater.show(status);}},
  {id:'blutmond',title:'Blutmondnacht',group:'Welt',needs:['status'],mount(root){IweMoon.mount(root);},update(){IweMoon.show(status);}},
  {id:'ausruestung',title:'Ausrüstungssystem',group:'Welt',mount:root=>IweEquipment.mountMode(root)},
  {id:'backups',title:'Backups und Migrationen',group:'Welt',mount:root=>IweEquipment.mountBackups(root)},

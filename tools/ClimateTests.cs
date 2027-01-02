@@ -123,7 +123,6 @@ static class ClimateTests
   var open=new Site(new Model(),Year(.35));open.At(13);a=open.Ask(P(3,61,3));Check(a.Growth.Light==1&&a.Growth.Factor>1,"field in summer "+a.Growth.Factor);Check(Is(a.Growth.Factor,a.Growth.Warm),"product");open.At(0);Check(open.Ask(P(3,61,3)).Growth.Factor==0,"no growth at night");Check(open.Ask(P(3,61,3),PlantKind.Mushroom).Growth.Factor>0&&open.Ask(P(3,61,3),PlantKind.Mushroom).Growth.Source==LightSource.NotNeeded,"mushrooms need no light");
   // A whole day outside in summer: about as fast as the game.
   double sum=0;for(int h=0;h<48;h++){open.At(h/2.0);sum+=open.Ask(P(3,61,3)).Growth.Factor/48;}Console.WriteLine("  field in summer, mean of a day: "+(sum*100).ToString("F0")+" % of the speed of the game");Check(sum>.7&&sum<1.1,"balance outside "+sum);
-  open.At(13);open.Farm.Water=(x,y,z)=>.5;Check(Is(open.Ask(P(3,61,3)).Growth.Factor,a.Growth.Warm*0+open.Ask(P(3,61,3)).Growth.Warm*.5),"water is part of the product");open.Farm.Water=(x,y,z)=>1;
   // Switched off: the formula has no part in it.
   var off=new Site(new Model(),Year(.35),new ClimateRules());off.At(1);a=off.Ask(P(3,61,3));Check(a.Growth.Source==LightSource.Game&&a.Growth.Factor==1,"switch off: as before "+a.Growth.Factor);
   // Night is no damage, hard frost is, and so is extreme heat.

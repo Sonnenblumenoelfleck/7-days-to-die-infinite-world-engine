@@ -6,6 +6,7 @@ Part of [PP22](../M8_PP22_SEASONS.md). Everything here is optional and **off** u
 |---|---|---|---|
 | Farming and greenhouses | Dashboard, page "Jahreszeiten", "Anbau" | Server | Real dedicated server V3.4.0 b10, without players |
 | [Progress of the plant you look at](PLANT_PROGRESS.md) | Options, tab "IWE – Pflanzen", off by default | Client, display only | Numbers on the real server; display **never seen in the game** |
+| [Rain, moisture, irrigation](IRRIGATION.md) | Dashboard, page "Regen und Bewässerung", off by default | Server | Real dedicated server, without players |
 | Hint about the plant you look at | Ctrl+F7 or the same tab, `IWE/client-farming.ini` | Client, display only | Texts only; **never seen in the game** |
 | Autumn colours and bare trees | Ctrl+F6, `IWE/client-seasons.ini`, off by default | Client, display only | Colours, thinning and textures in tests; **never seen in the game** |
 
@@ -16,9 +17,10 @@ Farming acts only while the seasons are on. Off means: every plant goes back to 
 | Kind | In the open | Grows from / full speed / too hot from |
 |---|---|---|
 | Crops (corn, potato, cotton, coffee, hop, ...) | Forest, not in winter | 4 / 13 to 32 / 42 °C |
-| Mushrooms | Forest, burnt forest, wasteland; in cellars in every biome | 1 / 9 to 26 / 38 °C |
-| Yucca, aloe | Desert and forest, not in winter | 7 / 18 to 44 / 54 °C |
-| Snowberry | Snow and forest | -10 / -3 to 16 / 28 °C |
+| Mushrooms | Burnt forest, wasteland and forest; in cellars in every biome | 1 / 9 to 26 / 38 °C |
+| Cactus, aloe | Desert, not in winter | 7 / 18 to 44 / 54 °C |
+| Yucca | Forest, not in winter; no longer in the desert |
+| Snowberry | Forest | -10 / -3 to 16 / 28 °C |
 | Planted trees | Everywhere, by temperature | 2 / 10 to 36 / 48 °C |
 | Wild plants | As in the game | no rule |
 
@@ -26,8 +28,9 @@ Farming acts only while the seasons are on. Off means: every plant goes back to 
 - Speeds: normal, slowed, stopped, frost. Between the limits the speed changes smoothly.
 - Cold stops growth, frost can harm: [cold and frost](#cold-and-frost).
 - Sowing in winter is allowed; the plant waits.
-- The light rule of the game applies. With the switch "Pflanzenlicht" sun, lamps and a grow light take its place: [plant light](CLIMATE_SYSTEMS.md#growth). There are no rules for water yet.
+- The light rule of the game applies. With the switch "Pflanzenlicht" sun, lamps and a grow light take its place: [plant light](CLIMATE_SYSTEMS.md#growth). Water: [rain and irrigation](IRRIGATION.md).
 - Absence counts: growth is calculated afterwards from season, day and night, and the power history of a greenhouse.
+- In a closed greenhouse the biome does not matter. The values of each species are in one table: [species](IRRIGATION.md#species).
 - Other mods can set the block property `IWE_Plant` (Free, Crop, Mushroom, Tree, Arid, Cold).
 
 ## Cold and frost

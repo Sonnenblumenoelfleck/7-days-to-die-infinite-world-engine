@@ -1,7 +1,8 @@
 using System;using System.Collections.Generic;using System.Linq;
 namespace InfiniteWorld.Core
 {
- public enum CellDevice:byte{None,Heater,Cooler,Fan,Campfire,Forge,Door,Generator,Pipe,InsulatedPipe,Pump,Valve,Radiator,Boiler,Exchanger,Duct,Outlet,Thermostat}
+ public enum CellDevice:byte{None,Heater,Cooler,Fan,Campfire,Forge,Door,Generator,Pipe,InsulatedPipe,Pump,Valve,Radiator,Boiler,Exchanger,Duct,Outlet,Thermostat,/// <summary>Irrigation: a network of its own, never connected with the one for heating.</summary>
+  WaterPipe,WaterValve,WaterPump,WaterTank,WaterTankLarge,RainCollector,Sprinkler,WaterIntake}
  public enum CellHull:byte{Solid,Glass,Earth,/// <summary>Pipes and ducts. They close the hole they go through and cost little heat.</summary>
   Fixture}
  /// <summary>One block as the climate sees it. Blocked: faces that no air passes, in the order of the game (top 1, bottom 2, north 4, west 8, south 16, east 32).</summary>

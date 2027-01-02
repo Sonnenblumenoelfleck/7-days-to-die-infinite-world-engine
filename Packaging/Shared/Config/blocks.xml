@@ -426,5 +426,257 @@
       <property name="CustomIconTint" value="E0B040" />
       <property name="SortOrder2" value="0301" />
     </block>
+    <!-- Irrigation: the same connections as heating, but a network of its own. See docs/IRRIGATION.md. -->
+    <block name="IWE_waterPipe">
+      <property name="Extends" value="metalPipeStraight" param1="UnlockedBy,TraderStageTemplate,CustomIcon,DescriptionKey,Tags,ImposterExchange" />
+      <property name="CreativeMode" value="Player" />
+      <property name="IWE_Climate" value="WaterPipe" />
+      <property name="CustomIcon" value="metalPipeStraight" />
+      <property name="CustomIconTint" value="80b8ff" />
+      <property name="Texture" value="435" />
+      <property name="DescriptionKey" value="IWE_waterPipeDesc" />
+      <property name="MaxDamage" value="300" />
+      <property name="Material" value="Mmetal" />
+      <property name="EconomicValue" value="20" />
+      <property name="SellableToTrader" value="false" />
+      <property name="Group" value="Science,TCScience" />
+      <property name="FilterTags" value="MC_playerBlocks,SC_electrical" />
+      <property name="SortOrder1" value="B155" />
+      <property name="SortOrder2" value="0940" />
+    </block>
+    <block name="IWE_waterPipeCorner">
+      <property name="Extends" value="metalPipeCorner" param1="UnlockedBy,TraderStageTemplate,CustomIcon,DescriptionKey,Tags,ImposterExchange" />
+      <property name="CreativeMode" value="Player" />
+      <property name="IWE_Climate" value="WaterPipe" />
+      <property name="CustomIcon" value="metalPipeCorner" />
+      <property name="CustomIconTint" value="80b8ff" />
+      <property name="Texture" value="435" />
+      <property name="DescriptionKey" value="IWE_waterPipeCornerDesc" />
+      <property name="MaxDamage" value="300" />
+      <property name="Material" value="Mmetal" />
+      <property name="EconomicValue" value="20" />
+      <property name="SellableToTrader" value="false" />
+      <property name="Group" value="Science,TCScience" />
+      <property name="FilterTags" value="MC_playerBlocks,SC_electrical" />
+      <property name="SortOrder1" value="B155" />
+      <property name="SortOrder2" value="0941" />
+    </block>
+    <block name="IWE_waterPipeJoint">
+      <property name="Extends" value="metalPipeJoint" param1="UnlockedBy,TraderStageTemplate,CustomIcon,DescriptionKey,Tags,ImposterExchange" />
+      <property name="CreativeMode" value="Player" />
+      <property name="IWE_Climate" value="WaterPipe" />
+      <property name="CustomIcon" value="metalPipeJoint" />
+      <property name="CustomIconTint" value="80b8ff" />
+      <property name="Texture" value="435" />
+      <property name="DescriptionKey" value="IWE_waterPipeJointDesc" />
+      <property name="MaxDamage" value="300" />
+      <property name="Material" value="Mmetal" />
+      <property name="EconomicValue" value="20" />
+      <property name="SellableToTrader" value="false" />
+      <property name="Group" value="Science,TCScience" />
+      <property name="FilterTags" value="MC_playerBlocks,SC_electrical" />
+      <property name="SortOrder1" value="B155" />
+      <property name="SortOrder2" value="0942" />
+    </block>
+    <block name="IWE_waterPipeCap">
+      <property name="Extends" value="metalPipeCap" param1="UnlockedBy,TraderStageTemplate,CustomIcon,DescriptionKey,Tags,ImposterExchange" />
+      <property name="CreativeMode" value="Player" />
+      <property name="IWE_Climate" value="WaterPipe" />
+      <property name="CustomIcon" value="metalPipeCap" />
+      <property name="CustomIconTint" value="80b8ff" />
+      <property name="Texture" value="435" />
+      <property name="DescriptionKey" value="IWE_waterPipeCapDesc" />
+      <property name="MaxDamage" value="300" />
+      <property name="Material" value="Mmetal" />
+      <property name="EconomicValue" value="20" />
+      <property name="SellableToTrader" value="false" />
+      <property name="Group" value="Science,TCScience" />
+      <property name="FilterTags" value="MC_playerBlocks,SC_electrical" />
+      <property name="SortOrder1" value="B155" />
+      <property name="SortOrder2" value="0943" />
+    </block>
+    <block name="IWE_waterValve">
+      <property name="Extends" value="metalPipeValve" param1="UnlockedBy,TraderStageTemplate,CustomIcon,DescriptionKey,Tags,ImposterExchange" />
+      <property name="CreativeMode" value="Player" />
+      <property name="IWE_Climate" value="WaterValve" />
+      <property name="UnlockedBy" value="craftingElectrician" />
+      <property name="CustomIcon" value="metalPipeValve" />
+      <property name="CustomIconTint" value="80b8ff" />
+      <property name="DescriptionKey" value="IWE_waterValveDesc" />
+      <property name="MaxDamage" value="300" />
+      <property name="Material" value="Mmetal" />
+      <property name="EconomicValue" value="100" />
+      <property name="SellableToTrader" value="false" />
+      <property name="Group" value="Science,TCScience" />
+      <property name="FilterTags" value="MC_playerBlocks,SC_electrical" />
+      <property name="SortOrder1" value="B155" />
+      <property name="SortOrder2" value="0944" />
+    </block>
+    <block name="IWE_waterPump">
+      <property name="Extends" value="electricwirerelay" param1="UnlockedBy,TraderStageTemplate,CustomIcon,DescriptionKey,Tags,ImposterExchange" />
+      <property name="StabilitySupport" value="true" />
+      <property name="CreativeMode" value="Player" />
+      <property name="IWE_Climate" value="WaterPump" />
+      <property name="UnlockedBy" value="craftingElectrician" />
+      <property name="CustomIcon" value="utilityGasMeter02" />
+      <property name="CustomIconTint" value="80b8ff" />
+      <property name="DescriptionKey" value="IWE_waterPumpDesc" />
+      <property name="MaxDamage" value="300" />
+      <property name="Material" value="Mmetal" />
+      <property name="RequiredPower" value="10" />
+      <property name="Model" value="@:Entities/Industrial/utilityGasMeter_02Prefab.prefab" />
+      <property name="EconomicValue" value="100" />
+      <property name="SellableToTrader" value="false" />
+      <property name="Group" value="Science,TCScience" />
+      <property name="FilterTags" value="MC_playerBlocks,SC_electrical" />
+      <property name="SortOrder1" value="B155" />
+      <property name="SortOrder2" value="0945" />
+    </block>
+    <block name="IWE_waterTank">
+      <property name="Extends" value="cntBarrelPlasticSingle00" param1="UnlockedBy,TraderStageTemplate,CustomIcon,DescriptionKey,Tags,ImposterExchange,IndexName" />
+      <property name="CreativeMode" value="Player" />
+      <property name="IWE_Climate" value="WaterTank" />
+      <property name="CustomIcon" value="cntBarrelPlasticSingle00" />
+      <property name="CustomIconTint" value="80b8ff" />
+      <property name="DescriptionKey" value="IWE_waterTankDesc" />
+      <property name="MaxDamage" value="400" />
+      <property name="EconomicValue" value="60" />
+      <property name="SellableToTrader" value="false" />
+      <property name="Group" value="Science,TCScience" />
+      <property name="FilterTags" value="MC_playerBlocks,SC_electrical" />
+      <property name="SortOrder1" value="B155" />
+      <property name="SortOrder2" value="0946" />
+    </block>
+    <block name="IWE_waterTankLarge">
+      <property name="Extends" value="cntBarrelPlasticSingle00" param1="UnlockedBy,TraderStageTemplate,CustomIcon,DescriptionKey,Tags,ImposterExchange,IndexName" />
+      <property name="CreativeMode" value="Player" />
+      <property name="IWE_Climate" value="WaterTankLarge" />
+      <property name="UnlockedBy" value="craftingElectrician" />
+      <property name="CustomIcon" value="tankPropaneWhite" />
+      <property name="CustomIconTint" value="80b8ff" />
+      <property name="DescriptionKey" value="IWE_waterTankLargeDesc" />
+      <property name="MaxDamage" value="1500" />
+      <property name="Material" value="Mmetal" />
+      <property name="Model" value="@:Entities/Industrial/tankPropanePrefab.prefab" />
+      <property name="MultiBlockDim" value="5,2,2" />
+      <property name="TintColor" value="80b8ff" />
+      <property name="EconomicValue" value="300" />
+      <property name="SellableToTrader" value="false" />
+      <property name="Group" value="Science,TCScience" />
+      <property name="FilterTags" value="MC_playerBlocks,SC_electrical" />
+      <property name="SortOrder1" value="B155" />
+      <property name="SortOrder2" value="0947" />
+    </block>
+    <block name="IWE_rainCollector">
+      <property name="Extends" value="cntBarrelPlasticSingle00" param1="UnlockedBy,TraderStageTemplate,CustomIcon,DescriptionKey,Tags,ImposterExchange,IndexName,IsTerrainDecoration" />
+      <property name="CreativeMode" value="Player" />
+      <property name="IWE_Climate" value="RainCollector" />
+      <property name="CustomIcon" value="cntDewCollector" />
+      <property name="CustomIconTint" value="80b8ff" />
+      <property name="DescriptionKey" value="IWE_rainCollectorDesc" />
+      <property name="MaxDamage" value="600" />
+      <property name="Model" value="@:Entities/Furniture/collectorDewPrefab.prefab" />
+      <property name="MultiBlockDim" value="3,3,3" />
+      <property name="AllowedRotations" value="Basic90" />
+      <property name="StabilitySupport" value="false" />
+      <property name="EconomicValue" value="150" />
+      <property name="SellableToTrader" value="false" />
+      <property name="Group" value="Science,TCScience" />
+      <property name="FilterTags" value="MC_playerBlocks,SC_electrical" />
+      <property name="SortOrder1" value="B155" />
+      <property name="SortOrder2" value="0948" />
+    </block>
+    <block name="IWE_sprinkler">
+      <property name="Extends" value="showerHead" param1="UnlockedBy,TraderStageTemplate,CustomIcon,DescriptionKey,Tags,ImposterExchange" />
+      <property name="IsTerrainDecoration" value="false" />
+      <property name="CreativeMode" value="Player" />
+      <property name="IWE_Climate" value="Sprinkler" />
+      <property name="CustomIcon" value="showerHead" />
+      <property name="CustomIconTint" value="80b8ff" />
+      <property name="DescriptionKey" value="IWE_sprinklerDesc" />
+      <property name="MaxDamage" value="150" />
+      <property name="EconomicValue" value="40" />
+      <property name="SellableToTrader" value="false" />
+      <property name="Group" value="Science,TCScience" />
+      <property name="FilterTags" value="MC_playerBlocks,SC_electrical" />
+      <property name="SortOrder1" value="B155" />
+      <property name="SortOrder2" value="0949" />
+    </block>
+    <block name="IWE_waterIntake">
+      <property name="Extends" value="fireHydrant" param1="UnlockedBy,TraderStageTemplate,CustomIcon,DescriptionKey,Tags,ImposterExchange,IndexName" />
+      <property name="CreativeMode" value="Player" />
+      <property name="IWE_Climate" value="WaterIntake" />
+      <property name="UnlockedBy" value="craftingElectrician" />
+      <property name="CustomIcon" value="fireHydrant" />
+      <property name="CustomIconTint" value="80b8ff" />
+      <property name="DescriptionKey" value="IWE_waterIntakeDesc" />
+      <property name="MaxDamage" value="500" />
+      <property name="TintColor" value="80b8ff" />
+      <property name="EconomicValue" value="150" />
+      <property name="SellableToTrader" value="false" />
+      <property name="Group" value="Science,TCScience" />
+      <property name="FilterTags" value="MC_playerBlocks,SC_electrical" />
+      <property name="SortOrder1" value="B155" />
+      <property name="SortOrder2" value="0950" />
+    </block>
+    <!-- The game has no seed of a cactus. Stages and ripe plant use its own small cacti. -->
+    <block name="IWE_plantedCactus1">
+      <property name="Extends" value="cropsGrowingMaster" param1="CustomIcon" />
+      <property class="PlantGrowing">
+        <property name="Next" value="IWE_plantedCactus2" />
+      </property>
+      <property name="CreativeMode" value="Player" />
+      <property name="UnlockedBy" value="craftingSeeds" />
+      <property name="IWE_Plant" value="Arid" />
+      <property name="Material" value="Mcorn" />
+      <property name="Shape" value="ModelEntity" />
+      <property name="Model" value="@:Entities/Plants/cactus04Prefab.prefab" />
+      <property name="ModelOffset" value="0,0.45,0" />
+      <property name="MultiBlockDim" value="1,1,1" />
+      <property name="PlaceAsRandomRotation" value="true" />
+      <property name="Group" value="Food/Cooking,Science" />
+      <property name="Tags" value="seedSkill,seedMulti" />
+      <property name="SoundPickup" value="seeds_generic1_grab" />
+      <property name="SoundPlace" value="seeds_generic1_place" />
+      <property name="SortOrder1" value="B956" />
+      <property name="SortOrder2" value="0010" />
+      <property name="CustomIcon" value="treeCactus04" />
+      <property name="CustomIconTint" value="c0ffc0" />
+      <property name="DescriptionKey" value="IWE_plantedCactus1Desc" />
+      <drop event="Destroy" name="IWE_plantedCactus1" count="1" />
+    </block>
+    <block name="IWE_plantedCactus2">
+      <property name="Extends" value="IWE_plantedCactus1" param1="CustomIcon" />
+      <property class="PlantGrowing">
+        <property name="Next" value="IWE_plantedCactus3HarvestPlayer" />
+      </property>
+      <property name="CreativeMode" value="None" />
+      <property name="Model" value="@:Entities/Plants/cactus05Prefab.prefab" />
+      <property name="SortOrder2" value="0011" />
+      <property name="CustomIcon" value="treeCactus04" />
+      <property name="CustomIconTint" value="c0ffc0" />
+      <drop event="Destroy" name="IWE_plantedCactus1" count="1" />
+    </block>
+    <block name="IWE_plantedCactus3HarvestPlayer">
+      <property name="Extends" value="cropsHarvestableMaster" param1="CustomIcon" />
+      <property name="CreativeMode" value="None" />
+      <property name="Material" value="Mcorn" />
+      <property name="Shape" value="ModelEntity" />
+      <property name="Model" value="@:Entities/Plants/cactus06Prefab.prefab" />
+      <property name="ModelOffset" value="0,0.4,0" />
+      <property name="MultiBlockDim" value="1,2,1" />
+      <property name="DescriptionKey" value="plantedAloe3HarvestDesc" />
+      <property name="Group" value="Food/Cooking,Science" />
+      <property name="SortOrder1" value="B956" />
+      <property name="SortOrder2" value="0012" />
+      <property name="CustomIcon" value="treeCactus04" />
+      <property name="CustomIconTint" value="c0ffc0" />
+      <drop event="Harvest" name="foodCropYuccaFruit" count="2" tag="cropHarvest" />
+      <drop event="Harvest" name="foodCropYuccaFruit" prob="0.5" count="1" tag="bonusCropHarvest" />
+      <drop event="Harvest" name="foodCropYuccaFruit" count="1" tag="farmerBonusHarvest" />
+      <drop event="Harvest" name="resourceYuccaFibers" count="5" tag="cropHarvest" />
+      <drop event="Harvest" name="IWE_plantedCactus1" count="1" tag="farmerBonusSeed" />
+      <drop event="Destroy" name="IWE_plantedCactus1" count="1" prob="0.5" />
+    </block>
   </append>
 </configs>

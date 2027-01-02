@@ -6,7 +6,7 @@ public sealed partial class NativeServerProbe
 {
  private static BlockValue Named(string n){var b=Block.GetBlockByName(n,false);Require(b!=null,"no block "+n);return b.ToBlockValue();}
 /// <summary>A planted block of any stage, also the ripe one, which is no longer a growing plant for the game.</summary>
- private static bool Planted(Vector3i p){return NameAt(p).StartsWith("planted",StringComparison.Ordinal);}
+ private static bool Planted(Vector3i p){string n=NameAt(p);return n.StartsWith("planted",StringComparison.Ordinal)||n.StartsWith("IWE_planted",StringComparison.Ordinal);}
  private static string NameAt(Vector3i p){return World.GetBlock(p).Block.GetBlockName();}
  private static void Put(Vector3i at,BlockValue v){World.SetBlocksRPC(new List<BlockChangeInfo>{new BlockChangeInfo(new BlockValueRef(at),v,v.isair?MarchingCubes.DensityAir:v.Block.shape.IsTerrain()?MarchingCubes.DensityTerrain:MarchingCubes.DensityAir)});}
  private double farmMs;private int farmTicks;
@@ -63,11 +63,11 @@ public sealed partial class NativeServerProbe
   foreach(SeasonBiome biome in new[]{SeasonBiome.Forest,SeasonBiome.Desert,SeasonBiome.Burnt,SeasonBiome.Wasteland,SeasonBiome.Snow})
   {
    Vector3i c;if(!Find(biome,out c)){shown+=biome+":not in reach; ";Require(biome!=SeasonBiome.Forest&&biome!=SeasonBiome.Snow,"no "+biome);continue;}yield return Go(c.x,c.z,3);yield return Light(new Vector3(c.x,60,c.z),1);yield return Ground(c,5);int y=fieldY;yield return 1.0;yield return Light(new Vector3(c.x,60,c.z),1);
-   var names=new[]{"plantedCorn1","plantedMushroom1","plantedYucca1"};var places=new[]{new Vector3i(c.x-3,y,c.z),new Vector3i(c.x,y,c.z),new Vector3i(c.x+3,y,c.z)};for(int i=0;i<3;i++)Put(places[i],Named(names[i]));yield return .2;for(int i=0;i<3;i++)Require(NameAt(places[i])==names[i],names[i]+" not planted in "+biome+": "+NameAt(places[i]));
-   int known=Seasons.Farm.Plants;Require(known>=3,"plants not under the rules: "+known);yield return Pass(.5);string before=string.Join(" ",places.Select(p=>Say(Look(p))).ToArray());yield return Pass(3.5);
+   var names=new[]{"plantedCorn1","plantedMushroom1","IWE_plantedCactus1","plantedAloe1","plantedYucca1","plantedPotato1"};var places=names.Select((n,i)=>new Vector3i(c.x-3+i%3*3,y,c.z+i/3*3)).ToArray();for(int i=0;i<6;i++)Put(places[i],Named(names[i]));yield return .2;for(int i=0;i<6;i++)Require(NameAt(places[i])==names[i],names[i]+" not planted in "+biome+": "+NameAt(places[i]));
+   int known=Seasons.Farm.Plants;Require(known>=6,"plants not under the rules: "+known);yield return Pass(.5);string before=string.Join(" ",places.Select(p=>Say(Look(p))).ToArray());yield return Pass(3.5);
    string result=string.Join(",",places.Select(p=>NameAt(p)).ToArray());shown+=biome+":"+result+" ["+before+"]; ";data["biomes"]=shown;
-   Func<int,bool> grew=i=>NameAt(places[i])!=names[i],there=i=>Planted(places[i]);for(int i=0;i<3;i++)Require(there(i),"plant removed in "+biome+": "+NameAt(places[i]));
-   Require(grew(0)==(biome==SeasonBiome.Forest),"corn in "+biome+": "+NameAt(places[0]));Require(grew(1)==(biome==SeasonBiome.Forest||biome==SeasonBiome.Burnt||biome==SeasonBiome.Wasteland),"mushroom in "+biome+": "+NameAt(places[1]));if(biome!=SeasonBiome.Forest)Require(grew(2)==(biome==SeasonBiome.Desert),"yucca in "+biome+": "+NameAt(places[2]));
+   Func<int,bool> grew=i=>NameAt(places[i])!=names[i],there=i=>Planted(places[i]);for(int i=0;i<6;i++)Require(there(i),"plant removed in "+biome+": "+NameAt(places[i]));
+   Require(grew(0)==(biome==SeasonBiome.Forest),"corn in "+biome+": "+NameAt(places[0]));Require(grew(1)==(biome==SeasonBiome.Forest||biome==SeasonBiome.Burnt||biome==SeasonBiome.Wasteland),"mushroom in "+biome+": "+NameAt(places[1]));if(biome!=SeasonBiome.Forest){for(int i=2;i<4;i++)Require(grew(i)==(biome==SeasonBiome.Desert),names[i]+" in "+biome+": "+NameAt(places[i]));for(int i=4;i<6;i++)Require(!grew(i),names[i]+" in "+biome+": "+NameAt(places[i]));}
    if(Seasons.Server.Record.Season!=Season.Spring)yield return Until(Season.Spring,1);
   }
   FarmResult();

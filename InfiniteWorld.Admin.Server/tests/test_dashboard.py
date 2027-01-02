@@ -90,6 +90,17 @@ class TestDashboard(unittest.TestCase):
   with self.assertRaises(Problem):self.bridge.submit(missing)
   for bad in (good|{'lamps':-1},good|{'light':0},good|{'circuits':[circuit|{'x':1.5}]},good|{'circuits':[circuit]*65},good|{'bodies':[body|{'cold':2}]},good|{'bodies':[body|{'name':None}]},good|{'bodies':None},[]):
    with self.subTest(str(bad)[:60]):self.s['climate']=bad;self.write();self.assertFalse(self.bridge.online())
+ def test_water(self):
+  base={'action':'water_configure','target':'IWE_water','waterEnabled':True,'waterDrought':False,'waterUse':150,'waterRain':2.5,'waterRevision':4,'confirmed':True}
+  with self.assertRaises(Problem):self.bridge.submit(base)
+  good={'enabled':False,'active':False,'drought':True,'use':100,'rain':3,'revision':4,'problem':None,'networkCount':1,'sprinklers':2,'soils':50,'litres':12.5,'capacity':200,'biomes':[{'name':'Wüste','raining':False,'days':3.2,'factor':.75,'amount':4,'hours':1}],'circuits':[{'x':1,'y':2,'z':3,'working':True,'text':'Wassernetz'}],'species':[{'name':'Mais','biomes':'Kiefernwald','range':'a','best':'b','frost':-2,'water':1.3}]};self.s['water']=good;self.write();self.assertEqual(self.bridge.status()['data']['water'],good)
+  r=self.bridge.submit(base);sent=verify(private_read(self.root/('request-'+r['id']+'.json')),self.key);self.assertEqual(tuple(sent[k] for k in ('waterEnabled','waterDrought','waterUse','waterRain','waterRevision')),(True,False,150,2.5,4))
+  for bad in ({'waterEnabled':1},{'waterDrought':'ja'},{'waterUse':9},{'waterUse':501},{'waterUse':100.5},{'waterUse':True},{'waterRain':0},{'waterRain':51},{'waterRain':'3'},{'waterRain':True},{'waterRevision':3},{'waterRevision':-1},{'target':'IWE_farming'},{'confirmed':False},{'entityId':1},{'action':'farm_configure'},{'moonBreak':3}):
+   with self.subTest(str(bad)),self.assertRaises(Problem):self.bridge.submit(base|bad)
+  missing=dict(base);del missing['waterRain']
+  with self.assertRaises(Problem):self.bridge.submit(missing)
+  for bad in (good|{'use':5},good|{'rain':None},good|{'enabled':1},good|{'biomes':[{'name':'x'}]},good|{'circuits':'x'},good|{'litres':-1},good|{'species':[{}]},[]):
+   with self.subTest(str(bad)[:60]):self.s['water']=bad;self.write();self.assertFalse(self.bridge.online())
  def test_blood_moon(self):
   base={'action':'moon_configure','target':'IWE_moon','moonMode':'Random','moonInterval':7,'moonMinimum':4,'moonMaximum':10,'moonBreak':3,'moonRevision':2,'confirmed':True}
   with self.assertRaises(Problem):self.bridge.submit(base)

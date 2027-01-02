@@ -37,3 +37,19 @@ except Problem as e:assert e.args
 r=send(**switches(start));assert r.get('success'),r
 back=wait(lambda:climate() if climate()['revision']==start['revision']+2 else None,'climate rules not put back');assert all(back[k]==start[k] for k in ('light','networks','survival')),back
 print('PASS climate switches over the bridge: changed, shown, old revision refused, put back; networks',back['networkCount'],'lamps',back['lamps'])
+def water():return bridge.data.get('water') or {}
+def irrigation(v,**change):return {'action':'water_configure','target':'IWE_water','waterEnabled':v['enabled'],'waterDrought':v['drought'],'waterUse':v['use'],'waterRain':v['rain'],'waterRevision':water()['revision']}|change
+start=water();assert len(start['biomes']) in (0,5) and len(start['species'])>=10,start
+r=send(**irrigation(start,waterEnabled=True,waterUse=130,waterRain=4.5));assert r.get('success'),r
+seen=wait(lambda:water() if water()['use']==130 else None,'new irrigation rules not shown');assert seen['enabled'] and seen['rain']==4.5 and farm()['speed']==before['speed'],seen
+r=send(**rules(before));assert r.get('success'),r;seen=wait(lambda:water() if water()['revision']==start['revision']+2 else None,'farming rules not shown');assert seen['use']==130 and seen['enabled'],('farming settings changed the irrigation',seen)
+r=send(**irrigation(start));assert r.get('success'),r
+back=wait(lambda:water() if water()['revision']==start['revision']+3 else None,'irrigation rules not put back');assert all(back[k]==start[k] for k in ('enabled','drought','use','rain')),back
+print('PASS irrigation rules over the bridge: changed, shown, kept beside the farming rules, put back; networks',back['networkCount'])
+def moon():return bridge.data.get('moon') or {}
+def plan(v,**change):return {'action':'moon_configure','target':'IWE_moon','moonMode':v['mode'],'moonInterval':v['interval'],'moonMinimum':v['minimum'],'moonMaximum':v['maximum'],'moonBreak':v['break'],'moonRevision':moon()['revision']}|change
+start=moon();assert start,'no blood moon plan'
+r=send(**plan(start,moonMode='Random',moonMinimum=4,moonMaximum=10,moonBreak=3));assert r.get('success'),r
+seen=wait(lambda:moon() if moon()['revision']==start['revision']+1 else None,'new plan not shown');assert seen['managed'] and (seen['waiting'] or seen['day']<=seen['next']<=seen['day']+10) and all(4<=b-a<=10 for a,b in zip(seen['forecast'],seen['forecast'][1:])),seen
+r=send(**plan(start));assert r.get('success'),r;wait(lambda:moon()['mode']==start['mode'],'plan not put back')
+print('PASS blood moon plan over the bridge: random plan shown with its calendar',seen['forecast'][:5],'and put back')

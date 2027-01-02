@@ -45,21 +45,20 @@ namespace InfiniteWorld.Core
  public struct Lamp{public PlantSpot At;public LampType Type;public byte Direction;}
  /// <summary>
  /// growth = base speed * temperature * light * water. Exactly 1.25 for the optimal temperature; 1 for sunlight, a quarter for an ordinary lamp; 1
- /// for water until there is irrigation.
+ /// for water in moist soil, down to a quarter after five days without rain.
  /// </summary>
  public static class GrowthFormula
  {
   public const double BestTemperature=1.25;
-  // Between these two values a kind grows best. They lie inside the range of full speed in FarmClimate.
-  private static readonly double[][] best={null,new double[]{19,25},new double[]{14,20},new double[]{18,26},new double[]{27,34},new double[]{4,10}};
-  public static double[] Best(PlantKind kind){var b=best[(int)kind];return b==null?null:(double[])b.Clone();}
+  /// <summary>Between these two values a plant grows best. They lie inside the range of full speed.</summary>
+  public static double[] Best(PlantProfile plant){return plant.Ideal==null?null:(double[])plant.Ideal.Clone();}
   /// <summary>0 to 1.25. Below and above the good range the same values as without the formula; inside it rises smoothly to the optimum.</summary>
-  public static double Temperature(PlantKind kind,double t)
+  public static double Temperature(PlantProfile plant,double t)
   {
-   var b=best[(int)kind];if(b==null)return 1;double w=FarmClimate.Warmth(kind,t);if(w<1)return w;double low,high;FarmClimate.Good(kind,out low,out high);double x=t<b[0]?(t-low)/(b[0]-low):t>b[1]?(high-t)/(high-b[1]):1;x=Math.Max(0,Math.Min(1,x));return 1+(BestTemperature-1)*x*x*(3-2*x);
+   var b=plant.Ideal;if(b==null)return 1;double w=FarmClimate.Warmth(plant,t);if(w<1)return w;double low,high;FarmClimate.Good(plant,out low,out high);double x=t<b[0]?(t-low)/(b[0]-low):t>b[1]?(high-t)/(high-b[1]):1;x=Math.Max(0,Math.Min(1,x));return 1+(BestTemperature-1)*x*x*(3-2*x);
   }
   /// <summary>Above this temperature a plant takes damage.</summary>
-  public static double Scorching(PlantKind kind){double hot=FarmClimate.Hot(kind);return hot+4;}
+  public static double Scorching(PlantProfile plant){return FarmClimate.Hot(plant)+4;}
   /// <summary>Light of the sky as the game stores it, 0 to 15. Glass roofs and places a few steps behind a window still count as sunlight.</summary>
   public static double Sky(int level){return level>=11?1:level<=4?0:(level-4)/7.0;}
   /// <summary>Daylight by the hour, with the day of the game: the whole factor from dawn to dusk, nothing at night.</summary>
@@ -70,7 +69,7 @@ namespace InfiniteWorld.Core
    ulong day=world/24000*24000;for(int i=0;i<2;i++,day+=24000)foreach(double h in new[]{Math.Min(dawn,dusk),Math.Max(dawn,dusk)}){ulong t=day+(ulong)Math.Round(h*1000);if(t>world)return t;}return ulong.MaxValue;
   }
   /// <summary>Mushrooms grow in the dark.</summary>
-  public static bool NeedsLight(PlantKind kind){return kind!=PlantKind.Mushroom&&kind!=PlantKind.Free;}
+  public static bool NeedsLight(PlantProfile plant){return plant.NeedsLight;}
  }
  /// <summary>Does light pass between two blocks? Walks through all blocks on the straight line. Glass and open faces let it pass, closed faces do not.</summary>
  public static class LightRay

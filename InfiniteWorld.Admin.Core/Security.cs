@@ -83,6 +83,8 @@ namespace InfiniteWorld.Admin.Core
             {if(c.Target!="IWE_farming"||!c.FarmEnabled.HasValue||!c.FarmForestOnly.HasValue||!c.FarmWinterRest.HasValue||!c.FarmFrostDamage.HasValue||!c.FarmSpeed.HasValue||c.FarmSpeed<25||c.FarmSpeed>400||!c.FarmRevision.HasValue||c.FarmRevision<0)throw new ArgumentException("Invalid farming settings.");}
             else if(c.Action=="climate_configure")
             {if(c.Target!="IWE_climate"||!c.ClimateLight.HasValue||!c.ClimateNetworks.HasValue||!c.ClimateSurvival.HasValue||!c.ClimateRevision.HasValue||c.ClimateRevision<0)throw new ArgumentException("Invalid climate settings.");}
+            else if(c.Action=="water_configure")
+            {if(c.Target!="IWE_water"||!c.WaterEnabled.HasValue||!c.WaterDrought.HasValue||!c.WaterUse.HasValue||c.WaterUse<10||c.WaterUse>500||!c.WaterRain.HasValue||!(c.WaterRain>=.1&&c.WaterRain<=50)||!c.WaterRevision.HasValue||c.WaterRevision<0)throw new ArgumentException("Invalid irrigation settings.");}
             else if(c.Action=="moon_configure")
             {if(c.Target!="IWE_moon"||c.MoonMode!="Game"&&c.MoonMode!="Off"&&c.MoonMode!="Fixed"&&c.MoonMode!="Random"||!c.MoonInterval.HasValue||c.MoonInterval<1||c.MoonInterval>10000||!c.MoonMinimum.HasValue||c.MoonMinimum<1||!c.MoonMaximum.HasValue||c.MoonMaximum>10000||c.MoonMinimum>c.MoonMaximum||!c.MoonBreak.HasValue||c.MoonBreak<0||c.MoonBreak+1>c.MoonMaximum||!c.MoonRevision.HasValue||c.MoonRevision<0)throw new ArgumentException("Invalid blood moon settings.");}
             else if(c.Action!="recover_quarantine")throw new ArgumentException("Unsupported administrator action.");

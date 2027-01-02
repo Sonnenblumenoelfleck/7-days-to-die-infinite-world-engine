@@ -56,7 +56,47 @@ namespace InfiniteWorld.Admin.Core
         [DataMember(Name="farming",EmitDefaultValue=false)] public FarmStatus Farming;
         [DataMember(Name="climate",EmitDefaultValue=false)] public ClimateStatus Climate;
         [DataMember(Name="moon",EmitDefaultValue=false)] public MoonStatus Moon;
+        [DataMember(Name="water",EmitDefaultValue=false)] public WaterStatus Water;
         [DataMember(Name="logs")] public LogEntry[] Logs;
+    }
+    /// <summary>Rain, moisture and irrigation. The revision is that of the farming rules, of which the switches are a part.</summary>
+    [DataContract] public sealed class WaterStatus
+    {
+        [DataMember(Name="enabled")] public bool Enabled;
+        [DataMember(Name="active")] public bool Active;
+        [DataMember(Name="drought")] public bool Drought;
+        /// <summary>Water use of plants in percent, and millimetres that one rain must bring to count.</summary>
+        [DataMember(Name="use")] public int Use;
+        [DataMember(Name="rain")] public double Rain;
+        [DataMember(Name="revision")] public long Revision;
+        [DataMember(Name="problem")] public string Problem;
+        [DataMember(Name="networkCount")] public int NetworkCount;
+        [DataMember(Name="sprinklers")] public int Sprinklers;
+        [DataMember(Name="soils")] public int Soils;
+        [DataMember(Name="litres")] public double Litres;
+        [DataMember(Name="capacity")] public double Capacity;
+        [DataMember(Name="biomes")] public WaterBiome[] Biomes;
+        [DataMember(Name="circuits")] public ClimateCircuit[] Circuits;
+        [DataMember(Name="species")] public WaterSpecies[] Species;
+    }
+    [DataContract] public sealed class WaterBiome
+    {
+        [DataMember(Name="name")] public string Name;
+        [DataMember(Name="raining")] public bool Raining;
+        [DataMember(Name="days")] public double Days;
+        [DataMember(Name="factor")] public double Factor;
+        /// <summary>Millimetres and hours of the last rain that is known.</summary>
+        [DataMember(Name="amount")] public double Amount;
+        [DataMember(Name="hours")] public double Hours;
+    }
+    [DataContract] public sealed class WaterSpecies
+    {
+        [DataMember(Name="name")] public string Name;
+        [DataMember(Name="biomes")] public string Biomes;
+        [DataMember(Name="range")] public string Range;
+        [DataMember(Name="best")] public string Best;
+        [DataMember(Name="frost")] public double Frost;
+        [DataMember(Name="water")] public double Water;
     }
     /// <summary>Plan of the blood moon and what the game makes of it. Missing if the server does not have the module.</summary>
     [DataContract] public sealed class MoonStatus
@@ -307,6 +347,11 @@ namespace InfiniteWorld.Admin.Core
         [DataMember(Name="climateNetworks",EmitDefaultValue=false)] public bool? ClimateNetworks;
         [DataMember(Name="climateSurvival",EmitDefaultValue=false)] public bool? ClimateSurvival;
         [DataMember(Name="climateRevision",EmitDefaultValue=false)] public long? ClimateRevision;
+        [DataMember(Name="waterEnabled",EmitDefaultValue=false)] public bool? WaterEnabled;
+        [DataMember(Name="waterDrought",EmitDefaultValue=false)] public bool? WaterDrought;
+        [DataMember(Name="waterUse",EmitDefaultValue=false)] public int? WaterUse;
+        [DataMember(Name="waterRain",EmitDefaultValue=false)] public double? WaterRain;
+        [DataMember(Name="waterRevision",EmitDefaultValue=false)] public long? WaterRevision;
         [DataMember(Name="moonMode",EmitDefaultValue=false)] public string MoonMode;
         [DataMember(Name="moonInterval",EmitDefaultValue=false)] public int? MoonInterval;
         [DataMember(Name="moonMinimum",EmitDefaultValue=false)] public int? MoonMinimum;

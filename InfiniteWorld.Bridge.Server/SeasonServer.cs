@@ -9,7 +9,7 @@ namespace InfiniteWorld.Bridge.Server
  {
   private static DateTime nextSync;private static readonly TimeSpan syncEvery=TimeSpan.FromSeconds(60);
   private static void Report(string where,Exception e){if(e==null)Log.Warning("[IWE] "+where);else ServerHealth.Current.Report(FaultScope.Isolated,new FaultContext("seasons",where,"normal-climate"),e);}
-  private static DateTime nextFarmSave;private static bool climateTaken;private static Task farmWriting;private static readonly TimeSpan farmSaveEvery=TimeSpan.FromSeconds(120);
+  private static DateTime nextFarmSave;private static bool climateTaken,waterTaken;private static Task farmWriting;private static readonly TimeSpan farmSaveEvery=TimeSpan.FromSeconds(120);
   public static void Start(string folder,World world){try{Begin(folder,world);}finally{Seasons.FarmPending=false;}}
   private static void Begin(string folder,World world)
   {
@@ -27,16 +27,16 @@ namespace InfiniteWorld.Bridge.Server
   private static void Operated(ClimateFrame q,ClientInfo client)
   {
    var f=Seasons.Farm;var game=GameManager.Instance;var world=game.World;if(f==null||world==null||q.Kind!=ClimateFrame.OperateKind)return;var player=world.GetEntity(client.entityId);if(player==null||player.IsDead())return;double dx=player.position.x-q.X,dy=player.position.y-q.Y,dz=player.position.z-q.Z;if(dx*dx+dy*dy+dz*dz>64)return;
-   var owner=game.getPersistentPlayerData(client);if(owner==null||world.GetLandClaimOwner(new Vector3i(q.X,q.Y,q.Z),owner)==EnumLandClaimOwner.Other)return;if(f.Surroundings.Operate(q.X,q.Y,q.Z,q.Step))Asked(new FarmFrame{Question=true,X=q.X,Y=q.Y,Z=q.Z},client);
+   var owner=game.getPersistentPlayerData(client);if(owner==null||world.GetLandClaimOwner(new Vector3i(q.X,q.Y,q.Z),owner)==EnumLandClaimOwner.Other)return;if(f.Operate(q.X,q.Y,q.Z,q.Step))Asked(new FarmFrame{Question=true,X=q.X,Y=q.Y,Z=q.Z},client);
   }
   private static void UpdateFarm(World world)
   {
-   var f=Seasons.Farm;if(f==null)return;IweFarmPackage.Pump();IweClimatePackage.Pump();f.Update(GameTimer.Instance.ticks,world.worldTime);var bodies=Seasons.Bodies;if(bodies!=null)try{bodies(f.Surroundings,GameTimer.Instance.ticks);}catch(Exception e)when(FaultPolicy.Handleable(e)){Seasons.Bodies=null;Report("bodies",e);}var now=DateTime.UtcNow;if(now<nextFarmSave||farmWriting!=null&&!farmWriting.IsCompleted)return;nextFarmSave=now+farmSaveEvery;Written(f);var bytes=f.TakeChanges();var state=f.Surroundings.TakeChanges();climateTaken=state!=null;if(bytes!=null||state!=null)farmWriting=Task.Run(()=>{if(bytes!=null)f.Write(bytes);if(state!=null)f.Surroundings.Write(state);});
+   var f=Seasons.Farm;if(f==null)return;IweFarmPackage.Pump();IweClimatePackage.Pump();f.Update(GameTimer.Instance.ticks,world.worldTime);var bodies=Seasons.Bodies;if(bodies!=null)try{bodies(f.Surroundings,GameTimer.Instance.ticks);}catch(Exception e)when(FaultPolicy.Handleable(e)){Seasons.Bodies=null;Report("bodies",e);}var now=DateTime.UtcNow;if(now<nextFarmSave||farmWriting!=null&&!farmWriting.IsCompleted)return;nextFarmSave=now+farmSaveEvery;Written(f);var bytes=f.TakeChanges();var state=f.Surroundings.TakeChanges();var water=f.Water.TakeChanges();climateTaken=state!=null;waterTaken=water!=null;if(bytes!=null||state!=null||water!=null)farmWriting=Task.Run(()=>{if(bytes!=null)f.Write(bytes);if(state!=null)f.Surroundings.Write(state);if(water!=null)f.Water.Write(water);});
   }
-  private static void Written(FarmController f){var t=farmWriting;farmWriting=null;if(t!=null&&t.IsFaulted){f.NotWritten();if(climateTaken)f.Surroundings.NotWritten();Report("farm-plants-not-stored",t.Exception.GetBaseException());}}
+  private static void Written(FarmController f){var t=farmWriting;farmWriting=null;if(t!=null&&t.IsFaulted){f.NotWritten();if(climateTaken)f.Surroundings.NotWritten();if(waterTaken)f.Water.NotWritten();Report("farm-plants-not-stored",t.Exception.GetBaseException());}}
   private static void StopFarm()
   {
-   var f=Seasons.Farm;Seasons.Farm=null;IweFarmPackage.Received=null;IweFarmPackage.Clear();IweClimatePackage.Received=null;IweClimatePackage.Clear();if(f==null)return;try{if(farmWriting!=null&&!farmWriting.Wait(10000))throw new TimeoutException("Plant progress is still being written");}catch(AggregateException){/* reported below */}Written(f);var bytes=f.TakeChanges();if(bytes!=null)f.Write(bytes);var state=f.Surroundings.TakeChanges(true);if(state!=null)f.Surroundings.Write(state);GameLog.Info("IWE_FARMING_STOPPED plants="+f.Plants+" looks="+f.Looks+" stages="+f.Stages+" surveys="+f.Surveys);
+   var f=Seasons.Farm;Seasons.Farm=null;IweFarmPackage.Received=null;IweFarmPackage.Clear();IweClimatePackage.Received=null;IweClimatePackage.Clear();if(f==null)return;try{if(farmWriting!=null&&!farmWriting.Wait(10000))throw new TimeoutException("Plant progress is still being written");}catch(AggregateException){/* reported below */}Written(f);var bytes=f.TakeChanges();if(bytes!=null)f.Write(bytes);var state=f.Surroundings.TakeChanges(true);if(state!=null)f.Surroundings.Write(state);var water=f.Water.TakeChanges();if(water!=null)f.Water.Write(water);GameLog.Info("IWE_FARMING_STOPPED plants="+f.Plants+" looks="+f.Looks+" stages="+f.Stages+" surveys="+f.Surveys);
   }
   public static void Update(World world)
   {
@@ -58,8 +58,14 @@ namespace InfiniteWorld.Bridge.Server
   /// <summary>Rules of farming from the dashboard. They act at once; no block is changed.</summary>
   public static string Configure(FarmRules rules,long? revision)
   {
-   var f=Seasons.Farm;if(f==null||GameManager.Instance.World==null)throw new InvalidOperationException("Der saisonale Anbau ist auf diesem Server nicht verfügbar.");if(Seasons.ConnectFarm==null)throw new InvalidOperationException("Der saisonale Anbau passt nicht zu dieser Spielversion.");if(!revision.HasValue)throw new ArgumentException("Revision fehlt.");f.Configure(rules,revision.Value);
+   var f=Seasons.Farm;if(f==null||GameManager.Instance.World==null)throw new InvalidOperationException("Der saisonale Anbau ist auf diesem Server nicht verfügbar.");if(Seasons.ConnectFarm==null)throw new InvalidOperationException("Der saisonale Anbau passt nicht zu dieser Spielversion.");if(!revision.HasValue)throw new ArgumentException("Revision fehlt.");var now=f.Rules;rules=new FarmRules(rules.Enabled,rules.ForestOnly,rules.WinterRest,rules.FrostDamage,rules.Speed,0,now.Water,now.Drought,now.Use,now.Rain);f.Configure(rules,revision.Value);
    GameLog.Info("ADMIN_ACTION actor=admin action=farm_configure enabled="+rules.Enabled+" forestOnly="+rules.ForestOnly+" winterRest="+rules.WinterRest+" frostDamage="+rules.FrostDamage+" speed="+rules.Speed+" revision="+f.Rules.Revision);return "Gespeichert und angewendet: saisonaler Anbau "+(!rules.Enabled?"aus, die Pflanzen wachsen wie im Spiel.":f.Active?"aktiv.":"vorgemerkt; er wirkt, sobald die Jahreszeiten eingeschaltet sind.");
+  }
+  /// <summary>Rules for rain and irrigation from the dashboard. They are a part of the farming rules; the others stay as they are.</summary>
+  public static string ConfigureWater(bool enabled,bool drought,int use,double rain,long? revision)
+  {
+   var f=Seasons.Farm;if(f==null||GameManager.Instance.World==null)throw new InvalidOperationException("Die Bewässerung ist auf diesem Server nicht verfügbar.");if(Seasons.ConnectFarm==null)throw new InvalidOperationException("Die Bewässerung passt nicht zu dieser Spielversion.");if(!revision.HasValue)throw new ArgumentException("Revision fehlt.");var now=f.Rules;f.Configure(new FarmRules(now.Enabled,now.ForestOnly,now.WinterRest,now.FrostDamage,now.Speed,0,enabled,drought,use,rain),revision.Value);
+   var r=f.Rules;GameLog.Info("ADMIN_ACTION actor=admin action=water_configure enabled="+r.Water+" drought="+r.Drought+" use="+r.Use+" rain="+r.Rain.ToString(System.Globalization.CultureInfo.InvariantCulture)+" revision="+r.Revision);return "Gespeichert und angewendet: Regen und Bewässerung "+(!r.Water?"aus, alle Pflanzen gelten als bewässert.":f.Active?"aktiv. Alle Felder gelten jetzt als frisch gegossen, wenn die Regel vorher aus war.":"vorgemerkt; sie wirken, sobald Jahreszeiten und saisonaler Anbau eingeschaltet sind.");
   }
   /// <summary>Switches of light, heating networks and body temperature from the dashboard.</summary>
   public static string ConfigureClimate(ClimateRules rules,long? revision)

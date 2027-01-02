@@ -3,6 +3,8 @@
   <append xpath="/progression/crafting_skills/crafting_skill[@name='craftingElectrician']/effect_group">
     <passive_effect name="RecipeTagUnlocked" operation="base_set" level="25,100" value="1" tags="IWE_heatValve,IWE_thermostat,IWE_heatPump,IWE_heatBoiler,IWE_heatExchanger" />
     <passive_effect name="RecipeTagUnlocked" operation="base_set" level="25,100" value="1" tags="IWE_growLight1" />
+    <passive_effect name="RecipeTagUnlocked" operation="base_set" level="25,100" value="1" tags="IWE_waterValve,IWE_waterPump,IWE_waterIntake" />
+    <passive_effect name="RecipeTagUnlocked" operation="base_set" level="45,100" value="1" tags="IWE_waterTankLarge" />
     <passive_effect name="RecipeTagUnlocked" operation="base_set" level="45,100" value="1" tags="IWE_growLight2,IWE_powerGenerator" />
     <passive_effect name="RecipeTagUnlocked" operation="base_set" level="65,100" value="1" tags="IWE_growLight3" />
     <passive_effect name="RecipeTagUnlocked" operation="base_set" level="80,100" value="1" tags="IWE_growLight4" />
@@ -10,5 +12,9 @@
   <!-- Fuel still: shortly before the chemistry station. -->
   <append xpath="/progression/crafting_skills/crafting_skill[@name='craftingWorkstations']/effect_group">
     <passive_effect name="RecipeTagUnlocked" operation="base_set" level="46,100" value="1" tags="IWE_fuelStill" />
+  </append>
+  <!-- Cactus together with the yucca. -->
+  <append xpath="/progression/crafting_skills/crafting_skill[@name='craftingSeeds']/effect_group">
+    <passive_effect name="RecipeTagUnlocked" operation="base_set" level="8,100" value="1" tags="IWE_plantedCactus1" />
   </append>
 </configs>

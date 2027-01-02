@@ -47,7 +47,12 @@ namespace InfiniteWorld.Core
   public Greenhouse RoomAt(int x,int y,int z){foreach(var g in rooms)if(g.Room.Contains(x,y,z))return g;return null;}
   /// <summary>Asks for a look at the room around a place.</summary>
   public void Want(int x,int y,int z){if(world.Cell(x,y,z).Blocked==ClimateCell.All)return;var s=new PlantSpot(x,y,z);if(rooms.Count<MaximumRooms&&queued.Count<4096&&queued.Add(s))wanted.Enqueue(s);}
-  public bool Covered(int x,int y,int z){return world.Top(x,z)>y+1;}
+  /// <summary>Something is above. Pipes alone are not: a field below a sprinkler is open country and needs no survey.</summary>
+  public bool Covered(int x,int y,int z)
+  {
+   int top=world.Top(x,z);if(top<=y+1)return false;if(!Pipe(world.Cell(x,top,z)))return true;for(int h=top-1;h>y+1;h--){var c=world.Cell(x,h,z);if(c.Blocked!=0&&!Pipe(c))return true;}return false;
+  }
+  private static bool Pipe(ClimateCell c){return c.Hull==CellHull.Fixture||WaterNetwork.Member(c.Device);}
   /// <summary>Climate at a place, for anything that is there. Starts a look at the surroundings if they are not known yet.</summary>
   public ClimatePoint At(int x,int y,int z,ulong worldTime)
   {

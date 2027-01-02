@@ -131,5 +131,57 @@
     <recipe name="ammoGasCan" count="2500" craft_time="300" craft_area="IWE_fuelStill" use_ingredient_modifier="false">
       <ingredient name="foodCropCorn" count="100" />
     </recipe>
+    <recipe name="IWE_waterPipe" count="1" craft_area="workbench" tags="workbenchCrafting">
+      <ingredient name="resourceMetalPipe" count="1" />
+    </recipe>
+    <recipe name="IWE_waterPipeCorner" count="1" craft_area="workbench" tags="workbenchCrafting">
+      <ingredient name="resourceMetalPipe" count="1" />
+    </recipe>
+    <recipe name="IWE_waterPipeJoint" count="1" craft_area="workbench" tags="workbenchCrafting">
+      <ingredient name="resourceMetalPipe" count="2" />
+    </recipe>
+    <recipe name="IWE_waterPipeCap" count="1" craft_area="workbench" tags="workbenchCrafting">
+      <ingredient name="resourceMetalPipe" count="1" />
+    </recipe>
+    <recipe name="IWE_waterValve" count="1" craft_area="workbench" tags="workbenchCrafting,learnable">
+      <ingredient name="resourceForgedIron" count="2" />
+      <ingredient name="resourceMetalPipe" count="2" />
+      <ingredient name="resourceMechanicalParts" count="1" />
+    </recipe>
+    <recipe name="IWE_waterPump" count="1" craft_area="workbench" tags="workbenchCrafting,learnable">
+      <ingredient name="resourceForgedIron" count="4" />
+      <ingredient name="resourceMetalPipe" count="2" />
+      <ingredient name="resourceMechanicalParts" count="4" />
+      <ingredient name="resourceElectricParts" count="3" />
+    </recipe>
+    <recipe name="IWE_waterTank" count="1" craft_area="workbench" tags="workbenchCrafting">
+      <ingredient name="resourceScrapPolymers" count="20" />
+      <ingredient name="resourceMetalPipe" count="1" />
+    </recipe>
+    <recipe name="IWE_waterTankLarge" count="1" craft_area="workbench" tags="workbenchCrafting,learnable">
+      <ingredient name="resourceForgedIron" count="20" />
+      <ingredient name="resourceScrapPolymers" count="20" />
+      <ingredient name="resourceMetalPipe" count="4" />
+    </recipe>
+    <recipe name="IWE_rainCollector" count="1" craft_area="workbench" tags="workbenchCrafting">
+      <ingredient name="resourceWood" count="20" />
+      <ingredient name="resourceScrapPolymers" count="20" />
+      <ingredient name="resourceCloth" count="6" />
+      <ingredient name="resourceMetalPipe" count="2" />
+    </recipe>
+    <recipe name="IWE_sprinkler" count="1" craft_area="workbench" tags="workbenchCrafting">
+      <ingredient name="resourceScrapIron" count="10" />
+      <ingredient name="resourceMetalPipe" count="1" />
+      <ingredient name="resourceMechanicalParts" count="1" />
+    </recipe>
+    <recipe name="IWE_waterIntake" count="1" craft_area="workbench" tags="workbenchCrafting,learnable">
+      <ingredient name="resourceForgedIron" count="6" />
+      <ingredient name="resourceMetalPipe" count="3" />
+      <ingredient name="resourceMechanicalParts" count="2" />
+    </recipe>
+    <recipe name="IWE_plantedCactus1" count="1" craft_time="1" tags="learnable,packMuleCrafting">
+      <ingredient name="foodCropYuccaFruit" count="3" />
+      <ingredient name="resourceYuccaFibers" count="10" />
+    </recipe>
   </append>
 </configs>

@@ -379,6 +379,24 @@ Background: [progress of a planted plant](PLANT_PROGRESS.md). Seasons, farming a
 8. Corn and trees: the text appears at the upper part too.
 9. Seasons off: progress still rises, factor 1,00×.
 
+## 16g. Blood moon plan
+
+1. Page "Blutmondnacht": fixed distance of 1 day, play one evening: warning, red sky, horde and the end in the morning as in the game.
+2. Mode "Keine Blutmondnacht": three evenings without a red sky; usual zombies still come.
+3. Restart the server during a blood moon: it goes on, and the next day shown afterwards keeps the break.
+
+## 16h. Rain and irrigation
+
+Switch on seasons, seasonal farming and "Regen und Bewässerung".
+
+1. Look at every new block in the hand, as preview, standing and turned: pipes, valve, pump, both tanks, collector, sprinkler, intake. Blue tint, no wrong faces. Sprinkler and large tanks must stand where the preview showed them.
+2. Build collector, pipe, tank, pump with a generator, valve, sprinkler over a field of 5 × 5. Look at each part: the text names the network and what is missing.
+3. Rain in the open: the plant says "Rain" and 1.00. Four days later without rain 0.75, then 0.50, then 0.25.
+4. The same below glass: rain changes nothing, the sprinkler does.
+5. Plant, harvest and destroy a cactus of your own. The three stages use models of the game.
+6. Leave, save, restart, come back: level of the tanks and plants unchanged.
+7. Two players at one valve and one tank: both see the same.
+
 ## 17. Measurements
 
 RX 7900 XTX: first Vulkan, then OpenGL. Same place, same route, same settings; zombies on, no spectator.

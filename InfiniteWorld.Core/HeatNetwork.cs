@@ -3,7 +3,8 @@ namespace InfiniteWorld.Core
 {
  /// <summary>One block as a part of a pipe or duct network. Ports: faces where another part can be connected, in the bits of ClimateCell.</summary>
  public struct NetPart{public CellDevice Kind;public byte Ports;/// <summary>Half destroyed: the pipe leaks until it is repaired.</summary>
-  public bool Damaged;}
+  public bool Damaged;/// <summary>Another block of a device that is larger than one block. Pipes can be connected there; it counts only once.</summary>
+  public bool Child;}
  /// <summary>What lamps, networks and bodies need from the game beyond farming. Main thread only.</summary>
  public interface IClimateWorld:IFarmWorld
  {
@@ -20,7 +21,33 @@ namespace InfiniteWorld.Core
   /// <summary>Seconds a fire or generator still burns with its fuel, 0 without, below 0 if unknown.</summary>
   double Fuel(RoomDevice device);
  }
- public enum NetFault:byte{None,NoConsumer,OpenEnd,Damaged,ValveClosed,NoSource,SourceOff,NoPump,PumpOff,TooLarge,Partial}
+ /// <summary>
+ /// Follows connected parts block by block. The one graph below heating pipes, air ducts and water pipes; what counts as a part, and where the way
+ /// ends, is said by the network. Two parts are connected if they touch and both have a port on the common face.
+ /// </summary>
+ public struct PipeWalk
+ {
+  public bool TooLarge;/// <summary>First pipe end without a neighbour; first place whose chunk is not loaded.</summary>
+  public PlantSpot? Open,Missing;private static readonly int[] dx={0,0,0,-1,0,1},dy={1,-1,0,0,0,0},dz={0,0,1,0,-1,0},back={1,0,4,5,2,3};
+  public static PlantSpot Beside(PlantSpot p,int f){return new PlantSpot(p.X+dx[f],p.Y+dy[f],p.Z+dz[f]);}
+  /// <summary>visit: called once for every part; false ends the way there. pipe: parts that must not end in the open.</summary>
+  public static PipeWalk Follow(IClimateWorld world,PlantSpot seed,int maximum,HashSet<PlantSpot> parts,Func<CellDevice,bool> member,Func<CellDevice,bool> pipe,Func<PlantSpot,NetPart,bool> visit)
+  {
+   var w=new PipeWalk();var open=new Queue<KeyValuePair<PlantSpot,NetPart>>();parts.Add(seed);open.Enqueue(new KeyValuePair<PlantSpot,NetPart>(seed,world.Part(seed.X,seed.Y,seed.Z)));
+   while(open.Count>0)
+   {
+    var e=open.Dequeue();var p=e.Key;var part=e.Value;if(parts.Count>maximum){w.TooLarge=true;break;}if(!visit(p,part))continue;
+    for(int f=0;f<6;f++)
+    {
+     if((part.Ports&(1<<f))==0)continue;var q=Beside(p,f);if(!world.Loaded(q.X,q.Z)){if(!w.Missing.HasValue)w.Missing=q;continue;}var next=world.Part(q.X,q.Y,q.Z);
+     if(!member(next.Kind)||(next.Ports&(1<<back[f]))==0){if(pipe(part.Kind)&&!w.Open.HasValue)w.Open=q;continue;}if(parts.Add(q))open.Enqueue(new KeyValuePair<PlantSpot,NetPart>(q,next));
+    }
+   }
+   return w;
+  }
+ }
+ public enum NetFault:byte{None,NoConsumer,OpenEnd,Damaged,ValveClosed,NoSource,SourceOff,NoPump,PumpOff,TooLarge,Partial,/// <summary>Irrigation: no water left.</summary>
+  Empty}
  /// <summary>
  /// Parts that are really connected: pipes with boilers, pumps, valves and radiators, or ducts with fans, heaters, coolers and outlets. Two parts are
  /// connected if they touch and both have a port on the common face. Water only flows in a closed network: a pipe that ends in the open leaks.
@@ -39,24 +66,16 @@ namespace InfiniteWorld.Core
   // State at the last calculation.
   public NetFault Fault;public int SourcesOn,Sources,PumpsOn;public double Supply,Flow,Loss,Available,Wanted,Delivered,CoolAvailable,CoolDelivered,Fuel=-1;public bool Working{get{return Fault==NetFault.None;}}
   public int Watts{get;internal set;}
-  private static readonly int[] dx={0,0,0,-1,0,1},dy={1,-1,0,0,0,0},dz={0,0,1,0,-1,0},back={1,0,4,5,2,3};
   public static bool IsAir(CellDevice d){return d==CellDevice.Duct||d==CellDevice.Outlet;}public static bool IsWater(CellDevice d){return d>=CellDevice.Pipe&&d<=CellDevice.Exchanger;}
   /// <summary>Heaters, coolers and fans join a duct that touches them, but never each other.</summary>
   public static bool Blower(CellDevice d){return d==CellDevice.Heater||d==CellDevice.Cooler||d==CellDevice.Fan;}
-  public static IEnumerable<PlantSpot> Around(PlantSpot p){for(int f=0;f<6;f++)yield return new PlantSpot(p.X+dx[f],p.Y+dy[f],p.Z+dz[f]);}
+  public static IEnumerable<PlantSpot> Around(PlantSpot p){for(int f=0;f<6;f++)yield return PipeWalk.Beside(p,f);}
   /// <summary>Follows the connections from one part. Null if nothing is there. shut: closed valves.</summary>
   public static HeatNetwork Follow(IClimateWorld world,PlantSpot seed,Func<PlantSpot,bool> shut)
   {
-   if(!world.Loaded(seed.X,seed.Z))return null;var first=world.Part(seed.X,seed.Y,seed.Z);bool air=IsAir(first.Kind);if(!air&&!IsWater(first.Kind))return null;var n=new HeatNetwork{Air=air,Seed=seed};var open=new Queue<KeyValuePair<PlantSpot,NetPart>>();n.Parts.Add(seed);open.Enqueue(new KeyValuePair<PlantSpot,NetPart>(seed,first));
-   while(open.Count>0)
-   {
-    var e=open.Dequeue();var p=e.Key;var part=e.Value;if(n.Parts.Count>MaximumParts){n.TooLarge=true;break;}bool closed=part.Kind==CellDevice.Valve&&shut(p);n.Count(world,p,part,closed);if(closed||air&&Blower(part.Kind))continue;
-    for(int f=0;f<6;f++)
-    {
-     if((part.Ports&(1<<f))==0)continue;var q=new PlantSpot(p.X+dx[f],p.Y+dy[f],p.Z+dz[f]);if(!world.Loaded(q.X,q.Z)){if(!n.Missing.HasValue)n.Missing=q;continue;}var next=world.Part(q.X,q.Y,q.Z);bool same=air?IsAir(next.Kind)||Blower(next.Kind):IsWater(next.Kind);
-     if(!same||(next.Ports&(1<<back[f]))==0){if(part.Kind==CellDevice.Pipe||part.Kind==CellDevice.InsulatedPipe){if(!n.Open.HasValue)n.Open=q;}continue;}if(n.Parts.Add(q))open.Enqueue(new KeyValuePair<PlantSpot,NetPart>(q,next));
-    }
-   }
+   if(!world.Loaded(seed.X,seed.Z))return null;var first=world.Part(seed.X,seed.Y,seed.Z);bool air=IsAir(first.Kind);if(!air&&!IsWater(first.Kind))return null;var n=new HeatNetwork{Air=air,Seed=seed};
+   var w=PipeWalk.Follow(world,seed,MaximumParts,n.Parts,k=>air?IsAir(k)||Blower(k):IsWater(k),k=>k==CellDevice.Pipe||k==CellDevice.InsulatedPipe,(p,part)=>{bool closed=part.Kind==CellDevice.Valve&&shut(p);n.Count(world,p,part,closed);return !(closed||air&&Blower(part.Kind));});
+   n.TooLarge=w.TooLarge;n.Open=w.Open;if(!n.Missing.HasValue)n.Missing=w.Missing;
    return n;
   }
   private void Count(IClimateWorld world,PlantSpot p,NetPart part,bool closed)

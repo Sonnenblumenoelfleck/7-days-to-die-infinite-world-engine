@@ -25,7 +25,7 @@ root=pathlib.Path(world['root']);client=pathlib.Path(world['clientRoot']);source
 for prepared in (root,client):
  if not (prepared/'.iwe-test-environment').is_file() or not (prepared/'.iwe-world').is_file():p.error('Prepared pair is incomplete; no marker is created by this launcher')
 if args.role in ('server','check'):
- problem=start_problem(root,dict(l.split('=',1) for l in (root/'.iwe-world').read_text().splitlines() if '=' in l)['id'])
+ problem=start_problem(root,dict(l.split('=',1) for l in (root/'.iwe-world').read_text().splitlines() if '=' in l).get('id',world.get('id','')))
  if problem:p.error(problem)
 if args.role in ('server','dashboard'):
  with socket.socket() as test:

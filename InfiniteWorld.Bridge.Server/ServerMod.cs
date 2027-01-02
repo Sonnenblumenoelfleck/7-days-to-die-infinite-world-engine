@@ -1,3 +1,4 @@
+using System.Linq;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -77,6 +78,7 @@ namespace InfiniteWorld.Bridge.Server
         {
             string name,key,folder=StoreFolder(out name,out key),root=Environment.GetEnvironmentVariable("IWE_TEST_ROOT");var definition=IweWorldDefinition.FromRoot(root);
             if(definition!=null){string problem=WorldEquipment.StartProblem(root,definition.Id);if(problem!=null){Fault("WORLD_NOT_READY",new InvalidDataException(problem),definition.Id);RuntimeGuard.RefuseWorld(problem);return;}}
+            string unreadable=Unreadable(folder);if(unreadable!=null){Fault("WORLD_NOT_READABLE",new InvalidDataException(unreadable),definition==null?name:definition.Id);RuntimeGuard.RefuseWorld(unreadable);return;}
             var traces=new List<KeyValuePair<string,Func<bool>>>();
             if(definition!=null)
             {
@@ -94,6 +96,24 @@ namespace InfiniteWorld.Bridge.Server
             else SqliteWorldPersistence.Verify(()=>new SqliteConnection(new SqliteConnectionStringBuilder{DataSource=decision.Database,Pooling=false,FailIfMissing=true}.ToString()));
             openingStore=decision;
         }
+        // A block or kind of data of a newer build must stop the start here. Later the game would already have replaced it, or would hang while it loads its power grid.
+        private static string Unreadable(string folder)
+        {
+            string problem=WorldFeatures.Problem(folder);if(problem!=null)return problem;
+            // The game reads its block lists only after this moment, so the names come from the files of the mods that it will read.
+            var have=new HashSet<string>(StringComparer.Ordinal);foreach(var mod in ModManager.GetLoadedMods())foreach(string list in new[]{"blocks.xml","items.xml"}){string file=Path.Combine(mod.Path,"Config",list);if(File.Exists(file))foreach(string n in WorldFeatures.Declared(File.ReadAllText(file)))have.Add(n);}
+            foreach(bool blocks in new[]{true,false})
+            {
+                string file=Path.Combine(GameIO.GetSaveGameDir(),blocks?"blockmappings.nim":"itemmappings.nim");if(!File.Exists(file))continue;string[] names;
+                try{names=WorldFeatures.Names(File.ReadAllBytes(file));}
+                // The game itself decides what to do with a list it cannot read. This check only reports that it had nothing to check.
+                catch(InvalidDataException e){Log.Warning("[IWE] IWE_SAVE_NAMES_UNREADABLE file="+FaultLog.Value(file)+" reason="+FaultLog.Value(e.Message));continue;}
+                problem=WorldFeatures.Missing(blocks?"blocks":"items",names,have.Contains);if(problem!=null)return problem;GameLog.Info("IWE_SAVE_NAMES_CHECKED kind="+(blocks?"blocks":"items")+" used="+names.Length+" iwe="+names.Count(n=>n.StartsWith("IWE_",StringComparison.Ordinal)));
+            }
+            return null;
+        }
+        private static string featureFolder;private DateTime nextFeatures;
+        private static void NoteFeatures(){if(featureFolder!=null&&WorldFeatures.Note(featureFolder))GameLog.Info("IWE_FEATURES_NOTED file="+FaultLog.Value(WorldFeatures.FileName));}
         private static void Fault(string component,Exception error,string subject=null){ServerHealth.Current.Report(new FaultContext(component,subject),error);}
         /// <summary>One step of the update. Its failure is reported and does not keep the following steps from running.</summary>
         private static void Step(string component,Action work){try{work();}catch(Exception ex)when(FaultPolicy.Handleable(ex)){Fault(component,ex);}}
@@ -140,7 +160,7 @@ namespace InfiniteWorld.Bridge.Server
                 identity=IweHelloPackage.Identity(definition==null?key:definition.Id);
                 ServerHealth.Current.Log.World=config.WorldId;ServerHealth.Current.Log.Profile=generator==null?"fixture-v1":generator.Version;
                 session=new ServerWorldSession(config,()=>WorldStoreGuard.Open(decision,create=>new SqliteWorldPersistence(()=>new SqliteConnection(new SqliteConnectionStringBuilder{DataSource=database,Pooling=false,FailIfMissing=!create}.ToString()),config,generator==null?"fixture-v1":generator.Version,create),ex=>Fault("WORLD_JOURNAL_FAILED",ex,"next-start")),sessionLog,GameLog.Info,generator,definition);
-                observer=new NativeWorldObserver();nextSample=DateTime.MinValue;Step("SEASONS_START_FAILED",()=>SeasonServer.Start(folder,world));Step("BLOODMOON_START_FAILED",()=>MoonServer.Start(folder,world));
+                observer=new NativeWorldObserver();nextSample=DateTime.MinValue;Step("SEASONS_START_FAILED",()=>SeasonServer.Start(folder,world));Step("BLOODMOON_START_FAILED",()=>MoonServer.Start(folder,world));featureFolder=folder;nextFeatures=DateTime.MinValue;
                 Vector3i min=default(Vector3i),max=default(Vector3i);bool bounds=world.GetWorldExtent(out min,out max);
                 GameLog.Info("WORLD_START name="+name+" seed="+world.Seed+" bounded="+bounds+" min="+min+" max="+max+" database="+database);
                 ObserveStart(session,start,ServerHealth.Current.Epoch,session.StartAsync());
@@ -180,7 +200,7 @@ namespace InfiniteWorld.Bridge.Server
             DateTime now=DateTime.UtcNow;
             if(now>=testStopAt){testStopAt=DateTime.MaxValue;GameLog.Info("TEST_REQUEST_NATIVE_SHUTDOWN");UnityEngine.Application.Quit();return;}
             if(now>=quitAt){quitAt=DateTime.MaxValue;GameLog.Info("IWE_CONTROLLED_SHUTDOWN reason="+FaultLog.Value(ServerHealth.Current.CriticalReason));UnityEngine.Application.Quit();return;}
-            if(now<nextSample)return;nextSample=now.AddSeconds(2);
+            if(now<nextSample)return;nextSample=now.AddSeconds(2);if(now>=nextFeatures){nextFeatures=now.AddSeconds(30);Step("FEATURES_NOT_NOTED",NoteFeatures);}
             foreach(var pair in new List<KeyValuePair<ClientInfo,DateTime>>(awaiting))if(now>pair.Value)
             {awaiting.Remove(pair.Key);var client=pair.Key;log.Error("HANDSHAKE_TIMEOUT: compatible IWE client required.",new TimeoutException());Step("HANDSHAKE_DISCONNECT_FAILED",()=>ConnectionManager.Instance.DisconnectClient(client,false,false));}
             Step("READ_ONLY_OBSERVATION_FAILED",()=>
@@ -221,7 +241,7 @@ namespace InfiniteWorld.Bridge.Server
         {worldEnding=true;GameLog.Info("WORLD_END");StopSession();if(admin!=null)try{admin.Pulse(null,null,true);}catch(Exception ex){log.Error("ADMIN_FINAL_CAPTURE_FAILED",ex);}}
         private void StopSession()
         {
-            worldEnding=true;Step("SEASONS_STOP_FAILED",SeasonServer.Stop);Step("BLOODMOON_STOP_FAILED",MoonServer.Stop);SeedOffice.Clear();StandaloneWorldIntegration.Session.Stop();observer=null;identity=null;awaiting.Clear();IweHelloPackage.ClearReceipts();
+            worldEnding=true;Step("SEASONS_STOP_FAILED",SeasonServer.Stop);Step("BLOODMOON_STOP_FAILED",MoonServer.Stop);Step("FEATURES_NOT_NOTED",NoteFeatures);featureFolder=null;SeedOffice.Clear();StandaloneWorldIntegration.Session.Stop();observer=null;identity=null;awaiting.Clear();IweHelloPackage.ClearReceipts();
             var current=session;if(current==null){ServerHealth.Current.EndWorld();return;}
             var stop=current.StopAsync();
             try

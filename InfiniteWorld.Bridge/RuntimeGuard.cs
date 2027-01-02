@@ -73,7 +73,14 @@ namespace InfiniteWorld.Bridge
         public static void WorldStarting()
         {
             if(!GameManager.IsDedicatedServer||!WorldRequested||!refusing&&WorldPrepared&&Current!=null)return;
-            RefuseWorld("IWE terrain integration did not finish its start");Environment.Exit(RefusedExitCode);
+            RefuseWorld("IWE terrain integration did not finish its start");End();
+        }
+        [System.Runtime.InteropServices.DllImport("libc",EntryPoint="_exit")] private static extern void EndProcess(int code);
+        // Environment.Exit waits inside Unity for the frame that is calling it and never returns. No world is open yet, so nothing is left to be written.
+        private static void End()
+        {
+            if(Environment.OSVersion.Platform==PlatformID.Unix)try{System.Threading.Thread.Sleep(300);EndProcess(RefusedExitCode);}catch(Exception e)when(e is DllNotFoundException||e is EntryPointNotFoundException){/* next line */}
+            Environment.Exit(RefusedExitCode);
         }
         /// <summary>Only listed, unambiguous methods whose capability passed the check may be patched.</summary>
         public static void RequirePatchTarget(MethodBase method)

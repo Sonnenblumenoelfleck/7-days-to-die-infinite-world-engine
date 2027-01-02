@@ -3,7 +3,7 @@
 The classic system is a module of settings in the server of one world (tools/ClassicEquipmentMod.cs). A new world can be created with it. No direction can be
 migrated: READERS is empty until a reader for the player and container files has been written against the real game and proven there. Tests register their own.
 """
-import collections,copy as copies,hashlib,json,os,pathlib,re,shutil,subprocess,threading,uuid,time
+import collections,copy as copies,hashlib,json,os,pathlib,re,shutil,struct,subprocess,threading,uuid,time
 from core import Problem,atomic_write
 from snapshots import Change,Snapshots,FINAL,LOCK,MODE_FILE,commands,files,processes,utc
 MODES=('modern','classic');CONTRACT='classic-equipment-v1'
@@ -32,8 +32,43 @@ def start_problem(root,world):
  except Problem as e:return e.message
  if mode not in MODULES:return 'Diese Welt verwendet das klassische Ausrüstungssystem. '+MISSING
  module=pathlib.Path(root)/'runtime/Mods'/MODULE
- if mode=='modern':return 'In dieser modernen Welt liegt das Modul der klassischen Ausrüstung. Sie startet nicht, weil Gegenstände verloren gehen könnten.' if module.exists() else None
+ if mode=='modern' and module.exists():return 'In dieser modernen Welt liegt das Modul der klassischen Ausrüstung. Sie startet nicht, weil Gegenstände verloren gehen könnten.'
+ unreadable=save_problem(root)
+ if unreadable or mode=='modern':return unreadable
  return None if MODULES[mode]!=MODULE or sealed(module) else 'Das Modul der klassischen Ausrüstung dieser Welt fehlt oder ist verändert.'
+def names(path):
+ """Names of blocks or items the game noted for a save. None if the file has another form; then the server itself checks."""
+ try:
+  data=path.read_bytes();version,count=struct.unpack_from('<ii',data);at=8;found=[]
+  if version!=1 or not 0<=count<=1000000:return None
+  for _ in range(count):
+   at+=4;size=shift=0
+   while True:
+    byte=data[at];at+=1;size|=(byte&127)<<shift;shift+=7
+    if byte<128:break
+   if at+size>len(data):return None
+   found.append(data[at:at+size].decode());at+=size
+  return found if at==len(data) else None
+ except (OSError,struct.error,IndexError,UnicodeError):return None
+def save_problem(root):
+ """Does the installed build of a world have every IWE block, item and kind of data of its save? Protects also builds that do not check this themselves."""
+ root=pathlib.Path(root);mods=root/'runtime/Mods'
+ if not mods.is_dir():return None
+ text='\n'.join(p.read_text(errors='replace') for n in ('blocks.xml','items.xml') for p in sorted(mods.glob('*/Config/'+n)));have=set(re.findall(r'<(?:block|item)\s[^>]*?name="(IWE_[^"]+)"',text))
+ for file,kind in (('blockmappings.nim','Blöcke'),('itemmappings.nim','Gegenstände')):
+  for path in sorted((root/'userdata/Saves').glob('*/*/'+file)):
+   gone=sorted({n for n in names(path) or [] if n.startswith('IWE_')}-have)
+   if gone:return f'Der Spielstand enthält IWE-{kind}, die der installierte IWE-Stand dieser Welt nicht kennt: '+', '.join(gone[:8])+(' …' if len(gone)>8 else '')+'. Die Welt startet nicht, damit nichts verloren geht. Mit dem IWE-Stand starten, der sie enthält, oder einem neueren. Es wurde nichts verändert.'
+ lists=sorted((root/'userdata/IWE').glob('*/features.txt'))
+ if not lists:return None
+ try:library=(mods/'InfiniteWorldEngine/InfiniteWorld.Core.dll').read_bytes()
+ except OSError:return None
+ found=re.search(rb'(?:[\x20-\x7e]\x00)+',library[library.find('IWE-DATA;'.encode('utf-16-le')):]) if 'IWE-DATA;'.encode('utf-16-le') in library else None
+ known=dict((k,int(v)) for k,v in re.findall(r'(\w+)=(\d+);',found[0].decode('utf-16-le'))) if found else {}
+ for path in lists:
+  newer=[f'{k} {v}' for k,v in re.findall(r'^(\w+)=(\d+)$',path.read_text(errors='replace'),re.M) if int(v)>known.get(k,0)]
+  if newer:return 'Die Welt wurde schon mit einem neueren IWE-Stand gespielt und enthält Daten, die der installierte Stand nicht lesen kann: '+', '.join(newer)+'. Mit dem neueren Stand starten. Es wurde nichts verändert.'
+ return None
 def sealed(module):
  """The same check as in the server mod."""
  try:
